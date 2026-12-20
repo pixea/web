@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { materialSchema } from "@/db/validation";
+import { materialSchema, type ShoppingCartItem } from "@/db/validation";
 import type { Quote } from "./pricing";
 
 export const methods = ["zbox", "pickup", "courier", "post"] as const;
@@ -46,6 +46,7 @@ export const materialsSchema = z.array(materialSchema).min(1).max(100);
 export type Snapshot = {
   lines: (Quote & {
     id: string;
+    source?: ShoppingCartItem["source"];
     actual: z.infer<typeof materialsSchema> | null;
     discount: number;
   })[];

@@ -11,6 +11,26 @@ Apply the D1 migrations before starting the app. A new shop has no products, rat
 5. Supply reviewed Markdown for `PIXEA_TERMS_EN`, `PIXEA_TERMS_SK`, `PIXEA_PRIVACY_EN`, and `PIXEA_PRIVACY_SK`. Verify merchant and contact details before publishing. Google and Facebook login are optional and require both the relevant Auth.js provider ID and secret. Email verification controls access to previous guest orders.
 6. Grant partner access with the photographer setting on a user. Partners create galleries from their account. Anyone with the random link can preview and download the originals, including without a purchase. Printing a selection references the same R2 objects. A storage retention policy must account for references from carts, galleries and completed orders.
 
+## From photos to checkout
+
+A product link opens the uploader with that product selected. A general order begins with the first active product. The editor appears once there are photos. The common size, one copy per photo and configured defaults all contribute to the initial price. Size and required questions without defaults stay visible. More options contains the remaining questions and the product switcher. Customers can expand the thumbnails to adjust individual quantities. A single ready item goes straight to delivery and payment. Multiple items go through the bag for review.
+
+## Partner studios
+
+On the main Pixea site, an approved photographer or administrator opens Galleries from their account. They can choose a studio name, an optional logo, an accent colour and a unique address. The address remains fixed so a rebrand preserves client links. A partner can also use Pixea without a studio. Existing galleries keep their original links and branding.
+
+1. Create a gallery, add the photos, then choose a cover. New galleries start private. The first image is the default cover.
+2. Select Share gallery and copy the client link. For example, a studio with the address `bodka` uses `https://bodka.pixea.sk/sk/gallery/<random-token>`. Treat this link like a password. Anyone who receives it can download the originals.
+3. Clients can view, select and download without signing in. The gallery remembers picks for the current browser tab and gallery revision. Single downloads return the original file. Larger selections stream a ZIP up to 4 GB. Uploads are limited to 500 photos per gallery. Supported images get one reusable, uncropped preview up to 1440 px on the longest side.
+4. Ordering sends the selection to the existing editor. The original objects stay in private R2. The studio and gallery IDs follow each line into the order. The studio uses its own guest cart. Sign-in, management and email verification remain on the main host.
+5. Stop sharing invalidates the invitation, image and archive links. Sharing again generates a fresh token. Revocation cannot recall files already downloaded or remove photos already added to a client's private bag or order. Disabling a partner's access also blocks their shared links.
+
+### Routing and preview
+
+The main domain defaults to `pixea.sk`. Set `PIXEA_STUDIO_DOMAIN` to a different root domain if needed. On a production rollout, route the chosen studio hostnames through proxied DNS and TLS to the same Worker as the main site. Check existing subdomains before adding wildcard routes. Saving a studio creates a database record only. Unknown studios return 404. The studio home page lists no galleries and is reserved for a future storefront.
+
+For local testing, share a link from `localhost` and open it on `bodka.localhost` with the same port. On the shared branch preview, `PIXEA_PREVIEW_GALLERIES=1` lets the generated links retain the Workers preview hostname. A dedicated Workers preview can instead set `PIXEA_STUDIO_PREVIEW=bodka` to exercise a single studio, including branded checkout. Both settings apply only to `workers.dev` hosts and should stay out of production.
+
 ## Prices and reporting
 
 Amounts shown at checkout are computed on the server. Formulas use euros and dimensions in millimetres. Use `files.totalPieces` for the sum of individual copy counts on photo products or the set count on composite products. `files.count` counts source files. `files.pieces` is the batch quantity. Example materials can apply per piece, per file, per line or per square metre. An optional size or option filter limits the rule to matching selections.

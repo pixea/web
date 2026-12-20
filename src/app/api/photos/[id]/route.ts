@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
-import db from "@/db";
-import { galleries } from "@/db/schema";
+import { ownedGallery, sharedGallery } from "@/studios/server";
 import { getPhotos } from "@/utils/s3";
 import { readCart } from "@/db/cart";
 import { readOrder } from "@/shop/orders";
@@ -15,12 +13,11 @@ export async function GET(
     order = search.get("order"),
     line = search.get("line");
   let photos;
+  const manage = search.get("manage");
   if (gallery) {
-    photos = (
-      await db().query.galleries.findFirst({
-        where: eq(galleries.token, gallery),
-      })
-    )?.photos;
+    photos = (await sharedGallery(gallery))?.gallery.photos;
+  } else if (manage) {
+    photos = (await ownedGallery(manage))?.photos;
   } else if (order) {
     photos = (
       await readOrder(order, search.has("staff"))

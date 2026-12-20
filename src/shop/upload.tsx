@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CloudArrowUpIcon } from "@heroicons/react/24/outline";
+import { studioCopy } from "@/studios/copy";
 import { labels } from "./labels";
 import type { Locales } from "@/i18n/locales";
 
@@ -50,7 +51,7 @@ export function Upload({
   const [progress, setProgress] = useState("");
   const [failed, setFailed] = useState<string[]>([]);
   async function upload(files: File[]) {
-    if (!files.length) return;
+    if (!files.length || progress) return;
 
     setFailed([]);
 
@@ -70,13 +71,22 @@ export function Upload({
   }
   return (
     <div>
-      <label className="upload-target">
+      <label
+        className="relative cursor-pointer flex flex-col gap-2 items-center justify-center py-9 border border-dashed rounded-3 border-gray-8 text-gray-11 hover:bg-gray-2 focus-within:ring-2"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void upload(Array.from(e.dataTransfer.files));
+        }}
+      >
         <CloudArrowUpIcon className="size-10" />
-        <span>{progress || t.upload}</span>
-        <small>JPG · PNG · HEIC · TIFF · PDF</small>
+        <span className="text-blue-11 font-medium" aria-live="polite">
+          {progress || studioCopy[locale].add}
+        </span>
+        {!progress && <small>{studioCopy[locale].drop}</small>}
         <input
           aria-label={t.upload}
-          className="absolute inset-0 w-full opacity-0 cursor-pointer"
+          className="sr-only"
           type="file"
           multiple
           accept={SUPPORTED_FILE_TYPES.join(",")}

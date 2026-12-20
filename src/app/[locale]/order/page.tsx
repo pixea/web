@@ -1,3 +1,4 @@
+import { studioForSite } from "@/studios/server";
 import { Link } from "@/i18n/routing";
 import { Button, Flex, Heading, Text, Container } from "@radix-ui/themes";
 import OrderItems from "./items";
@@ -19,11 +20,8 @@ export default async function OrderPage({
   const { productId, step } = await searchParams;
   const locale = (await getLocale()) as Locales;
   const t = await getTranslations("Order");
-  const [{ email, user, reduction }, products, cart] = await Promise.all([
-    customer(),
-    catalog(),
-    currentCart(),
-  ]);
+  const [{ email, user, reduction }, products, cart, studio] =
+    await Promise.all([customer(), catalog(), currentCart(), studioForSite()]);
   if (productId && products.some((p) => p.id === productId)) {
     return redirect({
       locale,
@@ -41,6 +39,7 @@ export default async function OrderPage({
         bag={rows}
         locale={locale}
         signedIn={!!user}
+        canSignIn={!studio}
         saved={{
           email: user?.email ?? "",
           name: user?.name ?? "",
@@ -65,7 +64,12 @@ export default async function OrderPage({
       >
         <Heading size="8">{t("title")}</Heading>
 
-        <Button asChild color="blue" variant="solid" size="3">
+        <Button
+          asChild
+          color="blue"
+          variant={rows.length ? "solid" : "soft"}
+          size="3"
+        >
           <Link href="/order/selection" className="flex items-center gap-1.5">
             <PlusIcon className="size-4" />
             {t("add")} <Text className="hidden xs:block">{t("item")}</Text>
@@ -74,7 +78,12 @@ export default async function OrderPage({
       </Flex>
 
       <Flex direction="column" gap="6" align="center" width="full" mt="6">
-        <OrderItems rows={rows} productId={products[0]?.id} signedIn={!!user} />
+        <OrderItems
+          rows={rows}
+          productId={products[0]?.id}
+          signedIn={!!user}
+          canSignIn={!studio}
+        />
       </Flex>
     </Container>
   );

@@ -110,6 +110,7 @@ export async function submit(
     lines: quotes.map((q, i) => ({
       ...q,
       id: current[i].id,
+      source: current[i].source,
       actual: null,
       discount: discounts[i],
     })),

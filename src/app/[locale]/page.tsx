@@ -1,3 +1,5 @@
+import { studioForSite } from "@/studios/server";
+import { LockClosedIcon } from "@heroicons/react/24/outline";
 import { Link } from "@/i18n/routing";
 import {
   Flex,
@@ -25,6 +27,23 @@ import MoreProducts from "./product/[slug]/more-products";
 export default async function Home() {
   const t = await getTranslations("Home");
   const sk = (await getLocale()) === "sk";
+  const studio = await studioForSite();
+  if (studio)
+    return (
+      <Container size="2" my="9">
+        <Flex direction="column" gap="4" align="center">
+          <LockClosedIcon className="size-7 text-gray-10" />
+          <Heading align="center">
+            {sk ? "Súkromné galérie" : "Private galleries"}
+          </Heading>
+          <Text color="gray" align="center">
+            {sk
+              ? "Galériu otvoríte cez odkaz od fotografa."
+              : "Use the link your photographer sent you to open your gallery."}
+          </Text>
+        </Flex>
+      </Container>
+    );
   const highlightItems = [
     {
       title: "highlights.items.fast.title",

@@ -30,10 +30,12 @@ export default function OrderItems({
   rows,
   productId,
   signedIn,
+  canSignIn,
 }: {
   rows: Bag;
   productId?: string;
   signedIn: boolean;
+  canSignIn: boolean;
 }) {
   const t = useTranslations("Order");
   const locale = useLocale() as Locales;
@@ -157,7 +159,7 @@ export default function OrderItems({
           {shop.error}
         </Text>
       )}
-      {!signedIn && (
+      {!signedIn && canSignIn && !!rows.length && (
         <Text
           size="2"
           color="blue"

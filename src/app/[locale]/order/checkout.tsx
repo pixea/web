@@ -37,6 +37,7 @@ export type CheckoutProps = {
 
   locale: Locales;
   signedIn: boolean;
+  canSignIn: boolean;
   saved: Record<string, string | undefined>;
   transfer: boolean;
   rates: Rates;
@@ -70,6 +71,7 @@ function CheckoutForm({
   rates,
   transfer,
   signedIn,
+  canSignIn,
   percent,
 }: CheckoutProps) {
   const router = useRouter();
@@ -246,7 +248,7 @@ function CheckoutForm({
           <Heading size={{ initial: "7", sm: "8" }}>
             {review ? t.review : t.checkout}
           </Heading>
-          {!signedIn && (
+          {!signedIn && canSignIn && (
             <Button variant="ghost" asChild>
               <Link
                 href={{

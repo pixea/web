@@ -1,3 +1,4 @@
+import type { Brand } from "@/studios/address";
 import type { Reward, Snapshot, Status } from "@/shop/model";
 import type { Photo } from "./validation";
 import { Locales } from "@/i18n/locales";
@@ -229,7 +230,24 @@ export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;
 export type Order = InferSelectModel<typeof orders>;
 
+// One professional owns a stable public address, independently of any gallery.
+export const studios = sqliteTable("studio", {
+  id: id(),
+  owner: text()
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+  accent: text().$type<Brand["accent"]>().notNull(),
+  logo: text(),
+  ...timestamps(),
+});
+
 export const galleries = sqliteTable("gallery", {
+  studioId: text().references(() => studios.id, { onDelete: "cascade" }),
+  shared: integer({ mode: "boolean" }).notNull().default(true),
+  coverId: text(),
   id: id(),
   author: text()
     .notNull()

@@ -1,3 +1,4 @@
+import { studioForSite } from "@/studios/server";
 import { notFound } from "next/navigation";
 import { currentCart } from "@/db/cart";
 import { bag, catalog, customer, publicProduct, visibleBag } from "@/shop/bag";
@@ -14,10 +15,11 @@ export default async function OrderItemPage({
   const { id } = await params;
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) notFound();
   const { productId } = await searchParams;
-  const [cart, products, { reduction, user }] = await Promise.all([
+  const [cart, products, { reduction, user }, studio] = await Promise.all([
     currentCart(),
     catalog(),
     customer(),
+    studioForSite(),
   ]);
   const item = cart.content.items?.find((row) => row.id === id);
   const product = products.find((p) => p.id === (item?.productId ?? productId));
@@ -35,11 +37,13 @@ export default async function OrderItemPage({
   return (
     <Form
       key={id}
+      single={(cart.content.items?.length ?? 0) === 1}
       id={id}
       initial={initial}
       row={row}
       products={products.map(publicProduct)}
       signedIn={!!user}
+      canSignIn={!studio}
     />
   );
 }

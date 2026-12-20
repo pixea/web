@@ -218,6 +218,9 @@ export const orderItemFileSchema = z.object({
 });
 
 export const orderItemSchema = z.object({
+  source: z
+    .object({ galleryId: z.string(), studioId: z.string().nullable() })
+    .optional(),
   revision: z.number().int().optional(),
   id: z.string(),
   productId: z.string(),

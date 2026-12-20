@@ -11,6 +11,7 @@ import {
 export async function createThumbnail(
   file: OrderItemFilePayload,
   isAuthenticated: boolean,
+  gallery = false,
 ) {
   const images = getCloudflareContext().env.IMAGES;
   if (!images) throw new Error("Missing IMAGES binding");
@@ -38,7 +39,12 @@ export async function createThumbnail(
     images.info(metadataStream),
     images
       .input(imageStream)
-      .transform({ width: 256, height: 256, fit: "cover", gravity: "auto" })
+      // One reusable, uncropped preview per gallery photo, including the cover and lightbox.
+      .transform(
+        gallery
+          ? { width: 1440, height: 1440, fit: "scale-down" }
+          : { width: 256, height: 256, fit: "cover", gravity: "auto" },
+      )
       .output({ format: "image/jpeg", anim: false }),
   ]);
 

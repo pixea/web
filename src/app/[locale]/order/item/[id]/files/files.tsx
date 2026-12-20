@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { Flex, Grid, Text } from "@radix-ui/themes";
+import { Button, Flex, Grid, Text } from "@radix-ui/themes";
 import Uppy from "@uppy/core";
 import { useUppyState } from "@uppy/react";
 import AwsS3, { type AwsBody } from "@uppy/aws-s3";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import type { Locale as UppyLocale } from "@uppy/utils/lib/Translator";
 
 import {
@@ -55,13 +55,14 @@ export default function Files({
   remove,
   setCopies,
 }: Props) {
-  const t = useTranslations("OrderItem");
   const locale = useLocale() as Locales;
   const shop = labels[locale];
   const router = useRouter();
 
   const [pending, start] = useTransition();
   const [errors, setErrors] = useState<string[]>([]);
+  const [expanded, showAll] = useState(false);
+  const photos = item?.files.items ?? [];
   const [isDragging, setIsDragging] = useState(false);
   const [uppy] = useState(() =>
     new Uppy<{ fileId: string }, AwsBody>({
@@ -227,34 +228,41 @@ export default function Files({
 
   return (
     <Flex direction="column" gap="4">
-      <Text className={dropZoneClasses} as="label">
-        <Flex
-          direction="column"
-          align="center"
-          gap="5"
-          className="max-w-sm text-center"
-          my="2"
-        >
-          <Flex direction="column" align="center" gap="3">
-            <PlusIcon className="size-9" />
-            <Text color="gray" weight="medium">
-              {t("upload")}
-            </Text>
+      <Text
+        className={cn(
+          dropZoneClasses,
+          item?.files.items.length ? "py-3 px-4" : "py-9",
+        )}
+        as="label"
+      >
+        {item?.files.items.length ? (
+          <Flex align="center" gap="2">
+            <PlusIcon className="size-5" />
+            {shop.adding}
           </Flex>
-
-          <Flex direction="column" align="center" gap="1">
-            <Text color="gray" size="1" className="flex items-center gap-1.5">
-              {t("maxFileSize")}:{" "}
+        ) : (
+          <Flex
+            direction="column"
+            align="center"
+            gap="3"
+            className="text-center"
+          >
+            <PlusIcon className="size-9 text-blue-10" />
+            <span className="bg-blue-9 text-white rounded-3 py-3 px-6 font-semibold">
+              {shop.upload}
+            </span>
+            <Text size="2" color="gray" className="hidden sm:inline">
+              {shop.drag}
+            </Text>
+            <Text size="1" color="gray">
+              {!signedIn && shop.guest + " · "}
               {formatFileSize(
                 signedIn ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE,
-              )}
-            </Text>
-            <Text color="gray" size="1">
-              {SUPPORTED_FILE_TYPES.slice(1).join(", ")}
+              )}{" "}
+              {shop.perFile}
             </Text>
           </Flex>
-        </Flex>
-
+        )}
         <input
           type="file"
           multiple
@@ -282,38 +290,49 @@ export default function Files({
         gap="4"
         width="full"
       >
-        {item?.files.items.map((file: OrderItemFilePayload) => {
-          const url = "/api/photos/" + file.id + "?line=" + itemId;
-          const meta = file.metadata;
-          return (
-            <FileItem
-              key={file.id}
-              fullName={file.name}
-              size={file.size}
-              url={url}
-              width={typeof meta?.width === "number" ? meta.width : undefined}
-              height={
-                typeof meta?.height === "number" ? meta.height : undefined
-              }
-              isUploading={false}
-              hasThumbnail={file.hasThumbnail}
-              onRemoveFile={busy ? undefined : () => remove?.(file.id)}
-            >
-              {setCopies && (
-                <Flex asChild p="2" pt="1">
-                  <fieldset disabled={busy} className="min-w-0">
-                    <Quantity
-                      compact
-                      value={file.pieces ?? 1}
-                      title={shop.copies + " · " + file.name}
-                      change={(n) => setCopies(n, file.id)}
-                    />
-                  </fieldset>
-                </Flex>
-              )}
-            </FileItem>
-          );
-        })}
+        {(expanded ? photos : photos.slice(0, 4)).map(
+          (file: OrderItemFilePayload, index) => {
+            const url = "/api/photos/" + file.id + "?line=" + itemId;
+            const meta = file.metadata;
+            return (
+              <div
+                key={file.id}
+                className={cn(
+                  "min-w-0",
+                  !expanded && index >= 2 && "max-xs:hidden",
+                )}
+              >
+                <FileItem
+                  fullName={file.name}
+                  size={file.size}
+                  url={url}
+                  width={
+                    typeof meta?.width === "number" ? meta.width : undefined
+                  }
+                  height={
+                    typeof meta?.height === "number" ? meta.height : undefined
+                  }
+                  isUploading={false}
+                  hasThumbnail={file.hasThumbnail}
+                  onRemoveFile={busy ? undefined : () => remove?.(file.id)}
+                >
+                  {setCopies && (
+                    <Flex asChild p="2" pt="1">
+                      <fieldset disabled={busy} className="min-w-0">
+                        <Quantity
+                          compact
+                          value={file.pieces ?? 1}
+                          title={shop.copies + " · " + file.name}
+                          change={(n) => setCopies(n, file.id)}
+                        />
+                      </fieldset>
+                    </Flex>
+                  )}
+                </FileItem>
+              </div>
+            );
+          },
+        )}
         {Object.values(uploadingFiles).map((file) => (
           <FileItem
             key={file.id}
@@ -331,6 +350,20 @@ export default function Files({
           />
         ))}
       </Grid>
+      {photos.length > 2 && (
+        <Button
+          variant="soft"
+          color="gray"
+          type="button"
+          className={photos.length <= 4 ? "xs:hidden" : undefined}
+          aria-expanded={expanded}
+          onClick={() => showAll(!expanded)}
+        >
+          {expanded
+            ? shop.collapse
+            : shop.allPhotos + " (" + photos.length + ")"}
+        </Button>
+      )}
     </Flex>
   );
 }

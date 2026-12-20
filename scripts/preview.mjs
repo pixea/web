@@ -32,7 +32,7 @@ export function previewConfig(config, databaseId) {
   return {
     ...config,
     previews: {
-      vars: { AUTH_TRUST_HOST: "true" },
+      vars: { AUTH_TRUST_HOST: "true", PIXEA_PREVIEW_GALLERIES: "1" },
       d1_databases: [
         {
           binding: "DB",

@@ -1,3 +1,4 @@
+import { get as httpGet } from "node:http";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -385,6 +386,83 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
         404,
       );
       assert.equal((await guest("/api/download/" + order.id)).status, 404);
+    },
+  );
+
+  await t.test(
+    "gallery access requires the correct studio, a shared link and an active partner",
+    async () => {
+      const key = randomBytes(32).toString("base64url");
+      const picture = {
+        id: "picture",
+        s3Key: "studio/photo",
+        name: "client.jpg",
+        size: photo.length,
+        hasThumbnail: false,
+        pieces: 1,
+      };
+      const bucket = await mf.getR2Bucket("PHOTOS");
+      await bucket.put("original/studio/photo", photo, {
+        httpMetadata: { contentType: "image/jpeg" },
+      });
+      await db
+        .prepare(
+          "INSERT INTO user(id,photographer) VALUES ('partner',1),('another',1)",
+        )
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO studio(id,owner,slug,name,accent) VALUES ('one','partner','bodka','Bodka','#315f55'),('two','another','river','River','#163f75')",
+        )
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO gallery(id,author,title,studioId,token,photos,shared) VALUES ('invitation','partner','Sample','one',?,?,1)",
+        )
+        .bind(key, JSON.stringify([picture]))
+        .run();
+      const url = "/api/photos/picture?gallery=" + key + "&full";
+      const archive = "/api/gallery/" + key + "/download?v=0&photos=0";
+      async function read(host, path = url) {
+        // Miniflare's dispatchFetch rewrites Host to localhost. Exercise real incoming Host headers.
+        return new Promise((resolve, reject) => {
+          httpGet(base + path, { headers: { Host: host } }, (response) => {
+            response.resume();
+            response.on("end", () => resolve(response.statusCode));
+          }).on("error", reject);
+        });
+      }
+      assert.equal(await read("bodka.pixea.sk"), 200);
+      assert.equal(await read("bodka.pixea.sk", archive), 200);
+      assert.equal(
+        await read("bodka.pixea.sk", archive.replace("v=0", "v=1")),
+        409,
+      );
+      for (const host of [
+        "river.pixea.sk",
+        "pixea.sk",
+        "example.workers.dev",
+        "unregistered.pixea.sk",
+      ]) {
+        assert.equal(await read(host), 404, host);
+        assert.equal(await read(host, archive), 404, host);
+      }
+      assert.equal(
+        await read("bodka.pixea.sk", "/en/gallery/manage/invitation"),
+        404,
+      );
+      await db
+        .prepare("UPDATE user SET photographer=0 WHERE id='partner'")
+        .run();
+      assert.equal(await read("bodka.pixea.sk"), 404);
+      await db
+        .prepare("UPDATE user SET photographer=1 WHERE id='partner'")
+        .run();
+      await db
+        .prepare("UPDATE gallery SET shared=0 WHERE id='invitation'")
+        .run();
+      assert.equal(await read("bodka.pixea.sk"), 404);
+      assert.equal(await read("bodka.pixea.sk", archive), 404);
     },
   );
 });

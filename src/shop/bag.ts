@@ -67,7 +67,11 @@ export function publicProduct(product: Product) {
   };
 }
 export type Offer = ReturnType<typeof publicProduct>;
-export async function addLine(productId: string, photos: Photo[]) {
+export async function addLine(
+  productId: string,
+  photos: Photo[],
+  source: NonNullable<ShoppingCartItem["source"]>,
+) {
   const product = await db().query.products.findFirst({
     where: and(eq(products.id, productId), eq(products.status, "active")),
   });
@@ -81,8 +85,9 @@ export async function addLine(productId: string, photos: Photo[]) {
   const active = (await readCart()) ?? (await startCart());
   const id = crypto.randomUUID();
   await editCart((cart) => {
-    (cart.items ??= []).push({ ...item, id, revision: 0 });
+    (cart.items ??= []).push({ ...item, id, revision: 0, source });
   }, active.content.id);
+  return id;
 }
 export function normalize(row: ShoppingCartItem): Choices {
   const pieces = row.files?.pieces ?? 1;
@@ -120,6 +125,7 @@ export function bag(
     return {
       id: row.id!,
       revision: row.revision ?? 0,
+      source: row.source,
       item,
       quote: product ? quote(product, item, reduction) : null,
     };
