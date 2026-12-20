@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@/auth";
-import db from "@/db";
+import getDb from "@/db";
 import { orders } from "@/db/schema";
 // import { OrderPayload } from "@/db/validation";
 import { error, noChanges, success } from "@/lib/utils";
@@ -37,9 +37,9 @@ export const saveOrderAction = async (
 
   try {
     // if (id) {
-    //   await db.update(orders).set(values).where(eq(orders.id, id));
+    //   await getDb().update(orders).set(values).where(eq(orders.id, id));
     // } else {
-    //   const order = await db
+    //   const order = await getDb()
     //     .insert(orders)
     //     .values(values)
     //     .returning({ id: orders.id });
@@ -69,7 +69,7 @@ export const deleteOrderAction = async (
   const id = formData.get("id") as string;
 
   try {
-    await db.delete(orders).where(eq(orders.id, id));
+    await getDb().delete(orders).where(eq(orders.id, id));
   } catch (e) {
     return error("error", e);
   }

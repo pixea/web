@@ -3,7 +3,7 @@ import { PlusIcon } from "@heroicons/react/24/solid";
 import { Button, Container, Flex, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import ProductsTable from "./table";
-import db from "@/db";
+import getDb from "@/db";
 import { products as productsSchema } from "@/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -18,7 +18,7 @@ const ProductsPage = async () => {
 
   const t = await getTranslations("Products");
 
-  const products = await db
+  const products = await getDb()
     .select()
     .from(productsSchema)
     .orderBy(desc(productsSchema.created));

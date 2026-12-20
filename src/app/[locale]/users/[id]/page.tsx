@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/routing";
-import db from "@/db";
+import getDb from "@/db";
 import { users } from "@/db/schema";
 import { userSchema } from "@/db/validation";
 import UserForm from "./form";
@@ -24,7 +24,7 @@ const UserEditPage = async ({
   const t = await getTranslations("Users");
 
   const { id } = await params;
-  const user = await db.query.users.findFirst({ where: eq(users.id, id) });
+  const user = await getDb().query.users.findFirst({ where: eq(users.id, id) });
 
   if (!user) {
     redirect("/users");

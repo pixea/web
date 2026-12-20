@@ -53,12 +53,12 @@ const UsersTable = ({ users }: { users: User[] }) => {
                 )}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromSQL(user.created, {
+                {DateTime.fromISO(user.created, {
                   zone: "UTC",
                 }).toRelative()}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromSQL(user.updated, {
+                {DateTime.fromISO(user.updated, {
                   zone: "UTC",
                 }).toRelative()}
               </Table.Cell>

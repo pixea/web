@@ -5,12 +5,12 @@ import ProductPreview from "./product";
 import { getTranslations } from "next-intl/server";
 import { desc, eq } from "drizzle-orm";
 import { products as productsSchema } from "@/db/schema";
-import db from "@/db";
+import getDb from "@/db";
 
 const OrderItemSelectionPage = async () => {
   const t = await getTranslations("OrderItemSelection");
 
-  const products = await db
+  const products = await getDb()
     .select()
     .from(productsSchema)
     .where(eq(productsSchema.status, "active"))

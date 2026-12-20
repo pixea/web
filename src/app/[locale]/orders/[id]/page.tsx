@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { Link } from "@/i18n/routing";
-import db from "@/db";
+import getDb from "@/db";
 import { orders } from "@/db/schema";
 import { orderSchema } from "@/db/validation";
 import OrderForm from "./form";
@@ -28,7 +28,7 @@ const OrderEditPage = async ({
   const order =
     id === "new"
       ? null
-      : await db.query.orders.findFirst({ where: eq(orders.id, id) });
+      : await getDb().query.orders.findFirst({ where: eq(orders.id, id) });
 
   const value = JSON.stringify(
     order

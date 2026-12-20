@@ -9,10 +9,11 @@ import {
 } from "@heroicons/react/24/outline";
 import Sizes from "./sizes";
 import { getLocale } from "next-intl/server";
-import db from "@/db";
+import getDb from "@/db";
 import { sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { Locales } from "@/i18n/locales";
+import { routing } from "@/i18n/routing";
 import Features from "./features";
 import MoreProducts from "./more-products";
 
@@ -48,10 +49,15 @@ export default async function ProductPage({
 
   const locale = (await getLocale()) as Locales;
 
-  const decodedSlug = decodeURIComponent(slug);
+  // next-intl rewrites a translated product URL to its internal pathname.
+  // D1 stores the slug for each language, including custom catalog entries.
+  const route = Object.entries(routing.pathnames).find(
+    ([path]) => path === `/product/${slug}`
+  );
+  const localizedSlug = route?.[1][locale].split("/").at(-1) ?? slug;
 
-  const product = await db.query.products.findFirst({
-    where: sql`slug->>'${sql.raw(locale)}' = ${decodedSlug} AND "status" = 'active'`,
+  const product = await getDb().query.products.findFirst({
+    where: sql`json_extract(slug, ${"$." + locale}) IN (${localizedSlug}, ${slug}) AND "status" = 'active'`,
   });
 
   if (!product) {

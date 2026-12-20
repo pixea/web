@@ -1,319 +1,192 @@
 import { auth } from "@/auth";
-import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
-import { MAX_FILE_SIZE, MAX_UNAUTHENTICATED_FILE_SIZE } from "@/utils/file";
-import { getS3Client } from "@/utils/s3";
+import { readCart } from "@/db/cart";
 import {
-  AbortMultipartUploadCommand,
-  CompleteMultipartUploadCommand,
-  CreateMultipartUploadCommand,
-  ListPartsCommand,
-  PutObjectCommand,
-  UploadPartCommand,
-  ListPartsOutput,
-  GetObjectCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { NextResponse } from "next/server";
+  MAX_FILE_SIZE,
+  MAX_UNAUTHENTICATED_FILE_SIZE,
+  MULTIPART_THRESHOLD,
+  PART_SIZE,
+} from "@/utils/file";
+import { getPhotos, ownsPhoto, photoPrefix } from "@/utils/s3";
+import { z } from "zod";
 
-const SIGNATURE_EXPIRATION = 60 * 60 * 12; // Define how long until an S3 signature expires.
+type Context = { params: Promise<{ segment: string }> };
+const invalid = () => new Response("Invalid upload request", { status: 400 });
+const denied = () => new Response("Not found", { status: 404 });
+const maxParts = Math.ceil(MAX_FILE_SIZE / PART_SIZE);
+const part = z.object({
+  PartNumber: z.number().int().min(1).max(maxParts),
+  ETag: z.string().min(1).max(512),
+});
+const completion = z.object({
+  key: z.string(),
+  uploadId: z.string().min(1),
+  parts: z.array(part).min(1).max(maxParts),
+});
+const upload = z.object({
+  fileSize: z.number().int().positive().max(MAX_FILE_SIZE),
+  contentType: z
+    .string()
+    .max(128)
+    .regex(/^[\w.+-]+\/[\w.+-]+$/),
+});
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ segment: string }> }
-) {
+export async function POST(request: Request, { params }: Context) {
   const { segment } = await params;
-
-  const session = await auth();
-  const isAuthenticated = !!session?.user;
-
-  const cart = await getCurrentCartContentAction();
-  const cartId = cart.content.id;
-
-  // Unauthenticated users are able to get only a single-part signature on up to 100MB files.
-  if (segment === "single-part") {
-    const { contentType, fileSize, fileName } = (await request.json()) as {
-      fileName: string;
-      fileSize: number;
-      contentType: string;
-    };
-
-    if (typeof fileName !== "string" || !fileName) {
-      return new Response("Missing file name", { status: 400 });
-    }
-
-    const maxSize = isAuthenticated
-      ? MAX_FILE_SIZE
-      : MAX_UNAUTHENTICATED_FILE_SIZE;
-    if (!isAuthenticated && fileSize > maxSize) {
-      return new Response("File too large", { status: 400 });
-    }
-
-    const key = `original/${session?.user.id || "public"}/${cartId}/${crypto.randomUUID()}/${fileName}`;
-
-    const signedUrl = await getSignedUrl(
-      getS3Client(),
-      new PutObjectCommand({
-        Bucket: process.env.S3_BUCKET!,
-        Key: key,
-        ContentType: contentType,
-      }),
-      { expiresIn: SIGNATURE_EXPIRATION }
-    );
-
-    return Response.json(
-      { url: signedUrl, key, method: "PUT" },
-      {
-        headers: { "Content-Type": "application/json" },
-      }
-    );
-  }
-
-  if (segment === "multipart") {
-    // Multipart uploads are allowed for authenticated users only.
-    // They technically allow unlimited file sizes.
-    if (!isAuthenticated) {
-      return new Response("Unauthorized", { status: 401 });
-    }
-
-    const { contentType, fileSize, fileName, metadata } =
-      (await request.json()) as {
-        fileName: string;
-        fileSize: number;
-        contentType: string;
-        metadata: Record<string, string>;
-      };
-
-    if (typeof fileName !== "string" || !fileName) {
-      return new Response("Missing file name", { status: 400 });
-    }
-
-    if (!isAuthenticated && fileSize > MAX_FILE_SIZE) {
-      return new Response("File too large", { status: 400 });
-    }
-
-    const key = `original/${session?.user.id || "public"}/${cartId}/${crypto.randomUUID()}/${fileName}`;
-
-    const params = {
-      Bucket: process.env.S3_BUCKET!,
-      Key: key,
-      ContentType: contentType,
-      Metadata: metadata,
-    };
-
-    const command = new CreateMultipartUploadCommand(params);
-
-    try {
-      const data = await getS3Client().send(command);
-
-      return Response.json(
-        { key, uploadId: data.UploadId },
-        {
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-    } catch (e) {
-      console.error(e);
-      return new Response("Failed to create multipart upload", { status: 500 });
-    }
-  }
+  if (!request.headers.get("content-type")?.startsWith("application/json"))
+    return invalid();
+  const cart = await readCart();
+  if (!cart) return denied();
+  const authenticated = !!(await auth())?.user?.id;
+  const body = await request.json().catch(() => null);
+  const photos = getPhotos();
 
   if (segment === "multipart-completion") {
-    const { key, uploadId, parts } = (await request.json()) as {
-      key: string;
-      uploadId: string;
-      parts: { ETag: string; PartNumber: number }[];
-    };
-
-    if (typeof key !== "string") {
-      return new Response("Missing object key", { status: 400 });
-    }
-    if (typeof uploadId !== "string") {
-      return new Response("Missing upload ID", { status: 400 });
-    }
-    if (!Array.isArray(parts) || !parts.every(isValidPart)) {
-      return new Response("Invalid parts", { status: 400 });
-    }
-
-    try {
-      await getS3Client().send(
-        new CompleteMultipartUploadCommand({
-          Bucket: process.env.S3_BUCKET!,
-          Key: key,
-          UploadId: uploadId,
-          MultipartUpload: {
-            Parts: parts,
-          },
-        })
+    const data = completion.safeParse(body);
+    if (!data.success) return invalid();
+    const { key, uploadId, parts } = data.data;
+    if (!authenticated || !ownsPhoto(cart, key)) return denied();
+    parts.sort((a, b) => a.PartNumber - b.PartNumber);
+    if (parts.some((part, i) => part.PartNumber !== i + 1)) return invalid();
+    await photos
+      .resumeMultipartUpload("original/" + key, uploadId)
+      .complete(
+        parts.map(({ PartNumber, ETag }) => ({
+          partNumber: PartNumber,
+          etag: ETag.replace(/^"|"$/g, ""),
+        }))
       );
-
-      return Response.json(
-        { message: "Multipart upload completed", key },
-        { status: 200 }
-      );
-    } catch (e) {
-      console.error(e);
-      return new Response("Failed to complete multipart upload", {
-        status: 500,
-      });
-    }
-  }
-}
-
-const validatePartNumber = (partNumber: number) =>
-  Number.isInteger(partNumber) && partNumber >= 1 && partNumber <= 10_000;
-
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ segment: string }> }
-) {
-  const { segment } = await params;
-
-  if (segment === "download") {
-    const searchParams: URLSearchParams = new URL(request.url).searchParams;
-    let key = searchParams.get("key");
-    if (!key) {
-      return new Response("key is required", { status: 400 });
-    }
-    key = `original/${key}`;
-
-    const signedUrl = await getSignedUrl(
-      getS3Client(),
-      new GetObjectCommand({
-        Bucket: process.env.S3_BUCKET!,
-        Key: key,
-        ResponseContentDisposition: "attachment",
-      }),
-      { expiresIn: SIGNATURE_EXPIRATION }
-    );
-
-    return NextResponse.redirect(signedUrl);
-  }
-
-  if (segment === "multipart") {
-    const searchParams: URLSearchParams = new URL(request.url).searchParams;
-    const key = searchParams.get("key");
-    const uploadId = searchParams.get("uploadId");
-    const partNumber = searchParams.get("partNumber");
-
-    if (!key || !uploadId) {
-      return new Response("key and uploadId are required", { status: 400 });
-    }
-
-    if (!validatePartNumber(Number(partNumber))) {
-      return new Response("Invalid part number", { status: 400 });
-    }
-
-    const signedUrl = await getSignedUrl(
-      getS3Client(),
-      new UploadPartCommand({
-        Bucket: process.env.S3_BUCKET!,
-        Key: key,
-        UploadId: uploadId,
-        PartNumber: Number(partNumber),
-        Body: "",
-      }),
-      { expiresIn: SIGNATURE_EXPIRATION }
-    );
-
-    return Response.json(
-      { url: signedUrl, expires: SIGNATURE_EXPIRATION },
-      {
-        headers: { "Content-Type": "application/json" },
-      }
-    );
-  }
-
-  if (segment === "multipart-list") {
-    const searchParams: URLSearchParams = new URL(request.url).searchParams;
-    const key = searchParams.get("key") as string;
-    const uploadId = searchParams.get("uploadId") as string;
-
-    if (!key || !uploadId) {
-      return new Response("key and uploadId are required", { status: 400 });
-    }
-
-    const parts: NonNullable<ListPartsOutput["Parts"]> = [];
-
-    async function listPartsPage(startsAt?: string) {
-      try {
-        const data = await getS3Client().send(
-          new ListPartsCommand({
-            Bucket: process.env.S3_BUCKET!,
-            Key: key,
-            UploadId: uploadId,
-            PartNumberMarker: startsAt,
-          })
-        );
-
-        parts.push(...(data.Parts || []));
-
-        if (data.IsTruncated) {
-          await listPartsPage(data.NextPartNumberMarker);
-        }
-      } catch (e) {
-        console.error(e);
-        return new Response("Failed to list parts", { status: 500 });
-      }
-    }
-
-    await listPartsPage();
-
-    return Response.json(parts, {
-      headers: { "Content-Type": "application/json" },
+    return Response.json({
+      key,
+      location: "/api/s3/download?key=" + encodeURIComponent(key),
     });
   }
+
+  const data = upload.safeParse(body);
+  if (!data.success) return invalid();
+  const { fileSize, contentType } = data.data;
+  const key = photoPrefix(cart) + crypto.randomUUID();
+  if (segment === "single-part") {
+    if (
+      fileSize >
+      (authenticated ? MULTIPART_THRESHOLD : MAX_UNAUTHENTICATED_FILE_SIZE)
+    )
+      return invalid();
+    return Response.json({
+      url: "/api/s3/single-part?key=" + encodeURIComponent(key),
+    });
+  }
+  if (segment !== "multipart") return denied();
+  if (!authenticated) return new Response("Sign in required", { status: 401 });
+  const result = await photos.createMultipartUpload("original/" + key, {
+    httpMetadata: { contentType },
+  });
+  return Response.json({ key, uploadId: result.uploadId });
 }
 
-function isValidPart(part: { ETag: string; PartNumber: number }) {
-  return (
-    part &&
-    typeof part === "object" &&
-    Number(part.PartNumber) &&
-    typeof part.ETag === "string"
-  );
+// OpenNext wraps the request body in a plain stream. R2 requires a
+// known length, so stream through the Workers length check without buffering
+// the whole photo. Only the local Node dev server lacks FixedLengthStream.
+async function uploadBody(request: Request, size: number) {
+  if (typeof FixedLengthStream === "undefined") {
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength !== size) throw new Error("Incorrect upload size");
+    return bytes;
+  }
+  const { readable, writable } = new FixedLengthStream(size);
+  // A pipe error propagates to the readable side and rejects the R2 write.
+  void request.body!.pipeTo(writable).catch(() => undefined);
+  return readable;
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ segment: string }> }
-) {
+export async function PUT(request: Request, { params }: Context) {
   const { segment } = await params;
-
-  const session = await auth();
-
-  if (!session?.user) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
-  const searchParams = new URL(request.url).searchParams;
-
+  const query = new URL(request.url).searchParams;
+  const key = query.get("key");
+  const cart = await readCart();
+  if (!key || !cart || !ownsPhoto(cart, key)) return denied();
+  const size = Number(request.headers.get("content-length"));
+  if (!Number.isSafeInteger(size) || size <= 0 || !request.body)
+    return invalid();
+  const photos = getPhotos();
+  const authenticated = !!(await auth())?.user?.id;
   if (segment === "multipart") {
-    const uploadId = searchParams.get("uploadId");
-    const key = searchParams.get("key");
-
-    if (typeof uploadId !== "string") {
-      return new Response("Missing upload ID", { status: 400 });
-    }
-    if (typeof key !== "string") {
-      return new Response("Missing object key", { status: 400 });
-    }
-
-    try {
-      await getS3Client().send(
-        new AbortMultipartUploadCommand({
-          Bucket: "pixea-upload",
-          Key: key,
-          UploadId: uploadId,
-        })
-      );
-
-      return Response.json(
-        { message: "Aborted multipart upload." },
-        { status: 200 }
-      );
-    } catch (e) {
-      console.error(e);
-      return new Response("Failed to abort multipart upload", { status: 500 });
-    }
+    const id = query.get("uploadId");
+    const number = Number(query.get("partNumber"));
+    if (
+      !authenticated ||
+      !id ||
+      size > PART_SIZE ||
+      !Number.isInteger(number) ||
+      number < 1 ||
+      number > maxParts
+    )
+      return invalid();
+    const part = await photos
+      .resumeMultipartUpload("original/" + key, id)
+      .uploadPart(number, await uploadBody(request, size));
+    return new Response(null, { headers: { ETag: part.etag } });
   }
+  if (segment !== "single-part") return denied();
+  if (
+    size > (authenticated ? MULTIPART_THRESHOLD : MAX_UNAUTHENTICATED_FILE_SIZE)
+  )
+    return invalid();
+  const object = await photos.put(
+    "original/" + key,
+    await uploadBody(request, size),
+    {
+      onlyIf: { etagDoesNotMatch: "*" },
+      httpMetadata: {
+        contentType:
+          request.headers.get("content-type") || "application/octet-stream",
+      },
+    }
+  );
+  if (!object) return new Response("Already uploaded", { status: 409 });
+  return new Response(null, {
+    headers: {
+      ETag: object.httpEtag,
+      Location: "/api/s3/download?key=" + encodeURIComponent(key),
+    },
+  });
+}
+
+export async function GET(request: Request, { params }: Context) {
+  if ((await params).segment !== "download") return denied();
+  const key = new URL(request.url).searchParams.get("key");
+  const cart = await readCart();
+  if (!key || !cart || !ownsPhoto(cart, key)) return denied();
+  const original = await getPhotos().get("original/" + key);
+  if (!original) return denied();
+  return new Response(original.body, {
+    headers: {
+      "Content-Type":
+        original.httpMetadata?.contentType || "application/octet-stream",
+      "Content-Disposition": "attachment",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Length": String(original.size),
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
+export async function DELETE(request: Request, { params }: Context) {
+  if ((await params).segment !== "multipart") return denied();
+  const query = new URL(request.url).searchParams;
+  const key = query.get("key");
+  const id = query.get("uploadId");
+  const cart = await readCart();
+  if (
+    !key ||
+    !id ||
+    !cart ||
+    !ownsPhoto(cart, key) ||
+    !(await auth())?.user?.id
+  )
+    return denied();
+  await getPhotos()
+    .resumeMultipartUpload("original/" + key, id)
+    .abort();
+  return new Response(null, { status: 204 });
 }

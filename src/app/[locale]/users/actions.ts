@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@/auth";
-import db from "@/db";
+import getDb from "@/db";
 import { users } from "@/db/schema";
 import { UserPayload } from "@/db/validation";
 import { error, noChanges, success } from "@/lib/utils";
@@ -40,7 +40,7 @@ export const saveUserAction = async (
   };
 
   try {
-    await db.update(users).set(values).where(eq(users.id, id));
+    await getDb().update(users).set(values).where(eq(users.id, id));
   } catch (e) {
     if (isRedirectError(e)) {
       throw e;
@@ -65,7 +65,7 @@ export const deleteUserAction = async (
   const id = formData.get("id") as string;
 
   try {
-    await db.delete(users).where(eq(users.id, id));
+    await getDb().delete(users).where(eq(users.id, id));
   } catch (e) {
     return error("error", e);
   }

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/routing";
-import db from "@/db";
+import getDb from "@/db";
 import { products } from "@/db/schema";
 import { productSchema } from "@/db/validation";
 import ProductForm from "./form";
@@ -28,7 +28,7 @@ const ProductEditPage = async ({
   const product =
     id === "new"
       ? null
-      : await db.query.products.findFirst({ where: eq(products.id, id) });
+      : await getDb().query.products.findFirst({ where: eq(products.id, id) });
 
   const value = JSON.stringify(
     product

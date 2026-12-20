@@ -1,7 +1,7 @@
 import { Container, Flex, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import UsersTable from "./table";
-import db from "@/db";
+import getDb from "@/db";
 import { users as usersSchema } from "@/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -16,7 +16,7 @@ const UsersPage = async () => {
 
   const t = await getTranslations("Users");
 
-  const users = await db
+  const users = await getDb()
     .select()
     .from(usersSchema)
     .orderBy(desc(usersSchema.created));

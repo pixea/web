@@ -1,7 +1,7 @@
 "use server";
 
 import { auth, signIn, signOut, unstable_update } from "@/auth";
-import db from "@/db";
+import getDb from "@/db";
 import { users } from "@/db/schema";
 import { error, success } from "@/lib/utils";
 import { eq } from "drizzle-orm";
@@ -57,7 +57,7 @@ export const saveAccountAction = async (
   const country = formData.get("country");
 
   try {
-    await db
+    await getDb()
       .update(users)
       .set({
         name: formData.get("name") as string,

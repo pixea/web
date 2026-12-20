@@ -53,12 +53,12 @@ const OrderTable = ({ orders }: { orders: Order[] }) => {
                 )} */}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromSQL(order.created, {
+                {DateTime.fromISO(order.created, {
                   zone: "UTC",
                 }).toRelative()}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromSQL(order.updated, {
+                {DateTime.fromISO(order.updated, {
                   zone: "UTC",
                 }).toRelative()}
               </Table.Cell>
