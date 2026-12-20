@@ -91,12 +91,13 @@ export function normalize(row: ShoppingCartItem): Choices {
     files: {
       pieces,
       items: (row.files?.items ?? []).map(
-        ({ id, name, size, s3Key, hasThumbnail, pieces: n }) => ({
+        ({ id, name, size, s3Key, hasThumbnail, metadata, pieces: n }) => ({
           id,
           name,
           size,
           s3Key,
           hasThumbnail,
+          metadata,
           pieces: n ?? pieces,
         }),
       ),

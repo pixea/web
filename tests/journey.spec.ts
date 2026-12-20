@@ -4,7 +4,9 @@ const email = "buyer" + Date.now() + "@example.test";
 
 async function upload(page: Page, files = ["public/products/photo.jpg"]) {
   await page.locator('input[type="file"]').last().setInputFiles(files);
-  await expect(page.locator(".photo-grid img").first()).toBeVisible();
+  await expect(
+    page.locator("[data-testid='photo-grid'] img").first(),
+  ).toBeVisible();
   await expect(page.locator("fieldset[disabled]")).toHaveCount(0);
 }
 async function mail(address: string, match: string, after: number) {
@@ -53,22 +55,35 @@ test("guest prints, checkout and receipt", async ({ page, browser }) => {
     "public/products/photo.jpg",
     "public/products/canvas.jpg",
   ]);
-  await expect(page.locator(".photo-grid img")).toHaveCount(2);
-  await page.locator(".quantity input").first().fill("2");
-  await page.locator(".quantity input").first().press("Enter");
+  await expect(page.locator("[data-testid='photo-grid'] img")).toHaveCount(2);
+  await page
+    .locator("[data-testid='photo-grid'] input[type=number]")
+    .first()
+    .fill("2");
+  await page
+    .locator("[data-testid='photo-grid'] input[type=number]")
+    .first()
+    .press("Enter");
   await expect(page.getByText("2 photos · 3 prints")).toBeVisible();
-  await page.locator(".quantity input").nth(1).fill("3");
-  await page.locator(".quantity input").nth(1).press("Enter");
+  await page
+    .locator("[data-testid='photo-grid'] input[type=number]")
+    .nth(1)
+    .fill("3");
+  await page
+    .locator("[data-testid='photo-grid'] input[type=number]")
+    .nth(1)
+    .press("Enter");
   await expect(page.getByText("2 photos · 5 prints")).toBeVisible();
   await page.reload();
   await expect(page.getByText("2 photos · 5 prints")).toBeVisible();
   const photo = await page
-    .locator(".photo-grid img")
+    .locator("[data-testid='photo-grid'] img")
     .first()
     .getAttribute("src");
   expect((await page.request.get(photo!)).status()).toBe(200);
   const other = await browser.newPage();
   expect((await other.request.get(photo!)).status()).toBe(404);
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Delivery and payment" }).click();
   await page.locator("input[name=name]").fill("Test Buyer");
   await page.locator("input[name=phone]").fill("+421900000000");
@@ -105,9 +120,16 @@ test("existing and guest bags survive sign-in on another device", async ({
   const address = "saved" + Date.now() + "@example.test";
   await page.goto("/en/order");
   await upload(page);
-  await page.locator(".quantity input").first().fill("5");
-  await page.locator(".quantity input").first().press("Enter");
+  await page
+    .locator("[data-testid='photo-grid'] input[type=number]")
+    .first()
+    .fill("5");
+  await page
+    .locator("[data-testid='photo-grid'] input[type=number]")
+    .first()
+    .press("Enter");
   await expect(page.getByText("1 photo · 5 prints")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Delivery and payment" }).click();
   await page.locator("input[name=name]").fill("Guest Buyer");
   await page.getByLabel("Collection location").fill("Test Z-BOX 456");
@@ -119,20 +141,24 @@ test("existing and guest bags survive sign-in on another device", async ({
     "Test Z-BOX 456",
   );
   await page.getByText("Edit photos").click();
-  await expect(page.locator(".photo-grid img")).toHaveCount(1);
+  await expect(page.locator("[data-testid='cart-photos'] img")).toHaveCount(1);
   const second = await browser.newPage();
   await second.goto("/sk/objednavka");
   await upload(second);
   await login(second, address);
-  await expect(second.locator(".photo-grid img")).toHaveCount(2);
+  await expect(second.locator("[data-testid='cart-photos'] img")).toHaveCount(
+    2,
+  );
   await expect(second.getByText("1 photo · 5 prints")).toBeVisible();
-  for (const image of await second.locator(".photo-grid img").all()) {
+  for (const image of await second
+    .locator("[data-testid='cart-photos'] img")
+    .all()) {
     expect(
       (await second.request.get((await image.getAttribute("src"))!)).status(),
     ).toBe(200);
   }
   await page.reload();
-  await expect(page.locator(".photo-grid img")).toHaveCount(2);
+  await expect(page.locator("[data-testid='cart-photos'] img")).toHaveCount(2);
   await second.close();
 });
 test("gallery download, pay on delivery, staff review, feedback and reward", async ({
@@ -156,7 +182,9 @@ test("gallery download, pay on delivery, staff review, feedback and reward", asy
   const download = await client.getByText("Download").getAttribute("href");
   expect((await client.request.get(download!)).status()).toBe(200);
   await client.getByText("Print selected photos").click();
-  await expect(client.locator(".photo-grid img")).toHaveCount(1);
+  await expect(client.locator("[data-testid='cart-photos'] img")).toHaveCount(
+    1,
+  );
   await client.getByRole("button", { name: "Delivery and payment" }).click();
   await client.locator("input[name=name]").fill("Cash Buyer");
   await client.locator("input[name=phone]").fill("+421900000000");
@@ -196,4 +224,101 @@ test("gallery download, pay on delivery, staff review, feedback and reward", asy
   await client.reload();
   await expect(client.getByText(/5% off/)).toBeVisible();
   await client.close();
+});
+
+test("product picker, print options, photo dialog and cart editing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/en/order");
+  await page.getByRole("link", { name: "Add item" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Product selection" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Photo prints/ }).click();
+  await page.getByRole("radio", { name: /20 × 30/ }).click();
+  await page.getByRole("radio", { name: "Glossy" }).click();
+  await page.getByRole("button", { name: "+ Apply to all" }).click();
+  await upload(page);
+  await expect(page.getByText("1 photo · 2 prints")).toBeVisible();
+  await page.getByRole("button", { name: "Open photo.jpg" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const link = await page
+    .getByRole("link", { name: "Download" })
+    .getAttribute("href");
+  expect((await page.request.get(link!)).status()).toBe(200);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText(/20 × 30 cm/)).toBeVisible();
+  await page.locator("main a[href*='/order/item/']").click();
+  await expect(page.getByRole("radio", { name: "Glossy" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /20 × 30/ })).toBeChecked();
+  await page.getByRole("radio", { name: "Matte" }).click();
+  await expect(page.getByRole("radio", { name: "Matte" })).toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Remove item" }).click();
+  await expect(page.locator("input[type=file]")).toHaveCount(1);
+});
+
+test("Slovak product link and drag-and-drop use the selected product", async ({
+  page,
+}) => {
+  await page.goto("/sk/produkt/fotoplatna");
+  await page.locator('main a[href*="productId="]').click();
+  await expect(page).toHaveURL(/objednavka\/polozka\//);
+  await expect(page.getByRole("heading", { name: "Fotoplátno" })).toBeVisible();
+  const data = await page.evaluateHandle(async () => {
+    const transfer = new DataTransfer();
+    const response = await fetch("/products/photo.jpg");
+    transfer.items.add(
+      new File([await response.blob()], "print.jpg", { type: "image/jpeg" }),
+    );
+    return transfer;
+  });
+  await page
+    .locator("input[type=file]")
+    .dispatchEvent("drop", { dataTransfer: data });
+  await expect(page.getByTestId("photo-grid").locator("img")).toBeVisible();
+  await expect(
+    page.getByTestId("photo-grid").getByRole("spinbutton"),
+  ).toHaveValue("1");
+  await expect(page.getByRole("radio", { name: "30 × 40 cm" })).toBeChecked();
+  await page.getByRole("button", { name: "Pokračovať" }).click();
+  await expect(page).toHaveURL(/\/sk\/objednavka$/);
+  await expect(
+    page.locator("main").getByText("Fotoplátno", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Doručenie a platba" }),
+  ).toBeEnabled();
+});
+
+test("an editor can add photos, change product and remove the last photo", async ({
+  page,
+}) => {
+  await page.goto("/en/order");
+  await upload(page);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles("public/products/canvas.jpg");
+  await expect(page.getByText("2 photos · 2 prints")).toBeVisible();
+  await page.getByRole("button", { name: "+ Copies · photo.jpg" }).click();
+  await expect(page.getByText("2 photos · 3 prints")).toBeVisible();
+  await page.getByRole("button", { name: "Apply to all", exact: true }).click();
+  await expect(page.getByText("2 photos · 2 prints")).toBeVisible();
+  await page.getByRole("combobox", { name: "Product" }).click();
+  await page.getByRole("option", { name: "Photo canvas" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Photo canvas" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove photo.jpg" }).click();
+  await expect(
+    page.getByText("1 photo · 1 print", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove canvas.jpg" }).click();
+  await expect(page).toHaveURL(/\/en\/order$/);
+  await expect(page.locator("input[type=file]")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Delivery and payment" }),
+  ).toHaveCount(0);
 });

@@ -125,55 +125,11 @@
   font-size: 0.875rem;
   color: var(--gray-11);
 }
-.photo-grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
-}
-.photo-grid > div {
-  min-width: 0;
-  display: grid;
-  gap: 0.5rem;
-  text-align: center;
-}
-.photo-grid img {
-  width: 100%;
-  height: 135px;
-  object-fit: contain;
-  background: var(--gray-3);
-  border-radius: 10px;
-}
-.shop .shop-total {
-  position: sticky;
-  bottom: 0.6rem;
-  z-index: 5;
-  padding: 1rem;
-  border-radius: 16px;
-  background: var(--gray-2);
-  box-shadow: 0 4px 24px #0001;
-  border: 1px solid var(--gray-6);
-}
-.shop .quantity {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  justify-content: center;
-}
-.shop .quantity button {
-  border-radius: 50%;
-  background: var(--blue-3);
-  color: var(--blue-11);
-  width: 32px;
-  height: 32px;
-  font-size: 1.2rem;
-}
-.shop .quantity input[type="number"] {
+/* Let Radix quantity fields keep the same spacing with or without native steppers. */
+.print-count input {
   appearance: textfield;
-  width: 46px;
-  padding: 0.3rem 0.1rem;
-  text-align: center;
 }
-.shop .quantity input::-webkit-inner-spin-button {
+.print-count input::-webkit-inner-spin-button {
   appearance: none;
 }
 .shop :disabled {

@@ -50,6 +50,7 @@ export const labels = {
     city: "City",
     zip: "Postcode",
     country: "Country",
+    contact: "Contact details",
     name: "Full name",
     phone: "Phone",
     delivery: "Delivery",
@@ -129,6 +130,7 @@ export const labels = {
     city: "Mesto",
     zip: "PSČ",
     country: "Krajina",
+    contact: "Kontaktné údaje",
     name: "Meno a priezvisko",
     phone: "Telefón",
     delivery: "Doručenie",
@@ -188,4 +190,15 @@ export function quantityLabel(
         t.prints,
       );
   return photos + " " + photo + " · " + pieces + " " + unit;
+}
+
+/** Product sizes are stored in millimetres. Show print sizes in centimetres. */
+export function printDimensions(
+  dimensions: number[] | undefined,
+  locale: "en" | "sk",
+) {
+  const format = new Intl.NumberFormat(locale);
+  return dimensions
+    ? dimensions.map((n) => format.format(n / 10)).join(" × ") + " cm"
+    : "—";
 }

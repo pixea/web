@@ -1,17 +1,11 @@
 "use server";
 import { getLocale } from "next-intl/server";
+import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { editCart, readCart } from "@/db/cart";
 import { choicesSchema } from "@/db/validation";
-import {
-  bag,
-  visibleBag,
-  catalog,
-  normalize,
-  customer,
-  type Bag,
-} from "@/shop/bag";
+import { bag, catalog, normalize, customer } from "@/shop/bag";
 import { configure } from "@/shop/pricing";
 import { checkoutSchema, totals, type Snapshot } from "@/shop/model";
 import { merchant, payCode } from "@/shop/payment";
@@ -19,17 +13,13 @@ import { rates, reward } from "@/shop/delivery";
 import { commitOrder } from "@/shop/submit";
 import { flush } from "@/shop/mail";
 
-export async function edit(
-  id: string,
-  revision: number,
-  input: unknown,
-): Promise<Bag | null> {
-  const { owner, reduction } = await customer();
+export async function edit(id: string, revision: number, input: unknown) {
+  const { owner } = await customer();
   if (!owner) return null;
   const products = await catalog();
   const result = choicesSchema.safeParse(input);
   if (input !== null && !result.success) return null;
-  const cart = await editCart((cart) => {
+  await editCart((cart) => {
     const current = cart.items?.find((row) => row.id === id);
     if (!current || (current.revision ?? 0) !== revision)
       throw new Error("Refresh cart");
@@ -58,7 +48,8 @@ export async function edit(
     delete current.price;
     delete current.pricing;
   });
-  return visibleBag(bag(cart, products, reduction));
+  refresh();
+  return true;
 }
 
 export async function submit(

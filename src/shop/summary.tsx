@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { Locales } from "@/i18n/locales";
-import { quantityLabel } from "./labels";
+import { quantityLabel, printDimensions } from "./labels";
 import { type PublicQuote, money } from "./pricing";
 
 export function LineSummary({
@@ -17,7 +17,8 @@ export function LineSummary({
     <section className="space-y-2 border-b border-gray-6 pb-3">
       <div className="shop-row">
         <strong>
-          {line.name[locale]} · {line.item.size?.dimensions.join(" × ")} mm
+          {line.name[locale]} ·{" "}
+          {printDimensions(line.item.size?.dimensions, locale)}
         </strong>
         <b>{money(line.price, locale)}</b>
       </div>

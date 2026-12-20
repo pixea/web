@@ -6,7 +6,7 @@ import Markdown from "react-markdown";
 import { Button } from "@radix-ui/themes";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/routing";
-import { labels } from "@/shop/labels";
+import { labels, printDimensions } from "@/shop/labels";
 import { catalog } from "@/shop/bag";
 import MoreProducts from "./more-products";
 
@@ -37,7 +37,7 @@ export default async function Product({
           <p>
             {t.size} ·{" "}
             {product.size.options
-              .map((o) => o.dimensions.join(" × ") + " mm")
+              .map((o) => printDimensions(o.dimensions, locale))
               .join(", ")}
           </p>
           <Button size="4" asChild>

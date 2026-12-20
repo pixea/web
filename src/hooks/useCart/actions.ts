@@ -1,7 +1,12 @@
 "use server";
 
 import { inspectUpload } from "@/shop/attach";
-import { copies, orderItemSchema } from "@/db/validation";
+import {
+  choicesSchema,
+  copies,
+  orderItemSchema,
+  type Choices,
+} from "@/db/validation";
 import getDb from "@/db";
 import { editCart, readCart } from "@/db/cart";
 import { products } from "@/db/schema";
@@ -65,13 +70,19 @@ export async function addFileToCartItemAction(
   cartItemId: string,
   productId: string,
   file: OrderItemFilePayload,
+  defaults?: Pick<Choices, "size" | "configuration">,
 ) {
+  const options =
+    defaults &&
+    choicesSchema.pick({ size: true, configuration: true }).parse(defaults);
   const { cart, file: verified, metadata } = await inspectUpload(file);
   return changeItem(
     cartItemId,
     productId,
     (item) => {
-      const files = (item.files ??= { pieces: 1, items: [] });
+      if (item.productId !== productId) throw new Error("Product changed");
+      if (!item.files && options) Object.assign(item, options);
+      const files = (item.files ??= { pieces: verified.pieces, items: [] });
       if (!files.items.some((entry) => entry.id === file.id)) {
         if (files.items.length >= 500) throw new Error("Too many files");
         files.items.push({ ...verified, metadata });

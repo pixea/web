@@ -9,7 +9,7 @@ import Uppy, { type Meta } from "@uppy/core";
 import AwsS3, { type AwsBody } from "@uppy/aws-s3";
 import { s3PluginOptions } from "@/app/[locale]/order/item/[id]/files/s3";
 import { addGalleryPhoto } from "@/app/[locale]/gallery/actions";
-import { addFileToCartItemAction } from "@/hooks/useCart/actions";
+
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 
 async function send(file: File) {
@@ -40,18 +40,10 @@ async function send(file: File) {
 }
 export function Upload({
   locale,
-  product,
   gallery,
-  line,
-  label,
-  busy,
 }: {
   locale: Locales;
-  product?: string;
-  gallery?: string;
-  line?: string;
-  label?: string;
-  busy?: (pending: boolean) => void;
+  gallery: string;
 }) {
   const t = labels[locale];
   const router = useRouter();
@@ -59,16 +51,15 @@ export function Upload({
   const [failed, setFailed] = useState<string[]>([]);
   async function upload(files: File[]) {
     if (!files.length) return;
-    busy?.(true);
+
     setFailed([]);
-    const id = line ?? crypto.randomUUID();
+
     const errors = [];
     for (const [i, file] of files.entries()) {
       setProgress(t.progress + " " + (i + 1) + " / " + files.length);
       try {
         const photo = await send(file);
-        if (gallery) await addGalleryPhoto(gallery, photo);
-        else await addFileToCartItemAction(id, product ?? "", photo);
+        await addGalleryPhoto(gallery, photo);
       } catch {
         errors.push(file.name);
       }
@@ -76,16 +67,15 @@ export function Upload({
     setProgress("");
     setFailed(errors);
     router.refresh();
-    busy?.(false);
   }
   return (
     <div>
-      <label className={line ? "shop-link relative" : "upload-target"}>
-        {!line && <CloudArrowUpIcon className="size-10" />}
-        <span>{progress || label || t.upload}</span>
-        {!line && <small>JPG · PNG · HEIC · TIFF · PDF</small>}
+      <label className="upload-target">
+        <CloudArrowUpIcon className="size-10" />
+        <span>{progress || t.upload}</span>
+        <small>JPG · PNG · HEIC · TIFF · PDF</small>
         <input
-          aria-label={label || t.upload}
+          aria-label={t.upload}
           className="absolute inset-0 w-full opacity-0 cursor-pointer"
           type="file"
           multiple
