@@ -11,12 +11,12 @@ import { redirect } from "next/navigation";
 
 export const sendCodeAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const cookieStore = await cookies();
   cookieStore.set({
     name: "email",
-    value: formData.get("email") as string,
+    value: String(formData.get("email")).trim().toLowerCase(),
     maxAge: 60 * 60 * 24 * 31,
     httpOnly: true,
     path: "/",
@@ -46,7 +46,7 @@ export const sendCodeAction = async (
 
 export const saveAccountAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const session = await auth();
 
@@ -88,6 +88,14 @@ export const saveAccountAction = async (
 export const logoutAction = async () => {
   const cookieStore = await cookies();
   cookieStore.delete("email");
+  cookieStore.delete("cartId");
+  cookieStore.delete("lastPath");
 
   await signOut();
 };
+
+export async function socialSignIn(provider: string, destination: string) {
+  if (provider !== "google" && provider !== "facebook")
+    throw new Error("Invalid provider");
+  await signIn(provider, { redirectTo: destination || "/auth" });
+}

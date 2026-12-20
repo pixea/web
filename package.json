@@ -16,7 +16,10 @@
     "cf:preview": "npm run cf:build && npm start",
     "cf:check": "npm run cf:build && wrangler deploy --dry-run --outdir .open-next/test-bundle",
     "cf:branch": "node scripts/preview.mjs",
-    "test:cloudflare": "node --test tests/*.test.mjs"
+    "test:cloudflare": "node --test tests/*.test.mjs",
+    "db:sample": "wrangler d1 execute DB --local --file tests/sample.sql",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.58",
@@ -54,7 +57,11 @@
     "react-dom": "^19.2.4",
     "resend": "^6.10.0",
     "tailwind-merge": "^3.4.0",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "bysquare": "4.2.0",
+    "qrcode": "^1.5.4",
+    "react-markdown": "^10.1.0",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
@@ -75,7 +82,11 @@
     "tailwindcss": "^3.4.1",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^6",
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.0",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.21.0",
+    "@playwright/test": "^1.56.0",
+    "prettier": "^3.6.1"
   },
   "overrides": {
     "@monaco-editor/react": {

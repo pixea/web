@@ -1,5 +1,5 @@
-import { Product } from "@/db/schema";
-import { OrderItemPayload } from "@/db/validation";
+import type { Product } from "@/db/schema";
+import type { OrderItemPayload } from "@/db/validation";
 import * as ohm from "ohm-js";
 
 const grammar = ohm.grammar(String.raw`
@@ -53,7 +53,7 @@ const toPath = (path: string) =>
 const getByPath = (
   input: unknown,
   path: string,
-  fallback: unknown = undefined
+  fallback: unknown = undefined,
 ): unknown => {
   const result = toPath(path).reduce<unknown>((current, segment) => {
     if (current == null || typeof current !== "object") return undefined;
@@ -112,13 +112,15 @@ semantics.addOperation<number>("eval(ctx)", {
 const getSelectedRadioOption = (
   product: Product,
   item: Partial<OrderItemPayload>,
-  configId: string
+  configId: string,
 ) => {
-  const selectedId = item.configuration?.find((c) => c.id === configId)?.value;
+  const selectedId =
+    item.configuration?.find((c) => c.id === configId)?.value ??
+    product.configuration.find((c) => c.id === configId)?.default;
   if (!selectedId) return undefined;
 
   const definition = product.configuration.find(
-    (c) => c.id === configId && c.type === "radio-card"
+    (c) => c.id === configId && c.type === "radio-card",
   );
 
   if (!definition || definition.type !== "radio-card") return undefined;
@@ -127,30 +129,39 @@ const getSelectedRadioOption = (
 
 export const buildPriceContext = (
   product: Product,
-  item: Partial<OrderItemPayload>
+  item: Partial<OrderItemPayload>,
 ) => {
   const width = toFiniteNumber(item.size?.dimensions?.[0]);
   const height = toFiniteNumber(item.size?.dimensions?.[1]);
   const area = (width * height) / 10000;
   const filesCount = item.files?.items?.length ?? 0;
   const pieces = item.files?.pieces ?? 1;
-  const totalPieces = filesCount * pieces;
+  const totalPieces = product.files.piecePerFile
+    ? (item.files?.items.reduce(
+        (sum, photo) => sum + (photo.pieces ?? pieces),
+        0,
+      ) ?? 0)
+    : pieces;
 
   const config = Object.fromEntries(
     product.configuration.map((definition) => {
       const key = sanitizePathSegment(definition.id);
       const selected = item.configuration?.find((c) => c.id === definition.id);
-      const selectedOption = getSelectedRadioOption(product, item, definition.id);
+      const selectedOption = getSelectedRadioOption(
+        product,
+        item,
+        definition.id,
+      );
       return [
         key,
         {
           id: definition.id,
-          value: selected?.value ?? null,
+          value: selected?.value ?? definition.default ?? null,
           priceCost: selectedOption?.price.cost ?? 0,
           priceMargin: selectedOption?.price.margin ?? 0,
         },
       ];
-    })
+    }),
   );
 
   const configTotals = Object.values(config).reduce(
@@ -158,7 +169,7 @@ export const buildPriceContext = (
       cost: acc.cost + toFiniteNumber(entry.priceCost),
       margin: acc.margin + toFiniteNumber(entry.priceMargin),
     }),
-    { cost: 0, margin: 0 }
+    { cost: 0, margin: 0 },
   );
 
   return {
@@ -185,7 +196,7 @@ export const evaluatePriceFormula = (formula: string, context: unknown) => {
 
 export const calculateItemPrice = (
   product: Product,
-  item: Partial<OrderItemPayload>
+  item: Partial<OrderItemPayload>,
 ) => {
   const formula = product.pricing?.formula;
   if (!formula) return 0;

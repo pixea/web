@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { Link } from "@/i18n/routing";
 import getDb from "@/db";
 import { products } from "@/db/schema";
+import { productImage } from "@/shop/bag";
 import { productSchema } from "@/db/validation";
 import ProductForm from "./form";
 import { Locales } from "@/i18n/locales";
@@ -34,6 +35,7 @@ const ProductEditPage = async ({
     product
       ? {
           ...product,
+          image: product.image ? productImage(product.image) : undefined,
           id: undefined,
           created: undefined,
           updated: undefined,
@@ -42,8 +44,6 @@ const ProductEditPage = async ({
     null,
     2,
   );
-
-  console.log(product);
 
   return (
     <Container className="w-full" mt="4">

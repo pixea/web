@@ -7,13 +7,17 @@ import {
   Separator,
   Grid,
 } from "@radix-ui/themes";
-import { useTranslations } from "next-intl";
+import { getTranslations, getLocale } from "next-intl/server";
+import type { Locales } from "@/i18n/locales";
+import { catalog } from "@/shop/bag";
 import Image from "next/image";
 
 const START_YEAR = 2025;
 
-const Footer = () => {
-  const t = useTranslations("Footer");
+const Footer = async () => {
+  const t = await getTranslations("Footer");
+  const locale = (await getLocale()) as Locales;
+  const products = await catalog();
   const currentYear = new Date().getFullYear();
   const copyrightYears =
     currentYear > START_YEAR
@@ -80,18 +84,18 @@ const Footer = () => {
                   <Text weight="medium" size="3" mb="1">
                     {t("products")}
                   </Text>
-                  <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">Tlač fotografíí</Link>
-                  </RadixLink>
-                  <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">Fotopanely</Link>
-                  </RadixLink>
-                  <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">Fotoplátna</Link>
-                  </RadixLink>
-                  <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">Iné</Link>
-                  </RadixLink>
+                  {products.map((p) => (
+                    <RadixLink key={p.id} asChild color="gray">
+                      <Link
+                        href={{
+                          pathname: "/product/[slug]",
+                          params: { slug: p.slug[locale] },
+                        }}
+                      >
+                        {p.name[locale]}
+                      </Link>
+                    </RadixLink>
+                  ))}
                 </Flex>
 
                 <Flex
@@ -103,23 +107,17 @@ const Footer = () => {
                     {t("shopping.title")}
                   </Text>
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">
-                      {t("shopping.delivery")}
-                    </Link>
+                    <Link href="/delivery">{t("shopping.delivery")}</Link>
                   </RadixLink>
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">{t("terms")}</Link>
+                    <Link href="/terms">{t("terms")}</Link>
                   </RadixLink>
 
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">
-                      {t("shopping.help")}
-                    </Link>
+                    <Link href="/contact">{t("shopping.help")}</Link>
                   </RadixLink>
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/product/photo-print">
-                      {t("shopping.account")}
-                    </Link>
+                    <Link href="/auth">{t("shopping.account")}</Link>
                   </RadixLink>
                 </Flex>
 
@@ -135,13 +133,6 @@ const Footer = () => {
                   <RadixLink href="mailto:info@pixea.sk" color="gray" size="3">
                     info@pixea.sk
                   </RadixLink>
-                  <RadixLink href="tel:+421944758139" color="gray" size="3">
-                    +421 999 999 999
-                  </RadixLink>
-
-                  <Text color="gray" size="2" mt="3" className="max-w-52">
-                    {t("contact.description")}
-                  </Text>
                 </Flex>
               </Grid>
 
@@ -281,10 +272,24 @@ const Footer = () => {
                   align="center"
                   gap="4"
                 >
-                  <RadixLink href="#" color="gray" size="1">
+                  <RadixLink
+                    href={
+                      "/" +
+                      locale +
+                      (locale === "sk" ? "/sukromie" : "/privacy")
+                    }
+                    color="gray"
+                    size="1"
+                  >
                     {t("privacy")}
                   </RadixLink>
-                  <RadixLink href="#" color="gray" size="1">
+                  <RadixLink
+                    href={
+                      "/" + locale + (locale === "sk" ? "/podmienky" : "/terms")
+                    }
+                    color="gray"
+                    size="1"
+                  >
                     {t("terms")}
                   </RadixLink>
                 </Flex>

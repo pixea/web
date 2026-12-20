@@ -13,6 +13,17 @@ export type ActiveCart =
 export async function readCart(): Promise<ActiveCart | undefined> {
   const session = await auth();
   const user = session?.user;
+  if (user?.id) {
+    const cart = (
+      await getDb()
+        .select({ cart: users.cart })
+        .from(users)
+        .where(eq(users.id, user.id))
+        .get()
+    )?.cart;
+    if (cart) return { content: cart, source: "user", userId: user.id };
+    return;
+  }
   const guestId = (await cookies()).get("cartId")?.value;
   const guestCart =
     guestId && uuidV4.test(guestId)
@@ -23,14 +34,11 @@ export async function readCart(): Promise<ActiveCart | undefined> {
         )?.content
       : undefined;
 
-  if (
-    user?.id &&
-    user.cart &&
-    (!guestCart || user.cart.saved > guestCart.saved)
-  ) {
-    return { content: user.cart, source: "user", userId: user.id };
-  }
   if (guestCart) return { content: guestCart, source: "guest" };
+}
+
+export async function currentCart() {
+  return (await readCart()) ?? startCart();
 }
 
 export async function startCart(): Promise<ActiveCart> {
@@ -40,7 +48,11 @@ export async function startCart(): Promise<ActiveCart> {
     ? crypto.randomUUID()
     : (await cookies()).get("cartId")?.value;
   if (!id || !uuidV4.test(id)) throw new Error("Missing cart cookie");
-  const content = { id, saved: new Date().toISOString() };
+  const content = {
+    id,
+    uploadId: crypto.randomUUID(),
+    saved: new Date().toISOString(),
+  };
   const db = getDb();
   if (userId) {
     await db
@@ -61,7 +73,8 @@ export async function startCart(): Promise<ActiveCart> {
 // contention. Uploads and thumbnail generation stay outside the retry loop.
 export async function editCart(
   mutate: (cart: ShoppingCart) => Promise<void> | void,
-  expectedCartId?: string
+  expectedCartId?: string,
+  expectedUploadId?: string,
 ): Promise<ShoppingCart> {
   const active = await readCart();
   if (!active || (expectedCartId && active.content.id !== expectedCartId)) {
@@ -85,12 +98,17 @@ export async function editCart(
               .where(eq(guestCarts.id, active.content.id))
               .get()
           )?.cart;
-    if (!previous || previous.id !== active.content.id)
+    if (
+      !previous ||
+      previous.id !== active.content.id ||
+      (expectedUploadId &&
+        (previous.uploadId ?? previous.id) !== expectedUploadId)
+    )
       throw new Error("Cart expired");
     const cart = structuredClone(previous);
     await mutate(cart);
     cart.saved = new Date(
-      Math.max(Date.now(), Date.parse(previous.saved) + 1)
+      Math.max(Date.now(), Date.parse(previous.saved) + 1),
     ).toISOString();
     const result =
       active.source === "user"
@@ -105,8 +123,8 @@ export async function editCart(
             .where(
               and(
                 eq(guestCarts.id, previous.id),
-                eq(guestCarts.content, previous)
-              )
+                eq(guestCarts.content, previous),
+              ),
             )
             .run();
     if (result.meta.changes === 1) return cart;

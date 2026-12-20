@@ -11,7 +11,9 @@ import {
   verificationTokens,
 } from "./db/schema";
 import { Address } from "./db/address";
-import { ShoppingCart } from "./db/validation";
+import { claimGuest } from "@/shop/identity";
+import Google from "next-auth/providers/google";
+import Facebook from "next-auth/providers/facebook";
 
 declare module "next-auth" {
   interface Session {
@@ -23,7 +25,8 @@ declare module "next-auth" {
       vatId?: string;
       phone?: string;
       address?: Partial<Address>;
-      cart?: ShoppingCart;
+      photographer?: boolean;
+      verified?: boolean;
     } & DefaultSession["user"];
   }
 
@@ -35,7 +38,8 @@ declare module "next-auth" {
     vatId?: string;
     phone?: string;
     address?: Partial<Address>;
-    cart?: ShoppingCart;
+    photographer?: boolean;
+    verified?: boolean;
   }
 }
 
@@ -48,7 +52,20 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
       sessionsTable: sessions,
       verificationTokensTable: verificationTokens,
     }),
-    providers: [Resend(resendConfig)],
+    providers: [
+      Resend(resendConfig),
+      ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
+        ? [Google]
+        : []),
+      ...(process.env.AUTH_FACEBOOK_ID && process.env.AUTH_FACEBOOK_SECRET
+        ? [Facebook]
+        : []),
+    ],
+    events: {
+      async signIn({ user }) {
+        if (user.id) await claimGuest(user.id);
+      },
+    },
     pages: {
       signIn: "/auth",
       signOut: "/auth",
@@ -64,9 +81,13 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
         session.user.vatId = user.vatId;
         session.user.phone = user.phone;
         session.user.address = user.address;
-        session.user.cart = user.cart;
+        session.user.photographer = user.photographer;
+        session.user.verified = !!user.emailVerified;
+        // Never serialize the cart or internal pricing settings into session responses.
+        for (const key of ["cart", "reduction"])
+          Reflect.deleteProperty(session.user, key);
         return session;
       },
     },
-  })
+  }),
 );

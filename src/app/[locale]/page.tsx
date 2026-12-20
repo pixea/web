@@ -9,26 +9,22 @@ import {
   Grid,
   Separator,
 } from "@radix-ui/themes";
-import { useTranslations } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import Image from "next/image";
 import {
   BoltIcon,
-  HandThumbUpIcon,
-  ShieldCheckIcon,
   SparklesIcon,
   TruckIcon,
   UserGroupIcon,
   CheckBadgeIcon,
-  ArchiveBoxXMarkIcon,
-  ClockIcon,
-  LockClosedIcon,
   ArrowRightIcon,
   BuildingStorefrontIcon,
 } from "@heroicons/react/24/outline";
 import MoreProducts from "./product/[slug]/more-products";
 
-export default function Home() {
-  const t = useTranslations("Home");
+export default async function Home() {
+  const t = await getTranslations("Home");
+  const sk = (await getLocale()) === "sk";
   const highlightItems = [
     {
       title: "highlights.items.fast.title",
@@ -52,29 +48,6 @@ export default function Home() {
     },
   ] as const;
 
-  const privacyItems = [
-    {
-      title: "privacy.items.uploads.title",
-      description: "privacy.items.uploads.description",
-      icon: ArchiveBoxXMarkIcon,
-    },
-    {
-      title: "privacy.items.previews.title",
-      description: "privacy.items.previews.description",
-      icon: ClockIcon,
-    },
-    {
-      title: "privacy.items.gdpr.title",
-      description: "privacy.items.gdpr.description",
-      icon: ShieldCheckIcon,
-    },
-    {
-      title: "privacy.items.protection.title",
-      description: "privacy.items.protection.description",
-      icon: LockClosedIcon,
-    },
-  ] as const;
-
   return (
     <>
       <Container>
@@ -92,13 +65,18 @@ export default function Home() {
             {t("title")}
           </Heading>
 
-          <Button variant="solid" size="4">
+          <Text size="5" align="center" color="gray" className="max-w-xl">
+            {sk
+              ? "Nahrajte svoje fotografie bez registrácie. Pre každý záber vyberte počet kópií a cenu uvidíte hneď."
+              : "Upload without an account. Pick the number of copies for each photo and see the price as you go."}
+          </Text>
+          <Button asChild variant="solid" size="4">
             <Link href="/order">{t("button1")}</Link>
           </Button>
         </Flex>
       </Container>
 
-      <MoreProducts showHeading={false} columns="4" background={true} />
+      <MoreProducts />
 
       <Container className="mt-16 mb-20">
         <Flex direction="column" gap="9">
@@ -108,7 +86,9 @@ export default function Home() {
                 {/* <Box className="rounded-lg bg-blue-9/10 p-2">
                   <HandThumbUpIcon className="size-8 text-blue-11" />
                 </Box> */}
-                <Heading as="h2" size="8">{t("highlights.title")}</Heading>
+                <Heading as="h2" size="8">
+                  {t("highlights.title")}
+                </Heading>
               </Flex>
               <Text size="3" color="gray">
                 {t("highlights.description")}
@@ -124,7 +104,9 @@ export default function Home() {
                         <item.icon className="size-6 text-blue-11" />
                       </Box>
                       <Flex direction="column" gap="1">
-                        <Heading as="h3" weight="medium">{t(item.title)}</Heading>
+                        <Heading as="h3" weight="medium">
+                          {t(item.title)}
+                        </Heading>
                         <Text size="2" color="gray" mt="1">
                           {t(item.description)}
                         </Text>
@@ -142,7 +124,9 @@ export default function Home() {
                 <Box className="rounded-lg bg-indigo-9/10 p-2">
                   <TruckIcon className="size-8 text-indigo-11" />
                 </Box>
-                <Heading as="h2" size="8">{t("delivery.title")}</Heading>
+                <Heading as="h2" size="8">
+                  {t("delivery.title")}
+                </Heading>
               </Flex>
               <Text size="3" color="gray">
                 {t("delivery.description")}
@@ -238,42 +222,13 @@ export default function Home() {
             </Flex>
           </Box>
 
-          <Box className="rounded-2xl border border-emerald-6/35 bg-gradient-to-br from-emerald-3/30 via-green-3/20 to-transparent p-6 md:p-8 shadow-sm">
-            <Flex direction="column" gap="5">
-              <Flex align="center" gap="2">
-                <Box className="rounded-lg bg-emerald-9/10 p-2">
-                  <ShieldCheckIcon className="size-8 text-emerald-11" />
-                </Box>
-                <Heading as="h2" size="8">{t("privacy.title")}</Heading>
-              </Flex>
-              <Text size="3" color="gray">
-                {t("privacy.description")}
-              </Text>
-              <Grid columns={{ initial: "1", sm: "2" }} gap="4">
-                {privacyItems.map((item) => (
-                  <Box
-                    key={item.title}
-                    className="rounded-xl border border-gray-6 bg-color-panel p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
-                  >
-                    <Flex align="start" gap="3">
-                      <Box className="mt-0.5 rounded-lg bg-emerald-9/10 p-2">
-                        <item.icon className="size-6 text-emerald-11" />
-                      </Box>
-                      <Flex direction="column" gap="1">
-                        <Heading as="h3" weight="medium">{t(item.title)}</Heading>
-                        <Text size="2" color="gray" mt="1">
-                          {t(item.description)}
-                        </Text>
-                      </Flex>
-                    </Flex>
-                  </Box>
-                ))}
-              </Grid>
-            </Flex>
-          </Box>
-
           <Box className="rounded-2xl border border-blue-6/35 bg-gradient-to-r from-blue-4/45 via-indigo-3/30 to-blue-3/25 p-6 md:p-8 shadow-sm">
-            <Flex direction="column" align="center" gap="3" className="text-center">
+            <Flex
+              direction="column"
+              align="center"
+              gap="3"
+              className="text-center"
+            >
               <Box className="rounded-full bg-blue-9/15 p-3">
                 <UserGroupIcon className="size-8 text-blue-11" />
               </Box>
@@ -281,7 +236,7 @@ export default function Home() {
               <Text size="3" color="gray">
                 {t("cta.description")}
               </Text>
-              <Button size="3" mt="2" className="shadow-sm">
+              <Button asChild size="3" mt="2" className="shadow-sm">
                 <Link href="/order" className="inline-flex items-center gap-2">
                   {t("cta.button")}
                   <ArrowRightIcon className="size-4" />

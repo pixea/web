@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
-import { UserPayload } from "@/db/validation";
+import { userSchema } from "@/db/validation";
 import { error, noChanges, success } from "@/lib/utils";
 import { eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
@@ -13,7 +13,7 @@ import { redirect } from "next/navigation";
 
 export const saveUserAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const session = await auth();
   const locale = await getLocale();
@@ -33,13 +33,19 @@ export const saveUserAction = async (
     redirect("/users");
   }
 
-  const values = {
-    ...(JSON.parse(valuesString) as UserPayload),
-    // Would wreak havoc
-    emailVerified: undefined,
-  };
-
   try {
+    const raw = JSON.parse(valuesString);
+    const parsed = userSchema.parse({
+      ...raw,
+      address: raw.address ?? undefined,
+      reduction: Number(formData.get("reduction")),
+      photographer: formData.has("photographer"),
+    });
+    const existing = await getDb().query.users.findFirst({
+      where: eq(users.id, id),
+    });
+    if (!existing || parsed.email !== existing.email) return error("error");
+    const values = { ...parsed, emailVerified: undefined };
     await getDb().update(users).set(values).where(eq(users.id, id));
   } catch (e) {
     if (isRedirectError(e)) {
@@ -54,7 +60,7 @@ export const saveUserAction = async (
 
 export const deleteUserAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const locale = await getLocale();
   const session = await auth();

@@ -1,4 +1,5 @@
 "use client";
+import NextLink from "next/link";
 
 import { useCallback, useState } from "react";
 import {
@@ -105,18 +106,18 @@ const MobileMenu = ({
                       className="py-2 w-full justify-start"
                       asChild
                     >
-                      <Link
+                      <NextLink
                         href={item.href}
                         className="rounded-3"
                         onClick={onInteraction}
                       >
                         <Text size="4" className="font-semibold">
-                          {t(item.name)}
+                          {item.name}
                         </Text>
-                      </Link>
+                      </NextLink>
                     </Button>
                   </li>
-                )
+                ),
               )}
 
               <li>

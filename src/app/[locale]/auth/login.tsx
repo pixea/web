@@ -3,18 +3,24 @@
 import { Button, Heading, Text, TextField } from "@radix-ui/themes";
 
 import { socialLoginProviders } from "./social";
-import { sendCodeAction } from "./actions";
+import { sendCodeAction, socialSignIn } from "./actions";
 import ErrorAlert from "./error-alert";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ActionState } from "@/lib/utils";
 
-const LogIn = ({ email }: { email?: string }) => {
+const LogIn = ({
+  email,
+  providers,
+}: {
+  email?: string;
+  providers: string[];
+}) => {
   const t = useTranslations("Auth");
   const [state, formAction, pending] = useActionState(
     sendCodeAction,
-    {} as ActionState
+    {} as ActionState,
   );
   const params = useSearchParams();
   const redirectUrl = params.get("redirect");
@@ -50,19 +56,22 @@ const LogIn = ({ email }: { email?: string }) => {
         </Button>
       </form>
 
-      <Text align="center">{t("or")}</Text>
+      {providers.length > 0 && <Text align="center">{t("or")}</Text>}
 
-      {socialLoginProviders.map(({ name, icon }) => (
-        <Button
-          key={name}
-          variant="soft"
-          color="gray"
-          size="3"
-          className="gap-2"
-        >
-          {icon} {t(name)}
-        </Button>
-      ))}
+      {socialLoginProviders
+        .filter((p) => providers.includes(p.name))
+        .map(({ name, icon }) => (
+          <Button
+            key={name}
+            onClick={() => socialSignIn(name, redirectUrl || "/auth")}
+            variant="soft"
+            color="gray"
+            size="3"
+            className="gap-2"
+          >
+            {icon} {t(name)}
+          </Button>
+        ))}
     </>
   );
 };

@@ -33,12 +33,15 @@ const UserEditPage = async ({
   const value = JSON.stringify(
     {
       ...user,
+      cart: undefined,
+      photographer: undefined,
+      reduction: undefined,
       id: undefined,
       created: undefined,
       updated: undefined,
     },
     null,
-    2
+    2,
   );
 
   return (
@@ -61,7 +64,13 @@ const UserEditPage = async ({
           </Button>
         </Flex>
 
-        <UserForm id={id} value={value} schema={userSchema.toJSONSchema()} />
+        <UserForm
+          id={id}
+          value={value}
+          photographer={user.photographer}
+          reduction={user.reduction}
+          schema={userSchema.toJSONSchema()}
+        />
       </Flex>
     </Container>
   );

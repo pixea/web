@@ -57,6 +57,19 @@ export const textareaConfigurationSchema = baseConfigurationSchema.merge(
   }),
 );
 
+export const materialSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  unit: z.string().trim().min(1).max(20),
+  quantity: z.number().positive().max(1000000),
+  unitCost: z.number().nonnegative().max(1000000),
+});
+export const materialRule = materialSchema.extend({
+  basis: z.enum(["piece", "file", "item", "m2"]).default("piece"),
+  size: z.string().optional(),
+  option: z.string().optional(),
+});
+export type Material = z.infer<typeof materialSchema>;
+
 export const productSchema = z.object({
   slug: translatedPropertySchema
     .required()
@@ -86,11 +99,16 @@ export const productSchema = z.object({
       ),
     min: z
       .number()
+      .int()
       .min(1)
+      .max(500)
       .optional()
       .describe("Minimum number of files allowed per item."),
     max: z
       .number()
+      .int()
+      .min(1)
+      .max(500)
       .optional()
       .describe("Maximum number of files allowed per item."),
   }),
@@ -100,7 +118,7 @@ export const productSchema = z.object({
       .array(
         z.object({
           dimensions: z
-            .array(z.number())
+            .array(z.number().positive())
             .length(2)
             .describe(
               "[width, height] in millimeters. Must contain exactly two numbers.",
@@ -119,8 +137,11 @@ export const productSchema = z.object({
     .array(radioCardConfigurationSchema.or(textareaConfigurationSchema))
     .describe("Additional configurable product options shown in order flow."),
 
+  materials: z.array(materialRule).max(100).default([]),
   pricing: z
     .object({
+      baseCostFormula: z.string().max(500).optional(),
+      marginFormula: z.string().max(500).optional(),
       formula: z
         .string()
         .optional()
@@ -137,6 +158,8 @@ export const productSchema = z.object({
 
 export const userSchema = z.object({
   name: z.string().optional().nullable(),
+  reduction: z.number().min(0).max(100).default(0),
+  photographer: z.boolean().default(false),
   role: z.enum(["customer", "admin"]).default("customer"),
   company: z.string().optional().nullable(),
   companyId: z.string().optional().nullable(),
@@ -157,6 +180,33 @@ export const userSchema = z.object({
   image: z.string().optional().nullable(),
 });
 
+export const copies = z.number().int().min(1).max(999);
+export const photoSchema = z.object({
+  id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
+  s3Key: z.string().min(1),
+  hasThumbnail: z.boolean(),
+  name: z.string().max(255),
+  size: z.number().positive(),
+  pieces: copies.default(1),
+});
+export const choicesSchema = z.object({
+  productId: z.string().min(1),
+  size: z
+    .object({
+      dimensions: z.tuple([z.number().positive(), z.number().positive()]),
+    })
+    .optional(),
+  configuration: z
+    .array(z.object({ id: z.string(), value: z.string().max(2000) }))
+    .max(100)
+    .default([]),
+  files: z.object({
+    pieces: copies.default(1),
+    items: z.array(photoSchema).min(1).max(500),
+  }),
+});
+export type Photo = z.infer<typeof photoSchema>;
+export type Choices = z.infer<typeof choicesSchema>;
 export const orderItemFileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -168,6 +218,7 @@ export const orderItemFileSchema = z.object({
 });
 
 export const orderItemSchema = z.object({
+  revision: z.number().int().optional(),
   id: z.string(),
   productId: z.string(),
   price: z.number().optional(),
@@ -181,7 +232,7 @@ export const orderItemSchema = z.object({
     items: z.array(orderItemFileSchema),
   }),
   size: z.object({
-    dimensions: z.tuple([z.number(), z.number()]),
+    dimensions: z.tuple([z.number().positive(), z.number().positive()]),
   }),
   configuration: z.array(
     z.object({
@@ -224,7 +275,8 @@ export const orderSchema = z.object({
   }),
 
   delivery: z.object({
-    type: z.enum(["courier", "pickup"]),
+    type: z.enum(["courier", "pickup", "zbox", "post"]),
+    destination: z.string().optional(),
     tracking: z.string().optional().nullable(),
   }),
 
@@ -257,5 +309,6 @@ export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
    * ISO 8601 date time string
    */
   saved: string;
+  uploadId?: string;
   items?: ShoppingCartItem[];
 };

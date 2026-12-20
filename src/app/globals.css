@@ -12,3 +12,170 @@
 :root {
   --font-releway: "Raleway Variable", sans-serif;
 }
+
+.shop {
+  width: 100%;
+  margin: clamp(1rem, 5vw, 4rem) auto;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.shop h1 {
+  font-weight: 700;
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.shop h2 {
+  font-weight: 650;
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+}
+.shop label {
+  font-size: 0.94rem;
+  font-weight: 550;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.shop label:is(.shop-radio, .upload-target) {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  cursor: pointer;
+}
+.shop .shop-radio {
+  border: 1px solid var(--gray-6);
+  border-radius: 12px;
+  padding: 1rem;
+}
+.shop .shop-radio:has(:checked) {
+  background: var(--blue-2);
+  border-color: var(--blue-9);
+}
+.shop
+  :is(
+    input:not([type="radio"], [type="file"], [type="checkbox"]),
+    select,
+    textarea
+  ) {
+  color: var(--gray-12);
+  background: var(--color-panel-solid);
+  border: 1px solid var(--gray-7);
+  border-radius: 9px;
+  padding: 0.65rem 0.8rem;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.shop .shop-fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+}
+.shop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.shop-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  border: 1px solid var(--gray-6);
+  border-radius: 18px;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--color-panel-solid);
+}
+.shop a:not(.rt-Button),
+.shop-link,
+.shop summary {
+  color: var(--blue-11);
+  font-weight: 600;
+  cursor: pointer;
+}
+.shop a:not(.rt-Button):hover,
+.shop-link:hover {
+  text-decoration: underline;
+}
+.shop [role="alert"] {
+  color: var(--red-11);
+}
+.shop .upload-target {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 220px;
+  padding: 2rem;
+  color: var(--blue-11);
+  background: var(--blue-2);
+  font-weight: 650;
+  font-size: 1.2rem;
+  border: 2px dashed var(--blue-7);
+  border-radius: 20px;
+}
+.shop .upload-target:is(:hover, :focus-within) {
+  background: var(--blue-3);
+  border-color: var(--blue-10);
+}
+.shop .upload-target small {
+  font-size: 0.875rem;
+  color: var(--gray-11);
+}
+.photo-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
+}
+.photo-grid > div {
+  min-width: 0;
+  display: grid;
+  gap: 0.5rem;
+  text-align: center;
+}
+.photo-grid img {
+  width: 100%;
+  height: 135px;
+  object-fit: contain;
+  background: var(--gray-3);
+  border-radius: 10px;
+}
+.shop .shop-total {
+  position: sticky;
+  bottom: 0.6rem;
+  z-index: 5;
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--gray-2);
+  box-shadow: 0 4px 24px #0001;
+  border: 1px solid var(--gray-6);
+}
+.shop .quantity {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  justify-content: center;
+}
+.shop .quantity button {
+  border-radius: 50%;
+  background: var(--blue-3);
+  color: var(--blue-11);
+  width: 32px;
+  height: 32px;
+  font-size: 1.2rem;
+}
+.shop .quantity input[type="number"] {
+  appearance: textfield;
+  width: 46px;
+  padding: 0.3rem 0.1rem;
+  text-align: center;
+}
+.shop .quantity input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.shop :disabled {
+  opacity: 0.65;
+}

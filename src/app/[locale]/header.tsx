@@ -7,24 +7,33 @@ import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
 import { getCurrentCartItemCountAction } from "@/hooks/useCart/actions";
 
-// Navigation menu items
-const menu = [
-  { name: "items.photo", href: "/product/photo-print" },
-  { name: "items.panel", href: "/product/photo-panels" },
-  { name: "items.canvas", href: "/product/canvas-print" },
-  {
-    name: "items.other",
-    items: [{ name: "items.magnets", href: "/product/photo-magnets" }],
-  },
-  { name: "items.about", href: "/about" },
-  { name: "items.contact", href: "/contact" },
-] as const;
+import { catalog } from "@/shop/bag";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locales } from "@/i18n/locales";
 
-export type MenuItem = (typeof menu)[number];
+type Entry = { name: string; href: string };
+export type MenuItem = Entry | { name: string; items: Entry[] };
 
 const Header = async () => {
-  const session = await auth();
-  const cartItemCount = await getCurrentCartItemCountAction();
+  const [session, cartItemCount, products, t] = await Promise.all([
+    auth(),
+    getCurrentCartItemCountAction(),
+    catalog(),
+    getTranslations("Header"),
+  ]);
+  const locale = (await getLocale()) as Locales;
+  const sk = locale === "sk";
+  const entries = products.map((p) => ({
+    name: p.name[locale],
+    href: (sk ? "/sk/produkt/" : "/en/product/") + p.slug[locale],
+  }));
+  const menu: MenuItem[] = [...entries.slice(0, 3)];
+  if (entries.length > 3)
+    menu.push({ name: t("items.other"), items: entries.slice(3) });
+  menu.push(
+    { name: t("items.about"), href: sk ? "/sk/o-nas" : "/en/about" },
+    { name: t("items.contact"), href: sk ? "/sk/kontakt" : "/en/contact" },
+  );
 
   return (
     <Flex

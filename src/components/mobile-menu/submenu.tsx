@@ -1,11 +1,11 @@
 "use client";
+import NextLink from "next/link";
 
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { ChevronDownIcon, ChevronUpIcon } from "@heroicons/react/24/solid";
 import { Button, Flex, Text } from "@radix-ui/themes";
 import { useState } from "react";
-import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/routing";
+
 import { MenuItem } from "@/app/[locale]/header";
 
 const MobileSubMenu = ({
@@ -15,7 +15,6 @@ const MobileSubMenu = ({
   item: MenuItem;
   onInteraction: () => void;
 }) => {
-  const t = useTranslations("Header");
   const [open, setOpen] = useState(false);
 
   if ("items" in item === false) return null;
@@ -29,7 +28,7 @@ const MobileSubMenu = ({
           className="py-2 gap-1.5 w-full justify-start"
         >
           <Text size="4" className="font-semibold">
-            {t(item.name)}
+            {item.name}
           </Text>
           {open ? (
             <ChevronUpIcon className="size-5" />
@@ -50,9 +49,9 @@ const MobileSubMenu = ({
                   className="py-2 w-full justify-start"
                   asChild
                 >
-                  <Link href={subItem.href} onClick={onInteraction}>
-                    <Text size="4">{t(subItem.name)}</Text>
-                  </Link>
+                  <NextLink href={subItem.href} onClick={onInteraction}>
+                    <Text size="4">{subItem.name}</Text>
+                  </NextLink>
                 </Button>
               </li>
             ))}

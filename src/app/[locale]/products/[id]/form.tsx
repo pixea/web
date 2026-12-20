@@ -1,11 +1,19 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Button, Callout, Flex, Text, TextArea, TextField } from "@radix-ui/themes";
+import {
+  Button,
+  Callout,
+  Flex,
+  Text,
+  TextArea,
+  TextField,
+} from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { ExclamationCircleIcon, SparklesIcon } from "@heroicons/react/24/solid";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
+import { Settings, template } from "./settings";
 import BottomBar from "@/components/bottomBar";
 import { ActionToasts } from "@/components/actionToasts";
 import { productSchema } from "@/db/validation";
@@ -28,17 +36,20 @@ const ProductForm = ({
 }) => {
   const t = useTranslations("Products");
   const [prompt, setPrompt] = useState("");
-  const [editorValue, setEditorValue] = useState(value);
+  const [editorValue, setEditorValue] = useState(
+    id === "new" ? JSON.stringify(template, null, 2) : value,
+  );
+  const [advanced, setAdvanced] = useState(false);
   const [aiState, setAiState] = useState({} as GenerateProductDraftState);
   const [isGenerating, startGenerating] = useTransition();
   const mode = id === "new" ? "create" : "update";
 
   const [actionState, action, actionPending] = useActionState(
     saveProductAction,
-    { message: "" }
+    { message: "" },
   );
 
-  const actionEditorValue = aiState.values ?? editorValue;
+  const actionEditorValue = editorValue;
   const aiEditorKey = aiState.values ? `ai-${aiState.values}` : "base";
 
   return (
@@ -46,7 +57,10 @@ const ProductForm = ({
       <form
         action={(formData) => {
           startGenerating(async () => {
-            const nextState = await generateProductDraftAction(undefined, formData);
+            const nextState = await generateProductDraftAction(
+              undefined,
+              formData,
+            );
             setAiState(nextState);
 
             if (nextState.result === "success" && nextState.values) {
@@ -109,13 +123,27 @@ const ProductForm = ({
           value={id === "new" ? "" : id}
         />
 
-        <MonacoInput
-          key={aiEditorKey}
-          name="values"
-          defaultValue={actionEditorValue}
-          onChangeValue={setEditorValue}
-          schema={schema}
-        />
+        <Button
+          type="button"
+          variant="soft"
+          onClick={() => setAdvanced(!advanced)}
+        >
+          {advanced ? "Product settings" : "Advanced JSON"}
+        </Button>
+        {advanced ? (
+          <MonacoInput
+            key={aiEditorKey}
+            name="values"
+            defaultValue={actionEditorValue}
+            onChangeValue={setEditorValue}
+            schema={schema}
+          />
+        ) : (
+          <>
+            <input type="hidden" name="values" value={editorValue} />
+            <Settings value={editorValue} onChange={setEditorValue} />
+          </>
+        )}
 
         <BottomBar justify="end">
           <Button

@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { products } from "@/db/schema";
-import { productSchema, ProductPayload } from "@/db/validation";
+import { productSchema } from "@/db/validation";
 import { error, noChanges, success } from "@/lib/utils";
 import {
   generateText,
@@ -38,9 +38,30 @@ export const saveProductAction = async (
     return noChanges();
   }
 
-  const values = JSON.parse(valuesString) as ProductPayload;
-
   try {
+    const values = productSchema.parse(JSON.parse(valuesString));
+    if (
+      (values.files.max ?? 500) < (values.files.min ?? 1) ||
+      values.configuration.some(
+        (c) =>
+          c.type === "radio-card" &&
+          c.default &&
+          !c.options.some((o) => o.id === c.default),
+      )
+    )
+      return error("error");
+    if (
+      values.status === "active" &&
+      (!values.name.sk ||
+        !values.name.en ||
+        ![values.slug.sk, values.slug.en].every((s) =>
+          /^[a-z0-9-]+$/.test(s),
+        ) ||
+        !(values.pricing.formula || values.pricing.marginFormula))
+    )
+      return error("error");
+    if (values.image && !/^((https:\/\/)|\/(?!\/))/.test(values.image))
+      return error("error");
     if (id) {
       await getDb().update(products).set(values).where(eq(products.id, id));
     } else {
@@ -142,32 +163,29 @@ Use safe defaults when needed:
       const response: GenerateTextResult<
         ToolSet,
         Output.Output<unknown, unknown, never>
-      > =
-        await generateText({
-          model: google(
-            process.env.GOOGLE_GENERATIVE_AI_MODEL || DEFAULT_MODEL,
-          ),
-          output: Output.object({ schema: productModelSchema }),
-          providerOptions: {
-            google: { structuredOutputs: true },
-          },
-          system: systemPrompt,
-          prompt:
-            attempt === 1 && !previousFailedJson
-              ? JSON.stringify(basePromptPayload, null, 2)
-              : JSON.stringify(
-                  {
-                    ...basePromptPayload,
-                    correctionRequest:
-                      "The previous attempt produced invalid JSON. Fix it so it validates against the schema. Return a full corrected object.",
-                    previousFailedJson,
-                    validationIssues: lastIssues,
-                  },
-                  null,
-                  2,
-                ),
-          temperature: 0,
-        });
+      > = await generateText({
+        model: google(process.env.GOOGLE_GENERATIVE_AI_MODEL || DEFAULT_MODEL),
+        output: Output.object({ schema: productModelSchema }),
+        providerOptions: {
+          google: { structuredOutputs: true },
+        },
+        system: systemPrompt,
+        prompt:
+          attempt === 1 && !previousFailedJson
+            ? JSON.stringify(basePromptPayload, null, 2)
+            : JSON.stringify(
+                {
+                  ...basePromptPayload,
+                  correctionRequest:
+                    "The previous attempt produced invalid JSON. Fix it so it validates against the schema. Return a full corrected object.",
+                  previousFailedJson,
+                  validationIssues: lastIssues,
+                },
+                null,
+                2,
+              ),
+        temperature: 0,
+      });
 
       const parsed = productSchema.safeParse(response.output);
 

@@ -36,8 +36,9 @@ const VerifyForm = ({
         const token = tokenInput.toUpperCase().replaceAll(/[^A-Z0-9]/g, "");
 
         // We are simulating real redirect to match email link click
-        const path = `/api/auth/callback/resend?callbackUrl=${redirectUrl}&token=${token}&email=${email}`;
-        window.location.href = path;
+        const path = `/api/auth/callback/resend?${new URLSearchParams({ callbackUrl: redirectUrl, token, email })}`;
+        // Auth.js sets session cookies on this non-page endpoint.
+        window.location.replace(path);
       }}
     >
       <TextField.Root

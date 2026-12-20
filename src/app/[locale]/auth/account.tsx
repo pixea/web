@@ -61,7 +61,13 @@ const countries = [
   "se",
 ];
 
-const Account = ({ session }: { session: Session }) => {
+const Account = ({
+  session,
+  history,
+}: {
+  session: Session;
+  history: React.ReactNode;
+}) => {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -72,7 +78,7 @@ const Account = ({ session }: { session: Session }) => {
 
   // Change tab and update the URL
   const handleTab = (tab: string) => {
-    const newUrl = `/auth/?tab=${tab}`;
+    const newUrl = `?tab=${tab}`;
     router.push(newUrl);
   };
 
@@ -112,7 +118,7 @@ const Account = ({ session }: { session: Session }) => {
   // Handle action toasts
   const [saveState, saveAction, savePending] = useActionState(
     saveAccountAction,
-    {} as ActionState
+    {} as ActionState,
   );
 
   return (
@@ -157,13 +163,15 @@ const Account = ({ session }: { session: Session }) => {
               </Callout.Root>
             ) : undefined}
 
-            <Flex
-              justify="center"
-              align="center"
-              className="flex-1 border border-dashed border-gray-8 p-6 rounded-3 text-gray-10"
-            >
-              <Text size="4">{t("orders.empty")}</Text>
-            </Flex>
+            {history ?? (
+              <Flex
+                justify="center"
+                align="center"
+                className="flex-1 border border-dashed border-gray-8 p-6 rounded-3 text-gray-10"
+              >
+                <Text size="4">{t("orders.empty")}</Text>
+              </Flex>
+            )}
           </Tabs.Content>
 
           {/* ACCOUNT */}

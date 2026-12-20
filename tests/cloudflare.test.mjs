@@ -43,6 +43,10 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
         AUTH_TRUST_HOST: "true",
         AUTH_SECRET: randomBytes(32).toString("hex"),
         AUTH_RESEND_KEY: "local-test",
+        PIXEA_TEST_MAIL: "0",
+        AUTH_URL: "http://localhost",
+        PIXEA_STAFF_EMAIL: "staff@example.invalid",
+        PIXEA_DELIVERY: JSON.stringify({ pickup: { shipping: 100, cod: 50 } }),
       },
       outboundService: async (request) => {
         if (request.url === "https://api.resend.com/emails") {
@@ -321,6 +325,66 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
         Buffer.concat([a, b]),
       );
       assert.equal((await guest(location)).status, 404);
+    },
+  );
+
+  await t.test(
+    "checkout rejects stale prices and concurrent submissions only consume a guest cart once",
+    async () => {
+      const content = await db
+        .prepare(
+          `SELECT content FROM "guest-cart" WHERE json_array_length(content,'$.items')=1`,
+        )
+        .first("content");
+      assert.ok(content);
+      const [item] = JSON.parse(content).items;
+      const photo = item.files.items[0];
+      const rawPath = "/api/s3/download?key=" + encodeURIComponent(photo.s3Key);
+      const url = "/api/photos/" + photo.id;
+      assert.equal((await guest(rawPath)).status, 200);
+      assert.equal((await other(url + "?line=test")).status, 404);
+      const checkout = {
+        name: "Test Buyer",
+        phone: "+421900000000",
+        email: "test@example.invalid",
+        payment: "cod",
+        delivery: "pickup",
+        destination: "Test point",
+      };
+      async function place(revision, total) {
+        const response = await guest(
+          "/en/order?step=checkout",
+          "POST",
+          [checkout, [{ id: item.id, revision, quote: { price: 600 } }], total],
+          actionId("submit"),
+        );
+        assert.equal(response.status, 200);
+        await response.text();
+      }
+      const count = () =>
+        db.prepare('SELECT count(*) AS n FROM "order"').first("n");
+      await place(item.revision, 1);
+      await place(item.revision - 1, 750);
+      assert.equal(await count(), 0);
+      await Promise.all([place(item.revision, 750), place(item.revision, 750)]);
+      assert.equal(await count(), 1);
+      const order = await db.prepare('SELECT * FROM "order"').first();
+      assert.equal(order.total, 750);
+      assert.equal(order.status, "new");
+      assert.equal(order.paid, 0);
+      assert.equal(
+        await db.prepare("SELECT count(*) AS n FROM outbox").first("n"),
+        2,
+      );
+      assert.equal((await guest(rawPath)).status, 404);
+      assert.equal((await guest(url + "?line=test")).status, 404);
+      assert.equal((await guest(url + "?order=" + order.id)).status, 200);
+      assert.equal((await other(url + "?order=" + order.id)).status, 404);
+      assert.equal(
+        (await user(url + "?order=" + order.id + "&staff")).status,
+        404,
+      );
+      assert.equal((await guest("/api/download/" + order.id)).status, 404);
     },
   );
 });

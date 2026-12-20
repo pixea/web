@@ -1,15 +1,15 @@
 "use client";
 
 import { forwardRef, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Flex, Button } from "@radix-ui/themes";
 import * as NavigationMenu from "@radix-ui/react-navigation-menu";
 import Image from "next/image";
 import { ChevronDownIcon } from "@heroicons/react/24/solid";
 import { Session } from "next-auth";
-import { useTranslations } from "next-intl";
 
 import { MenuItem } from "@/app/[locale]/header";
-import { AppPathnames, Link } from "@/i18n/routing";
+import { Link } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 
 import DesktopLink from "./desktopLink";
@@ -74,7 +74,7 @@ const DesktopNavigation = ({
               <NavigationMenu.Item key={item.name}>
                 <Button variant="ghost" color="gray" size="3" asChild>
                   <NavigationMenu.Trigger className="group flex select-none items-center gap-1 py-2.5 leading-none outline-none">
-                    {t(item.name)}
+                    {item.name}
                     <ChevronDownIcon
                       className="size-3 relative top-[0.065rem] transition-transform duration-250 ease-in group-data-[state=open]:-rotate-180"
                       aria-hidden
@@ -88,10 +88,10 @@ const DesktopNavigation = ({
                       <ListItem
                         key={subItem.name}
                         href={subItem.href}
-                        title={t(subItem.name)}
+                        title={subItem.name}
                         className="hover:bg-gray-2 dark:hover:bg-gray-6"
                       >
-                        Desc
+                        {subItem.name}
                       </ListItem>
                     ))}
                   </ul>
@@ -100,10 +100,10 @@ const DesktopNavigation = ({
             ) : (
               <NavigationMenu.Item key={item.name}>
                 <Button variant="ghost" color="gray" size="3" asChild>
-                  <DesktopLink href={item.href}>{t(item.name)}</DesktopLink>
+                  <DesktopLink href={item.href}>{item.name}</DesktopLink>
                 </Button>
               </NavigationMenu.Item>
-            )
+            ),
           )}
 
           <NavigationMenu.Indicator className="top-full z-10 flex h-2.5 items-end justify-center overflow-hidden transition-[width,transform_250ms_ease] data-[state=hidden]:animate-fadeOut data-[state=visible]:animate-fadeIn">
@@ -125,13 +125,13 @@ const DesktopNavigation = ({
 
 const ListItem = forwardRef<
   HTMLAnchorElement,
-  { className: string; href: AppPathnames; children: ReactNode; title: string }
->(({ className, children, title, ...props }, forwardedRef) => (
+  { className: string; href: string; children: ReactNode; title: string }
+>(({ className, title, ...props }, forwardedRef) => (
   <li>
     <DesktopLink
       className={cn(
         "block select-none rounded-md p-3 text-base leading-none no-underline outline-none transition-colors hover:bg-gray-2 focus:shadow-[0_0_0_2px] focus:shadow-blue-8",
-        className
+        className,
       )}
       {...props}
       ref={forwardedRef}
@@ -139,7 +139,6 @@ const ListItem = forwardRef<
       <div className="mb-1.5 font-medium leading-tight text-gray-12">
         {title}
       </div>
-      <p className="leading-snug text-gray-11">{children}</p>
     </DesktopLink>
   </li>
 ));

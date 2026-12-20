@@ -1,53 +1,42 @@
-import { Link } from "@/i18n/routing";
-import { Button, Flex, Heading, Text, Container } from "@radix-ui/themes";
-import OrderItems from "./items";
-import { PlusIcon } from "@heroicons/react/24/solid";
-import { getTranslations } from "next-intl/server";
-import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
-import Checkout from "./checkout";
-import { inArray } from "drizzle-orm";
-import getDb from "@/db";
-import { products as productsSchema } from "@/db/schema";
+import { currentCart } from "@/db/cart";
+import { getLocale } from "next-intl/server";
+import type { Locales } from "@/i18n/locales";
+import { bag, catalog, customer, visibleBag, publicProduct } from "@/shop/bag";
+import { merchant } from "@/shop/payment";
+import { rates, reward } from "@/shop/delivery";
+import OrderFlow from "./flow";
 
-export default async function OrderPage() {
-  const t = await getTranslations("Order");
-  const cart = await getCurrentCartContentAction();
-
-  const relevantProductIds = cart.content?.items
-    ?.map((item) => item.productId)
-    ?.filter((id) => typeof id === "string");
-
-  const products = relevantProductIds?.length
-    ? await getDb()
-        .select()
-        .from(productsSchema)
-        .where(inArray(productsSchema.id, relevantProductIds))
-    : [];
-
+export default async function OrderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ productId?: string; step?: string }>;
+}) {
+  const locale = (await getLocale()) as Locales;
+  const { productId, step } = await searchParams;
+  const [{ email, user, reduction }, products, cart] = await Promise.all([
+    customer(),
+    catalog(),
+    currentCart(),
+  ]);
+  const rows = visibleBag(bag(cart.content, products, reduction));
+  const saved = {
+    email: user?.email ?? "",
+    name: user?.name ?? "",
+    phone: user?.phone ?? "",
+    ...user?.address,
+  };
   return (
-    <Container className="w-full" mt="6">
-      <Flex
-        direction="row"
-        justify="between"
-        align="center"
-        gap="4"
-        wrap="wrap"
-      >
-        <Heading size="8">{t("title")}</Heading>
-
-        <Button asChild color="blue" variant="solid" size="3">
-          <Link href="/order/selection" className="flex items-center gap-1.5">
-            <PlusIcon className="size-4" />
-            {t("add")} <Text className="hidden xs:block">{t("item")}</Text>
-          </Link>
-        </Button>
-      </Flex>
-
-      <Flex direction="column" gap="6" align="center" width="full" mt="6">
-        <OrderItems cart={cart.content} products={products} />
-
-        <Checkout />
-      </Flex>
-    </Container>
+    <OrderFlow
+      locale={locale}
+      initial={rows}
+      offers={products.map(publicProduct)}
+      productId={productId}
+      checkout={step === "checkout"}
+      signedIn={!!user}
+      saved={saved}
+      transfer={!!merchant()}
+      rates={rates()}
+      percent={(await reward(email))?.percent ?? 0}
+    />
   );
 }

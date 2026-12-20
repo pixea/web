@@ -18,6 +18,7 @@ Use one app server at a time and keep cookies on `localhost`. Prefer the Worker 
 
 ```sh
 npm run lint
+npm test
 npm run cf:check
 npm run test:cloudflare
 ```
@@ -26,33 +27,36 @@ The dry run produces `.open-next/test-bundle/worker.js`. The tests also read the
 
 For schema work, run `npm run db:generate` after editing `src/db/schema.ts`. Review the SQL and snapshot in `drizzle/d1/` together. Apply the migration locally and rerun the tests. The test database is separate from the interactive database.
 
-## Browse a sample product
+## Browser journeys
 
-Fresh D1 databases have no products or users. To try the order flow, save this synthetic example as `.wrangler/sample-product.sql` after `npm run db:migrate`.
+Use a fresh local D1 database and run `npm run db:sample` after applying migrations. This inserts two products and a test administrator. Never run this fixture against a shared database. For Worker tests, keep the generated Auth.js secret and the following values in an ignored .dev.vars file. Move .env.local out of the project before building as OpenNext can include local environment values in Worker bundles. The example IBAN is a test vector. Never transfer money to it.
 
-```sql
-INSERT INTO product (id, name, slug, size, status, files, pricing, image)
-VALUES (
-  'local-print',
-  '{"en":"Test print","sk":"Skúšobná tlač"}',
-  '{"en":"photo-print","sk":"tlac-fotografii"}',
-  '{"options":[{"dimensions":[100,150]}]}',
-  'active',
-  '{"piecePerFile":true}',
-  '{"formula":"files.count * 2"}',
-  'photo.jpg'
-)
-ON CONFLICT(id) DO NOTHING;
+```dotenv
+AUTH_URL=http://localhost:8787
+AUTH_RESEND_KEY=local-test
+PIXEA_TEST_MAIL=1
+PIXEA_STAFF_EMAIL=staff@example.test
+PIXEA_BENEFICIARY=Test Merchant
+PIXEA_IBAN=SK9611000000002918599669
+PIXEA_DELIVERY='{"zbox":{"shipping":250,"cod":null},"pickup":{"shipping":300,"cod":90},"courier":{"shipping":399,"cod":100},"post":{"shipping":330,"cod":120}}'
 ```
+
+With a loopback origin, test mail is written to the local log, including sign-in codes and links. Keep the log private and discard it after testing. Do not configure a live key for these runs.
 
 ```sh
-npx wrangler d1 execute DB --local --file .wrangler/sample-product.sql
+npm run cf:check
+npm start >.wrangler/journey.log 2>&1
 ```
 
-1. Open `/en/product/photo-print` and `/sk/produkt/tlac-fotografii`. Both should display the product in the selected language.
-2. Open `/en/order/selection` or `/sk/objednavka/vyber` and select the product. Upload `public/family.jpg` and `public/products/custom.jpg`. Refresh the item page and confirm both thumbnails remain visible.
-3. Change the quantity and size, then check the cart in the other language. A private window should have an independent, empty cart.
-4. Confirm signed-out users are redirected from `/en/users`, `/en/products` and `/en/orders`. The automated suite signs in with a simulated verification email and exercises authenticated multipart upload.
+In a second terminal, use Playwright Chromium or specify an installed Chromium binary through `CHROMIUM_PATH`.
+
+```sh
+PIXEA_MAIL_LOG=.wrangler/journey.log PIXEA_TEST_URL=http://localhost:8787 npm run test:e2e
+```
+
+The tests exercise guest uploads, individual quantities, transfer checkout, verification links, merging a saved cart, gallery downloads, payment on delivery, staff review, material costs, notifications and feedback. They write test orders and reward settings to local D1.
+
+For manual checks, visit `/en/product/photo-print` and `/sk/produkt/tlac-fotografii`. Both should open the upload step with the correct product. Try changing individual quantities and switching between `/en/order` and `/sk/objednavka`. A separate private browser should start empty.
 
 ## Troubleshooting
 

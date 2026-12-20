@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pixea",
-  description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+  description: "Pixea · Photo prints and custom gifts",
 };
 
 export default async function RootLayout({

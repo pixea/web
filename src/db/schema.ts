@@ -1,3 +1,5 @@
+import type { Reward, Snapshot, Status } from "@/shop/model";
+import type { Photo } from "./validation";
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
 import {
@@ -5,6 +7,7 @@ import {
   text,
   integer,
   primaryKey,
+  uniqueIndex,
   check,
   index,
 } from "drizzle-orm/sqlite-core";
@@ -50,6 +53,8 @@ export const users = sqliteTable(
     id: id(),
     name: text(),
     role: text({ enum: roles }).notNull().default("customer"),
+    reduction: integer().notNull().default(0),
+    photographer: integer({ mode: "boolean" }).notNull().default(false),
     company: text(),
     companyId: text(),
     taxId: text(),
@@ -62,7 +67,7 @@ export const users = sqliteTable(
     image: text(),
     ...timestamps(),
   },
-  (table) => [check("valid_role", sql`${table.role} in ('customer', 'admin')`)]
+  (table) => [check("valid_role", sql`${table.role} in ('customer', 'admin')`)],
 );
 
 export const accounts = sqliteTable(
@@ -87,7 +92,7 @@ export const accounts = sqliteTable(
     compoundKey: primaryKey({
       columns: [account.provider, account.providerAccountId],
     }),
-  })
+  }),
 );
 
 export const sessions = sqliteTable("session", {
@@ -110,7 +115,7 @@ export const verificationTokens = sqliteTable(
     compositePk: primaryKey({
       columns: [verificationToken.identifier, verificationToken.token],
     }),
-  })
+  }),
 );
 
 export const authenticators = sqliteTable(
@@ -132,7 +137,7 @@ export const authenticators = sqliteTable(
     compositePK: primaryKey({
       columns: [authenticator.userId, authenticator.credentialID],
     }),
-  })
+  }),
 );
 
 export const guestCarts = sqliteTable("guest-cart", {
@@ -163,6 +168,10 @@ export const products = sqliteTable(
       .default([])
       .$type<ProductPayload["configuration"]>(),
 
+    materials: json()
+      .$type<ProductPayload["materials"]>()
+      .notNull()
+      .default([]),
     pricing: json().notNull().default({}).$type<ProductPayload["pricing"]>(),
 
     ...timestamps(),
@@ -170,7 +179,7 @@ export const products = sqliteTable(
   (table) => [
     check("valid_product_status", sql`${table.status} in ('draft', 'active')`),
     index("product_status_created").on(table.status, table.created),
-  ]
+  ],
 );
 
 export const orders = sqliteTable(
@@ -179,6 +188,14 @@ export const orders = sqliteTable(
     id: id(),
 
     status: text({ enum: orderStatuses }).notNull().default("new"),
+    reference: text().unique(),
+    owner: text(),
+    revision: integer().notNull().default(0),
+    total: integer().notNull().default(0),
+    snapshot: json()
+      .$type<Snapshot>()
+      .notNull()
+      .default(sql`'{}'`),
     paid: integer({ mode: "boolean" }).notNull().default(false),
 
     items: json().notNull().default([]).$type<OrderItemPayload[]>(),
@@ -200,12 +217,62 @@ export const orders = sqliteTable(
   (table) => [
     check(
       "valid_order_status",
-      sql`${table.status} in ('new','processed','prepared','delivery','delivered')`
+      sql`${table.status} in ('new','processed','prepared','delivery','delivered')`,
     ),
+    index("customer_history").on(table.email, table.created),
+    index("order_queue").on(table.status, table.created),
     index("orders_by_user").on(table.userId),
-  ]
+  ],
 );
 
 export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;
 export type Order = InferSelectModel<typeof orders>;
+
+export const galleries = sqliteTable("gallery", {
+  id: id(),
+  author: text()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  token: text().notNull().unique(),
+  photos: json().$type<Photo[]>().notNull().default([]),
+  revision: integer().notNull().default(0),
+  ...timestamps(),
+});
+export const feedback = sqliteTable(
+  "feedback",
+  {
+    orderId: text()
+      .primaryKey()
+      .references(() => orders.id),
+    email: text().notNull(),
+    message: text().notNull(),
+    rating: integer().notNull(),
+    percent: integer().notNull(),
+    redeemedBy: text().references(() => orders.id),
+    ...timestamps(),
+  },
+  (t) => [index("rewards").on(t.email, t.redeemedBy)],
+);
+export const settings = sqliteTable("settings", {
+  id: integer().primaryKey(),
+  reward: json().$type<Reward>().notNull(),
+});
+export const messages = sqliteTable(
+  "outbox",
+  {
+    id: id(),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
+    staff: integer({ mode: "boolean" }).notNull(),
+    status: text().$type<Status>().notNull(),
+    note: text(),
+    sent: integer({ mode: "boolean" }).notNull().default(false),
+    revision: integer().notNull(),
+    noteOnly: integer({ mode: "boolean" }).notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("notification").on(t.orderId, t.revision, t.staff)],
+);

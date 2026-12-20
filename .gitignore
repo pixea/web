@@ -53,3 +53,5 @@ jspm_packages
 !.env.template
 *.tsbuildinfo
 .wrangler-preview-*.json
+test-results/
+playwright-report/

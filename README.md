@@ -19,6 +19,8 @@ Open [localhost:3000](http://localhost:3000). The root redirects to `/en` or `/s
 
 For the real Workers runtime on your machine, stop the development server and run `npm run cf:preview`. It builds the app and runs Wrangler locally at [localhost:8787](http://localhost:8787). Use `npm start` to restart the last Worker build. Next.js development and Wrangler use the same local D1 and R2 state under `.wrangler/state`. Use `localhost` consistently so cookies and localized rewrites stay on the same host.
 
+See [ordering and fulfillment](docs/orders.md) for product setup, fees, payment instructions, confirmation emails, partner galleries and pricing rules. Use `npm run db:sample` for a disposable local shop and the [browser test guide](CLOUD_AGENT_STARTER_SKILL.md#browser-journeys) for a complete rehearsal.
+
 ### Configuration
 
 | Setting | Purpose |
@@ -30,7 +32,7 @@ For the real Workers runtime on your machine, stop the development server and ru
 | `GOOGLE_GENERATIVE_AI_MODEL` | Optional model override. |
 | `PIXEA_PREVIEW_D1_ID` | Build variable for remote branch previews only. Use the UUID of the dedicated preview database. |
 
-Next.js reads `.env.local`. Wrangler loads local environment files when `.dev.vars` is absent. If you prefer `.dev.vars`, put the same local runtime values there for Wrangler and keep `.env.local` for Next.js. Keep both files out of Git. The tests generate temporary credentials and capture email in memory.
+Next.js development reads `.env.local`. For local Worker testing, use an ignored `.dev.vars` file for Wrangler runtime credentials and move `.env.local` outside the project before building. OpenNext can embed local environment values in the generated Worker. Never bundle production secrets. The Worker tests use temporary credentials and a local email sink.
 
 ### Storage and uploads
 
@@ -47,6 +49,7 @@ Uppy uploads to the Worker on the same origin. The `/api/s3` routes validate the
 
 ```sh
 npm run lint
+npm test
 npm run cf:check
 npm run test:cloudflare
 ```

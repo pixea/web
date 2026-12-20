@@ -1,0 +1,199 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+const email = "buyer" + Date.now() + "@example.test";
+
+async function upload(page: Page, files = ["public/products/photo.jpg"]) {
+  await page.locator('input[type="file"]').last().setInputFiles(files);
+  await expect(page.locator(".photo-grid img").first()).toBeVisible();
+  await expect(page.locator("fieldset[disabled]")).toHaveCount(0);
+}
+async function mail(address: string, match: string, after: number) {
+  let result = "";
+  await expect
+    .poll(() => {
+      const log = readFileSync(process.env.PIXEA_MAIL_LOG!, "utf8").slice(
+        after,
+      );
+      result =
+        log
+          .split("\n")
+          .reverse()
+          .find(
+            (line) =>
+              line.includes("PIXEA_TEST_MAIL") &&
+              line.includes(address) &&
+              line.includes(match),
+          ) ?? "";
+      return result;
+    })
+    .not.toEqual("");
+  return JSON.parse(
+    result.slice(result.indexOf("{"), result.lastIndexOf("}") + 1),
+  ).text as string;
+}
+async function login(page: Page, address: string, path = "/en/order") {
+  const offset = readFileSync(process.env.PIXEA_MAIL_LOG!, "utf8").length;
+  if (!page.url().includes("/en/auth?redirect="))
+    await page.goto("/en/auth?redirect=" + encodeURIComponent(path));
+  await page.locator("input[name=email]").fill(address);
+  await page.locator("form button[type=submit]").first().click();
+  await expect(page.locator("input[name=token]")).toBeVisible();
+  const text = await mail(address, "", offset);
+  const code = text
+    .match(/\b[A-Z0-9]{4}-?[A-Z0-9]{4}\b/)?.[0]
+    ?.replace("-", "");
+  expect(code).toBeTruthy();
+  await page.locator("input[name=token]").fill(code!);
+  await page.locator("form button[type=submit]").click();
+  await page.waitForURL("**" + path);
+}
+test("guest prints, checkout and receipt", async ({ page, browser }) => {
+  await page.goto("/en/order");
+  await upload(page, [
+    "public/products/photo.jpg",
+    "public/products/canvas.jpg",
+  ]);
+  await expect(page.locator(".photo-grid img")).toHaveCount(2);
+  await page.locator(".quantity input").first().fill("2");
+  await page.locator(".quantity input").first().press("Enter");
+  await expect(page.getByText("2 photos · 3 prints")).toBeVisible();
+  await page.locator(".quantity input").nth(1).fill("3");
+  await page.locator(".quantity input").nth(1).press("Enter");
+  await expect(page.getByText("2 photos · 5 prints")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("2 photos · 5 prints")).toBeVisible();
+  const photo = await page
+    .locator(".photo-grid img")
+    .first()
+    .getAttribute("src");
+  expect((await page.request.get(photo!)).status()).toBe(200);
+  const other = await browser.newPage();
+  expect((await other.request.get(photo!)).status()).toBe(404);
+  await page.getByRole("button", { name: "Delivery and payment" }).click();
+  await page.locator("input[name=name]").fill("Test Buyer");
+  await page.locator("input[name=phone]").fill("+421900000000");
+  await page.locator("input[name=email]").fill(email);
+  await page.getByLabel("Collection location").fill("Test Z-BOX 123");
+  await expect(page.getByText("Pay on delivery")).toHaveCount(0);
+  await page.getByRole("button", { name: "Review order" }).click();
+  await page.getByRole("button", { name: "Place order and pay" }).click();
+  await page.waitForURL("**/receipt/*");
+  await expect(page.getByAltText("PAY by square")).toBeVisible();
+  await expect(page.getByText("2 photos · 5 prints")).toBeVisible();
+  expect((await other.request.get(page.url())).status()).toBe(404);
+  if (process.env.PIXEA_MAIL_LOG) {
+    const text = await mail(email, "/api/view/", 0);
+    const link = text.match(/http[^\s]+\/api\/view\/[^\s]+/)?.[0]!;
+    await other.goto(link);
+    await expect(other).toHaveURL(page.url());
+    const reused = await page.request.get(link, { maxRedirects: 0 });
+    expect(reused.status()).toBe(303);
+    expect(reused.headers().location).toContain("/en/auth?redirect=");
+    expect(decodeURIComponent(reused.headers().location)).toContain(
+      new URL(page.url()).pathname,
+    );
+    await other.goto("/en/auth?tab=orders");
+    await expect(other.locator('a[href*="/receipt/"]')).toHaveCount(1);
+  }
+  await other.close();
+});
+test("existing and guest bags survive sign-in on another device", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!process.env.PIXEA_MAIL_LOG);
+  const address = "saved" + Date.now() + "@example.test";
+  await page.goto("/en/order");
+  await upload(page);
+  await page.locator(".quantity input").first().fill("5");
+  await page.locator(".quantity input").first().press("Enter");
+  await expect(page.getByText("1 photo · 5 prints")).toBeVisible();
+  await page.getByRole("button", { name: "Delivery and payment" }).click();
+  await page.locator("input[name=name]").fill("Guest Buyer");
+  await page.getByLabel("Collection location").fill("Test Z-BOX 456");
+  await page.getByText("Sign in to save your bag").click();
+  await page.waitForURL("**/en/auth?redirect=*");
+  await login(page, address, "/en/order?step=checkout");
+  await expect(page.locator("input[name=name]")).toHaveValue("Guest Buyer");
+  await expect(page.getByLabel("Collection location")).toHaveValue(
+    "Test Z-BOX 456",
+  );
+  await page.getByText("Edit photos").click();
+  await expect(page.locator(".photo-grid img")).toHaveCount(1);
+  const second = await browser.newPage();
+  await second.goto("/sk/objednavka");
+  await upload(second);
+  await login(second, address);
+  await expect(second.locator(".photo-grid img")).toHaveCount(2);
+  await expect(second.getByText("1 photo · 5 prints")).toBeVisible();
+  for (const image of await second.locator(".photo-grid img").all()) {
+    expect(
+      (await second.request.get((await image.getAttribute("src"))!)).status(),
+    ).toBe(200);
+  }
+  await page.reload();
+  await expect(page.locator(".photo-grid img")).toHaveCount(2);
+  await second.close();
+});
+test("gallery download, pay on delivery, staff review, feedback and reward", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!process.env.PIXEA_MAIL_LOG);
+  test.setTimeout(600000);
+  const customer = "gallery" + Date.now() + "@example.test";
+  await login(page, "staff@example.test", "/en/gallery");
+  await page.getByLabel("Gallery title").fill("Sample gallery");
+  await page.getByRole("button", { name: "Create gallery" }).click();
+  await page.waitForURL("**/gallery/*");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles("public/products/custom.jpg");
+  await expect(page.getByText("custom.jpg")).toBeVisible();
+  const client = await browser.newPage();
+  await client.goto(page.url());
+  await expect(client.locator('input[type="file"]')).toHaveCount(0);
+  const download = await client.getByText("Download").getAttribute("href");
+  expect((await client.request.get(download!)).status()).toBe(200);
+  await client.getByText("Print selected photos").click();
+  await expect(client.locator(".photo-grid img")).toHaveCount(1);
+  await client.getByRole("button", { name: "Delivery and payment" }).click();
+  await client.locator("input[name=name]").fill("Cash Buyer");
+  await client.locator("input[name=phone]").fill("+421900000000");
+  await client.locator("input[name=email]").fill(customer);
+  await client.getByText("Staffed pickup point").first().click();
+  await client.getByLabel("Collection location").fill("Sample office");
+  await client.getByText("Pay on delivery").first().click();
+  await client.getByRole("button", { name: "Review order" }).click();
+  await client.getByRole("button", { name: "Place order and pay" }).click();
+  await client.waitForURL("**/receipt/*");
+  await expect(client.getByAltText("PAY by square")).toHaveCount(0);
+  await expect(client.getByText(/Pay on delivery ·/)).toBeVisible();
+  const orderId = client.url().split("/").pop();
+  await page.goto("/en/orders");
+  await page.locator("input[name=values]").fill("5");
+  await page.getByRole("button", { name: "Save rewards" }).click();
+  await page.waitForLoadState("networkidle");
+  await page.locator('a[href$="' + orderId + '"]').click();
+  await expect(page.getByText("Cash Buyer")).toBeVisible();
+  expect((await page.request.get("/api/download/" + orderId)).status()).toBe(
+    200,
+  );
+  await page.getByRole("button", { name: /Confirm actual cost/ }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.locator("select[name=status]").selectOption("delivered");
+  await page.locator("input[name=paid]").check();
+  await page.locator("textarea[name=note]").fill("Thank you for ordering");
+  await page.getByText("Save changes").click();
+  await expect(
+    page.getByText("Thank you for ordering", { exact: true }).first(),
+  ).toBeVisible();
+  await mail(customer, "Thank you for ordering", 0);
+  await client.reload();
+  await client.locator('input[name=rating][value="1"]').check();
+  await client.getByRole("button", { name: "Send feedback" }).click();
+  await expect(client.getByText(/5% off/)).toBeVisible();
+  await client.reload();
+  await expect(client.getByText(/5% off/)).toBeVisible();
+  await client.close();
+});

@@ -1,0 +1,66 @@
+import Image from "next/image";
+import type { Locales } from "@/i18n/locales";
+import { quantityLabel } from "./labels";
+import { type PublicQuote, money } from "./pricing";
+
+export function LineSummary({
+  locale,
+  line,
+  source,
+}: {
+  locale: Locales;
+  line: PublicQuote;
+  source: string;
+}) {
+  const photos = line.item.files.items;
+  return (
+    <section className="space-y-2 border-b border-gray-6 pb-3">
+      <div className="shop-row">
+        <strong>
+          {line.name[locale]} · {line.item.size?.dimensions.join(" × ")} mm
+        </strong>
+        <b>{money(line.price, locale)}</b>
+      </div>
+      <p>
+        {quantityLabel(locale, photos.length, line.totalPieces, line.composite)}
+      </p>
+      {line.options.map(
+        (o) =>
+          o.value[locale] && (
+            <p key={o.name[locale]}>
+              {o.name[locale]} · {o.value[locale]}
+            </p>
+          ),
+      )}
+      <div className="flex flex-wrap gap-2">
+        {photos.map((photo) => {
+          const url = "/api/photos/" + photo.id + "?" + source;
+          return (
+            <a
+              key={photo.id}
+              href={url + "&full"}
+              target="_blank"
+              rel="noreferrer"
+              className="relative"
+            >
+              <Image
+                unoptimized
+                width={82}
+                height={72}
+                src={url}
+                alt={photo.name}
+                title={photo.name}
+                className="rounded-md object-contain h-[72px] bg-gray-3"
+              />
+              {!line.composite && (
+                <b className="absolute bottom-1 right-1 rounded px-1 text-white bg-black/70">
+                  × {photo.pieces}
+                </b>
+              )}
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

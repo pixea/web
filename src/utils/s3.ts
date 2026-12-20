@@ -12,7 +12,7 @@ export function photoPrefix(cart: ActiveCart) {
   const owner = cart.source === "user" ? cart.userId : "guest";
   return (
     createHash("sha256")
-      .update(owner + "/" + cart.content.id)
+      .update(owner + "/" + (cart.content.uploadId ?? cart.content.id))
       .digest("hex") + "/"
   );
 }
