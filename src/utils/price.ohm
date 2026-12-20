@@ -1,0 +1,29 @@
+PriceFormula {
+  Expr = AddExp
+
+  AddExp
+    = AddExp "+" MulExp  -- plus
+    | AddExp "-" MulExp  -- minus
+    | MulExp
+
+  MulExp
+    = MulExp "*" PowExp  -- times
+    | MulExp "/" PowExp  -- divide
+    | PowExp
+
+  PowExp
+    = PriExp "^" PowExp  -- pow
+    | PriExp
+
+  PriExp
+    = "(" Expr ")"       -- parens
+    | "-" PriExp         -- neg
+    | number             -- number
+    | identPath          -- variable
+
+  identPath = ident ("." ident)*
+  ident = identStart identContinue*
+  identStart = letter | "_"
+  identContinue = alnum | "_"
+  number = digit+ ("." digit+)?
+}

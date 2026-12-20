@@ -77,6 +77,8 @@ export const labels = {
     price: "Price",
     progress: "Uploading",
     failed: "Couldn’t upload",
+    retryPhotos:
+      "Your other photos are saved. Open the item to add the missing photos.",
     edit: "Edit",
     help: "Contact us",
     start: "Start an order",
@@ -163,6 +165,8 @@ export const labels = {
     price: "Cena",
     progress: "Nahrávam",
     failed: "Nepodarilo sa nahrať",
+    retryPhotos:
+      "Ostatné fotografie sú uložené. Otvorte položku a pridajte chýbajúce fotografie.",
     edit: "Upraviť",
     help: "Kontaktujte nás",
     start: "Začať objednávku",

@@ -22,6 +22,7 @@ import { s3PluginOptions } from "./s3";
 import type { Choices, OrderItemFilePayload } from "@/db/validation";
 import { useRouter } from "@/i18n/routing";
 
+import { retryAttachment } from "@/shop/upload-retry";
 import { addFileToCartItemAction } from "@/hooks/useCart/actions";
 import { labels } from "@/shop/labels";
 import Quantity from "../quantity";
@@ -40,6 +41,7 @@ interface Props {
   productId: string;
   signedIn: boolean;
   busy?: boolean;
+  onPartial?: (failures: string[]) => void;
   setUploading?: (v: boolean) => void;
   remove?: (id: string) => void;
   setCopies?: (n: number, id: string) => void;
@@ -52,6 +54,7 @@ export default function Files({
   signedIn,
   busy,
   setUploading,
+  onPartial,
   remove,
   setCopies,
 }: Props) {
@@ -100,10 +103,12 @@ export default function Files({
           }
           if (uppy.getFiles().length) {
             const result = await uppy.upload();
-            for (const file of result?.failed ?? []) failed.push(file.name!);
+            if (result?.failed?.length) await uppy.retryAll();
             // Keep the order the user picked, even if a smaller photo finishes first.
-            for (const file of result?.successful ?? []) {
+            for (const file of uppy.getFiles()) {
               try {
+                if (file.error || !file.progress.uploadComplete)
+                  throw new Error("Incomplete upload");
                 const response = file.response;
                 const key =
                   response?.body?.key ||
@@ -113,20 +118,22 @@ export default function Files({
                   ).searchParams.get("key");
                 if (typeof key !== "string" || !key)
                   throw new Error("Missing upload key");
-                await addFileToCartItemAction(
-                  line,
-                  productId,
-                  {
-                    id: file.meta.fileId,
-                    s3Key: key,
-                    name: file.name!,
-                    size: file.size!,
-                    hasThumbnail: false,
-                    pieces: item?.files.pieces ?? 1,
-                  },
-                  item
-                    ? { size: item.size, configuration: item.configuration }
-                    : undefined,
+                await retryAttachment(() =>
+                  addFileToCartItemAction(
+                    line,
+                    productId,
+                    {
+                      id: file.meta.fileId,
+                      s3Key: key,
+                      name: file.name!,
+                      size: file.size!,
+                      hasThumbnail: false,
+                      pieces: item?.files.pieces ?? 1,
+                    },
+                    item
+                      ? { size: item.size, configuration: item.configuration }
+                      : undefined,
+                  ),
                 );
                 saved++;
               } catch {
@@ -141,6 +148,7 @@ export default function Files({
           setErrors(failed);
           setUploading?.(false);
           if (saved) {
+            if (failed.length) onPartial?.(failed);
             if (!itemId && !failed.length)
               router.push({
                 pathname: "/order/item/[id]",
@@ -151,7 +159,17 @@ export default function Files({
         }
       });
     },
-    [pending, busy, itemId, item, productId, setUploading, uppy, router],
+    [
+      pending,
+      busy,
+      itemId,
+      item,
+      productId,
+      setUploading,
+      onPartial,
+      uppy,
+      router,
+    ],
   );
 
   useEffect(() => {

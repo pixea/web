@@ -4,10 +4,7 @@ import { buildPriceContext, evaluatePriceFormula } from "@/utils/pricing";
 
 export const cents = (euros: number) =>
   Math.round((euros + Number.EPSILON) * 100);
-export const money = (amount: number, locale = "sk") =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(
-    amount / 100,
-  );
+export { money } from "./money";
 export const materialCost = (materials: Material[]) =>
   materials.reduce((sum, m) => sum + cents(m.quantity * m.unitCost), 0);
 

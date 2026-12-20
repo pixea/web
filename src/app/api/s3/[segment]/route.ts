@@ -1,4 +1,3 @@
-import { auth } from "@/auth";
 import { readCart } from "@/db/cart";
 import {
   MAX_FILE_SIZE,
@@ -36,7 +35,7 @@ export async function POST(request: Request, { params }: Context) {
     return invalid();
   const cart = await readCart();
   if (!cart) return denied();
-  const authenticated = !!(await auth())?.user?.id;
+  const authenticated = cart.source === "user";
   const body = await request.json().catch(() => null);
   const photos = getPhotos();
 
@@ -47,14 +46,12 @@ export async function POST(request: Request, { params }: Context) {
     if (!authenticated || !ownsPhoto(cart, key)) return denied();
     parts.sort((a, b) => a.PartNumber - b.PartNumber);
     if (parts.some((part, i) => part.PartNumber !== i + 1)) return invalid();
-    await photos
-      .resumeMultipartUpload("original/" + key, uploadId)
-      .complete(
-        parts.map(({ PartNumber, ETag }) => ({
-          partNumber: PartNumber,
-          etag: ETag.replace(/^"|"$/g, ""),
-        }))
-      );
+    await photos.resumeMultipartUpload("original/" + key, uploadId).complete(
+      parts.map(({ PartNumber, ETag }) => ({
+        partNumber: PartNumber,
+        etag: ETag.replace(/^"|"$/g, ""),
+      })),
+    );
     return Response.json({
       key,
       location: "/api/s3/download?key=" + encodeURIComponent(key),
@@ -108,7 +105,7 @@ export async function PUT(request: Request, { params }: Context) {
   if (!Number.isSafeInteger(size) || size <= 0 || !request.body)
     return invalid();
   const photos = getPhotos();
-  const authenticated = !!(await auth())?.user?.id;
+  const authenticated = cart.source === "user";
   if (segment === "multipart") {
     const id = query.get("uploadId");
     const number = Number(query.get("partNumber"));
@@ -140,7 +137,7 @@ export async function PUT(request: Request, { params }: Context) {
         contentType:
           request.headers.get("content-type") || "application/octet-stream",
       },
-    }
+    },
   );
   if (!object) return new Response("Already uploaded", { status: 409 });
   return new Response(null, {
@@ -177,13 +174,7 @@ export async function DELETE(request: Request, { params }: Context) {
   const key = query.get("key");
   const id = query.get("uploadId");
   const cart = await readCart();
-  if (
-    !key ||
-    !id ||
-    !cart ||
-    !ownsPhoto(cart, key) ||
-    !(await auth())?.user?.id
-  )
+  if (!key || !id || !cart || !ownsPhoto(cart, key) || cart.source !== "user")
     return denied();
   await getPhotos()
     .resumeMultipartUpload("original/" + key, id)

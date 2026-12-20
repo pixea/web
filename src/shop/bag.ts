@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, eq, asc } from "drizzle-orm";
 import { auth } from "@/auth";
 import db from "@/db";
@@ -35,12 +36,13 @@ export function productImage(image: string | null) {
       ? image
       : "/products/" + (image || "custom.jpg");
 }
-export const catalog = () =>
+export const catalog = cache(async () =>
   db()
     .select()
     .from(products)
     .where(eq(products.status, "active"))
-    .orderBy(asc(products.created), asc(products.id));
+    .orderBy(asc(products.created), asc(products.id)),
+);
 export function publicProduct(product: Product) {
   const { id, name, slug, description, size, image, files, configuration } =
     product;

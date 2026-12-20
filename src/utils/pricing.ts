@@ -2,37 +2,11 @@ import type { Product } from "@/db/schema";
 import type { OrderItemPayload } from "@/db/validation";
 import * as ohm from "ohm-js";
 
-const grammar = ohm.grammar(String.raw`
-PriceFormula {
-  Expr = AddExp
+import recipe from "./price.ohm.json";
 
-  AddExp
-    = AddExp "+" MulExp  -- plus
-    | AddExp "-" MulExp  -- minus
-    | MulExp
-
-  MulExp
-    = MulExp "*" PowExp  -- times
-    | MulExp "/" PowExp  -- divide
-    | PowExp
-
-  PowExp
-    = PriExp "^" PowExp  -- pow
-    | PriExp
-
-  PriExp
-    = "(" Expr ")"       -- parens
-    | "-" PriExp         -- neg
-    | number             -- number
-    | identPath          -- variable
-
-  identPath = ident ("." ident)*
-  ident = identStart identContinue*
-  identStart = letter | "_"
-  identContinue = alnum | "_"
-  number = digit+ ("." digit+)?
-}
-`);
+// Use the same Ohm grammar without parsing the grammar source in every cold Worker.
+const grammar = ohm.makeRecipe(recipe);
+const matches = new Map<string, ohm.MatchResult>();
 
 const semantics = grammar.createSemantics();
 
@@ -186,9 +160,15 @@ export const evaluatePriceFormula = (formula: string, context: unknown) => {
   const trimmed = formula.trim();
   if (!trimmed) return 0;
 
-  const match = grammar.match(trimmed, "Expr");
-  if (match.failed()) {
-    throw new Error(`Invalid pricing formula: ${match.message}`);
+  // Only formulas are shared. Always evaluate against the current order and price inputs.
+  let match = matches.get(trimmed);
+  if (!match) {
+    match = grammar.match(trimmed, "Expr");
+    if (match.failed()) {
+      throw new Error(`Invalid pricing formula: ${match.message}`);
+    }
+    if (matches.size >= 32) matches.clear();
+    matches.set(trimmed, match);
   }
 
   return semantics(match).eval(context);

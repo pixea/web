@@ -18,7 +18,7 @@ import BottomBar from "@/components/bottomBar";
 import type { Locales } from "@/i18n/locales";
 import type { Bag } from "@/shop/bag";
 import { labels, quantityLabel, printDimensions } from "@/shop/labels";
-import { money } from "@/shop/pricing";
+import { money } from "@/shop/money";
 import { edit } from "./actions";
 import FilesSkeleton from "./item/[id]/files/skeleton";
 const Files = dynamic(() => import("./item/[id]/files/files"), {
@@ -42,6 +42,7 @@ export default function OrderItems({
   const shop = labels[locale];
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [failed, setFailed] = useState<string[]>([]);
   const [error, setError] = useState(false);
   const ready = rows.every((row) => row.quote?.ready);
   const subtotal = rows.reduce((sum, row) => sum + (row.quote?.price ?? 0), 0);
@@ -49,7 +50,10 @@ export default function OrderItems({
     setError(false);
     start(async () => {
       try {
-        if (await edit(row.id, row.revision, null)) return;
+        if (await edit(row.id, row.revision, null)) {
+          setFailed([]);
+          return;
+        }
       } catch {}
       setError(true);
     });
@@ -58,10 +62,19 @@ export default function OrderItems({
     <Flex direction="column" gap="5" mb="2" width="100%">
       {!rows.length &&
         (productId ? (
-          <Files productId={productId} signedIn={signedIn} />
+          <Files
+            productId={productId}
+            signedIn={signedIn}
+            onPartial={setFailed}
+          />
         ) : (
           <Text color="gray">{shop.unavailable}</Text>
         ))}
+      {!!rows.length && !!failed.length && (
+        <Text role="alert" color="red" className="self-start break-all">
+          {shop.failed} · {failed.join(", ")}. {shop.retryPhotos}
+        </Text>
+      )}
       {rows.map(({ id, item, quote }, index) => {
         const photos = item.files.items;
         return (

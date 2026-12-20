@@ -1,7 +1,8 @@
 import Image from "next/image";
 import type { Locales } from "@/i18n/locales";
 import { quantityLabel, printDimensions } from "./labels";
-import { type PublicQuote, money } from "./pricing";
+import type { PublicQuote } from "./pricing";
+import { money } from "./money";
 
 export function LineSummary({
   locale,

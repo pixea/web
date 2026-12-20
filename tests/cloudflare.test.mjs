@@ -466,3 +466,12 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
     },
   );
 });
+
+test("precompiled price grammar matches the source", async () => {
+  const { priceRecipe } = await import("../scripts/compile-pricing.mjs");
+  assert.equal(
+    readFileSync("src/utils/price.ohm.json", "utf8"),
+    priceRecipe(),
+    "Run node scripts/compile-pricing.mjs after changing the price grammar",
+  );
+});

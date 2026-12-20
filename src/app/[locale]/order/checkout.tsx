@@ -28,7 +28,7 @@ import type { Rates } from "@/shop/delivery";
 import { methods, totals, checkoutSchema } from "@/shop/model";
 import type { Locales } from "@/i18n/locales";
 import { labels } from "@/shop/labels";
-import { money } from "@/shop/pricing";
+import { money } from "@/shop/money";
 import { submit } from "./actions";
 import { LineSummary } from "@/shop/summary";
 

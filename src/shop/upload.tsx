@@ -9,6 +9,7 @@ import type { Locales } from "@/i18n/locales";
 import Uppy, { type Meta } from "@uppy/core";
 import AwsS3, { type AwsBody } from "@uppy/aws-s3";
 import { s3PluginOptions } from "@/app/[locale]/order/item/[id]/files/s3";
+import { retryAttachment } from "./upload-retry";
 import { addGalleryPhoto } from "@/app/[locale]/gallery/actions";
 
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
@@ -19,7 +20,8 @@ async function send(file: File) {
   }).use(AwsS3, s3PluginOptions);
   try {
     uppy.addFile({ name: file.name, type: file.type, data: file });
-    const result = await uppy.upload();
+    let result = await uppy.upload();
+    if (result?.failed?.length) result = await uppy.retryAll();
     const response = result?.successful?.[0]?.response;
     const key =
       response?.body?.key ||
@@ -60,7 +62,7 @@ export function Upload({
       setProgress(t.progress + " " + (i + 1) + " / " + files.length);
       try {
         const photo = await send(file);
-        await addGalleryPhoto(gallery, photo);
+        await retryAttachment(() => addGalleryPhoto(gallery, photo));
       } catch {
         errors.push(file.name);
       }

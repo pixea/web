@@ -445,3 +445,45 @@ test("a larger batch keeps size and the live total within reach on a phone", asy
   await expand.click();
   await expect(grid.getByRole("spinbutton").last()).toHaveValue("2");
 });
+
+test("a lost acknowledgement never duplicates photos and a partial upload stays visible", async ({
+  page,
+}) => {
+  test.skip(!process.env.PIXEA_MAIL_LOG);
+  await page.goto("/en/order");
+  let dropped = false;
+  await page.route("**/en/order", async (route) => {
+    const req = route.request();
+    if (dropped || !req.headers()["next-action"]) return route.continue();
+    // Complete the write, but lose the response before the browser sees it.
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    dropped = true;
+    await route.fulfill({
+      status: 503,
+      contentType: "text/plain",
+      body: "Unavailable",
+    });
+  });
+  await page.locator("input[type=file]").setInputFiles([
+    {
+      name: "family.jpg",
+      mimeType: "image/jpeg",
+      buffer: readFileSync("public/family.jpg"),
+    },
+    {
+      name: "skip.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("unsupported"),
+    },
+  ]);
+  await expect(
+    page.getByText(/Couldn.t upload.*skip.txt.*other photos are saved/),
+  ).toBeVisible();
+  expect(dropped).toBe(true);
+  await expect(
+    page.getByText("1 photo · 1 print", { exact: true }),
+  ).toBeVisible();
+  await page.locator("main a[href*='/order/item/']").click();
+  await expect(page.getByTestId("photo-grid").locator("img")).toHaveCount(1);
+});

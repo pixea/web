@@ -22,7 +22,7 @@ import type { Choices } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 import { Link, getPathname, useRouter } from "@/i18n/routing";
 import { labels, quantityLabel } from "@/shop/labels";
-import { money } from "@/shop/pricing";
+import { money } from "@/shop/money";
 import { edit } from "../../actions";
 import Configuration from "./configuration";
 import Quantity from "./quantity";
