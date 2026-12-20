@@ -28,7 +28,7 @@ import { s3PluginOptions } from "./s3";
 import type { Choices, OrderItemFilePayload } from "@/db/validation";
 import { useRouter } from "@/i18n/routing";
 
-import { retryAttachment } from "@/shop/upload-retry";
+import { retryAttachment, uploadWithRetry } from "@/shop/upload-retry";
 import { addFileToCartItemAction } from "@/hooks/useCart/actions";
 import { labels } from "@/shop/labels";
 import Quantity from "../quantity";
@@ -110,8 +110,7 @@ export default function Files({
             }
           }
           if (uppy.getFiles().length) {
-            const result = await uppy.upload();
-            if (result?.failed?.length) await uppy.retryAll();
+            await uploadWithRetry(uppy);
             // Keep the order the user picked, even if a smaller photo finishes first.
             for (const file of uppy.getFiles()) {
               try {

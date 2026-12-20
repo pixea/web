@@ -30,7 +30,7 @@ const MobileNavigation = ({
       align="center"
       className="w-full md:hidden"
     >
-      <Link href="/" title={t("home")}>
+      <Link prefetch={false} href="/" title={t("home")}>
         <Image
           src="/brand/icon-light.svg"
           alt=""

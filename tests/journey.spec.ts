@@ -491,14 +491,20 @@ test("a lost acknowledgement never duplicates photos and a partial upload stays 
 }) => {
   test.skip(!process.env.PIXEA_MAIL_LOG);
   await page.goto("/en/order");
-  let dropped = false;
+  let interruptions = 0;
+  await page.route("**/api/s3/single-part", async (route) => {
+    if (interruptions === 2) return route.continue();
+    interruptions++;
+    await route.fulfill({ status: 503, body: "Unavailable" });
+  });
+  let dropped = 0;
   await page.route("**/en/order", async (route) => {
     const req = route.request();
-    if (dropped || !req.headers()["next-action"]) return route.continue();
+    if (dropped === 2 || !req.headers()["next-action"]) return route.continue();
     // Complete the write, but lose the response before the browser sees it.
     const response = await route.fetch();
     expect(response.status()).toBe(200);
-    dropped = true;
+    dropped++;
     await route.fulfill({
       status: 503,
       contentType: "text/plain",
@@ -520,7 +526,8 @@ test("a lost acknowledgement never duplicates photos and a partial upload stays 
   await expect(
     page.getByText(/Couldn.t upload.*skip.txt.*other photos are saved/),
   ).toBeVisible();
-  expect(dropped).toBe(true);
+  expect(interruptions).toBe(2);
+  expect(dropped).toBe(2);
   await expect(
     page.getByText("1 photo · 1 print", { exact: true }),
   ).toBeVisible();

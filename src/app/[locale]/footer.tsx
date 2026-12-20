@@ -44,7 +44,7 @@ const Footer = async () => {
             className="text-center xs:text-left gap-8"
           >
             <Flex direction="column" gap="2" mb="4">
-              <Link href="/" title={t("home")}>
+              <Link prefetch={false} href="/" title={t("home")}>
                 <Image
                   src="/brand/icon-light.svg"
                   alt=""
@@ -87,6 +87,7 @@ const Footer = async () => {
                   {products.map((p) => (
                     <RadixLink key={p.id} asChild color="gray">
                       <Link
+                        prefetch={false}
                         href={{
                           pathname: "/product/[slug]",
                           params: { slug: p.slug[locale] },
@@ -107,17 +108,25 @@ const Footer = async () => {
                     {t("shopping.title")}
                   </Text>
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/delivery">{t("shopping.delivery")}</Link>
+                    <Link prefetch={false} href="/delivery">
+                      {t("shopping.delivery")}
+                    </Link>
                   </RadixLink>
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/terms">{t("terms")}</Link>
+                    <Link prefetch={false} href="/terms">
+                      {t("terms")}
+                    </Link>
                   </RadixLink>
 
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/contact">{t("shopping.help")}</Link>
+                    <Link prefetch={false} href="/contact">
+                      {t("shopping.help")}
+                    </Link>
                   </RadixLink>
                   <RadixLink color="gray" size="3" asChild>
-                    <Link href="/auth">{t("shopping.account")}</Link>
+                    <Link prefetch={false} href="/auth">
+                      {t("shopping.account")}
+                    </Link>
                   </RadixLink>
                 </Flex>
 

@@ -33,7 +33,7 @@ const DesktopNavigation = ({
       justify="between"
       className="hidden md:flex w-full"
     >
-      <Link href="/" title={t("home")} className="lg:hidden">
+      <Link prefetch={false} href="/" title={t("home")} className="lg:hidden">
         <Image
           src="/brand/icon-light.svg"
           alt=""
@@ -50,7 +50,12 @@ const DesktopNavigation = ({
         />
       </Link>
 
-      <Link href="/" title={t("home")} className="hidden lg:block">
+      <Link
+        prefetch={false}
+        href="/"
+        title={t("home")}
+        className="hidden lg:block"
+      >
         <Image
           src="/brand/logo-light.svg"
           alt=""
