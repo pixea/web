@@ -310,7 +310,8 @@
     grid-column: 1/-1;
   }
   .bar .download {
-    font-size: 0.83rem;
+    font-size: 0.84rem;
+    font-weight: 500;
     padding: 0 5px;
     line-height: 1.2;
     gap: 5px;
@@ -368,6 +369,7 @@
     min-height: 46px;
   }
   .bar :global(.rt-Button) {
+    min-height: 42px;
     font-size: 0.84rem;
     padding: 0 5px;
     line-height: 1.15;

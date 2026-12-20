@@ -126,7 +126,16 @@ export default function GalleryView({
     const content = (
       <>
         <ArrowDownTrayIcon className="size-5 shrink-0" />
-        {label}
+        {main ? (
+          label
+        ) : (
+          <>
+            <span className="sm:hidden" aria-hidden="true">
+              {shop.download}
+            </span>
+            <span className="sr-only sm:not-sr-only">{label}</span>
+          </>
+        )}
       </>
     );
     const className = main ? styles.receive : styles.download;
@@ -396,7 +405,7 @@ export default function GalleryView({
               {offer && (
                 <Button
                   size="3"
-                  variant="soft"
+                  variant="solid"
                   loading={pending}
                   onClick={order}
                 >

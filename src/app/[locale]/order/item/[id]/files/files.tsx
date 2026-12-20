@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useTransition,
+} from "react";
 import { Button, Flex, Grid, Text } from "@radix-ui/themes";
 import Uppy from "@uppy/core";
 import { useUppyState } from "@uppy/react";
@@ -174,7 +180,8 @@ export default function Files({
     ],
   );
 
-  useEffect(() => {
+  // The dynamically loaded drop zone must accept a drop on its first visible frame.
+  useLayoutEffect(() => {
     if (gallery) return;
     let dragCount = 0;
     const onDragEnterLeave = (e: DragEvent) => {
