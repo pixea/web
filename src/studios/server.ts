@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { eq, and, or } from "drizzle-orm";
+import { eq, and, or, inArray, gt } from "drizzle-orm";
 import { auth } from "@/auth";
 import db from "@/db";
 import { studios, galleries, users } from "@/db/schema";
@@ -66,7 +66,11 @@ export async function sharedGallery(token: string) {
   const { site, preview } = await requestSite();
   if (site.kind === "invalid") return;
   const [entry] = await db()
-    .select({ gallery: galleries, studio: brand })
+    .select({
+      gallery: galleries,
+      studio: brand,
+      percent: users.galleryDiscount,
+    })
     .from(galleries)
     .innerJoin(users, eq(users.id, galleries.author))
     .leftJoin(
@@ -84,8 +88,43 @@ export async function sharedGallery(token: string) {
   if (gallery.studioId && !studio) return;
   if (site.kind === "studio" ? studio?.slug !== site.slug : studio && !preview)
     return;
-  return { gallery, studio };
+  return { gallery, studio, percent: entry.percent };
 }
 export function publicBrand(s: Brand): Brand {
   return { name: s.name, accent: s.accent, logo: s.logo, slug: s.slug };
+}
+
+// Re-read active partner terms for the editor, bag and final submission.
+// No gallery token, discount or list of eligible files comes from checkout.
+export async function galleryOffers(ids: string[]) {
+  const offers = new Map<
+    string,
+    { studioId: string | null; percent: number; originals: Map<string, string> }
+  >();
+  for (let offset = 0; offset < ids.length; offset += 50) {
+    const rows = await db()
+      .select({
+        id: galleries.id,
+        studioId: galleries.studioId,
+        photos: galleries.photos,
+        percent: users.galleryDiscount,
+      })
+      .from(galleries)
+      .innerJoin(users, eq(users.id, galleries.author))
+      .where(
+        and(
+          inArray(galleries.id, ids.slice(offset, offset + 50)),
+          eq(galleries.shared, true),
+          allowed,
+          gt(users.galleryDiscount, 0),
+        ),
+      );
+    for (const g of rows)
+      offers.set(g.id, {
+        studioId: g.studioId,
+        percent: g.percent,
+        originals: new Map(g.photos.map((p) => [p.id, p.s3Key])),
+      });
+  }
+  return offers;
 }

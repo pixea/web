@@ -20,10 +20,18 @@ A product link opens the uploader with that product selected. A general order be
 On the main Pixea site, an approved photographer or administrator opens Galleries from their account. They can choose a studio name, an optional logo, an accent colour and a unique address. The address remains fixed so a rebrand preserves client links. A partner can also use Pixea without a studio. Existing galleries keep their original links and branding.
 
 1. Create a gallery, add the photos, then choose a cover. New galleries start private. The first image is the default cover.
-2. Select Share gallery and copy the client link. For example, a studio with the address `bodka` uses `https://bodka.pixea.sk/sk/gallery/<random-token>`. Treat this link like a password. Anyone who receives it can download the originals.
-3. Clients can view, select and download without signing in. The gallery remembers picks for the current browser tab and gallery revision. Single downloads return the original file. Larger selections stream a ZIP up to 4 GB. Uploads are limited to 500 photos per gallery. Supported images get one reusable, uncropped preview up to 1440 px on the longest side.
-4. Ordering sends the selection to the existing editor. The original objects stay in private R2. The studio and gallery IDs follow each line into the order. The studio uses its own guest cart. Sign-in, management and email verification remain on the main host.
+2. Select Share gallery. Copy the client link on its own or personalise the suggested message and choose Copy message with link. The message mentions the current print offer when enabled. Pixea sends nothing on the photographer’s behalf. For example, a studio with the address `bodka` uses `https://bodka.pixea.sk/sk/gallery/<random-token>`. Treat this link like a password. Anyone who receives it can download the originals.
+3. Clients see the number of photos and file size up front. Download all gives them every original for free without an account. Hearts mark favourites for printing or a separate download in this tab and gallery revision. Single downloads return the original file. Multiple photos stream as a ZIP named after the gallery. The client can download larger deliveries in parts of up to 4 GB each. Uploads are limited to 500 photos per gallery. Supported images get one reusable, uncropped preview up to 1440 px on the longest side.
+4. Clients can print all photos or just their favourites. The gallery shows a sample price for the default size when available. Ordering sends the photos to the existing editor without another upload. The original objects stay in private R2. The studio and gallery IDs follow each line into the order. The studio uses its own guest cart. Sign-in, management and email verification remain on the main host.
 5. Stop sharing invalidates the invitation, image and archive links. Sharing again generates a fresh token. Revocation cannot recall files already downloaded or remove photos already added to a client's private bag or order. Disabling a partner's access also blocks their shared links.
+
+### Gallery print discounts
+
+In Users, open a photographer’s account and set Gallery print discount to a whole percentage from 1 to 90. The default of 0 disables the offer. This setting applies to clients of that photographer and is separate from the photographer’s own margin reduction.
+
+No code is needed. The server checks the shared gallery, partner access and original files again when pricing the bag and submitting the order. The discount applies to each eligible product line after customer pricing, rounded to the nearest cent with a minimum line price of one cent. Upload other photos as a separate item. Feedback rewards apply only to lines without a gallery discount. A gallery-only discount leaves the reward available for a future purchase. Delivery and payment fees stay at the regular rate.
+
+Changing the rate or stopping sharing can change the price of items still in a bag. A client must review any changed total before ordering. Completed orders retain their recorded discount.
 
 ### Routing and preview
 

@@ -18,6 +18,7 @@ import BottomBar from "@/components/bottomBar";
 import type { Locales } from "@/i18n/locales";
 import type { Bag } from "@/shop/bag";
 import { labels, quantityLabel, printDimensions } from "@/shop/labels";
+import { GallerySaving } from "@/shop/summary";
 import { money } from "@/shop/money";
 import { edit } from "./actions";
 import FilesSkeleton from "./item/[id]/files/skeleton";
@@ -133,6 +134,7 @@ export default function OrderItems({
                           </Text>
                         )}
                       </Flex>
+                      {quote && <GallerySaving line={quote} locale={locale} />}
                       {!quote?.ready && (
                         <Text size="2" color="red">
                           {shop.notReady}

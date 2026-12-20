@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
 import { money, reducedPrice } from "@/shop/pricing";
@@ -17,11 +17,13 @@ const UserForm = ({
   id,
   schema,
   photographer,
+  galleryDiscount,
   reduction,
   value,
 }: {
   id: string;
   photographer: boolean;
+  galleryDiscount: number;
   reduction: number;
   schema: ZodStandardJSONSchemaPayload<typeof userSchema>;
   value: string;
@@ -30,6 +32,7 @@ const UserForm = ({
   const [cost, setCost] = useState(60);
   const [standard, setStandard] = useState(100);
   const t = useTranslations("Users");
+  const sk = useLocale() === "sk";
 
   const [actionState, action, actionPending] = useActionState(saveUserAction, {
     message: "",
@@ -51,8 +54,26 @@ const UserForm = ({
             name="photographer"
             defaultChecked={photographer}
           />
-          Partner photographer · allow client galleries
+          {sk
+            ? "Partnerský fotograf · povoliť galérie"
+            : "Partner photographer · allow client galleries"}
         </label>
+        <label>
+          {sk ? "Zľava na tlač z galérií (%)" : "Gallery print discount (%)"}
+          <input
+            type="number"
+            name="galleryDiscount"
+            min={0}
+            max={90}
+            required
+            defaultValue={galleryDiscount}
+          />
+        </label>
+        <p>
+          {sk
+            ? "Platí len pre fotografie objednané z galérií tohto fotografa. Zadajte 0 na vypnutie zľavy."
+            : "Applies only to photos ordered from this photographer’s galleries. Set to 0 to turn it off."}
+        </p>
         <h2>Customer pricing</h2>
         <div className="shop-fields">
           <label>

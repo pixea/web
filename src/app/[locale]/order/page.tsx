@@ -32,7 +32,7 @@ export default async function OrderPage({
       },
     });
   }
-  const rows = visibleBag(bag(cart.content, products, reduction));
+  const rows = visibleBag(await bag(cart.content, products, reduction));
   if (step === "checkout" && rows.length && rows.every((r) => r.quote?.ready)) {
     return (
       <Checkout

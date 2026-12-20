@@ -71,12 +71,15 @@ export function rewardFor(
   return settings.values[Math.floor(random() * settings.values.length)];
 }
 export function totals(
-  lines: { price: number }[],
+  lines: { price: number; galleryOffer?: Quote["galleryOffer"] }[],
   shipping: number,
   cod: number,
   percent: number,
 ) {
-  const discounts = lines.map((l) => Math.round((l.price * percent) / 100));
+  // Gallery prices already include their offer. Rewards only apply to other lines.
+  const discounts = lines.map((l) =>
+    l.galleryOffer ? 0 : Math.round((l.price * percent) / 100),
+  );
   const subtotal = lines.reduce((sum, l) => sum + l.price, 0);
   const discount = discounts.reduce((sum, d) => sum + d, 0);
   return {

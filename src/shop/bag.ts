@@ -1,3 +1,4 @@
+import { galleryOffers } from "@/studios/server";
 import { cache } from "react";
 import { and, eq, asc } from "drizzle-orm";
 import { auth } from "@/auth";
@@ -116,25 +117,41 @@ export function normalize(row: ShoppingCartItem): Choices {
     })),
   };
 }
-export function bag(
+export async function bag(
   cart: ShoppingCart | undefined,
   products: Product[],
   reduction: number,
 ) {
-  return (cart?.items ?? []).map((row) => {
+  const lines = cart?.items ?? [];
+  const offers = await galleryOffers(
+    Array.from(
+      new Set(
+        lines.flatMap((row) => (row.source ? [row.source.galleryId] : [])),
+      ),
+    ),
+  );
+  return lines.map((row) => {
     const item = normalize(row);
     const product = products.find((p) => p.id === item.productId);
+    const offer = row.source && offers.get(row.source.galleryId);
+    const percent =
+      offer &&
+      offer.studioId === row.source?.studioId &&
+      item.files.items.every((f) => offer.originals.get(f.id) === f.s3Key)
+        ? offer.percent
+        : 0;
     return {
       id: row.id!,
       revision: row.revision ?? 0,
       source: row.source,
       item,
-      quote: product ? quote(product, item, reduction) : null,
+      quote: product ? quote(product, item, reduction, percent) : null,
     };
   });
 }
 export function visibleBag(rows: Awaited<ReturnType<typeof bag>>) {
-  return rows.map(({ id, revision, item, quote: q }) => ({
+  return rows.map(({ id, revision, item, source, quote: q }) => ({
+    gallery: !!source,
     id,
     revision,
     item: q?.item ?? item,

@@ -41,6 +41,7 @@ interface Props {
   productId: string;
   signedIn: boolean;
   busy?: boolean;
+  gallery?: boolean;
   onPartial?: (failures: string[]) => void;
   setUploading?: (v: boolean) => void;
   remove?: (id: string) => void;
@@ -53,6 +54,7 @@ export default function Files({
   productId,
   signedIn,
   busy,
+  gallery,
   setUploading,
   onPartial,
   remove,
@@ -173,6 +175,7 @@ export default function Files({
   );
 
   useEffect(() => {
+    if (gallery) return;
     let dragCount = 0;
     const onDragEnterLeave = (e: DragEvent) => {
       e.preventDefault();
@@ -224,7 +227,7 @@ export default function Files({
       document.removeEventListener("dragleave", onDragEnterLeave);
       document.removeEventListener("drop", onDrop);
     };
-  }, [addFiles]);
+  }, [addFiles, gallery]);
 
   const onFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!event?.target?.files?.length) return;
@@ -246,51 +249,53 @@ export default function Files({
 
   return (
     <Flex direction="column" gap="4">
-      <Text
-        className={cn(
-          dropZoneClasses,
-          item?.files.items.length ? "py-3 px-4" : "py-9",
-        )}
-        as="label"
-      >
-        {item?.files.items.length ? (
-          <Flex align="center" gap="2">
-            <PlusIcon className="size-5" />
-            {shop.adding}
-          </Flex>
-        ) : (
-          <Flex
-            direction="column"
-            align="center"
-            gap="3"
-            className="text-center"
-          >
-            <PlusIcon className="size-9 text-blue-10" />
-            <span className="bg-blue-9 text-white rounded-3 py-3 px-6 font-semibold">
-              {shop.upload}
-            </span>
-            <Text size="2" color="gray" className="hidden sm:inline">
-              {shop.drag}
-            </Text>
-            <Text size="1" color="gray">
-              {!signedIn && shop.guest + " · "}
-              {formatFileSize(
-                signedIn ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE,
-              )}{" "}
-              {shop.perFile}
-            </Text>
-          </Flex>
-        )}
-        <input
-          type="file"
-          multiple
-          accept={SUPPORTED_FILE_TYPES.join(",")}
-          onChange={onFileInputChange}
-          aria-label={shop.upload}
-          disabled={pending || busy}
-          className="sr-only"
-        />
-      </Text>
+      {!gallery && (
+        <Text
+          className={cn(
+            dropZoneClasses,
+            item?.files.items.length ? "py-3 px-4" : "py-9",
+          )}
+          as="label"
+        >
+          {item?.files.items.length ? (
+            <Flex align="center" gap="2">
+              <PlusIcon className="size-5" />
+              {shop.adding}
+            </Flex>
+          ) : (
+            <Flex
+              direction="column"
+              align="center"
+              gap="3"
+              className="text-center"
+            >
+              <PlusIcon className="size-9 text-blue-10" />
+              <span className="bg-blue-9 text-white rounded-3 py-3 px-6 font-semibold">
+                {shop.upload}
+              </span>
+              <Text size="2" color="gray" className="hidden sm:inline">
+                {shop.drag}
+              </Text>
+              <Text size="1" color="gray">
+                {!signedIn && shop.guest + " · "}
+                {formatFileSize(
+                  signedIn ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE,
+                )}{" "}
+                {shop.perFile}
+              </Text>
+            </Flex>
+          )}
+          <input
+            type="file"
+            multiple
+            accept={SUPPORTED_FILE_TYPES.join(",")}
+            onChange={onFileInputChange}
+            aria-label={shop.upload}
+            disabled={pending || busy}
+            className="sr-only"
+          />
+        </Text>
+      )}
       {errors.length > 0 && (
         <Text color="red" role="alert" className="break-all">
           {shop.failed} · {errors.join(", ")}

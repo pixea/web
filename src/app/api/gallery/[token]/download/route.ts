@@ -1,3 +1,4 @@
+import { archiveLimit } from "@/studios/delivery";
 import { sharedGallery } from "@/studios/server";
 import { photoArchive } from "@/shop/archive";
 
@@ -17,7 +18,9 @@ export async function GET(
   const photos = gallery.photos.filter((_, index) => ids.has(String(index)));
   if (!photos.length || photos.length !== ids.size)
     return new Response(null, { status: 400 });
-  if (photos.reduce((sum, photo) => sum + photo.size, 0) > 4_000_000_000)
+  if (photos.reduce((sum, photo) => sum + photo.size, 0) > archiveLimit)
     return new Response(null, { status: 413 });
-  return photoArchive([photos], "photos");
+  const part = query.get("part") ?? "";
+  const suffix = /^[1-9][0-9]{0,2}$/.test(part) ? "-" + part : "";
+  return photoArchive([photos], gallery.title + suffix, true);
 }

@@ -1,8 +1,25 @@
 import Image from "next/image";
 import type { Locales } from "@/i18n/locales";
-import { quantityLabel, printDimensions } from "./labels";
+import { labels, quantityLabel, printDimensions } from "./labels";
 import type { PublicQuote } from "./pricing";
 import { money } from "./money";
+
+export function GallerySaving({
+  line,
+  locale,
+}: {
+  line: PublicQuote;
+  locale: Locales;
+}) {
+  const offer = line.galleryOffer;
+  if (!offer) return null;
+  return (
+    <p className="text-sm font-medium text-blue-11">
+      {labels[locale].galleryDiscount} {offer.percent}% · −
+      {money(offer.saved, locale)}
+    </p>
+  );
+}
 
 export function LineSummary({
   locale,
@@ -23,6 +40,7 @@ export function LineSummary({
         </strong>
         <b>{money(line.price, locale)}</b>
       </div>
+      <GallerySaving line={line} locale={locale} />
       <p>
         {quantityLabel(locale, photos.length, line.totalPieces, line.composite)}
       </p>

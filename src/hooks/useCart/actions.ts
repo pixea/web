@@ -80,6 +80,7 @@ export async function addFileToCartItemAction(
     cartItemId,
     productId,
     (item) => {
+      if (item.source) throw new Error("Add uploads as a separate item");
       if (item.productId !== productId) throw new Error("Product changed");
       if (!item.files && options) Object.assign(item, options);
       const files = (item.files ??= { pieces: verified.pieces, items: [] });

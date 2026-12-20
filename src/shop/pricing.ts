@@ -71,7 +71,25 @@ export function reducedPrice(
   );
 }
 
-export function quote(product: Product, input: Choices, reduction = 0) {
+export function gallerySavings(price: number, percent: number) {
+  if (
+    !Number.isInteger(percent) ||
+    percent < 1 ||
+    percent > 90 ||
+    !Number.isSafeInteger(price) ||
+    price <= 1
+  )
+    return null;
+  const saved = Math.min(price - 1, Math.round((price * percent) / 100));
+  return saved > 0 ? { percent, saved } : null;
+}
+
+export function quote(
+  product: Product,
+  input: Choices,
+  reduction = 0,
+  galleryPercent = 0,
+) {
   const item = configure(product, input);
   const { context, materials, estimated } = estimate(product, item);
   const { count, totalPieces } = context.files;
@@ -114,13 +132,15 @@ export function quote(product: Product, input: Choices, reduction = 0) {
     price > 0 &&
     price < 100000000 &&
     (base === null || (Number.isSafeInteger(base) && base >= 0));
+  const galleryOffer = priced ? gallerySavings(price, galleryPercent) : null;
   return {
     item,
     materials,
     estimated,
     base,
     standard,
-    price: priced ? price : 0,
+    galleryOffer,
+    price: priced ? price - (galleryOffer?.saved ?? 0) : 0,
     totalPieces,
     ready: valid && priced,
     composite: !product.files.piecePerFile,
@@ -142,6 +162,7 @@ export function quote(product: Product, input: Choices, reduction = 0) {
 }
 export type Quote = ReturnType<typeof quote>;
 export function publicQuote({
+  galleryOffer,
   item,
   price,
   totalPieces,
@@ -150,7 +171,16 @@ export function publicQuote({
   name,
   options,
 }: Quote) {
-  return { item, price, totalPieces, ready, composite, name, options };
+  return {
+    galleryOffer,
+    item,
+    price,
+    totalPieces,
+    ready,
+    composite,
+    name,
+    options,
+  };
 }
 export type PublicQuote = ReturnType<typeof publicQuote>;
 

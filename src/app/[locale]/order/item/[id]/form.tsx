@@ -22,6 +22,7 @@ import type { Choices } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 import { Link, getPathname, useRouter } from "@/i18n/routing";
 import { labels, quantityLabel } from "@/shop/labels";
+import { GallerySaving } from "@/shop/summary";
 import { money } from "@/shop/money";
 import { edit } from "../../actions";
 import Configuration from "./configuration";
@@ -126,6 +127,7 @@ export default function Form({
             {files.items.length ? shop.photosTitle : t("files")}
           </Heading>
           <Files
+            gallery={row?.gallery}
             productId={product.id}
             signedIn={signedIn}
             itemId={id}
@@ -262,6 +264,7 @@ export default function Form({
                 q.composite,
               )}
             </Text>
+            <GallerySaving line={q} locale={locale} />
             <Text size="4" weight="bold">
               {t("total")} {money(q.price, locale)}
             </Text>

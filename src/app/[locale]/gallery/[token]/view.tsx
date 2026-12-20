@@ -19,12 +19,13 @@ import {
 } from "@radix-ui/themes";
 import {
   ArrowDownTrayIcon,
-  CheckIcon,
+  HeartIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   PrinterIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import { downloadParts, fileSize, photoCount } from "@/studios/delivery";
 import { Wordmark } from "@/studios/branding";
 import { clientPath, type Brand } from "@/studios/address";
 import { studioCopy } from "@/studios/copy";
@@ -42,7 +43,16 @@ type Props = {
   revision: number;
   coverId: string | null;
   photos: Picture[];
-  products: { id: string; name: string; example: string | null }[];
+  products: {
+    id: string;
+    name: string;
+    percent: number;
+    example: {
+      dimensions: string;
+      price: string;
+      before: string | null;
+    } | null;
+  }[];
   print: (data: FormData) => Promise<false>;
 };
 const subscribe = () => () => {};
@@ -77,13 +87,9 @@ export default function GalleryView({
     noSelection,
   );
   const [picks, setPicks] = useState<Set<string>>();
+  const saved = new Set(stored?.split(","));
   const selected =
-    picks ??
-    new Set(
-      stored === null
-        ? photos.map((p) => p.id)
-        : stored.split(",").filter(Boolean),
-    );
+    picks ?? new Set(photos.filter((p) => saved.has(p.id)).map((p) => p.id));
   function select(next: Set<string>) {
     setPicks(next);
     try {
@@ -98,25 +104,46 @@ export default function GalleryView({
   const [pending, start] = useTransition();
   const [error, setError] = useState(false);
   const startX = useRef<number | null>(null);
-  const all = selected.size === photos.length;
   const cover = photos.find((p) => p.id === coverId) ?? photos[0];
   const current = active === null ? null : photos[active];
   const base = (p: Picture) => "/api/photos/" + p.id + "?gallery=" + token;
   const original = (p: Picture) => base(p) + "&full&download";
   const previewable = (p: Picture) =>
     p.hasThumbnail || /\.(jpe?g|webp|png|gif|avif)$/i.test(p.name);
-  const indices = photos.flatMap((p, i) => (selected.has(p.id) ? [i] : []));
-  const totalBytes = indices.reduce((sum, i) => sum + photos[i].size, 0);
-  const tooLarge = indices.length > 1 && totalBytes > 4_000_000_000;
-  const download =
-    indices.length === 1
-      ? original(photos[indices[0]])
-      : "/api/gallery/" +
-        token +
-        "/download?v=" +
-        revision +
-        "&photos=" +
-        indices.join(",");
+  const totalBytes = photos.reduce((sum, p) => sum + p.size, 0);
+  const delivery = downloadParts(photos, token, revision);
+  const favourites = downloadParts(photos, token, revision, selected);
+  const orderPhotos = selected.size
+    ? photos.filter((p) => selected.has(p.id))
+    : photos;
+  const sample = orderPhotos.find(previewable);
+  const [parts, showParts] = useState<"delivery" | "favourites" | null>(null);
+  const mainLabel = photos.length === 1 ? t.downloadOne : t.downloadAll;
+  function download(kind: "delivery" | "favourites") {
+    const main = kind === "delivery";
+    const links = main ? delivery : favourites;
+    const label = main ? mainLabel : t.zip;
+    const content = (
+      <>
+        <ArrowDownTrayIcon className="size-5 shrink-0" />
+        {label}
+      </>
+    );
+    const className = main ? styles.receive : styles.download;
+    return links.length === 1 ? (
+      <a className={className} href={links[0].href} download>
+        {content}
+      </a>
+    ) : (
+      <button
+        className={className}
+        type="button"
+        onClick={() => showParts(kind)}
+      >
+        {content}
+      </button>
+    );
+  }
   const move = useCallback(
     (delta: number) => {
       open((i) =>
@@ -140,6 +167,7 @@ export default function GalleryView({
     select(next);
   }
   function check(p: Picture) {
+    if (photos.length === 1) return null;
     const on = selected.has(p.id);
     return (
       <button
@@ -150,14 +178,18 @@ export default function GalleryView({
         style={{ background: on ? accent : undefined }}
         onClick={() => toggle(p)}
       >
-        {on && <CheckIcon className="size-5" strokeWidth={2.5} />}
+        <HeartIcon
+          className="size-5"
+          fill={on ? "currentColor" : "none"}
+          strokeWidth={2}
+        />
       </button>
     );
   }
   function order() {
     const data = new FormData();
     data.set("product", product);
-    for (const id of selected) data.append("photo", id);
+    for (const photo of orderPhotos) data.append("photo", photo.id);
     start(async () => {
       setError(false);
       try {
@@ -168,6 +200,16 @@ export default function GalleryView({
     });
   }
   const lang = locale === "sk" ? "en" : "sk";
+  const printLabel = selected.size
+    ? t.printPicks
+    : photos.length === 1
+      ? t.print
+      : t.printAll;
+  const percent = offer?.percent
+    ? offer.percent + (locale === "sk" ? " %" : "%")
+    : "";
+  const partsList = parts === "delivery" ? delivery : favourites;
+
   return (
     <section className={styles.album}>
       <header className={styles.header}>
@@ -202,31 +244,111 @@ export default function GalleryView({
             className="object-cover"
           />
         )}
-        <div>
-          {studio && (
-            <p>
-              {t.by} {studio.name}
-            </p>
-          )}
+        <div className={styles.caption}>
           <h1>{title}</h1>
+          {photos.length > 0 && (
+            <>
+              <p>
+                {photoCount(photos.length, locale)} · {t.originals} ·{" "}
+                {fileSize(totalBytes, locale)}
+              </p>
+              {download("delivery")}
+            </>
+          )}
         </div>
       </div>
       {photos.length > 0 && (
         <>
-          <div className={styles.tools}>
-            <Text size="2" color="gray">
-              {products.length ? t.hint : t.photos}
-            </Text>
-            <button
-              type="button"
-              onClick={() =>
-                select(new Set(all ? [] : photos.map((p) => p.id)))
-              }
-              className="text-sm font-semibold hover:underline"
-            >
-              {all ? t.none : t.all}
-            </button>
-          </div>
+          {offer && (
+            <section className={styles.offer} aria-label={t.print}>
+              {sample && (
+                <div className={styles.proof} aria-hidden="true">
+                  <Image
+                    unoptimized
+                    fill
+                    alt=""
+                    src={base(sample)}
+                    className="object-cover"
+                  />
+                </div>
+              )}
+              <div className={styles.pitch}>
+                <h2>{percent ? t.incentive(offer.percent) : t.print}</h2>
+                <div className={styles.example}>
+                  {products.length > 1 ? (
+                    <Select.Root value={product} onValueChange={setProduct}>
+                      <Select.Trigger
+                        variant="ghost"
+                        aria-label={shop.product}
+                        className={styles.product}
+                      >
+                        {offer.name}
+                      </Select.Trigger>
+                      <Select.Content position="popper">
+                        {products.map((p) => (
+                          <Select.Item key={p.id} value={p.id}>
+                            {p.name}
+                            {p.example &&
+                              " · " +
+                                p.example.dimensions +
+                                " · " +
+                                p.example.price}
+                          </Select.Item>
+                        ))}
+                      </Select.Content>
+                    </Select.Root>
+                  ) : (
+                    offer.name
+                  )}
+                  {offer.example && (
+                    <span>
+                      {offer.example.dimensions} ·{" "}
+                      {offer.example.before && <s>{offer.example.before}</s>}{" "}
+                      <strong>{offer.example.price}</strong> {t.perPhoto}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className={styles.action}>
+                <Button
+                  size="3"
+                  variant="outline"
+                  highContrast
+                  color="gray"
+                  loading={pending}
+                  onClick={order}
+                >
+                  <PrinterIcon className="size-5" />
+                  {printLabel}
+                  {orderPhotos.length > 1 || selected.size > 0
+                    ? " (" + orderPhotos.length + ")"
+                    : ""}
+                </Button>
+                {percent && <span>{t.automatic}</span>}
+              </div>
+              {error && (
+                <Text size="2" color="red" role="alert">
+                  {t.failure}
+                </Text>
+              )}
+            </section>
+          )}
+          {photos.length > 1 && (
+            <div className={styles.tools}>
+              <Text size="2" color="gray">
+                {t.choose}
+              </Text>
+              <button
+                type="button"
+                onClick={() =>
+                  select(new Set(selected.size ? [] : photos.map((p) => p.id)))
+                }
+                className="text-sm font-semibold hover:underline"
+              >
+                {selected.size ? t.none : t.all}
+              </button>
+            </div>
+          )}
           <div className={styles.grid}>
             {photos.map((p, i) => (
               <div key={p.id} className={styles.tile}>
@@ -260,85 +382,68 @@ export default function GalleryView({
               </div>
             ))}
           </div>
-          <div className={styles.bar}>
-            <div className={styles.summary}>
-              <Text size="2" weight="medium" aria-live="polite">
+          {selected.size > 0 && (
+            <div className={styles.bar}>
+              <Text
+                size="2"
+                weight="medium"
+                aria-live="polite"
+                className={styles.summary}
+              >
                 {t.selected} {selected.size} / {photos.length}
               </Text>
-              {!!products.length && (
-                <Text className="hidden sm:block" size="1" color="gray">
-                  {offer?.example ?? t.printHint}
+              {download("favourites")}
+              {offer && (
+                <Button
+                  size="3"
+                  variant="soft"
+                  loading={pending}
+                  onClick={order}
+                >
+                  {t.printPicks}
+                  {percent && " · −" + percent}
+                </Button>
+              )}
+              {error && (
+                <Text size="2" color="red" role="alert">
+                  {t.failure}
                 </Text>
               )}
             </div>
-            {products.length > 1 && (
-              <Select.Root value={product} onValueChange={setProduct}>
-                <Select.Trigger
-                  className={styles.product}
-                  variant="ghost"
-                  aria-label={shop.product}
-                >
-                  {offer?.name}
-                </Select.Trigger>
-                <Select.Content position="popper" side="top">
-                  {products.map((p) => (
-                    <Select.Item key={p.id} value={p.id}>
-                      <Flex direction="column">
-                        {p.name}
-                        {p.example && <Text size="1">{p.example}</Text>}
-                      </Flex>
-                    </Select.Item>
-                  ))}
-                </Select.Content>
-              </Select.Root>
-            )}
-            {products.length === 1 && (
-              <Text size="2" weight="medium" className="truncate text-right">
-                {products[0].name}
-              </Text>
-            )}
-            {selected.size && !tooLarge ? (
-              <Button asChild size="3" variant="soft" highContrast color="gray">
-                <a href={download} download aria-label={t.zip}>
-                  <ArrowDownTrayIcon className="size-5" />
-                  {shop.download}
-                </a>
-              </Button>
-            ) : (
-              <Button size="3" variant="soft" color="gray" disabled>
-                <ArrowDownTrayIcon className="size-5" />
-                {shop.download}
-              </Button>
-            )}
-            {!!products.length && (
-              <Button
-                size="3"
-                disabled={!selected.size}
-                loading={pending}
-                style={
-                  selected.size
-                    ? { background: accent, color: "white" }
-                    : undefined
-                }
-                onClick={order}
-              >
-                <PrinterIcon className="size-5" />
-                {t.print}
-              </Button>
-            )}
-            {tooLarge && (
-              <Text size="2" role="alert">
-                {t.less}
-              </Text>
-            )}
-            {error && (
-              <Text size="2" role="alert">
-                {t.failure}
-              </Text>
-            )}
-          </div>
+          )}
         </>
       )}
+      <Dialog.Root
+        open={parts !== null}
+        onOpenChange={(v) => {
+          if (!v) showParts(null);
+        }}
+      >
+        <Dialog.Content maxWidth="430px">
+          <Flex justify="between" align="center" gap="4">
+            <Dialog.Title mb="0">
+              {parts === "delivery" ? mainLabel : t.zip}
+            </Dialog.Title>
+            <Dialog.Close>
+              <IconButton variant="ghost" color="gray" aria-label={t.close}>
+                <XMarkIcon className="size-6" />
+              </IconButton>
+            </Dialog.Close>
+          </Flex>
+          <Dialog.Description mt="3" size="2">
+            {t.split}
+          </Dialog.Description>
+          <Flex direction="column" gap="2" mt="4">
+            {partsList.map((group, i) => (
+              <a key={i} href={group.href} className={styles.download} download>
+                <ArrowDownTrayIcon className="size-5" />
+                {t.part} {i + 1} · {photoCount(group.count, locale)} ·{" "}
+                {fileSize(group.size, locale)}
+              </a>
+            ))}
+          </Flex>
+        </Dialog.Content>
+      </Dialog.Root>
       <Dialog.Root
         open={current !== null}
         onOpenChange={(v) => {
@@ -404,10 +509,12 @@ export default function GalleryView({
                 )}
               </div>
               <Flex justify="between" align="center" gap="3">
-                {check(current)}
-                <Text size="2" aria-live="polite">
-                  {active! + 1} / {photos.length}
-                </Text>
+                {photos.length > 1 ? check(current) : <span />}
+                {photos.length > 1 && (
+                  <Text size="2" aria-live="polite">
+                    {active! + 1} / {photos.length}
+                  </Text>
+                )}
                 <Tooltip content={t.saveOriginal}>
                   <IconButton asChild variant="ghost" color="gray">
                     <a

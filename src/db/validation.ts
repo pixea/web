@@ -159,6 +159,7 @@ export const productSchema = z.object({
 export const userSchema = z.object({
   name: z.string().optional().nullable(),
   reduction: z.number().min(0).max(100).default(0),
+  galleryDiscount: z.number().int().min(0).max(90).default(0),
   photographer: z.boolean().default(false),
   role: z.enum(["customer", "admin"]).default("customer"),
   company: z.string().optional().nullable(),

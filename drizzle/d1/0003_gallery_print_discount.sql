@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `galleryDiscount` integer DEFAULT 0 NOT NULL;

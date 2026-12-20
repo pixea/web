@@ -22,26 +22,13 @@ export default async function Gallery({
   if (!entry) notFound();
   const { gallery, studio } = entry;
   const locale = (await getLocale()) as Locales;
-  const [products, { reduction }] = await Promise.all([catalog(), customer()]);
-  const offers = products.map((p) => {
-    const single = quote(
-      p,
-      {
-        productId: p.id,
-        files: { items: gallery.photos.slice(0, 1), pieces: 1 },
-        configuration: [],
-      },
-      reduction,
-    );
-    const example = single.ready
-      ? [
-          locale === "sk" ? "1 fotografia" : "1 photo",
-          printDimensions(single.item.size?.dimensions, locale),
-          money(single.price, locale),
-        ].join(" · ")
-      : null;
-    return { id: p.id, name: p.name[locale], example };
-  });
+  // Photo delivery remains available through a catalog or pricing outage.
+  const offers = await printOffers(gallery.photos, entry.percent, locale).catch(
+    () => {
+      console.warn("Gallery print offers unavailable");
+      return [];
+    },
+  );
   return (
     <GalleryView
       key={gallery.id + "-" + gallery.revision}
@@ -61,4 +48,38 @@ export default async function Gallery({
       print={printSelection.bind(null, token, gallery.revision)}
     />
   );
+}
+
+async function printOffers(
+  photos: import("@/db/validation").Photo[],
+  percent: number,
+  locale: Locales,
+) {
+  const [products, { reduction }] = await Promise.all([catalog(), customer()]);
+  return products.map((p) => {
+    const single = quote(
+      p,
+      {
+        productId: p.id,
+        files: { items: photos.slice(0, 1), pieces: 1 },
+        configuration: [],
+      },
+      reduction,
+      percent,
+    );
+    return {
+      id: p.id,
+      name: p.name[locale],
+      percent: single.ready ? (single.galleryOffer?.percent ?? 0) : percent,
+      example: single.ready
+        ? {
+            dimensions: printDimensions(single.item.size?.dimensions, locale),
+            price: money(single.price, locale),
+            before: single.galleryOffer
+              ? money(single.price + single.galleryOffer.saved, locale)
+              : null,
+          }
+        : null,
+    };
+  });
 }

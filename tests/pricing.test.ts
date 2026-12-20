@@ -188,3 +188,21 @@ test("review quantities distinguish photos, prints and sets in both languages", 
   assert.equal(quantityLabel("en", 2, 3, true), "2 photos · 3 products");
   assert.equal(quantityLabel("sk", 2, 5, false), "2 fotografie · 5 výtlačkov");
 });
+
+test("partner offers follow the effective print price and leave fees and feedback rewards separate", () => {
+  const print = quote(product, make(2, 1), 0, 20);
+  assert.deepEqual(print.galleryOffer, { percent: 20, saved: 30 });
+  assert.equal(print.price, 120);
+  assert.deepEqual(publicQuote(print).galleryOffer, print.galleryOffer);
+  assert.equal(quote(product, print.item, 0, 20).price, 120);
+  assert.equal(quote(product, print.item).price, 150);
+  for (const invalid of [-1, 0, 91, 100, 2.4, NaN]) {
+    assert.equal(quote(product, print.item, 0, invalid).galleryOffer, null);
+  }
+  assert.deepEqual(totals([print, { price: 200 }], 250, 50, 10), {
+    discounts: [0, 20],
+    discount: 20,
+    subtotal: 320,
+    total: 600,
+  });
+});

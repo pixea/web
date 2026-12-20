@@ -15,6 +15,9 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import Image from "next/image";
+import { eq } from "drizzle-orm";
+import db from "@/db";
+import { users } from "@/db/schema";
 import { currentCart } from "@/db/cart";
 import { labels } from "@/shop/labels";
 import { Upload } from "@/shop/upload";
@@ -36,10 +39,17 @@ export default async function GalleryEditor({
 }) {
   const gallery = await ownedGallery((await params).id);
   if (!gallery) notFound();
-  const [locale, studio, { origin }] = await Promise.all([
+  const [locale, studio, { origin }, partner] = await Promise.all([
     getLocale() as Promise<Locales>,
     studioForOwner(gallery.author),
     requestSite(),
+    gallery.shared
+      ? db()
+          .select({ percent: users.galleryDiscount })
+          .from(users)
+          .where(eq(users.id, gallery.author))
+          .get()
+      : null,
     currentCart(),
   ]);
   const t = studioCopy[locale];
@@ -68,7 +78,18 @@ export default async function GalleryEditor({
           </Badge>
         </Flex>
         {gallery.shared ? (
-          <Share locale={locale} link={link} action={change} />
+          <Share
+            key={link}
+            locale={locale}
+            link={link}
+            action={change}
+            message={[
+              gallery.title,
+              "",
+              t.ready,
+              ...(partner?.percent ? [t.printOffer(partner.percent)] : []),
+            ].join("\n")}
+          />
         ) : (
           <Card size="3">
             <form

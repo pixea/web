@@ -75,7 +75,7 @@ export async function submit(
   const fees = { shipping: rate.shipping, cod: transfer ? 0 : rate.cod! };
   const cart = await readCart();
   if (!cart) return;
-  const current = bag(cart.content, await catalog(), reduction);
+  const current = await bag(cart.content, await catalog(), reduction);
   if (
     !current.length ||
     current.length !== review.length ||
@@ -121,7 +121,7 @@ export async function submit(
     snapshot,
     total,
     reference,
-    discount?.orderId ?? null,
+    discounts.some((d) => d > 0) ? (discount?.orderId ?? null) : null,
   );
   if (!id) return;
   after(() => flush(id));

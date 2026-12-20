@@ -40,6 +40,7 @@ export const saveUserAction = async (
       address: raw.address ?? undefined,
       reduction: Number(formData.get("reduction")),
       photographer: formData.has("photographer"),
+      galleryDiscount: Number(formData.get("galleryDiscount")),
     });
     const existing = await getDb().query.users.findFirst({
       where: eq(users.id, id),

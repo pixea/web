@@ -35,6 +35,7 @@ const UserEditPage = async ({
       ...user,
       cart: undefined,
       photographer: undefined,
+      galleryDiscount: undefined,
       reduction: undefined,
       id: undefined,
       created: undefined,
@@ -68,6 +69,7 @@ const UserEditPage = async ({
           id={id}
           value={value}
           photographer={user.photographer}
+          galleryDiscount={user.galleryDiscount}
           reduction={user.reduction}
           schema={userSchema.toJSONSchema()}
         />

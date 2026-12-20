@@ -25,7 +25,9 @@ export default async function OrderItemPage({
   const product = products.find((p) => p.id === (item?.productId ?? productId));
   if (!product) notFound();
   const [row] = item
-    ? visibleBag(bag({ ...cart.content, items: [item] }, products, reduction))
+    ? visibleBag(
+        await bag({ ...cart.content, items: [item] }, products, reduction),
+      )
     : [];
   const initial =
     row?.item ??

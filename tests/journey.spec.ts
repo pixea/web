@@ -179,7 +179,7 @@ test("gallery download, pay on delivery, staff review, feedback and reward", asy
   await client.goto(await page.getByLabel("Client link").inputValue());
   await expect(client.locator('input[type="file"]')).toHaveCount(0);
   const download = await client
-    .getByRole("link", { name: "Download selection" })
+    .getByRole("link", { name: "Download photo", exact: true })
     .getAttribute("href");
   expect(
     await client.evaluate(
@@ -187,7 +187,11 @@ test("gallery download, pay on delivery, staff review, feedback and reward", asy
       download!,
     ),
   ).toBe(200);
+  await expect(client.getByText("20% off prints")).toBeVisible();
+  await expect(client.locator("s")).toHaveText("€0.25");
   await client.getByRole("button", { name: "Order prints" }).click();
+  await expect(client.getByText("Gallery discount 20% · −€0.05")).toBeVisible();
+  await expect(client.locator("input[type=file]")).toHaveCount(0);
   await expect(client.getByTestId("photo-grid").locator("img")).toHaveCount(1);
   await client.getByRole("button", { name: "Delivery and payment" }).click();
   await client.locator("input[name=name]").fill("Cash Buyer");
@@ -201,6 +205,8 @@ test("gallery download, pay on delivery, staff review, feedback and reward", asy
   await client.waitForURL("**/receipt/*");
   await expect(client.getByAltText("PAY by square")).toHaveCount(0);
   await expect(client.getByText(/Pay on delivery ·/)).toBeVisible();
+  await expect(client.getByText("Gallery discount 20% · −€0.05")).toBeVisible();
+  await expect(client.getByText("€0.20", { exact: true })).toBeVisible();
   const orderId = client.url().split("/").pop();
   await page.goto("/en/orders");
   await page.locator("input[name=values]").fill("5");
@@ -208,6 +214,7 @@ test("gallery download, pay on delivery, staff review, feedback and reward", asy
   await page.waitForLoadState("networkidle");
   await page.locator('a[href$="' + orderId + '"]').click();
   await expect(page.getByText("Cash Buyer")).toBeVisible();
+  await expect(page.getByText("Gallery discount 20% · −€0.05")).toBeVisible();
   expect((await page.request.get("/api/download/" + orderId)).status()).toBe(
     200,
   );
@@ -358,6 +365,22 @@ test("studio address, client lightbox, selection archive and revocable links", a
   const link = await page.getByLabel("Client link").inputValue();
   const url = new URL(link);
   expect(url.hostname).toBe("bodka.localhost");
+  const message = page.getByLabel("Message for the client");
+  await expect(message).toHaveValue(
+    /Download the originals for free.*\n.*20% off/,
+  );
+  const body = "Anna & Martin, " + (await message.inputValue());
+  await message.fill(body);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy message with link" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    body + "\n\n" + link,
+  );
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(link);
   const visitor = await browser.newPage();
   await visitor.goto(link);
   await expect(
@@ -371,7 +394,7 @@ test("studio address, client lightbox, selection archive and revocable links", a
   ).toBeVisible();
   await visitor.keyboard.press("Escape");
   const zip = await visitor
-    .getByRole("link", { name: "Download selection" })
+    .getByRole("link", { name: "Download all", exact: true })
     .getAttribute("href");
   const original = await visitor
     .getByRole("link", { name: "Download original photo.jpg" })
@@ -386,16 +409,30 @@ test("studio address, client lightbox, selection archive and revocable links", a
   expect((await page.request.get(url.pathname)).status()).toBe(404);
   expect((await page.request.get(original!)).status()).toBe(404);
   expect((await page.request.get(zip!)).status()).toBe(404);
-  await visitor.getByRole("button", { name: "Clear selection" }).click();
   await expect(
-    visitor.getByRole("button", { name: "Order prints" }),
-  ).toBeDisabled();
+    visitor.getByRole("link", { name: "Download all" }),
+  ).toBeInViewport();
   await visitor
-    .getByRole("button", { name: "Select a photo photo.jpg" })
+    .getByRole("button", { name: "Add to favourites photo.jpg" })
     .click();
   await visitor.reload();
   await expect(visitor.getByText("Selected 1 / 2")).toBeVisible();
-  await visitor.getByRole("button", { name: "Order prints" }).click();
+  await expect(
+    visitor.getByRole("link", { name: "Download all" }),
+  ).toHaveAttribute("href", zip!);
+  await expect(
+    visitor.getByRole("link", { name: "Download favourites" }),
+  ).toHaveAttribute("href", original!);
+  await visitor
+    .getByRole("button", { name: "Print favourites (1)", exact: true })
+    .click();
+  await expect(
+    visitor.getByText("Gallery discount 20% · −€0.05"),
+  ).toBeVisible();
+  await visitor.getByRole("button", { name: "+ Copies · photo.jpg" }).click();
+  await expect(
+    visitor.getByText("Gallery discount 20% · −€0.10"),
+  ).toBeVisible();
   await expect(visitor.getByTestId("photo-grid").locator("img")).toHaveCount(1);
   await visitor.getByRole("button", { name: "Delivery and payment" }).click();
   await expect(visitor.getByLabel("Full name")).toBeVisible();
@@ -407,6 +444,9 @@ test("studio address, client lightbox, selection archive and revocable links", a
   await expect(page.getByText("Only you can see this draft.")).toBeVisible();
   expect((await check(original!))[0]).toBe(404);
   expect((await check(zip!))[0]).toBe(404);
+  await visitor.reload();
+  await expect(visitor.getByLabel("Full name")).toBeVisible();
+  await expect(visitor.getByText(/Gallery discount/)).toHaveCount(0);
   await page.getByRole("button", { name: "Share gallery" }).click();
   expect(await page.getByLabel("Client link").inputValue()).not.toBe(link);
   expect((await check(original!))[0]).toBe(404);
@@ -486,4 +526,63 @@ test("a lost acknowledgement never duplicates photos and a partial upload stays 
   ).toBeVisible();
   await page.locator("main a[href*='/order/item/']").click();
   await expect(page.getByTestId("photo-grid").locator("img")).toHaveCount(1);
+});
+
+test("staff can set a gallery rate independently of the photographer’s own pricing", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!process.env.PIXEA_MAIL_LOG);
+  const partner = await browser.newPage();
+  const address = "partner" + Date.now() + "@example.test";
+  await login(partner, address);
+  await login(page, "staff@example.test", "/en/users");
+  await page
+    .getByRole("row")
+    .filter({ hasText: address })
+    .getByRole("link", { name: "Edit" })
+    .click();
+  await page.waitForURL("**/en/users/*");
+  const rate = page.getByLabel("Gallery print discount (%)");
+  await expect(rate).toHaveValue("0");
+  await page.locator("input[name=photographer]").check();
+  async function save(percent: string) {
+    await rate.fill(percent);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      page
+        .getByText("The action was successfully performed.", { exact: true })
+        .first(),
+    ).toBeVisible();
+    await page.reload();
+    await expect(rate).toHaveValue(percent);
+    await expect(page.locator("input[name=reduction]")).toHaveValue("0");
+  }
+  await save("12");
+  await partner.goto("/en/gallery");
+  await partner.getByLabel("Gallery title").fill("Garden");
+  await partner.getByRole("button", { name: "Create gallery" }).click();
+  await partner.waitForURL("**/gallery/manage/*");
+  await partner
+    .locator('input[type="file"]')
+    .setInputFiles("public/products/photo.jpg");
+  await expect(partner.getByText("photo.jpg")).toBeVisible();
+  await partner.getByRole("button", { name: "Share gallery" }).click();
+  const client = await browser.newPage();
+  await client.goto(await partner.getByLabel("Client link").inputValue());
+  await expect(client.getByText("12% off prints")).toBeVisible();
+  await expect(client.getByText("€0.22", { exact: true })).toBeVisible();
+  await save("0");
+  await partner.reload();
+  await expect(partner.getByLabel("Message for the client")).not.toHaveValue(
+    /% off/,
+  );
+  await client.reload();
+  await expect(
+    client.getByRole("link", { name: "Download photo", exact: true }),
+  ).toBeVisible();
+  await expect(client.getByText(/% off prints/)).toHaveCount(0);
+  await expect(client.getByText("€0.25", { exact: true })).toBeVisible();
+  await client.close();
+  await partner.close();
 });

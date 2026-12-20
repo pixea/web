@@ -55,6 +55,7 @@ export const users = sqliteTable(
     name: text(),
     role: text({ enum: roles }).notNull().default("customer"),
     reduction: integer().notNull().default(0),
+    galleryDiscount: integer().notNull().default(0),
     photographer: integer({ mode: "boolean" }).notNull().default(false),
     company: text(),
     companyId: text(),
