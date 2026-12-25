@@ -1,10 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  baseConfig,
+  checkBuild,
+  runWrangler,
+  targetConfig,
+} from "./targets.mjs";
 import { pathToFileURL } from "node:url";
 
 export function previewName(branch) {
-  if (!branch || /^(main|master|production|HEAD)$/i.test(branch)) {
+  if (
+    !branch?.trim() ||
+    branch.trim() !== branch ||
+    /^(refs\/heads\/)?(main|master|prod|production|HEAD)$/i.test(branch)
+  ) {
     throw new Error("Specify a non-production branch for the preview");
   }
   const slug = branch
@@ -17,67 +26,24 @@ export function previewName(branch) {
 }
 
 export function previewConfig(config, databaseId) {
-  if (
-    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(databaseId ?? "")
-  ) {
-    throw new Error(
-      "Set PIXEA_PREVIEW_D1_ID to the UUID of the disposable pixea-preview database"
-    );
-  }
-  if (config.name !== "pixea-preview" || config.routes || config.route) {
-    throw new Error(
-      "Expected the dedicated preview Worker without custom routes"
-    );
-  }
-  return {
-    ...config,
-    previews: {
-      vars: { AUTH_TRUST_HOST: "true" },
-      d1_databases: [
-        {
-          binding: "DB",
-          database_id: databaseId,
-          database_name: "pixea-preview",
-        },
-      ],
-      r2_buckets: [{ binding: "PHOTOS", bucket_name: "pixea-photos-preview" }],
-      images: { binding: "IMAGES" },
-    },
-  };
+  return targetConfig(config, "preview", databaseId);
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const branch =
-    process.env.WORKERS_CI_BRANCH ||
-    execFileSync("git", ["branch", "--show-current"], {
-      encoding: "utf8",
-    }).trim();
+  const dryRun = process.argv[2] === "--dry-run";
+  if (process.argv.length !== (dryRun ? 3 : 2))
+    throw new Error("Unexpected arguments");
+  if (!dryRun) checkBuild("preview", process.env);
+  const branch = dryRun
+    ? "test/preview"
+    : process.env.WORKERS_CI_BRANCH ||
+      execFileSync("git", ["branch", "--show-current"], {
+        encoding: "utf8",
+      }).trim();
   const name = previewName(branch);
-  const config = previewConfig(
-    JSON.parse(readFileSync("wrangler.jsonc", "utf8")),
-    process.env.PIXEA_PREVIEW_D1_ID
-  );
-  if (!existsSync(config.main)) throw new Error("Run npm run cf:build first");
-  // Keep the generated config next to wrangler.jsonc for relative asset paths.
-  const path = ".wrangler-preview-" + process.pid + ".json";
-  writeFileSync(path, JSON.stringify(config), { flag: "wx" });
-  try {
-    execFileSync(
-      process.execPath,
-      [
-        "node_modules/wrangler/bin/wrangler.js",
-        "preview",
-        "--config",
-        path,
-        "--name",
-        name,
-      ],
-      { stdio: "inherit" }
-    );
-  } finally {
-    rmSync(path, { force: true });
-  }
+  const config = previewConfig(baseConfig(), process.env.PIXEA_PREVIEW_D1_ID);
+  runWrangler(config, dryRun, name);
 }

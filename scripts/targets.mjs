@@ -1,0 +1,158 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import targets from "../infra/cloudflare.json" with { type: "json" };
+
+export function databaseID(
+  env,
+  value,
+  fingerprint = targets[env]?.databaseFingerprint,
+) {
+  if (
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value ?? "") ||
+    createHash("sha256").update(value).digest("hex") !== fingerprint
+  ) {
+    throw new Error("Missing or unexpected D1 database for " + env);
+  }
+  return value;
+}
+
+export function targetConfig(config, env, id, inventory = targets) {
+  const target = inventory[env];
+  const production = env === "production";
+  if (
+    !target ||
+    (!production && env !== "preview") ||
+    inventory.preview.databaseFingerprint ===
+      inventory.production.databaseFingerprint ||
+    inventory.preview.bucket === inventory.production.bucket ||
+    inventory.preview.worker === inventory.production.worker
+  ) {
+    throw new Error("Expected distinct production and preview resources");
+  }
+  for (const k of ["production", "preview"]) {
+    if (
+      inventory[k].worker !== "pixea-" + k ||
+      inventory[k].database !== "pixea-" + k ||
+      inventory[k].bucket !== "pixea-photos-" + k
+    )
+      throw new Error("Mismatched resource for " + k);
+  }
+  databaseID(env, id, target.databaseFingerprint);
+  if (
+    config.name !== inventory.preview.worker ||
+    config.workers_dev !== false ||
+    config.preview_urls !== false ||
+    "routes" in config ||
+    "route" in config ||
+    config.main !== ".open-next/worker.js" ||
+    !isDeepStrictEqual(config.vars, { AUTH_TRUST_HOST: "true" }) ||
+    !isDeepStrictEqual(config.d1_databases, [
+      {
+        binding: "DB",
+        database_name: inventory.preview.database,
+        migrations_dir: "drizzle/d1",
+      },
+    ]) ||
+    !isDeepStrictEqual(config.r2_buckets, [
+      { binding: "PHOTOS", bucket_name: inventory.preview.bucket },
+    ]) ||
+    config.secrets ||
+    config.previews ||
+    config.env
+  ) {
+    throw new Error("Unexpected default Wrangler settings");
+  }
+  // Copy build settings explicitly. Never inherit routes, secrets, or extra bindings.
+  const worker = {
+    name: target.worker,
+    main: config.main,
+    compatibility_date: config.compatibility_date,
+    compatibility_flags: config.compatibility_flags,
+    keep_names: false,
+    workers_dev: false,
+    preview_urls: false,
+    assets: { directory: ".open-next/assets", binding: "ASSETS" },
+  };
+  const bindings = {
+    vars: {
+      AUTH_TRUST_HOST: "true",
+      PIXEA_ENVIRONMENT: env,
+      ...(production && { AUTH_URL: "https://pixea.sk" }),
+    },
+    d1_databases: [
+      {
+        binding: "DB",
+        database_name: target.database,
+        database_id: id,
+        migrations_dir: "drizzle/d1",
+      },
+    ],
+    r2_buckets: [
+      {
+        binding: "PHOTOS",
+        bucket_name: target.bucket,
+        ...(production && { jurisdiction: "eu" }),
+      },
+    ],
+    images: { binding: "IMAGES" },
+  };
+  return production
+    ? {
+        ...worker,
+        ...bindings,
+        secrets: { required: ["AUTH_SECRET", "AUTH_RESEND_KEY"] },
+      }
+    : { ...worker, previews: bindings };
+}
+
+export function checkBuild(env, vars) {
+  if (!["production", "preview"].includes(env))
+    throw new Error("Invalid build target");
+  const production = env === "production";
+  const branch = vars.WORKERS_CI_BRANCH;
+  if (
+    production &&
+    (vars.WORKERS_CI !== "1" ||
+      branch !== "main" ||
+      !/^[a-f0-9]{40}$/.test(vars.WORKERS_CI_COMMIT_SHA ?? ""))
+  ) {
+    throw new Error("Production requires a main build in Workers Builds");
+  }
+  if (
+    (vars.WRANGLER_CI_OVERRIDE_NAME &&
+      vars.WRANGLER_CI_OVERRIDE_NAME !== targets[env].worker) ||
+    vars.CLOUDFLARE_ENV ||
+    vars.AUTH_SECRET ||
+    vars.AUTH_RESEND_KEY ||
+    vars[production ? "PIXEA_PREVIEW_D1_ID" : "PIXEA_PRODUCTION_D1_ID"]
+  ) {
+    throw new Error("Unexpected build environment for " + env);
+  }
+}
+
+export function runWrangler(config, dryRun, name) {
+  // Wrangler preview has no --dry-run. Validate its effective bindings via deploy --dry-run.
+  const { previews, ...worker } = config;
+  const effective = dryRun && previews ? { ...worker, ...previews } : config;
+  const path = ".wrangler-target-" + process.pid + ".json";
+  const command = dryRun
+    ? ["deploy", "--dry-run"]
+    : previews
+      ? ["preview", "--name", name]
+      : ["deploy"];
+  writeFileSync(path, JSON.stringify(effective), { flag: "wx", mode: 0o600 });
+  try {
+    execFileSync(
+      process.execPath,
+      ["node_modules/wrangler/bin/wrangler.js", ...command, "--config", path],
+      { stdio: "inherit" },
+    );
+  } finally {
+    rmSync(path, { force: true });
+  }
+}
+
+export const baseConfig = () =>
+  JSON.parse(readFileSync("wrangler.jsonc", "utf8"));

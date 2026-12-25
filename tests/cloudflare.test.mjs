@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
-import { previewConfig, previewName } from "../scripts/preview.mjs";
+import { previewName } from "../scripts/preview.mjs";
 
 const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
 
@@ -14,17 +14,6 @@ test("preview names are stable, collision-resistant and exclude production", () 
   assert.equal(previewName("feature/cart"), previewName("feature/cart"));
   assert.notEqual(previewName("feature-cart"), previewName("feature/cart"));
   assert.match(previewName("foo/".repeat(90)), /^[a-z0-9-]{1,36}$/);
-});
-
-test("preview-only settings require an explicit D1 ID", () => {
-  assert.throws(() => previewConfig(config));
-  const id = "01234567-89ab-cdef-0123-456789abcdef";
-  assert.throws(() => previewConfig({ ...config, name: "production" }, id));
-  const { previews } = previewConfig(config, id);
-  assert.equal(previews.d1_databases[0].database_id, id);
-  assert.equal(previews.r2_buckets[0].bucket_name, "pixea-photos-preview");
-  assert.equal(previews.images.binding, "IMAGES");
-  assert.equal(previews.vars.AUTH_SECRET, undefined);
 });
 
 test("built Worker with disposable D1, R2 and a local email sink", async (t) => {
@@ -104,6 +93,18 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       return res;
     };
   }
+  await t.test("both storefronts stay out of search during setup", async () => {
+    const visitor = client();
+    for (const locale of ["en", "sk"]) {
+      const page = await visitor("/" + locale);
+      assert.equal(page.status, 200);
+      assert.match(
+        await page.text(),
+        /name="robots" content="noindex, nofollow"/,
+      );
+    }
+  });
+
   const guest = client();
   const other = client();
   const user = client();
@@ -323,4 +324,57 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       assert.equal((await guest(location)).status, 404);
     },
   );
+});
+
+test("preview rejects mail even if a key was bound accidentally", async (t) => {
+  let sends = 0;
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      scriptPath: ".open-next/test-bundle/worker.js",
+      cf: false,
+      compatibilityDate: config.compatibility_date,
+      compatibilityFlags: config.compatibility_flags,
+      d1Databases: ["DB"],
+      bindings: {
+        PIXEA_ENVIRONMENT: "preview",
+        AUTH_TRUST_HOST: "true",
+        AUTH_SECRET: randomBytes(32).toString("hex"),
+        AUTH_RESEND_KEY: "synthetic",
+      },
+      outboundService: async () => {
+        sends++;
+        return new Response(null, { status: 502 });
+      },
+    }),
+  );
+  t.after(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  for (const sql of readFileSync("drizzle/d1/0000_initial.sql", "utf8").split(
+    "--> statement-breakpoint",
+  )) {
+    if (sql.trim()) await db.prepare(sql).run();
+  }
+  const base = "http://localhost:" + (await mf.ready).port;
+  const csrf = await fetch(base + "/api/auth/csrf");
+  const { csrfToken } = await csrf.json();
+  const start = await fetch(base + "/api/auth/signin/resend", {
+    method: "POST",
+    body: new URLSearchParams({
+      email: "test@example.invalid",
+      csrfToken,
+      callbackUrl: "/en/order",
+    }),
+    headers: {
+      origin: base,
+      cookie: csrf.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; "),
+    },
+    redirect: "manual",
+  });
+  assert.equal(start.status, 302);
+  assert.match(start.headers.get("location") ?? "", /error=Configuration/);
+  assert.equal(sends, 0);
 });

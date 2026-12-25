@@ -1,6 +1,6 @@
 # Pixea
 
-Pixea is a photo printing storefront with English and Slovak routes. Next.js 16 runs on Cloudflare Workers through OpenNext. A fresh installation starts with an empty database and a private photo bucket. This project has no data import or production rollout step.
+Pixea is a photo printing storefront with English and Slovak routes. Next.js 16 runs on Cloudflare Workers through OpenNext. A fresh installation starts with an empty database and a private photo bucket. Deployment uses separate preview and production resources in one Cloudflare account. See [production setup and rollback](infra/README.md).
 
 ## Run locally
 
@@ -23,12 +23,13 @@ For the real Workers runtime on your machine, stop the development server and ru
 
 | Setting | Purpose |
 | --- | --- |
-| `AUTH_SECRET` | Required for Auth.js. Generate independent values for local development and remote previews. |
+| `AUTH_SECRET` | Required for Auth.js. Generate independent values for local development, remote previews and production. |
 | `AUTH_TRUST_HOST` | Set to `true` for local development and managed preview hostnames. |
-| `AUTH_RESEND_KEY` | Optional. Enables email verification through Resend. Configuring a live key can send real email. |
+| `AUTH_RESEND_KEY` | Required in production for email verification. Branch previews block real mail. Use a mail sink locally. |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Optional. Enables product drafting for administrators. |
 | `GOOGLE_GENERATIVE_AI_MODEL` | Optional model override. |
-| `PIXEA_PREVIEW_D1_ID` | Build variable for remote branch previews only. Use the UUID of the dedicated preview database. |
+| `PIXEA_PREVIEW_D1_ID` | Build variable for trusted branch previews. Use the pinned test database UUID. |
+| `PIXEA_PRODUCTION_D1_ID` | Production build variable for the pinned production database. |
 
 Next.js reads `.env.local`. Wrangler loads local environment files when `.dev.vars` is absent. If you prefer `.dev.vars`, put the same local runtime values there for Wrangler and keep `.env.local` for Next.js. Keep both files out of Git. The tests generate temporary credentials and capture email in memory.
 
@@ -57,27 +58,13 @@ For schema changes, edit `src/db/schema.ts`, run `npm run db:generate`, review t
 
 ## Remote branch previews
 
-**Remote setup is optional.** The following steps create or modify Cloudflare resources. Use a dedicated test account or resources with no production routes, data or credentials. Preview URLs are public by default. Protect private previews with Cloudflare Access.
+Only publish reviewed branches. Use test data and a preview-only `AUTH_SECRET`. Configure it once in Previews Base with `npx wrangler preview base-config secret put AUTH_SECRET`. Rotations for existing previews are separate. Do not configure production secrets there.
 
-1. Prepare the `pixea-preview` Worker project, an empty D1 database named `pixea-preview`, a private R2 bucket named `pixea-photos-preview` and access to Images. The first Worker Preview can be created without deploying to production.
-2. Apply the shared D1 schema once as described below. Keep later migrations compatible with other branches sharing the same database.
-3. Set a preview-only `AUTH_SECRET` in **Previews Base** before creating previews. The interactive command is `npx wrangler preview base-config secret put AUTH_SECRET`. Base changes apply to new previews. Update existing previews individually if rotating a value. Use test-only integration keys where needed.
-4. Configure Workers Builds for the repository root. Set the build environment variable `PIXEA_PREVIEW_D1_ID` to the verified UUID from step 1. Use Node.js 24. Keep secrets in the preview runtime, outside the build environment.
-5. Under **Settings → Build → Branch control**, keep `main` designated as the production branch. For this preview-only project, use a harmless production Deploy command such as `node -e "console.log('Preview project only')"`. Confirm that no automatic production deploy command is enabled before connecting the repository.
-
-| Workers Builds setting | Value |
-| --- | --- |
-| Build command | `npm run cf:check && npm run test:cloudflare` |
-| Preview command | `npm run cf:branch` |
-| Enable Preview Builds | Enable only for a trusted repository whose non-production branches may use preview resources. |
-
-The branch control switch applies to **all** non-production pushes. Leave it off and run the preview command manually on an approved branch if narrower access is needed. A manual run requires Cloudflare authentication, an exported `PIXEA_PREVIEW_D1_ID`, and a fresh `npm run cf:build`.
-
-`scripts/preview.mjs` reads `WORKERS_CI_BRANCH` or the current Git branch. It derives a stable preview name with a short hash, generates a temporary Wrangler configuration, and runs `wrangler preview`. Rebuilding a branch updates its URL. `npm run cf:branch` publishes a remote Preview. `npm run cf:preview` is entirely local.
+The preview project's main trigger does nothing. Keep automatic non-production pushes disabled for untrusted branches. For a trusted feature branch, set `PIXEA_PREVIEW_D1_ID` to the verified test UUID and use a preview deployment credential. Run `npm run cf:check`, `npm run test:cloudflare` and then `npm run cf:branch`. The last command publishes a remote Preview. `npm run cf:preview` is entirely local. Protect preview hostnames and deployment URLs with Cloudflare Access before inviting testers.
 
 ### Shared preview database
 
-Previews have separate code and URLs. **They share D1 tables and R2 objects.** Use synthetic records and test photos. For a breaking schema change, select an isolated preview database and ensure the migration configuration points to the same ID as the branch preview.
+Previews have separate code and URLs. **They share D1 tables and R2 objects.** Use synthetic records and test photos. Rehearse breaking changes on disposable local storage. Coordinate the shared migration journal before publishing a schema change.
 
 Create an ignored `.wrangler-preview-migrations.json` beside `wrangler.jsonc`. Replace the placeholder with the same verified UUID used for `PIXEA_PREVIEW_D1_ID`.
 

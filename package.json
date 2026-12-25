@@ -16,7 +16,11 @@
     "cf:preview": "npm run cf:build && npm start",
     "cf:check": "npm run cf:build && wrangler deploy --dry-run --outdir .open-next/test-bundle",
     "cf:branch": "node scripts/preview.mjs",
-    "test:cloudflare": "node --test tests/*.test.mjs"
+    "test:cloudflare": "node --test tests/*.test.mjs",
+    "infra:plan": "node scripts/plan.mjs",
+    "infra:check": "node --test tests/infrastructure.test.mjs",
+    "cf:production": "node scripts/production.mjs",
+    "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.58",
