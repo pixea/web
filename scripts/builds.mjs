@@ -1,113 +1,138 @@
-// Reuse the repository connection already authorized for this project.
-// A deployment token UUID identifies an existing grant, never a secret value.
+// One repository connection. Workers Builds runs reviewed main only.
+// Remote Previews are published manually with a separate credential.
 export async function planBuilds(
   request,
   targets,
-  commands,
+  config,
   ids,
   productionToken,
+  previewToken,
 ) {
   const ops = [];
   const blocked = [];
-  const workers = await request({ method: "GET", path: "/workers/workers" });
-  let source;
-  for (const env of ["preview", "production"]) {
-    const target = targets[env],
-      expected = commands[env];
-    if (
-      !ids[env] ||
-      expected.branch_includes.join() !== "main" ||
-      expected.branch_excludes.length ||
-      (env === "production"
-        ? expected.deploy_command !== "npm run cf:production"
-        : !/^echo '[a-zA-Z .]+'$/.test(expected.deploy_command))
-    ) {
-      throw new Error("Review deployment policy for " + env);
-    }
-    const worker = workers.find((w) => w.name === target.worker);
-    if (!worker?.id) throw new Error("Missing Worker " + target.worker);
-    const list = await request({
-      method: "GET",
-      path: "/builds/workers/" + worker.id + "/triggers",
-    });
-    const trigger = list[0];
-    const repo = trigger?.repo_connection;
-    if (
-      list.length > 1 ||
-      (trigger &&
-        (repo?.provider_type !== "github" ||
-          repo.provider_account_name !== "pixea" ||
-          repo.repo_name !== "web" ||
-          trigger.root_directory !== "/" ||
-          trigger.branch_includes.join() !== "main" ||
-          trigger.branch_excludes.length))
-    )
-      throw new Error("Review existing triggers for " + env);
-    if (env === "preview") {
-      if (!trigger?.build_token_uuid || !repo?.repo_connection_uuid)
-        throw new Error("Connect pixea/web to the preview project first");
-      source = trigger;
-    }
-    if (env === "production") {
-      const secrets = await request({
-        method: "GET",
-        path: "/workers/scripts/" + target.worker + "/secrets",
-      });
-      for (const name of ["AUTH_SECRET", "AUTH_RESEND_KEY"]) {
-        if (!secrets.some((s) => s.name === name && s.type === "secret_text"))
-          blocked.push(name);
-      }
-      if (trigger && trigger.build_token_uuid === source.build_token_uuid)
-        throw new Error("Shared build token");
-      if (blocked.length) continue;
-    }
-    if (!trigger) {
-      if (!productionToken || productionToken === source.build_token_uuid) {
-        blocked.push("dedicated production build token");
-        continue;
-      }
-      ops.push({
-        method: "POST",
-        path: "/builds/triggers",
-        body: {
-          external_script_id: worker.id,
-          build_token_uuid: productionToken,
-          repo_connection_uuid: source.repo_connection.repo_connection_uuid,
-          trigger_name: "Pixea production",
-          root_directory: "/",
-          path_includes: ["*"],
-          path_excludes: [],
-          ...expected,
-        },
-      });
-      continue;
-    }
-    const path = "/builds/triggers/" + trigger.trigger_uuid;
-    const variables = await request({
-      method: "GET",
-      path: path + "/environment_variables",
-    });
-    const key = "PIXEA_" + env.toUpperCase() + "_D1_ID";
-    const desired = { NODE_VERSION: "24", [key]: ids[env] };
-    if (Object.keys(variables).some((k) => !(k in desired)))
-      throw new Error("Review unexpected build variables for " + env);
-    const changes = {};
-    for (const [k, v] of Object.entries(desired)) {
-      if (variables[k]?.value !== v)
-        changes[k] = { value: v, is_secret: false };
-    }
-    if (Object.keys(changes).length)
-      ops.push({
-        method: "PATCH",
-        path: path + "/environment_variables",
-        body: changes,
-      });
-    if (
-      trigger.deploy_command !== expected.deploy_command ||
-      trigger.build_command !== expected.build_command
-    ) {
-      ops.push({ method: "PATCH", path, body: expected });
-    }
+  const get = (path) => request({ method: "GET", path });
+  const repo = config.git_repository;
+  const production = config.production_settings;
+  if (
+    targets.worker !== "pixea-production" ||
+    !ids.production ||
+    repo.provider_type !== "github" ||
+    repo.provider_account_name !== "pixea" ||
+    repo.repo_name !== "web" ||
+    repo.branch !== "main" ||
+    production.root_directory !== "/" ||
+    production.deploy_command !== "npm run cf:production" ||
+    config.previews_enabled !== false
+  )
+    throw new Error("Review Pixea deployment policy");
+
+  const worker = await get("/workers/workers/" + targets.worker);
+  if (!worker.id || worker.name !== targets.worker)
+    throw new Error("Missing Worker");
+  const path = "/builds/workers/" + worker.id;
+  const triggers = await get(path + "/triggers");
+  const [trigger] = triggers;
+  if (
+    triggers.length > 1 ||
+    (trigger &&
+      (trigger.branch_includes?.join() !== "main" ||
+        trigger.branch_excludes?.length !== 0 ||
+        trigger.root_directory !== "/" ||
+        !trigger.build_token_uuid))
+  )
+    throw new Error("Review unexpected Worker triggers");
+
+  const bindings = (
+    await get("/workers/scripts/" + targets.worker + "/settings")
+  ).bindings;
+  const byName = (name) => bindings.find((b) => b.name === name);
+  if (
+    byName("PIXEA_PREVIEW_RESEND_KEY") ||
+    byName("PIXEA_ENVIRONMENT")?.text !== "production" ||
+    (byName("DB")?.database_id ?? byName("DB")?.id) !== ids.production ||
+    byName("PHOTOS")?.bucket_name !== targets.production.bucket ||
+    byName("PHOTOS")?.jurisdiction !== "eu"
+  )
+    throw new Error("Review production bindings before configuring builds");
+  for (const name of ["AUTH_SECRET", "AUTH_RESEND_KEY"]) {
+    if (byName(name)?.type !== "secret_text") blocked.push(name);
   }
+  const variables = {
+    NODE_VERSION: { value: "24", is_secret: false },
+    PIXEA_PRODUCTION_D1_ID: { value: ids.production, is_secret: false },
+  };
+
+  if (!trigger) {
+    if (!productionToken) blocked.push("dedicated production build token");
+    if (!previewToken) blocked.push("preview build token");
+    if (productionToken && productionToken === previewToken)
+      throw new Error("Use different build tokens");
+    if (blocked.length) return { ops, blocked };
+    const tokens = await get("/builds/tokens");
+    for (const id of [productionToken, previewToken])
+      if (!tokens.some((t) => t.build_token_uuid === id))
+        throw new Error("Unknown Workers Builds token");
+    // Cloudflare requires a preview build template even when disabled.
+    // Keep that template inert and do not supply any app credentials.
+    ops.push({
+      method: "POST",
+      path: "/builds/workers",
+      body: {
+        script_tag: worker.id,
+        git_repository: repo,
+        production_settings: {
+          ...production,
+          build_token_uuid: productionToken,
+          environment_variables: variables,
+        },
+        previews_enabled: false,
+        previews_base_config: {
+          build_command: "exit 1",
+          deploy_command: "npx wrangler preview",
+          build_token_uuid: previewToken,
+        },
+      },
+    });
+    return { ops, blocked };
+  }
+
+  const live = await get(path);
+  if (
+    Object.entries(repo).some(([k, v]) => live.git_repository?.[k] !== v) ||
+    typeof live.previews_enabled !== "boolean" ||
+    (productionToken && productionToken !== trigger.build_token_uuid)
+  )
+    throw new Error("Review Worker build connection");
+  if (live.previews_enabled)
+    ops.push({ method: "PATCH", path, body: { previews_enabled: false } });
+  const preview = live.previews_base_config;
+  if (
+    preview &&
+    (preview.build_token_uuid === trigger.build_token_uuid ||
+      Object.keys(preview.environment_variables ?? {}).length)
+  )
+    throw new Error("Review preview build credentials and variables");
+  const current = live.production_settings;
+  const env = current.environment_variables ?? {};
+  if (
+    Object.keys(env).some(
+      (key) => !Object.hasOwn(variables, key) || env[key].is_secret,
+    )
+  )
+    throw new Error("Unexpected production build variable");
+  const changed =
+    Object.entries(production).some(([k, v]) => current[k] !== v) ||
+    Object.entries(variables).some(([k, v]) => env[k]?.value !== v.value);
+  if (changed && !blocked.length)
+    ops.push({
+      method: "PATCH",
+      path,
+      body: {
+        production_settings: {
+          ...production,
+          environment_variables: variables,
+        },
+      },
+    });
   return { ops, blocked };
 }

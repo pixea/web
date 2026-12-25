@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { configurePreviewBase, previewBase } from "../scripts/preview-base.mjs";
 import { inspect } from "../scripts/infrastructure.mjs";
 import { planBuilds } from "../scripts/builds.mjs";
 import { baseConfig, checkBuild, targetConfig } from "../scripts/targets.mjs";
@@ -19,10 +20,7 @@ for (const [env, id] of Object.entries(ids)) {
     .update(id)
     .digest("hex");
 }
-const workers = Object.entries(inventory).map(([id, t]) => ({
-  name: t.worker,
-  id,
-}));
+const worker = { name: inventory.worker, id: "shared" };
 
 test("production and branch builds use distinct DB, R2, hosts and secret policy", () => {
   const prod = targetConfig(config, "production", ids.production, inventory);
@@ -32,7 +30,13 @@ test("production and branch builds use distinct DB, R2, hosts and secret policy"
   assert.equal(prod.r2_buckets[0].jurisdiction, "eu");
   assert.deepEqual(prod.secrets.required, ["AUTH_SECRET", "AUTH_RESEND_KEY"]);
   assert.equal(prod.vars.AUTH_URL, "https://pixea.sk");
-  assert.equal(preview.name, "pixea-preview");
+  assert.equal(preview.name, prod.name);
+  assert.equal(preview.d1_databases, undefined);
+  assert.equal(preview.r2_buckets, undefined);
+  assert.equal(preview.secrets, undefined);
+  assert.equal(prod.previews, undefined);
+  assert.equal(preview.build, undefined);
+  assert.equal(prod.build, undefined);
   assert.equal(preview.previews.d1_databases[0].database_id, ids.preview);
   assert.equal(
     preview.previews.r2_buckets[0].bucket_name,
@@ -41,7 +45,7 @@ test("production and branch builds use distinct DB, R2, hosts and secret policy"
   assert.equal(preview.previews.images.binding, "IMAGES");
   assert.equal(preview.previews.vars.PIXEA_ENVIRONMENT, "preview");
   assert.doesNotMatch(
-    JSON.stringify(preview),
+    JSON.stringify(preview.previews),
     /AUTH_SECRET|RESEND|production|pixea\.sk/,
   );
   assert.equal(prod.workers_dev, false);
@@ -68,7 +72,8 @@ test("reject missing, swapped, overlapping and unrecognized bindings", () => {
     targetConfig(config, "production", ids.production, clone),
   );
   for (const delta of [
-    { name: "pixea-production" },
+    { name: "pixea-preview" },
+    { build: undefined },
     { route: "pixea.sk/*" },
     { routes: [] },
     { workers_dev: true },
@@ -104,13 +109,16 @@ test("reject crossed CI contexts and app secrets during the build", () => {
     { WORKERS_CI_COMMIT_SHA: "" },
     { WORKERS_CI: "" },
     { WRANGLER_CI_OVERRIDE_NAME: "pixea-preview" },
+    { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PREVIEW_D1_ID: ids.preview },
   ]) {
     assert.throws(() => checkBuild("production", { ...main, ...delta }));
   }
   for (const delta of [
+    { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/test" },
     { AUTH_SECRET: "example" },
     { AUTH_RESEND_KEY: "example" },
+    { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PRODUCTION_D1_ID: ids.production },
   ]) {
     assert.throws(() => checkBuild("preview", delta));
@@ -119,12 +127,11 @@ test("reject crossed CI contexts and app secrets during the build", () => {
 
 function resources({ full = true, exposed = false } = {}) {
   const values = Object.entries(inventory).filter(
-    ([env]) => full || env === "preview",
+    ([env]) => env === "preview" || (full && env === "production"),
   );
   return async ({ method, path, headers }) => {
     assert.equal(method, "GET");
-    if (path === "/workers/workers")
-      return workers.filter((w) => full || w.id === "preview");
+    if (path === "/workers/workers") return full ? [worker] : [];
     if (path === "/d1/database")
       return values.map(([env, t]) => ({
         name: t.database,
@@ -161,48 +168,131 @@ test("plans are read-only and additive, fail on public storage and converge", as
   );
 });
 
-test("no production trigger before runtime secrets and a separate build token", async () => {
-  const secrets = [{ type: "secret_text", name: "AUTH_SECRET" }];
-  const request = async ({ path, method }) => {
-    assert.equal(method, "GET");
-    if (path === "/workers/workers") return workers;
-    if (path.endsWith("/secrets")) return secrets;
-    if (path.endsWith("/environment_variables")) return {};
-    if (path.includes("/production/")) return [];
-    return [
-      {
-        ...builds.preview,
-        deploy_command: "npx wrangler deploy",
-        trigger_uuid: "test",
-        build_token_uuid: "preview",
-        root_directory: "/",
-        repo_connection: {
-          provider_type: "github",
-          provider_account_name: "pixea",
-          repo_name: "web",
-          repo_connection_uuid: "connection",
-        },
-      },
-    ];
+test("Previews Base fills missing bindings without rotating or exposing secrets", async () => {
+  const env = {};
+  let writes = 0;
+  const request = async ({ method, path, body, headers }) => {
+    assert.equal(path, "/workers/workers/pixea-production");
+    if (method === "GET") return { ...worker, previews_base_config: { env } };
+    assert.equal(method, "PATCH");
+    assert.equal(headers["Content-Type"], "application/merge-patch+json");
+    assert.deepEqual(Object.keys(body), ["previews_base_config"]);
+    const patch = body.previews_base_config.env;
+    assert.equal(patch.PIXEA_PREVIEW_RESEND_KEY, undefined);
+    assert.equal(patch.AUTH_RESEND_KEY, undefined);
+    assert.match(patch.AUTH_SECRET.text, /^[a-f0-9]{64}$/);
+    Object.assign(env, patch, { AUTH_SECRET: { type: "secret_text" } });
+    writes++;
   };
-  const initial = await planBuilds(request, inventory, builds, ids, "prod");
-  assert.deepEqual(initial.blocked, ["AUTH_RESEND_KEY"]);
-  assert.ok(
-    initial.ops.every(
-      (op) =>
-        op.method === "PATCH" && op.path.startsWith("/builds/triggers/test"),
-    ),
+  const pending = await configurePreviewBase(request, inventory, ids);
+  assert.equal(writes, 0);
+  assert.equal(pending.generateAuth, true);
+  assert.equal(pending.add.DB.database_id, ids.preview);
+  assert.equal(pending.add.PHOTOS.bucket_name, inventory.preview.bucket);
+  const applied = await configurePreviewBase(request, inventory, ids, true);
+  assert.deepEqual(applied, {
+    add: {},
+    generateAuth: false,
+    missingMailKey: true,
+  });
+  env.PIXEA_PREVIEW_RESEND_KEY = { type: "secret_text" };
+  assert.equal(
+    (await configurePreviewBase(request, inventory, ids, true)).missingMailKey,
+    false,
   );
-  secrets.push({ type: "secret_text", name: "AUTH_RESEND_KEY" });
-  for (const token of ["preview", undefined]) {
-    const result = await planBuilds(request, inventory, builds, ids, token);
-    assert.ok(result.blocked.length);
-    assert.ok(result.ops.every((op) => op.method !== "POST"));
-  }
-  const ready = await planBuilds(request, inventory, builds, ids, "prod");
-  const create = ready.ops.find((op) => op.method === "POST").body;
-  assert.deepEqual(create.branch_includes, ["main"]);
-  assert.equal(create.build_token_uuid, "prod");
-  assert.equal(create.deploy_command, "npm run cf:production");
-  assert.doesNotMatch(JSON.stringify(create), /AUTH_SECRET|AUTH_RESEND_KEY/);
+  assert.equal(writes, 1);
+});
+
+test("Previews Base rejects crossed resources or plaintext keys", () => {
+  for (const env of [
+    { DB: { type: "d1", database_id: ids.production } },
+    { PHOTOS: { type: "r2_bucket", bucket_name: inventory.production.bucket } },
+    { PIXEA_ENVIRONMENT: { type: "plain_text", text: "production" } },
+    { AUTH_RESEND_KEY: { type: "secret_text" } },
+    { PIXEA_PREVIEW_RESEND_KEY: { type: "plain_text" } },
+  ])
+    assert.throws(() =>
+      previewBase({ ...worker, previews_base_config: { env } }, inventory, ids),
+    );
+});
+
+test("main connects once without any legacy Worker or automatic previews", async () => {
+  const bindings = [
+    { type: "secret_text", name: "AUTH_SECRET" },
+    { name: "PIXEA_ENVIRONMENT", text: "production" },
+    { name: "DB", database_id: ids.production },
+    {
+      name: "PHOTOS",
+      bucket_name: inventory.production.bucket,
+      jurisdiction: "eu",
+    },
+  ];
+  const triggers = [];
+  let live;
+  const request = async ({ method, path }) => {
+    assert.equal(method, "GET");
+    switch (path) {
+      case "/workers/workers/pixea-production":
+        return worker;
+      case "/workers/scripts/pixea-production/settings":
+        return { bindings };
+      case "/builds/workers/shared/triggers":
+        return triggers;
+      case "/builds/workers/shared":
+        return live;
+      case "/builds/tokens":
+        return ["prod", "test"].map((build_token_uuid) => ({
+          build_token_uuid,
+        }));
+      default:
+        throw Error(path);
+    }
+  };
+  const plan = (production = "prod", preview = "test") =>
+    planBuilds(request, inventory, builds, ids, production, preview);
+  assert.deepEqual((await plan()).blocked, ["AUTH_RESEND_KEY"]);
+  bindings.push({ name: "AUTH_RESEND_KEY", type: "secret_text" });
+  assert.equal((await plan(null)).ops.length, 0);
+  await assert.rejects(() => plan("test"), /different build tokens/);
+  await assert.rejects(() => plan("unknown"), /Unknown/);
+  const { ops } = await plan();
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].method, "POST");
+  const create = ops[0].body;
+  assert.equal(create.git_repository.branch, "main");
+  assert.equal(
+    create.production_settings.deploy_command,
+    "npm run cf:production",
+  );
+  assert.equal(create.production_settings.build_token_uuid, "prod");
+  assert.equal(create.previews_base_config.build_token_uuid, "test");
+  assert.equal(create.previews_enabled, false);
+  assert.doesNotMatch(
+    JSON.stringify(create),
+    /AUTH_SECRET|RESEND|PREVIEW_D1_ID/,
+  );
+  live = structuredClone(create);
+  triggers.push({
+    branch_includes: ["main"],
+    branch_excludes: [],
+    root_directory: "/",
+    build_token_uuid: "prod",
+  });
+  assert.deepEqual(await plan(), { ops: [], blocked: [] });
+  live.previews_enabled = true;
+  assert.deepEqual(
+    (await plan()).ops.map((x) => x.body),
+    [{ previews_enabled: false }],
+  );
+  live.previews_enabled = false;
+  live.production_settings.deploy_command = "npx wrangler deploy";
+  assert.equal(
+    (await plan()).ops[0].body.production_settings.deploy_command,
+    "npm run cf:production",
+  );
+  live.previews_base_config.build_token_uuid = "prod";
+  await assert.rejects(() => plan(), /preview build/);
+  live.previews_base_config.build_token_uuid = "test";
+  bindings.push({ name: "PIXEA_PREVIEW_RESEND_KEY", type: "secret_text" });
+  await assert.rejects(() => plan(), /production bindings/);
 });
