@@ -1,0 +1,15 @@
+{
+  "preview": {
+    "worker": "pixea-preview",
+    "database": "pixea-preview",
+    "bucket": "pixea-photos-preview",
+    "databaseFingerprint": "3e1d2b49c82eaf0f03e916f0f19da0b8431096efab5b0d2ca6929759f4d2bb8a"
+  },
+  "production": {
+    "worker": "pixea-production",
+    "database": "pixea-production",
+    "bucket": "pixea-photos-production",
+    "jurisdiction": "eu",
+    "databaseFingerprint": "a450a222fe32b97f8a0184f57969f795a7405869a24514c2e64f024e118d308b"
+  }
+}

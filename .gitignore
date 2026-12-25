@@ -53,3 +53,4 @@ jspm_packages
 !.env.template
 *.tsbuildinfo
 .wrangler-preview-*.json
+.wrangler-target-*.json
