@@ -1,3 +1,6 @@
+import { previewAccess, previewRouting } from "../scripts/access.mjs";
+import { protectMain } from "../scripts/main.mjs";
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -5,7 +8,11 @@ import { configurePreviewBase, previewBase } from "../scripts/preview-base.mjs";
 import { inspect } from "../scripts/infrastructure.mjs";
 import { planBuilds } from "../scripts/builds.mjs";
 import { baseConfig, checkBuild, targetConfig } from "../scripts/targets.mjs";
-import { previewConfig, previewName } from "../scripts/preview.mjs";
+import {
+  checkPreviewTarget,
+  previewConfig,
+  previewName,
+} from "../scripts/preview.mjs";
 import builds from "../infra/builds.json" with { type: "json" };
 import targets from "../infra/cloudflare.json" with { type: "json" };
 
@@ -295,4 +302,167 @@ test("main connects once without any legacy Worker or automatic previews", async
   live.previews_base_config.build_token_uuid = "test";
   bindings.push({ name: "PIXEA_PREVIEW_RESEND_KEY", type: "secret_text" });
   await assert.rejects(() => plan(), /production bindings/);
+});
+
+const team = "tester@example.com";
+function accessFixture() {
+  const state = {
+    apps: [],
+    providers: [],
+    writes: [],
+    route: { enabled: false, previews_enabled: false },
+  };
+  state.request = async ({ method, path, body }) => {
+    if (method === "POST") state.writes.push(path);
+    switch (path) {
+      case "/access/organizations":
+        return { auth_domain: "test.cloudflareaccess.com" };
+      case "/workers/workers/pixea-production":
+        return worker;
+      case "/workers/workers/pixea-preview":
+        return { name: "pixea-preview", id: "legacy" };
+      case "/workers/scripts/pixea-production/subdomain":
+        if (method === "POST") state.route = body;
+        return state.route;
+      case "/access/identity_providers":
+        if (method === "GET") return state.providers;
+        state.providers.push({ ...body, id: "pin" });
+        return state.providers.at(-1);
+      case "/access/apps":
+        if (method === "GET") return state.apps;
+        state.apps.push({ ...body, id: String(state.apps.length) });
+        return state.apps.at(-1);
+    }
+    const match = /^\/access\/apps\/(\d+)(\/policies)?$/.exec(path);
+    if (!match) throw Error(path);
+    const app = state.apps[match[1]];
+    return match[2] ? app.policies : app;
+  };
+  return state;
+}
+test("preview protection adopts one PIN provider and scopes separate policies to each Worker", async () => {
+  const { request, apps, writes } = accessFixture();
+  const plan = await previewRouting(request, worker.name, team);
+  assert.equal(plan.access.createPolicy, true);
+  await assert.rejects(
+    previewRouting(request, worker.name, team, true),
+    /Access/,
+  );
+  await assert.rejects(
+    previewAccess(request, worker.name, "*", true),
+    /EMAILS/,
+  );
+  assert.deepEqual(writes, []);
+  for (const name of [worker.name, "pixea-preview"]) {
+    const checked = await previewAccess(
+      request,
+      name,
+      " Tester@example.com, " + team,
+      true,
+    );
+    assert.equal(checked.approved, 1);
+    assert.doesNotMatch(JSON.stringify(checked), /@/);
+  }
+  assert.deepEqual(
+    apps.map((a) => a.destinations),
+    [
+      [{ type: "preview_worker", worker_id: "shared" }],
+      [{ type: "preview_worker", worker_id: "legacy" }],
+    ],
+  );
+  assert.equal(
+    (await previewRouting(request, worker.name, team, true)).enabled,
+    true,
+  );
+  assert.equal(
+    (await previewRouting(request, worker.name, team, true)).enabled,
+    true,
+  );
+  assert.deepEqual(writes, [
+    "/access/identity_providers",
+    "/access/apps",
+    "/access/apps",
+    "/workers/scripts/pixea-production/subdomain",
+  ]);
+});
+
+test("routing rejects policy drift without repairing or exposing a Worker", async () => {
+  for (const change of [
+    (a) => (a.destinations[0].worker_id = "other"),
+    (a) => (a.destinations[0].type = "worker"),
+    (a) => a.allowed_idps.push("other"),
+    (a) => (a.policies[0].decision = "bypass"),
+    (a) => a.policies.push({ decision: "allow" }),
+    (a) => a.policies[0].include.push({ everyone: {} }),
+    (a) => (a.policies[0].include[0].email.email = "other@example.com"),
+    (a) => (a.options_preflight_bypass = true),
+    (a, s) => (s.route.enabled = true),
+    (a, s) => s.apps.push({ ...a, name: "overlap" }),
+    (a, s) => (s.providers.length = 0),
+  ]) {
+    const state = accessFixture();
+    await previewAccess(state.request, worker.name, team, true);
+    state.writes.length = 0;
+    change(state.apps[0], state);
+    await assert.rejects(
+      previewRouting(state.request, worker.name, team, true),
+    );
+    assert.deepEqual(state.writes, []);
+  }
+});
+
+test("main protection is additive, checks bypasses and preserves other branch policies", async () => {
+  let live;
+  let protectedMain = false;
+  const api = async (path, body) => {
+    if (path === "branches/main")
+      return { name: "main", protected: protectedMain };
+    if (path === "rulesets?per_page=100") return live ? [live] : [];
+    if (path === "rulesets/1") return live;
+    assert.equal(path, "rulesets");
+    assert.equal(body.enforcement, "active");
+    assert.deepEqual(body.conditions.ref_name.include, ["refs/heads/main"]);
+    assert.deepEqual(
+      body.rules.map((x) => x.type),
+      ["deletion", "non_fast_forward", "pull_request"],
+    );
+    live = { ...structuredClone(body), id: 1, source: "pixea/web" };
+    protectedMain = true;
+  };
+  assert.deepEqual(await protectMain(api), { create: true });
+  assert.equal(live, undefined);
+  protectedMain = true;
+  await assert.rejects(protectMain(api, true), /existing/);
+  protectedMain = false;
+  assert.deepEqual(await protectMain(api, true), { create: false });
+  assert.deepEqual(await protectMain(api, true), { create: false });
+  live.bypass_actors.push({ actor_id: 1 });
+  await assert.rejects(protectMain(api, true), /bypass/);
+});
+
+test("branch uploads check secrets inherited from base and existing deployments", async () => {
+  const base = {
+    ...previewBase(worker, inventory, ids).add,
+    AUTH_SECRET: { type: "secret_text" },
+    PIXEA_PREVIEW_RESEND_KEY: { type: "secret_text" },
+  };
+  const env = { ...base, ASSETS: { type: "assets" } };
+  const check = () =>
+    checkPreviewTarget(
+      async ({ method, path }) => {
+        assert.equal(method, "GET");
+        if (path.endsWith("/previews"))
+          return [{ id: "p", name: "branch", deployed_on: "today" }];
+        if (path.endsWith("/p/deployments/latest")) return { env };
+        return { ...worker, previews_base_config: { env: base } };
+      },
+      "branch",
+      ids.preview,
+    );
+  await check();
+  env.AUTH_RESEND_KEY = { type: "secret_text" };
+  await assert.rejects(check(), /AUTH_RESEND_KEY/);
+  delete env.AUTH_RESEND_KEY;
+  delete base.PIXEA_PREVIEW_RESEND_KEY;
+  await assert.rejects(check(), /Incomplete/);
 });

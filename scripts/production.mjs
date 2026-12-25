@@ -1,3 +1,4 @@
+import { request } from "./cloudflare.mjs";
 import {
   baseConfig,
   checkBuild,
@@ -14,4 +15,15 @@ const config = targetConfig(
   "production",
   process.env.PIXEA_PRODUCTION_D1_ID,
 );
+// Wrangler deploy always writes both subdomain flags. Preserve the operator's
+// live preview setting, including an emergency shutdown. Never turn on production.
+if (!dryRun) {
+  const route = await request({
+    method: "GET",
+    path: "/workers/scripts/" + config.name + "/subdomain",
+  });
+  if (route.enabled !== false || typeof route.previews_enabled !== "boolean")
+    throw new Error("Review production workers.dev routing");
+  config.preview_urls = route.previews_enabled;
+}
 runWrangler(config, dryRun);

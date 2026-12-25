@@ -7,7 +7,7 @@ One Worker, `pixea-production`, owns production and all new [branch Previews](ht
 | Shared test | `pixea-preview` | `pixea-photos-preview` | Trusted branches via `npm run cf:branch` |
 | Production | `pixea-production` | `pixea-photos-production` (EU) | Reviewed `main` via `npm run cf:production` |
 
-Both databases have EU jurisdiction. The existing preview bucket uses the default jurisdiction. All previews share test storage. No deployment copies data. The production Worker initially serves a private maintenance response with no public domain, workers.dev endpoint or version URLs. Connecting the public domain is a separate release step.
+Both databases have EU jurisdiction. The existing preview bucket uses the default jurisdiction. All previews share test storage. No deployment copies data. Production remains in maintenance with its workers.dev hostname disabled. The preview switch also enables Worker version URLs behind Access. Connecting the public domain is a separate release step.
 
 ## Ownership and drift
 
@@ -44,8 +44,18 @@ Previews Base is a template for new previews under that Worker. The generated `p
 
 1. Run `npm run infra:plan` and review missing bindings. Then run `npm run infra:plan -- --configure-preview-base` with Workers write access. It fills absent preview bindings and generates a new authentication secret only when missing. A conflicting binding stops the operation. Enter the separate Resend key through the dashboard. The plan reports any outstanding prerequisites even after a successful partial setup.
 2. Keep **Enable Preview Builds** off. Every new Preview can receive these secrets. Review the code and dependencies before deployment. Tests use synthetic records and an in-memory email sink.
-3. Before enabling any preview URL, complete [Zero Trust setup](https://developers.cloudflare.com/cloudflare-one/setup/). Protect **Previews only** on the shared Worker with [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/). Allow only the approved team. Keep production independent. The initial configuration intentionally keeps both `workers_dev` and `preview_urls` off. Enable preview routing in a separate reviewed change after the policy is verified. Test branch, deployment and version URLs signed out and as an approved team member. Version URLs can use production resources, so only use branch Previews for testing.
-4. Use [the branch instructions](../README.md#remote-branch-previews) and verify the preview binding names and database identity before testing email with an approved inbox. Never use live payment data.
+3. Complete [Zero Trust setup](https://developers.cloudflare.com/cloudflare-one/setup/). In the operator shell set `PIXEA_PREVIEW_EMAILS` to the approved comma-separated email addresses. Never commit this list. Include Workers, Access organization, identity provider and application/policy read permissions. Use the same read permissions plus preview deployment rights for `cf:branch`.
+4. Run `npm run infra:plan`, then `npm run infra:plan -- --configure-access` with Access application and policy write permission. If no one-time PIN provider exists, initial setup also needs identity provider write permission. This adopts exact matching [preview-only Access policies](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) or provisions missing ones. The old Worker gets its own policy while it exists. Conflicting coverage, extra rules and changed email lists require review. The planner never overwrites an existing policy.
+5. Check the plan again. Use `npm run infra:plan -- --enable-preview-urls` with Workers write permission to enable just the shared Worker’s previews. This verifies the live policy first and reads the route back. Production deploys preserve the current preview flag and leave the production workers.dev endpoint off. Keep the root Wrangler defaults off.
+6. Follow the [branch instructions](../README.md#remote-branch-previews). Check branch and deployment URLs, a direct asset, version URLs and legacy demos signed out. Expect the appropriate Access login. Use only a **branch Preview** to test the shop with an approved inbox. [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) use production bindings. Check preview D1, private R2 and mail secret names before any test. Never use live payment data.
+
+If a URL serves content signed out, immediately disable preview URLs on that Worker, leave production workers.dev off, and recheck anonymously. Resolve policy drift before running the enable step again. Disabling routing does not remove deployments or data.
+
+### Protect main
+
+[main.json](main.json) defines a GitHub branch ruleset for `refs/heads/main`. It requires a pull request and resolved review threads, prevents deletion and force pushes, and has no bypass actors. It permits solo merges with zero required approvals. Review that choice before applying. Existing branch protection or competing branch rulesets stop creation for manual reconciliation.
+
+Use a repository-scoped `GITHUB_TOKEN` with Administration read for verification and Administration write only for initial creation. Run `node scripts/main.mjs` to plan, `node scripts/main.mjs --apply` to create the missing ruleset, then repeat the plan. Exit 2 means creation is pending. Keep GitHub credentials in the operator shell. The build configuration step verifies the live ruleset before connecting or updating main.
 
 ### Connect main
 
