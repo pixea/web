@@ -1,17 +1,13 @@
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
 import {
-  uuid,
-  pgTable,
-  varchar,
-  jsonb,
-  timestamp,
+  sqliteTable,
   text,
   integer,
   primaryKey,
-  boolean,
-  pgEnum,
-} from "drizzle-orm/pg-core";
+  check,
+  index,
+} from "drizzle-orm/sqlite-core";
 import { AdapterAccountType } from "next-auth/adapters";
 import { Address, InvoiceAddress } from "./address";
 import {
@@ -21,67 +17,70 @@ import {
   ShoppingCart,
 } from "./validation";
 
+const id = () =>
+  text()
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+const json = () => text({ mode: "json" });
+const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 const timestamps = () => ({
-  created: timestamp({ mode: "string" })
-    .default(sql`(now())`)
-    .notNull(),
-  updated: timestamp({ mode: "string" })
-    .default(sql`(now())`)
+  created: text().notNull().default(now),
+  updated: text()
     .notNull()
-    .$onUpdate(() => sql`(now())`),
+    .default(now)
+    .$onUpdate(() => now),
 });
 
 const translatedColumn = () =>
-  jsonb()
-    .notNull()
-    .default({ en: "", sk: "" })
-    .$type<Record<Locales, string>>();
+  json().$type<Record<Locales, string>>().notNull().default({ en: "", sk: "" });
 
-export const roleEnum = pgEnum("role", ["customer", "admin"]);
-
-export const productStatus = pgEnum("product_status", ["active", "draft"]);
-
-export const orderStatus = pgEnum("order_status", [
+const roles = ["customer", "admin"] as const;
+const productStatuses = ["active", "draft"] as const;
+const orderStatuses = [
   "new",
   "processed",
   "prepared",
   "delivery",
   "delivered",
-]);
+] as const;
 
-export const users = pgTable("user", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: varchar(),
-  role: roleEnum().notNull().default("customer"),
-  company: varchar(),
-  companyId: varchar(),
-  taxId: varchar(),
-  vatId: varchar(),
-  email: varchar().unique(),
-  emailVerified: timestamp("emailVerified", { mode: "date" }),
-  phone: varchar(),
-  address: jsonb().$type<Partial<Address>>(),
-  cart: jsonb().$type<ShoppingCart>(),
-  image: text(),
-  ...timestamps(),
-});
+export const users = sqliteTable(
+  "user",
+  {
+    id: id(),
+    name: text(),
+    role: text({ enum: roles }).notNull().default("customer"),
+    company: text(),
+    companyId: text(),
+    taxId: text(),
+    vatId: text(),
+    email: text().unique(),
+    emailVerified: integer({ mode: "timestamp_ms" }),
+    phone: text(),
+    address: json().$type<Partial<Address>>(),
+    cart: json().$type<ShoppingCart>(),
+    image: text(),
+    ...timestamps(),
+  },
+  (table) => [check("valid_role", sql`${table.role} in ('customer', 'admin')`)]
+);
 
-export const accounts = pgTable(
+export const accounts = sqliteTable(
   "account",
   {
-    userId: uuid()
+    userId: text()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    type: varchar().$type<AdapterAccountType>().notNull(),
-    provider: varchar().notNull(),
-    providerAccountId: varchar().notNull(),
-    refresh_token: varchar(),
-    access_token: varchar(),
+    type: text().$type<AdapterAccountType>().notNull(),
+    provider: text().notNull(),
+    providerAccountId: text().notNull(),
+    refresh_token: text(),
+    access_token: text(),
     expires_at: integer(),
-    token_type: varchar(),
-    scope: varchar(),
-    id_token: varchar(),
-    session_state: varchar(),
+    token_type: text(),
+    scope: text(),
+    id_token: text(),
+    session_state: text(),
     ...timestamps(),
   },
   (account) => ({
@@ -91,21 +90,21 @@ export const accounts = pgTable(
   })
 );
 
-export const sessions = pgTable("session", {
+export const sessions = sqliteTable("session", {
   sessionToken: text().primaryKey(),
-  userId: uuid()
+  userId: text()
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  expires: timestamp("expires", { mode: "date" }).notNull(),
+  expires: integer({ mode: "timestamp_ms" }).notNull(),
   ...timestamps(),
 });
 
-export const verificationTokens = pgTable(
+export const verificationTokens = sqliteTable(
   "verificationToken",
   {
-    identifier: varchar().notNull(),
+    identifier: text().notNull(),
     token: text().notNull(),
-    expires: timestamp("expires", { mode: "date" }).notNull(),
+    expires: integer({ mode: "timestamp_ms" }).notNull(),
   },
   (verificationToken) => ({
     compositePk: primaryKey({
@@ -114,19 +113,19 @@ export const verificationTokens = pgTable(
   })
 );
 
-export const authenticators = pgTable(
+export const authenticators = sqliteTable(
   "authenticator",
   {
     credentialID: text().notNull().unique(),
-    userId: uuid()
+    userId: text()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    providerAccountId: varchar().notNull(),
+    providerAccountId: text().notNull(),
     credentialPublicKey: text().notNull(),
     counter: integer().notNull(),
-    credentialDeviceType: varchar().notNull(),
-    credentialBackedUp: boolean().notNull(),
-    transports: varchar(),
+    credentialDeviceType: text().notNull(),
+    credentialBackedUp: integer({ mode: "boolean" }).notNull(),
+    transports: text(),
     ...timestamps(),
   },
   (authenticator) => ({
@@ -136,61 +135,76 @@ export const authenticators = pgTable(
   })
 );
 
-export const guestCarts = pgTable("guest-cart", {
-  id: uuid().primaryKey().defaultRandom(),
-  content: jsonb().$type<ShoppingCart>().notNull(),
+export const guestCarts = sqliteTable("guest-cart", {
+  id: id(),
+  content: json().$type<ShoppingCart>().notNull(),
   ...timestamps(),
 });
 
-export const products = pgTable("product", {
-  id: uuid().primaryKey().defaultRandom(),
+export const products = sqliteTable(
+  "product",
+  {
+    id: id(),
 
-  slug: translatedColumn().notNull().default({ en: "", sk: "" }),
-  name: translatedColumn().notNull(),
-  description: translatedColumn().notNull(),
+    slug: translatedColumn(),
+    name: translatedColumn(),
+    description: translatedColumn(),
 
-  status: productStatus().notNull().default("draft"),
+    status: text({ enum: productStatuses }).notNull().default("draft"),
 
-  image: varchar(),
+    image: text(),
 
-  files: jsonb().notNull().default({}).$type<ProductPayload["files"]>(),
+    files: json().notNull().default({}).$type<ProductPayload["files"]>(),
 
-  size: jsonb().notNull().default({}).$type<ProductPayload["size"]>(),
+    size: json().notNull().default({}).$type<ProductPayload["size"]>(),
 
-  configuration: jsonb()
-    .notNull()
-    .default([])
-    .$type<ProductPayload["configuration"]>(),
+    configuration: json()
+      .notNull()
+      .default([])
+      .$type<ProductPayload["configuration"]>(),
 
-  pricing: jsonb().notNull().default({}).$type<ProductPayload["pricing"]>(),
+    pricing: json().notNull().default({}).$type<ProductPayload["pricing"]>(),
 
-  ...timestamps(),
-});
+    ...timestamps(),
+  },
+  (table) => [
+    check("valid_product_status", sql`${table.status} in ('draft', 'active')`),
+    index("product_status_created").on(table.status, table.created),
+  ]
+);
 
-export const orders = pgTable("order", {
-  id: uuid().primaryKey().defaultRandom(),
+export const orders = sqliteTable(
+  "order",
+  {
+    id: id(),
 
-  status: orderStatus().notNull().default("new"),
-  paid: boolean().notNull().default(false),
+    status: text({ enum: orderStatuses }).notNull().default("new"),
+    paid: integer({ mode: "boolean" }).notNull().default(false),
 
-  items: jsonb().notNull().default([]).$type<OrderItemPayload[]>(),
-  itemsSummary: text(),
+    items: json().notNull().default([]).$type<OrderItemPayload[]>(),
+    itemsSummary: text(),
 
-  userId: uuid()
-    .notNull()
-    .references(() => users.id, { onDelete: "set null" }),
-  email: varchar().notNull(),
-  phone: varchar(),
+    userId: text().references(() => users.id, { onDelete: "set null" }),
+    email: text().notNull(),
+    phone: text(),
 
-  deliveryAddress: jsonb().notNull().default({}).$type<Address>(),
-  invoiceAddress: jsonb().notNull().default({}).$type<InvoiceAddress>(),
+    deliveryAddress: json().notNull().default({}).$type<Address>(),
+    invoiceAddress: json().notNull().default({}).$type<InvoiceAddress>(),
 
-  delivery: jsonb().notNull().default({}).$type<OrderPayload["delivery"]>(),
+    delivery: json().notNull().default({}).$type<OrderPayload["delivery"]>(),
 
-  sum: jsonb().notNull().default([]).$type<OrderPayload["sum"]>(),
+    sum: json().notNull().default({}).$type<OrderPayload["sum"]>(),
 
-  ...timestamps(),
-});
+    ...timestamps(),
+  },
+  (table) => [
+    check(
+      "valid_order_status",
+      sql`${table.status} in ('new','processed','prepared','delivery','delivered')`
+    ),
+    index("orders_by_user").on(table.userId),
+  ]
+);
 
 export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;

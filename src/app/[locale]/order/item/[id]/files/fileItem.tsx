@@ -66,7 +66,7 @@ const FileItem = ({
       : fullName.substring(lastDotIndex).replace(/\./g, "").toUpperCase();
 
   const isPreviewable =
-    hasThumbnail && !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension);
+    hasThumbnail && !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension.toLowerCase());
 
   const color = channels === 3 ? "sRGB" : channels === 4 ? "CMYK" : undefined;
 

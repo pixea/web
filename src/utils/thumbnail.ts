@@ -1,92 +1,61 @@
-import { PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import convertHeic from "heic-convert";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-import { getS3Client } from "./s3";
-import { OrderItemFilePayload } from "@/db/validation";
+import type { OrderItemFilePayload } from "@/db/validation";
+import { getPhotos } from "@/utils/s3";
 import {
-  HEIC_TYPES,
   MAX_THUMBNAIL_SIZE,
   MAX_UNAUTHENTICATED_THUMBNAIL_SIZE,
   SUPPORTED_THUMBNAIL_TYPES,
 } from "./file";
-import { getSharp } from "next/dist/server/image-optimizer";
 
-export const createThumbnail = async (
+export async function createThumbnail(
   file: OrderItemFilePayload,
-  isAuthenticated: boolean
-) => {
-  const maxThumbnailSize = isAuthenticated
+  isAuthenticated: boolean,
+) {
+  const images = getCloudflareContext().env.IMAGES;
+  if (!images) throw new Error("Missing IMAGES binding");
+
+  const photos = getPhotos();
+  const original = await photos.get(`original/${file.s3Key}`);
+  if (!original) throw new Error("Original photo not found");
+
+  const limit = isAuthenticated
     ? MAX_THUMBNAIL_SIZE
     : MAX_UNAUTHENTICATED_THUMBNAIL_SIZE;
-
-  const s3 = getS3Client();
-
-  const getObjectCommand = new GetObjectCommand({
-    Bucket: process.env.S3_BUCKET!,
-    Key: `original/${file.s3Key}`,
-  });
-
-  const object = await s3.send(getObjectCommand);
-
-  if (!object.ContentLength || object.ContentLength > maxThumbnailSize) {
-    throw new Error(
-      `Cannot create thumbnail for object with content length '${object.ContentLength}'.`
-    );
-  }
-
+  const contentType = original.httpMetadata?.contentType ?? "";
   if (
-    !object.ContentType ||
-    !SUPPORTED_THUMBNAIL_TYPES.includes(object.ContentType)
+    !original.size ||
+    original.size > limit ||
+    !SUPPORTED_THUMBNAIL_TYPES.includes(contentType)
   ) {
-    throw new Error(
-      `Cannot create thumbnail for object with content type '${object.ContentType}'.`
-    );
+    await original.body.cancel();
+    throw new Error("Unsupported thumbnail size or format");
   }
 
-  const isHeic = HEIC_TYPES.includes(object.ContentType);
+  // Read the original once. The Images service decodes HEIC and handles EXIF orientation.
+  const [metadataStream, imageStream] = original.body.tee();
+  const [metadata, thumbnail] = await Promise.all([
+    images.info(metadataStream),
+    images
+      .input(imageStream)
+      .transform({ width: 256, height: 256, fit: "cover", gravity: "auto" })
+      .output({ format: "image/jpeg", anim: false }),
+  ]);
 
-  const input = isHeic
-    ? await convertHeic({
-        buffer: (await object.Body!.transformToByteArray()).buffer,
-        format: "JPEG",
-      })
-    : await object.Body!.transformToByteArray();
+  // SVG may be returned unchanged. Only persist a raster preview.
+  if (!("width" in metadata) || thumbnail.contentType() !== "image/jpeg") {
+    throw new Error("Could not create a JPEG thumbnail");
+  }
 
-  const sharp = getSharp(undefined);
+  await photos.put(
+    `thumbnail/${file.s3Key}`,
+    await thumbnail.response().arrayBuffer(),
+    { httpMetadata: { contentType: "image/jpeg" } },
+  );
 
-  const sharpInput = sharp(input);
-
-  const metadata = await sharpInput.metadata();
-
-  const selectMetadata = {
-    type: isHeic ? "heic" : metadata.format?.toString(),
+  return {
+    type: metadata.format.replace(/^image\//, ""),
     width: metadata.width,
     height: metadata.height,
-    channels: metadata.channels,
-    density: metadata.density,
-    resolutionUnit: metadata.resolutionUnit,
-    hasProfile: metadata.hasProfile,
-    orientation: metadata.orientation,
-    space: metadata.space?.toString(),
   };
-
-  const thumbnailBuffer = await sharpInput
-    .rotate()
-    .resize(256, 256, {
-      fit: sharp.fit.cover,
-      position: sharp.strategy.attention,
-    })
-    .jpeg({ optimizeScans: true })
-    .toBuffer();
-
-  const putObjectCommand = new PutObjectCommand({
-    Bucket: process.env.S3_BUCKET!,
-    Key: `thumbnail/${file.s3Key}`,
-    Body: thumbnailBuffer,
-    ContentType: "image/jpeg",
-  });
-
-  await s3.send(putObjectCommand);
-
-  return selectMetadata;
-};
+}

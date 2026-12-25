@@ -1,40 +1,21 @@
-import { GetObjectCommand, GetObjectCommandOutput } from "@aws-sdk/client-s3";
-
-import { getS3Client } from "@/utils/s3";
-
-const THUMBNAIL_TTL = 60 * 60 * 24 * 30; // 30 days
+import { readCart } from "@/db/cart";
+import { getPhotos, ownsPhoto } from "@/utils/s3";
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ key: string[] }> }
 ) {
-  const { key } = await params;
-
-  const s3Client = getS3Client();
-
-  const command = new GetObjectCommand({
-    Bucket: process.env.S3_BUCKET!,
-    Key: `thumbnail/${key.join("/")}`,
-  });
-
-  let object: GetObjectCommandOutput;
-  try {
-    object = await s3Client.send(command);
-  } catch (e: unknown) {
-    if ((e as Error)?.name === "NoSuchKey") {
-      return new Response("Not found", { status: 404 });
-    }
-
-    console.error(e);
-    return new Response("Internal server error", { status: 500 });
-  }
-
-  return new Response(object.Body?.transformToWebStream(), {
-    status: 200,
-    headers: new Headers({
-      "content-type": object.ContentType!,
-      "content-length": object.ContentLength!.toString(),
-      "cache-control": `s-maxage=${THUMBNAIL_TTL}`,
-    }),
+  const key = (await params).key.join("/");
+  const cart = await readCart();
+  if (!cart || !ownsPhoto(cart, key))
+    return new Response(null, { status: 404 });
+  const thumbnail = await getPhotos().get("thumbnail/" + key);
+  if (!thumbnail) return new Response(null, { status: 404 });
+  return new Response(thumbnail.body, {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Content-Length": String(thumbnail.size),
+      "Cache-Control": "private, no-store",
+    },
   });
 }

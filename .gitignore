@@ -44,3 +44,12 @@ jspm_packages
 # Ignore the .env file
 .env
 .env.local
+
+# Cloudflare and local secrets
+.open-next/
+.wrangler/
+.dev.vars*
+.env.*
+!.env.template
+*.tsbuildinfo
+.wrangler-preview-*.json

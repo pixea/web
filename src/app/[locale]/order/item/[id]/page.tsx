@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
 import { Button, Flex, Heading, Container } from "@radix-ui/themes";
 
@@ -7,7 +8,7 @@ import { getTranslations } from "next-intl/server";
 import Form from "./form";
 import { auth } from "@/auth";
 import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
-import db from "@/db";
+import getDb from "@/db";
 import { eq } from "drizzle-orm";
 import { products } from "@/db/schema";
 
@@ -28,13 +29,13 @@ const OrderItemPage = async ({
   const item = cart.content?.items?.find((item) => item.id === id);
   const productId = item?.productId || queryProductId;
   if (!productId) {
-    throw new Error("Product ID is required to add an item");
+    notFound();
   }
-  const product = await db.query.products.findFirst({
+  const product = await getDb().query.products.findFirst({
     where: eq(products.id, productId),
   });
   if (!product) {
-    throw new Error("Product was not found");
+    notFound();
   }
 
   return (

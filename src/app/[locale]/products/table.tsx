@@ -55,12 +55,12 @@ const ProductsTable = ({ products }: { products: Product[] }) => {
                 )}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromSQL(product.created, {
+                {DateTime.fromISO(product.created, {
                   zone: "UTC",
                 }).toRelative()}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromSQL(product.updated, {
+                {DateTime.fromISO(product.updated, {
                   zone: "UTC",
                 }).toRelative()}
               </Table.Cell>

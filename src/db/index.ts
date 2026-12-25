@@ -1,10 +1,8 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./schema";
 
-const db = drizzle({
-  connection: process.env.DATABASE_URL!,
-  schema,
-});
-
-export default db;
+// Resolve bindings inside the request, including in the Auth.js adapter.
+export default function getDb() {
+  return drizzle(getCloudflareContext().env.DB, { schema });
+}

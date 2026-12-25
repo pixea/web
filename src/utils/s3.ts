@@ -1,15 +1,27 @@
-import { S3Client } from "@aws-sdk/client-s3";
+import { createHash } from "node:crypto";
+import { uuidV4 } from "@/utils/uuid";
+import type { ActiveCart } from "@/db/cart";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-let s3Client: S3Client;
-export function getS3Client() {
-  s3Client ??= new S3Client({
-    credentials: {
-      accessKeyId: process.env.S3_KEY_ID!,
-      secretAccessKey: process.env.S3_KEY!,
-    },
-    endpoint: process.env.S3_ENDPOINT!,
-    region: process.env.S3_REGION!,
-  });
+export function getPhotos() {
+  return getCloudflareContext().env.PHOTOS;
+}
 
-  return s3Client;
+export function photoPrefix(cart: ActiveCart) {
+  // Never expose the bearer cookie for a guest cart in a photo URL.
+  const owner = cart.source === "user" ? cart.userId : "guest";
+  return (
+    createHash("sha256")
+      .update(owner + "/" + cart.content.id)
+      .digest("hex") + "/"
+  );
+}
+
+export function ownsPhoto(cart: ActiveCart, key: string) {
+  const prefix = photoPrefix(cart);
+  return (
+    typeof key === "string" &&
+    key.startsWith(prefix) &&
+    uuidV4.test(key.slice(prefix.length))
+  );
 }

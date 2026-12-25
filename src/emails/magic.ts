@@ -7,7 +7,7 @@ import { render } from "@react-email/render";
 import { Locales } from "@/i18n/locales";
 
 import VerificationEmail from "../../emails/verification";
-import { resend } from ".";
+import { getResend } from ".";
 import messages from "../../messages";
 
 const from = "Pixea <no-reply@pixea.sk>";
@@ -26,7 +26,7 @@ export const resendConfig: EmailUserConfig = {
 
     const emailJSX = VerificationEmail({ code: token, locale });
 
-    const res = await resend.emails.send({
+    const res = await getResend().emails.send({
       from,
       to,
       replyTo,

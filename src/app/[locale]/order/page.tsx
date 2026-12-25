@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
 import Checkout from "./checkout";
 import { inArray } from "drizzle-orm";
-import db from "@/db";
+import getDb from "@/db";
 import { products as productsSchema } from "@/db/schema";
 
 export default async function OrderPage() {
@@ -18,7 +18,7 @@ export default async function OrderPage() {
     ?.filter((id) => typeof id === "string");
 
   const products = relevantProductIds?.length
-    ? await db
+    ? await getDb()
         .select()
         .from(productsSchema)
         .where(inArray(productsSchema.id, relevantProductIds))

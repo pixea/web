@@ -1,6 +1,6 @@
 import NextAuth, { DefaultSession } from "next-auth";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import db from "@/db/index";
+import getDb from "@/db";
 import Resend from "next-auth/providers/resend";
 import { resendConfig } from "./emails/magic";
 import {
@@ -39,32 +39,34 @@ declare module "next-auth" {
   }
 }
 
-export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
-  adapter: DrizzleAdapter(db, {
-    accountsTable: accounts,
-    usersTable: users,
-    authenticatorsTable: authenticators,
-    sessionsTable: sessions,
-    verificationTokensTable: verificationTokens,
-  }),
-  providers: [Resend(resendConfig)],
-  pages: {
-    signIn: "/auth",
-    signOut: "/auth",
-    error: "/auth",
-    verifyRequest: "/auth/verify",
-  },
-  callbacks: {
-    session({ session, user }) {
-      session.user.role = user.role;
-      session.user.company = user.company;
-      session.user.companyId = user.companyId;
-      session.user.taxId = user.taxId;
-      session.user.vatId = user.vatId;
-      session.user.phone = user.phone;
-      session.user.address = user.address;
-      session.user.cart = user.cart;
-      return session;
+export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
+  () => ({
+    adapter: DrizzleAdapter(getDb(), {
+      accountsTable: accounts,
+      usersTable: users,
+      authenticatorsTable: authenticators,
+      sessionsTable: sessions,
+      verificationTokensTable: verificationTokens,
+    }),
+    providers: [Resend(resendConfig)],
+    pages: {
+      signIn: "/auth",
+      signOut: "/auth",
+      error: "/auth",
+      verifyRequest: "/auth/verify",
     },
-  },
-});
+    callbacks: {
+      session({ session, user }) {
+        session.user.role = user.role;
+        session.user.company = user.company;
+        session.user.companyId = user.companyId;
+        session.user.taxId = user.taxId;
+        session.user.vatId = user.vatId;
+        session.user.phone = user.phone;
+        session.user.address = user.address;
+        session.user.cart = user.cart;
+        return session;
+      },
+    },
+  })
+);

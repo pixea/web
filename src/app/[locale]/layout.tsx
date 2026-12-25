@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Head from "next/head";
-import { Raleway } from "next/font/google";
+import "@fontsource-variable/raleway";
 import "../globals.css";
 import { Flex, Theme } from "@radix-ui/themes";
 import { ThemeProvider } from "next-themes";
-import { Analytics } from "@vercel/analytics/react";
 
 import { NextIntlClientProvider } from "next-intl";
 import { routing } from "@/i18n/routing";
@@ -15,10 +14,7 @@ import Footer from "./footer";
 import themeConfig from "../_themes/config";
 import { Locales } from "@/i18n/locales";
 
-const raleway = Raleway({
-  variable: "--font-releway",
-  subsets: ["latin"],
-});
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pixea",
@@ -49,7 +45,7 @@ export default async function RootLayout({
         <meta name="apple-mobile-web-app-title" content="Pixea" />
       </Head>
 
-      <body className={`${raleway.variable} antialiased bg-panel-solid`}>
+      <body className="antialiased bg-panel-solid">
         <ThemeProvider attribute="class">
           <Theme {...themeConfig} className="flex flex-col">
             <NextIntlClientProvider messages={messages}>
@@ -70,8 +66,6 @@ export default async function RootLayout({
             </NextIntlClientProvider>
           </Theme>
         </ThemeProvider>
-
-        <Analytics />
       </body>
     </html>
   );

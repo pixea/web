@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@/auth";
-import db from "@/db";
+import getDb from "@/db";
 import { products } from "@/db/schema";
 import { productSchema, ProductPayload } from "@/db/validation";
 import { error, noChanges, success } from "@/lib/utils";
@@ -42,9 +42,9 @@ export const saveProductAction = async (
 
   try {
     if (id) {
-      await db.update(products).set(values).where(eq(products.id, id));
+      await getDb().update(products).set(values).where(eq(products.id, id));
     } else {
-      const product = await db
+      const product = await getDb()
         .insert(products)
         .values(values)
         .returning({ id: products.id });
@@ -212,7 +212,7 @@ export const deleteProductAction = async (
   const id = formData.get("id") as string;
 
   try {
-    await db.delete(products).where(eq(products.id, id));
+    await getDb().delete(products).where(eq(products.id, id));
   } catch (e) {
     return error("error", e);
   }
