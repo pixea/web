@@ -25,7 +25,8 @@ For the real Workers runtime on your machine, stop the development server and ru
 | --- | --- |
 | `AUTH_SECRET` | Required for Auth.js. Generate independent values for local development, remote previews and production. |
 | `AUTH_TRUST_HOST` | Set to `true` for local development and managed preview hostnames. |
-| `AUTH_RESEND_KEY` | Required in production for email verification. Branch previews block real mail. Use a mail sink locally. |
+| `AUTH_RESEND_KEY` | Production runtime secret for email verification. Use a mail sink locally. |
+| `PIXEA_PREVIEW_RESEND_KEY` | Separate runtime secret for live sign-in codes on trusted remote previews. Never pass either key to a build. |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Optional. Enables product drafting for administrators. |
 | `GOOGLE_GENERATIVE_AI_MODEL` | Optional model override. |
 | `PIXEA_PREVIEW_D1_ID` | Build variable for trusted branch previews. Use the pinned test database UUID. |
@@ -58,9 +59,9 @@ For schema changes, edit `src/db/schema.ts`, run `npm run db:generate`, review t
 
 ## Remote branch previews
 
-Only publish reviewed branches. Use test data and a preview-only `AUTH_SECRET`. Configure it once in Previews Base with `npx wrangler preview base-config secret put AUTH_SECRET`. Rotations for existing previews are separate. Do not configure production secrets there.
+Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on `pixea-preview`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.
 
-The preview project's main trigger does nothing. Keep automatic non-production pushes disabled for untrusted branches. For a trusted feature branch, set `PIXEA_PREVIEW_D1_ID` to the verified test UUID and use a preview deployment credential. Run `npm run cf:check`, `npm run test:cloudflare` and then `npm run cf:branch`. The last command publishes a remote Preview. `npm run cf:preview` is entirely local. Protect preview hostnames and deployment URLs with Cloudflare Access before inviting testers.
+The preview project's main trigger does nothing. Keep automatic preview builds disabled. Protect preview hostnames and deployment URLs with Cloudflare Access before publishing a mail-enabled preview. For a trusted feature branch, set `PIXEA_PREVIEW_D1_ID` to the verified test UUID and use a preview deployment credential. Run `npm run cf:check`, `npm run test:cloudflare` and then `npm run cf:branch`. The last command publishes a remote Preview. `npm run cf:preview` is entirely local.
 
 ### Shared preview database
 

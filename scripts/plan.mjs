@@ -63,7 +63,11 @@ if (apply) {
       plan.ids,
       process.env.PIXEA_PRODUCTION_BUILD_TOKEN_UUID,
     );
-  const { ops, blocked } = await changes();
+  const { ops, blocked, missingPreviewSecrets } = await changes();
+  if (missingPreviewSecrets.length) {
+    console.log("Previews Base secrets pending", missingPreviewSecrets);
+    process.exitCode = 2;
+  }
   if (blocked.length) {
     console.log("Production setup blocked pending", blocked);
     process.exitCode = 2;
@@ -72,9 +76,11 @@ if (apply) {
     "Build changes",
     ops.map((op) => [
       op.method,
-      op.path.split("/").at(-1) === "environment_variables"
-        ? "variables"
-        : "trigger",
+      op.body.previews_enabled === false
+        ? "disable automatic preview builds"
+        : op.path.endsWith("/environment_variables")
+          ? "variables"
+          : "trigger",
     ]),
   );
   if (configure) {
@@ -82,7 +88,10 @@ if (apply) {
     // A created trigger has a server-assigned UUID. Attach its variables next.
     const { ops: extra } = await changes();
     for (const op of extra) {
-      if (!op.path.endsWith("/environment_variables"))
+      if (
+        !op.path.endsWith("/environment_variables") &&
+        op.body.previews_enabled !== false
+      )
         throw new Error("Unexpected trigger drift");
       await request(op);
     }

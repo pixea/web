@@ -104,6 +104,7 @@ test("reject crossed CI contexts and app secrets during the build", () => {
     { WORKERS_CI_COMMIT_SHA: "" },
     { WORKERS_CI: "" },
     { WRANGLER_CI_OVERRIDE_NAME: "pixea-preview" },
+    { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PREVIEW_D1_ID: ids.preview },
   ]) {
     assert.throws(() => checkBuild("production", { ...main, ...delta }));
@@ -111,6 +112,7 @@ test("reject crossed CI contexts and app secrets during the build", () => {
   for (const delta of [
     { AUTH_SECRET: "example" },
     { AUTH_RESEND_KEY: "example" },
+    { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PRODUCTION_D1_ID: ids.production },
   ]) {
     assert.throws(() => checkBuild("preview", delta));
@@ -163,9 +165,15 @@ test("plans are read-only and additive, fail on public storage and converge", as
 
 test("no production trigger before runtime secrets and a separate build token", async () => {
   const secrets = [{ type: "secret_text", name: "AUTH_SECRET" }];
+  const base = { AUTH_SECRET: { type: "secret_text" } };
+  let autoBuild = false;
   const request = async ({ path, method }) => {
     assert.equal(method, "GET");
     if (path === "/workers/workers") return workers;
+    if (path === "/workers/workers/preview")
+      return { previews_base_config: { env: base } };
+    if (path === "/builds/workers/preview")
+      return { previews_enabled: autoBuild };
     if (path.endsWith("/secrets")) return secrets;
     if (path.endsWith("/environment_variables")) return {};
     if (path.includes("/production/")) return [];
@@ -187,6 +195,7 @@ test("no production trigger before runtime secrets and a separate build token", 
   };
   const initial = await planBuilds(request, inventory, builds, ids, "prod");
   assert.deepEqual(initial.blocked, ["AUTH_RESEND_KEY"]);
+  assert.deepEqual(initial.missingPreviewSecrets, ["PIXEA_PREVIEW_RESEND_KEY"]);
   assert.ok(
     initial.ops.every(
       (op) =>
@@ -205,4 +214,29 @@ test("no production trigger before runtime secrets and a separate build token", 
   assert.equal(create.build_token_uuid, "prod");
   assert.equal(create.deploy_command, "npm run cf:production");
   assert.doesNotMatch(JSON.stringify(create), /AUTH_SECRET|AUTH_RESEND_KEY/);
+
+  base.PIXEA_PREVIEW_RESEND_KEY = { type: "secret_text" };
+  autoBuild = true;
+  const preview = await planBuilds(request, inventory, builds, ids);
+  assert.deepEqual(preview.missingPreviewSecrets, []);
+  assert.deepEqual(
+    preview.ops.find((op) => op.path === "/builds/workers/preview"),
+    {
+      method: "PATCH",
+      path: "/builds/workers/preview",
+      body: { previews_enabled: false },
+    },
+  );
+  const inspectBuilds = () => planBuilds(request, inventory, builds, ids);
+  autoBuild = undefined;
+  await assert.rejects(inspectBuilds, /Cannot verify/);
+  autoBuild = false;
+  base.PIXEA_PREVIEW_RESEND_KEY.type = "plain_text";
+  await assert.rejects(inspectBuilds, /runtime secret/);
+  base.PIXEA_PREVIEW_RESEND_KEY.type = "secret_text";
+  base.AUTH_RESEND_KEY = { type: "secret_text" };
+  await assert.rejects(inspectBuilds, /production mail binding/);
+  delete base.AUTH_RESEND_KEY;
+  secrets.push({ type: "secret_text", name: "PIXEA_PREVIEW_RESEND_KEY" });
+  await assert.rejects(inspectBuilds, /preview mail binding/);
 });

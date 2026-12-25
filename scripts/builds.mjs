@@ -9,6 +9,7 @@ export async function planBuilds(
 ) {
   const ops = [];
   const blocked = [];
+  const missingPreviewSecrets = [];
   const workers = await request({ method: "GET", path: "/workers/workers" });
   let source;
   for (const env of ["preview", "production"]) {
@@ -43,16 +44,40 @@ export async function planBuilds(
           trigger.branch_excludes.length))
     )
       throw new Error("Review existing triggers for " + env);
+    // Branch builds have a different switch from the main branch trigger.
+    // Only reviewed deployments may receive Previews Base secrets.
+    if (trigger) {
+      const path = "/builds/workers/" + worker.id;
+      const settings = await request({ method: "GET", path });
+      if (typeof settings.previews_enabled !== "boolean")
+        throw new Error("Cannot verify automatic preview builds for " + env);
+      if (settings.previews_enabled)
+        ops.push({ method: "PATCH", path, body: { previews_enabled: false } });
+    }
     if (env === "preview") {
       if (!trigger?.build_token_uuid || !repo?.repo_connection_uuid)
         throw new Error("Connect pixea/web to the preview project first");
       source = trigger;
+      const preview = await request({
+        method: "GET",
+        path: "/workers/workers/" + worker.id,
+      });
+      const base = preview.previews_base_config?.env ?? {};
+      if (base.AUTH_RESEND_KEY)
+        throw new Error("Remove production mail binding from Previews Base");
+      for (const name of ["AUTH_SECRET", "PIXEA_PREVIEW_RESEND_KEY"]) {
+        if (base[name] && base[name].type !== "secret_text")
+          throw new Error("Use a runtime secret for " + name);
+        if (!base[name]) missingPreviewSecrets.push(name);
+      }
     }
     if (env === "production") {
       const secrets = await request({
         method: "GET",
         path: "/workers/scripts/" + target.worker + "/secrets",
       });
+      if (secrets.some((s) => s.name === "PIXEA_PREVIEW_RESEND_KEY"))
+        throw new Error("Remove preview mail binding from production");
       for (const name of ["AUTH_SECRET", "AUTH_RESEND_KEY"]) {
         if (!secrets.some((s) => s.name === name && s.type === "secret_text"))
           blocked.push(name);
@@ -109,5 +134,5 @@ export async function planBuilds(
       ops.push({ method: "PATCH", path, body: expected });
     }
   }
-  return { ops, blocked };
+  return { ops, blocked, missingPreviewSecrets };
 }

@@ -20,7 +20,9 @@ export const resendConfig: EmailUserConfig = {
   sendVerificationRequest: async (params) => {
     const locale = (await getLocale()) as Locales;
 
-    const subject = messages[locale].VerificationEmail.subject;
+    const title = messages[locale].VerificationEmail.subject;
+    const subject =
+      process.env.PIXEA_ENVIRONMENT === "preview" ? `[Preview] ${title}` : title;
 
     const { identifier: to, token } = params;
 

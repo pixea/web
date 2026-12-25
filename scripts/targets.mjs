@@ -126,6 +126,7 @@ export function checkBuild(env, vars) {
     vars.CLOUDFLARE_ENV ||
     vars.AUTH_SECRET ||
     vars.AUTH_RESEND_KEY ||
+    vars.PIXEA_PREVIEW_RESEND_KEY ||
     vars[production ? "PIXEA_PREVIEW_D1_ID" : "PIXEA_PRODUCTION_D1_ID"]
   ) {
     throw new Error("Unexpected build environment for " + env);

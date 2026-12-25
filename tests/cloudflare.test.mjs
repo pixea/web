@@ -18,6 +18,7 @@ test("preview names are stable, collision-resistant and exclude production", () 
 
 test("built Worker with disposable D1, R2 and a local email sink", async (t) => {
   let message;
+  let authorization;
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -31,10 +32,12 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       bindings: {
         AUTH_TRUST_HOST: "true",
         AUTH_SECRET: randomBytes(32).toString("hex"),
+        PIXEA_ENVIRONMENT: "production",
         AUTH_RESEND_KEY: "local-test",
       },
       outboundService: async (request) => {
         if (request.url === "https://api.resend.com/emails") {
+          authorization = request.headers.get("authorization");
           message = await request.json();
           return new Response(JSON.stringify({ id: "local-email" }), {
             headers: { "content-type": "application/json" },
@@ -270,6 +273,8 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
         new URLSearchParams({ email, csrfToken, callbackUrl }),
       );
       assert.equal(start.status, 302);
+      assert.equal(authorization, "Bearer local-test");
+      assert.doesNotMatch(message.subject, /\[Preview\]/);
       const code = message?.text?.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)?.[0];
       assert.ok(code && message.html);
       const params = new URLSearchParams({
@@ -326,8 +331,8 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
   );
 });
 
-test("preview rejects mail even if a key was bound accidentally", async (t) => {
-  let sends = 0;
+async function previewSignIn(t, keys) {
+  const sends = [];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -340,11 +345,15 @@ test("preview rejects mail even if a key was bound accidentally", async (t) => {
         PIXEA_ENVIRONMENT: "preview",
         AUTH_TRUST_HOST: "true",
         AUTH_SECRET: randomBytes(32).toString("hex"),
-        AUTH_RESEND_KEY: "synthetic",
+        ...keys,
       },
-      outboundService: async () => {
-        sends++;
-        return new Response(null, { status: 502 });
+      outboundService: async (request) => {
+        sends.push({
+          url: request.url,
+          auth: request.headers.get("authorization"),
+          body: await request.json(),
+        });
+        return Response.json({ id: "local-preview" });
       },
     }),
   );
@@ -375,6 +384,26 @@ test("preview rejects mail even if a key was bound accidentally", async (t) => {
     redirect: "manual",
   });
   assert.equal(start.status, 302);
-  assert.match(start.headers.get("location") ?? "", /error=Configuration/);
-  assert.equal(sends, 0);
+  return { location: start.headers.get("location") ?? "", sends };
+}
+
+test("preview never falls back to a production key", async (t) => {
+  const { location, sends } = await previewSignIn(t, {
+    AUTH_RESEND_KEY: "wrong-environment",
+  });
+  assert.match(location, /error=Configuration/);
+  assert.equal(sends.length, 0);
+});
+
+test("preview sends a labelled sign-in code with its own key", async (t) => {
+  const { location, sends } = await previewSignIn(t, {
+    PIXEA_PREVIEW_RESEND_KEY: "preview-only",
+  });
+  assert.match(location, /verify-request/);
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0].url, "https://api.resend.com/emails");
+  assert.equal(sends[0].auth, "Bearer preview-only");
+  assert.match(sends[0].body.subject, /^\[Preview\] /);
+  assert.match(sends[0].body.text, /\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/);
+  assert.deepEqual([sends[0].body.to].flat(), ["test@example.invalid"]);
 });
