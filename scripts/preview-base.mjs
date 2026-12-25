@@ -12,8 +12,16 @@ export function previewBase(worker, targets, ids) {
   )
     throw new Error("Unexpected preview target");
 
+  return checkPreviewBindings(
+    worker.previews_base_config?.env ?? {},
+    targets,
+    ids.preview,
+  );
+}
+
+export function checkPreviewBindings(env, targets, previewId) {
   const expected = {
-    DB: { type: "d1", database_id: ids.preview },
+    DB: { type: "d1", database_id: previewId },
     PHOTOS: { type: "r2_bucket", bucket_name: targets.preview.bucket },
     IMAGES: { type: "images" },
     AUTH_TRUST_HOST: { type: "plain_text", text: "true" },
@@ -21,14 +29,13 @@ export function previewBase(worker, targets, ids) {
     AUTH_SECRET: { type: "secret_text" },
     PIXEA_PREVIEW_RESEND_KEY: { type: "secret_text" },
   };
-  const env = worker.previews_base_config?.env ?? {};
   for (const [name, binding] of Object.entries(env)) {
     if (
       !Object.hasOwn(expected, name) ||
       Object.entries(expected[name]).some(
         ([key, value]) => binding[key] !== value,
       ) ||
-      (name === "DB" && binding.id && binding.id !== ids.preview) ||
+      (name === "DB" && binding.id && binding.id !== previewId) ||
       (name === "PHOTOS" && binding.jurisdiction)
     )
       throw new Error("Review unexpected Previews Base binding " + name);

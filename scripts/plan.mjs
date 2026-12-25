@@ -5,43 +5,20 @@ import builds from "../infra/builds.json" with { type: "json" };
 import { inspect } from "./infrastructure.mjs";
 import targets from "../infra/cloudflare.json" with { type: "json" };
 
-const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } =
-  process.env;
-if (!/^[a-f0-9]{32}$/.test(account ?? "") || !token)
-  throw new Error("Choose an account and scoped Cloudflare token");
+import { protectMain } from "./main.mjs";
+import { request } from "./cloudflare.mjs";
+import { previewAccess, previewRouting } from "./access.mjs";
+const emails = process.env.PIXEA_PREVIEW_EMAILS;
+const setupAccess = process.argv[2] === "--configure-access";
+const setupRouting = process.argv[2] === "--enable-preview-urls";
 const apply = process.argv[2] === "--create-production";
 const configure = process.argv[2] === "--configure-builds";
 const setupBase = process.argv[2] === "--configure-preview-base";
-if (process.argv.length !== (apply || configure || setupBase ? 3 : 2))
+if (
+  process.argv.length !==
+  (apply || configure || setupBase || setupAccess || setupRouting ? 3 : 2)
+)
   throw new Error("Unexpected arguments");
-
-async function request({ method, path, body, headers }) {
-  const res = await fetch(
-    "https://api.cloudflare.com/client/v4/accounts/" + account + path,
-    {
-      method,
-      redirect: "error",
-      body: body && JSON.stringify(body),
-      headers: {
-        Authorization: "Bearer " + token,
-        "Content-Type": "application/json",
-        ...headers,
-      },
-    },
-  );
-  const reply = await res.json();
-  if (!res.ok || !reply.success)
-    throw new Error(method + " " + path + " failed (" + res.status + ")");
-  if (
-    reply.result_info?.total_pages > 1 ||
-    reply.result_info?.is_truncated ||
-    reply.result_info?.cursor ||
-    reply.result?.truncated
-  ) {
-    throw new Error("Incomplete inventory for " + path);
-  }
-  return reply.result;
-}
 
 const plan = await inspect(request, targets);
 for (const [env, id] of Object.entries(plan.ids)) databaseID(env, id);
@@ -89,6 +66,48 @@ if (apply) {
     console.log("Previews Base pending", missing);
     process.exitCode = 2;
   }
+  if (setupAccess) await previewAccess(request, targets.worker, emails, true);
+  if (emails) {
+    const workers = await request({ method: "GET", path: "/workers/workers" });
+    if (workers.some((w) => w.name === "pixea-preview")) {
+      const legacy = await previewAccess(
+        request,
+        "pixea-preview",
+        emails,
+        setupAccess,
+      );
+      console.log("Legacy preview Access", legacy);
+      if (!legacy.verified) process.exitCode = 2;
+    }
+  }
+  const connect = configure && ops.some((op) => op.body.production_settings);
+  if (
+    setupRouting &&
+    (missing.length ||
+      ops.some(
+        (op) => op.method === "PATCH" && op.body.previews_enabled === false,
+      ))
+  )
+    throw new Error(
+      "Finish preview setup and disable automatic builds before routing",
+    );
+  if (emails || setupRouting || connect) {
+    const { access, enabled } = await previewRouting(
+      request,
+      targets.worker,
+      emails,
+      setupRouting,
+    );
+    console.log("Preview Access", access, "Preview URLs enabled", enabled);
+    if (!enabled) process.exitCode = 2;
+    if (connect && (!enabled || !access.verified || missing.length))
+      throw new Error("Verify protected previews before connecting main");
+  } else {
+    console.log(
+      "Preview Access pending verification with PIXEA_PREVIEW_EMAILS",
+    );
+    process.exitCode = 2;
+  }
   if (blocked.length) {
     console.log("Production setup pending", blocked);
     process.exitCode = 2;
@@ -103,6 +122,8 @@ if (apply) {
           : "update main settings",
     ),
   );
+  if (connect && (await protectMain()).create)
+    throw new Error("Protect main before configuring production builds");
   if (configure) {
     for (const op of ops) await request(op);
     if ((await changes()).ops.length)

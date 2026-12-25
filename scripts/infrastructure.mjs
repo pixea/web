@@ -66,8 +66,8 @@ export async function inspect(request, targets) {
     }
   }
   const worker = workers.find((w) => w.name === targets.worker);
-  if (worker?.subdomain?.enabled || worker?.subdomain?.previews_enabled)
-    throw new Error("Unexpected workers.dev access before preview protection");
+  if (worker?.subdomain?.enabled)
+    throw new Error("Unexpected production workers.dev access");
   if (!worker)
     create.push({
       method: "POST",
