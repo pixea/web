@@ -1,14 +1,16 @@
 {
-  "preview": {
-    "branch_includes": ["main"],
-    "branch_excludes": [],
-    "build_command": "",
-    "deploy_command": "echo 'Preview only. Publish trusted feature branches separately.'"
+  "git_repository": {
+    "provider_type": "github",
+    "provider_account_name": "pixea",
+    "provider_account_id": "47822434",
+    "repo_name": "web",
+    "repo_id": "274494272",
+    "branch": "main"
   },
-  "production": {
-    "branch_includes": ["main"],
-    "branch_excludes": [],
+  "production_settings": {
+    "root_directory": "/",
     "build_command": "npm run infra:check && npm run lint && npm run cf:check && npm run test:cloudflare",
     "deploy_command": "npm run cf:production"
-  }
+  },
+  "previews_enabled": false
 }

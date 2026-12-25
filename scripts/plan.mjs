@@ -1,3 +1,4 @@
+import { configurePreviewBase } from "./preview-base.mjs";
 import { databaseID } from "./targets.mjs";
 import { planBuilds } from "./builds.mjs";
 import builds from "../infra/builds.json" with { type: "json" };
@@ -10,7 +11,8 @@ if (!/^[a-f0-9]{32}$/.test(account ?? "") || !token)
   throw new Error("Choose an account and scoped Cloudflare token");
 const apply = process.argv[2] === "--create-production";
 const configure = process.argv[2] === "--configure-builds";
-if (process.argv.length !== (apply || configure ? 3 : 2))
+const setupBase = process.argv[2] === "--configure-preview-base";
+if (process.argv.length !== (apply || configure || setupBase ? 3 : 2))
   throw new Error("Unexpected arguments");
 
 async function request({ method, path, body, headers }) {
@@ -62,39 +64,47 @@ if (apply) {
       builds,
       plan.ids,
       process.env.PIXEA_PRODUCTION_BUILD_TOKEN_UUID,
+      process.env.PIXEA_PREVIEW_BUILD_TOKEN_UUID,
     );
-  const { ops, blocked, missingPreviewSecrets } = await changes();
-  if (missingPreviewSecrets.length) {
-    console.log("Previews Base secrets pending", missingPreviewSecrets);
+  const { ops, blocked } = await changes();
+  if (
+    setupBase &&
+    ops.some(
+      (op) => op.body.previews_enabled === false && op.method === "PATCH",
+    )
+  )
+    throw new Error(
+      "Disable automatic branch builds before configuring Previews Base",
+    );
+  const base = await configurePreviewBase(
+    request,
+    targets,
+    plan.ids,
+    setupBase,
+  );
+  const missing = Object.keys(base.add);
+  if (base.generateAuth) missing.push("AUTH_SECRET");
+  if (base.missingMailKey) missing.push("PIXEA_PREVIEW_RESEND_KEY");
+  if (missing.length) {
+    console.log("Previews Base pending", missing);
     process.exitCode = 2;
   }
   if (blocked.length) {
-    console.log("Production setup blocked pending", blocked);
+    console.log("Production setup pending", blocked);
     process.exitCode = 2;
   }
   console.log(
     "Build changes",
-    ops.map((op) => [
-      op.method,
-      op.body.previews_enabled === false
-        ? "disable automatic preview builds"
-        : op.path.endsWith("/environment_variables")
-          ? "variables"
-          : "trigger",
-    ]),
+    ops.map((op) =>
+      op.method === "POST"
+        ? "connect main"
+        : op.body.previews_enabled === false
+          ? "disable automatic previews"
+          : "update main settings",
+    ),
   );
   if (configure) {
     for (const op of ops) await request(op);
-    // A created trigger has a server-assigned UUID. Attach its variables next.
-    const { ops: extra } = await changes();
-    for (const op of extra) {
-      if (
-        !op.path.endsWith("/environment_variables") &&
-        op.body.previews_enabled !== false
-      )
-        throw new Error("Unexpected trigger drift");
-      await request(op);
-    }
     if ((await changes()).ops.length)
       throw new Error("Build configuration drift");
   } else if (ops.length) process.exitCode = 2;

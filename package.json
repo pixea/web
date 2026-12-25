@@ -14,7 +14,7 @@
     "lint:fix": "eslint src --fix",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "npm run cf:build && npm start",
-    "cf:check": "npm run cf:build && wrangler deploy --dry-run --outdir .open-next/test-bundle",
+    "cf:check": "npm run cf:build && node scripts/local.mjs --check",
     "cf:branch": "node scripts/preview.mjs",
     "test:cloudflare": "node --test tests/*.test.mjs",
     "infra:plan": "node scripts/plan.mjs",

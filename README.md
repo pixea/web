@@ -1,6 +1,6 @@
 # Pixea
 
-Pixea is a photo printing storefront with English and Slovak routes. Next.js 16 runs on Cloudflare Workers through OpenNext. A fresh installation starts with an empty database and a private photo bucket. Deployment uses separate preview and production resources in one Cloudflare account. See [production setup and rollback](infra/README.md).
+Pixea is a photo printing storefront with English and Slovak routes. Next.js 16 runs on Cloudflare Workers through OpenNext. A fresh installation starts with an empty database and a private photo bucket. Production and branch previews run under one Cloudflare Worker, `pixea-production`. They use separate databases, photo buckets and credentials. See [production setup and rollback](infra/README.md).
 
 ## Run locally
 
@@ -59,9 +59,9 @@ For schema changes, edit `src/db/schema.ts`, run `npm run db:generate`, review t
 
 ## Remote branch previews
 
-Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on `pixea-preview`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.
+Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on the **Previews Base** tab of `pixea-production`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.
 
-The preview project's main trigger does nothing. Keep automatic preview builds disabled. Protect preview hostnames and deployment URLs with Cloudflare Access before publishing a mail-enabled preview. For a trusted feature branch, set `PIXEA_PREVIEW_D1_ID` to the verified test UUID and use a preview deployment credential. Run `npm run cf:check`, `npm run test:cloudflare` and then `npm run cf:branch`. The last command publishes a remote Preview. `npm run cf:preview` is entirely local.
+Workers Builds targets reviewed `main` only. Keep automatic preview builds disabled. The root Wrangler file is for local work. Its build guard rejects a bare deploy with local storage bindings. Protect preview hostnames and deployment URLs with Cloudflare Access before publishing a mail-enabled preview. For a trusted feature branch, set `PIXEA_PREVIEW_D1_ID` to the verified test UUID and use a preview deployment credential. Run `npm run cf:check`, `npm run test:cloudflare` and then `npm run cf:branch`. The last command publishes a remote Preview. `npm run cf:preview` is entirely local.
 
 ### Shared preview database
 

@@ -27,13 +27,13 @@ export function targetConfig(config, env, id, inventory = targets) {
     inventory.preview.databaseFingerprint ===
       inventory.production.databaseFingerprint ||
     inventory.preview.bucket === inventory.production.bucket ||
-    inventory.preview.worker === inventory.production.worker
+    inventory.worker !== "pixea-production"
   ) {
     throw new Error("Expected distinct production and preview resources");
   }
   for (const k of ["production", "preview"]) {
     if (
-      inventory[k].worker !== "pixea-" + k ||
+      inventory[k].worker !== undefined ||
       inventory[k].database !== "pixea-" + k ||
       inventory[k].bucket !== "pixea-photos-" + k
     )
@@ -41,7 +41,8 @@ export function targetConfig(config, env, id, inventory = targets) {
   }
   databaseID(env, id, target.databaseFingerprint);
   if (
-    config.name !== inventory.preview.worker ||
+    config.name !== inventory.worker ||
+    config.build?.command !== "node scripts/local.mjs" ||
     config.workers_dev !== false ||
     config.preview_urls !== false ||
     "routes" in config ||
@@ -66,7 +67,7 @@ export function targetConfig(config, env, id, inventory = targets) {
   }
   // Copy build settings explicitly. Never inherit routes, secrets, or extra bindings.
   const worker = {
-    name: target.worker,
+    name: inventory.worker,
     main: config.main,
     compatibility_date: config.compatibility_date,
     compatibility_flags: config.compatibility_flags,
@@ -122,7 +123,8 @@ export function checkBuild(env, vars) {
   }
   if (
     (vars.WRANGLER_CI_OVERRIDE_NAME &&
-      vars.WRANGLER_CI_OVERRIDE_NAME !== targets[env].worker) ||
+      vars.WRANGLER_CI_OVERRIDE_NAME !== targets.worker) ||
+    (!production && vars.WORKERS_CI) ||
     vars.CLOUDFLARE_ENV ||
     vars.AUTH_SECRET ||
     vars.AUTH_RESEND_KEY ||
@@ -133,13 +135,17 @@ export function checkBuild(env, vars) {
   }
 }
 
-export function runWrangler(config, dryRun, name) {
+export function runWrangler(config, dryRun, name, testBundle = false) {
   // Wrangler preview has no --dry-run. Validate its effective bindings via deploy --dry-run.
   const { previews, ...worker } = config;
   const effective = dryRun && previews ? { ...worker, ...previews } : config;
   const path = ".wrangler-target-" + process.pid + ".json";
   const command = dryRun
-    ? ["deploy", "--dry-run"]
+    ? [
+        "deploy",
+        "--dry-run",
+        ...(testBundle ? ["--outdir", ".open-next/test-bundle"] : []),
+      ]
     : previews
       ? ["preview", "--name", name]
       : ["deploy"];

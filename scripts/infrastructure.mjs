@@ -16,12 +16,15 @@ export async function inspect(request, targets) {
   const eu = (await get("/r2/buckets", "eu")).buckets;
   const create = [];
   const ids = {};
-  for (const [env, t] of Object.entries(targets)) {
+  if (targets.worker !== "pixea-production")
+    throw new Error("Unexpected Worker");
+  for (const env of ["preview", "production"]) {
+    const t = targets[env];
     const isProd = env === "production";
     const name = isProd ? "pixea-production" : "pixea-preview";
     if (
-      (!isProd && env !== "preview") ||
-      t.worker !== name ||
+      !t ||
+      t.worker !== undefined ||
       t.database !== name ||
       t.bucket !== name.replace("pixea-", "pixea-photos-") ||
       t.jurisdiction !== (isProd ? "eu" : undefined)
@@ -61,21 +64,19 @@ export async function inspect(request, targets) {
         throw new Error("Bucket must be private " + t.bucket);
       }
     }
-    const worker = workers.find((w) => w.name === t.worker);
-    if (
-      isProd &&
-      worker &&
-      (worker.subdomain?.enabled || worker.subdomain?.previews_enabled)
-    ) {
-      throw new Error("Unexpected production workers.dev access");
-    }
-    if (!worker) {
-      missing("/workers/workers", {
-        name: t.worker,
-        subdomain: { enabled: false, previews_enabled: false },
-      });
-    }
   }
+  const worker = workers.find((w) => w.name === targets.worker);
+  if (worker?.subdomain?.enabled || worker?.subdomain?.previews_enabled)
+    throw new Error("Unexpected workers.dev access before preview protection");
+  if (!worker)
+    create.push({
+      method: "POST",
+      path: "/workers/workers",
+      body: {
+        name: targets.worker,
+        subdomain: { enabled: false, previews_enabled: false },
+      },
+    });
   if (
     !targets.preview ||
     !targets.production ||
