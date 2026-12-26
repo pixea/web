@@ -7,7 +7,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, inArray, isNotNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -52,19 +52,21 @@ export default async function OrdersPage({
       paid: orders.paid,
       created: orders.created,
       status: orders.status,
+      cancelledAt: orders.cancelledAt,
       payment: sql<Payment>`json_extract(${orders.snapshot}, '$.checkout.payment')`,
     })
     .from(orders)
     .where(
       and(
         history
-          ? eq(orders.status, "delivered")
+          ? sql`(${orders.status}='delivered' OR ${orders.cancelledAt} IS NOT NULL)`
           : inArray(orders.status, [
               "new",
               "processed",
               "prepared",
               "delivery",
             ]),
+        history ? undefined : sql`${orders.cancelledAt} IS NULL`,
         isNotNull(orders.snapshot),
         isNotNull(orders.reference),
         isNotNull(orders.total),
@@ -91,7 +93,8 @@ export default async function OrdersPage({
       <StaffHeading title={t.title}>
         <nav
           aria-label="Admin"
-          className="flex flex-wrap items-center gap-x-5 text-sm font-medium text-blue-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:py-2 hover:[&_a]:underline">
+          className="flex flex-wrap items-center gap-x-5 text-sm font-medium text-blue-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:py-2 hover:[&_a]:underline"
+        >
           <Link prefetch={false} href="/orders/attention">
             <ExclamationCircleIcon className="size-5" />
             {locale === "sk" ? "Na riešenie" : "Needs attention"}
@@ -108,7 +111,10 @@ export default async function OrdersPage({
           )}
         </nav>
       </StaffHeading>
-      <nav aria-label={t.title} className="mt-4 flex gap-7 border-b border-gray-6">
+      <nav
+        aria-label={t.title}
+        className="mt-4 flex gap-7 border-b border-gray-6"
+      >
         {[false, true].map((value) => (
           <Link
             key={String(value)}
@@ -128,7 +134,8 @@ export default async function OrdersPage({
       )}
       <nav
         aria-label={`${t.previous} / ${t.next}`}
-        className="mt-4 flex justify-between text-blue-11">
+        className="mt-4 flex justify-between text-blue-11"
+      >
         {page > 1 && <Link href={pageLink(page - 1)}>{t.previous}</Link>}
         {rows.length > pageSize && (
           <Link className="ml-auto" prefetch={false} href={pageLink(page + 1)}>

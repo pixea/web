@@ -236,6 +236,84 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
   );
 
   await t.test(
+    "a successful PUT persists a staged photo without a browser callback",
+    async () => {
+      const read = async () =>
+        JSON.parse(
+          await db
+            .prepare(
+              `SELECT content FROM "guest-cart" WHERE json_extract(content,'$.items[0].id')='test'`,
+            )
+            .first("content"),
+        );
+      const staged = crypto.randomUUID();
+      const response = await guest(
+        "/en/order/item/test?productId=sample",
+        "POST",
+        [
+          "test",
+          "sample",
+          [{ id: staged, name: "restored.jpg" }],
+          (await read()).id,
+        ],
+        actionId("stageUploadsAction"),
+      );
+      assert.equal(response.status, 200);
+      await response.text();
+      const { url } = await (
+        await guest("/api/s3/single-part", "POST", { ...metadata, staged })
+      ).json();
+      assert.equal((await guest(url, "PUT", photo)).status, 200);
+      const line = (await read()).items[0];
+      assert.equal(line.pendingUploads.length, 0);
+      const [saved] = line.files.items.filter((f) => f.id === staged);
+      assert.equal(saved.name, "restored.jpg");
+      assert.equal(saved.s3Key, new URL(url, base).searchParams.get("key"));
+      assert.ok(saved.metadata.checksum);
+      assert.equal(saved.metadata.GPSLatitude, undefined);
+      assert.equal(
+        (await other("/api/s3/download?key=" + saved.s3Key)).status,
+        404,
+      );
+    },
+  );
+
+  await t.test(
+    "a returning guest gets a fresh bag with the old files protected through grace",
+    async () => {
+      const row = await db
+        .prepare(
+          `SELECT id,content FROM "guest-cart" WHERE json_extract(content,'$.items[0].id')='test'`,
+        )
+        .first();
+      const previous = JSON.parse(row.content);
+      const key = previous.items[0].files.items[0].s3Key;
+      previous.saved = new Date(Date.now() - 31 * 86400000).toISOString();
+      await db
+        .prepare('UPDATE "guest-cart" SET content=? WHERE id=?')
+        .bind(JSON.stringify(previous, null, 2), row.id)
+        .run();
+      const response = await guest("/en/order");
+      assert.equal(response.status, 200);
+      await response.text();
+      const content = await db
+        .prepare('SELECT content FROM "guest-cart" WHERE id=?')
+        .bind(row.id)
+        .first("content");
+      assert.notEqual(JSON.parse(content).id, previous.id);
+      assert.equal(
+        (await guest("/api/s3/download?key=" + encodeURIComponent(key))).status,
+        404,
+      );
+      const grace = await db
+        .prepare("SELECT since FROM retentionLog WHERE key=?")
+        .bind("grace:" + key)
+        .first("since");
+      assert.equal(grace, Date.parse(previous.saved) + 30 * 86400000);
+    },
+  );
+
+  await t.test(
     "email code sign-in uses the D1 Auth.js adapter without sending mail",
     async () => {
       const { csrfToken } = await (await user("/api/auth/csrf")).json();

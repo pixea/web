@@ -1,0 +1,28 @@
+# Photo retention and recovery
+
+The production Worker checks a page of up to 100 objects each hour and again at 03:17 UTC. The daily run also handles notices. Preview has no schedule. Access checks are independent of physical deletion.
+
+| Use | Access period | Clock starts |
+| --- | --- | --- |
+| Guest bag | 30 days | Last saved edit |
+| Account bag | 90 days | Last saved edit |
+| Cancelled order | 14 days | Staff confirms cancellation of a new unpaid order |
+| Completed order | 60 days | Delivery or collection recorded as delivered |
+| Gallery | 90 days by default, 1–365 at creation | First share |
+| Unreferenced object | At least 24 hours | First observation without references |
+
+Re-sharing does not restart the gallery clock. The photographer can add 1–365 days before expiry. Existing shared galleries and delivered orders without a reliable date receive a full window from cleanup activation. Private drafts have no publication date. Incomplete multipart uploads remain subject to the R2 abort rule.
+
+For complaints and reprints, staff can hold an order through its detail page before the seven-day grace period ends. A hold protects files until released. Releasing a hold restores the original deadline. Check that the complaint is resolved first. After deletion, use the receipt to start a new bag item with replacement photos. Verify the print choices, quantities and current price.
+
+Only known original and thumbnail paths qualify. The Worker checks gallery photos, both types of bag, orders and correction history. A shared file survives the longest reference and grace period. ZIPs stream on demand. No blanket R2 expiration rule is required. A D1 restore cannot restore R2 bytes.
+
+## Release and monitoring
+
+1. Rehearse migrations 0007 and 0008 against disposable D1. Test gallery access, opt-out and download tracking using synthetic accounts. Coordinate preview migrations before previewing the new schema.
+2. Use the reviewed main release path. With both switches unset, the schedule reports a read-only sample of the first page. It sends no messages and removes no objects. The app still applies expiry when serving requests. Confirm the reference inventory and orphan counts before activation.
+3. Configure the staff inbox and Resend. Set the Worker secret PIXEA_NOTICES to enabled for delivery. Only verified account visitors can receive individual gallery warnings. Anonymous activity cannot be matched across devices. A successful streamed response indicates server delivery, not a confirmed save to disk. Completed orders receive no separate expiry emails.
+4. Set PIXEA_RETENTION to apply after review to enable the bounded cleanup scan. Monitor the cursor, full-scan duration, D1 reads and failed rows in retentionLog. Actual deletion can lag deadlines by a scan cycle. Check capacity against real volume before rollout. Deleting the switches stops the corresponding scheduled effects. Keep the audit log private.
+5. Check failed deletions against remaining references. The next pass retries and reconciles interrupted writes. D1 and R2 have no joint transaction. Use a staff hold well before the cutoff.
+
+Order snapshots retain original filenames, print choices, dimensions and available technical metadata for complaint handling. The JPEG parser selects only camera make, model, ISO, aperture, focal length and exposure. A multipart ETag is a storage identifier, not a whole-file digest. Keep these details in the order snapshot for the lifetime of the order. Photo deletion leaves the snapshot intact. When the order is removed, its complaint metadata goes with it. Do not copy filenames or EXIF data into the cleanup log.

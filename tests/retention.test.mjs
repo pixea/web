@@ -1,0 +1,188 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { migrations } from "../scripts/migrations.mjs";
+import { day, sweep, inspect } from "../retention/storage.mjs";
+import { notify, bagStage } from "../retention/notifications.mjs";
+const now = Date.now(),
+  g = crypto.randomUUID(),
+  photo = crypto.randomUUID(),
+  key = "gallery/" + g + "/" + photo;
+function fixture(t) {
+  const sql = new DatabaseSync(":memory:");
+  t.after(() => sql.close());
+  for (const file of migrations()) sql.exec(file.sql);
+  const db = {
+    prepare(q) {
+      const stmt = sql.prepare(q);
+      return {
+        first: () => stmt.get(),
+        all: () => ({ results: stmt.all() }),
+        bind(...args) {
+          return {
+            first: () => stmt.get(...args),
+            all: () => ({ results: stmt.all(...args) }),
+            run: () => stmt.run(...args),
+          };
+        },
+      };
+    },
+    batch: (stmts) => stmts.map((stmt) => stmt.run()),
+  };
+  const objects = new Map(
+    ["original/", "thumbnail/"].map((prefix) => [
+      prefix + key,
+      {
+        key: prefix + key,
+        uploaded: new Date(now - 100 * day),
+        version: "1",
+        size: 5,
+      },
+    ]),
+  );
+  const env = {
+    DB: db,
+    PHOTOS: {
+      head: (k) => objects.get(k),
+      list: () => ({ objects: [...objects.values()] }),
+      delete: (k) => objects.delete(k),
+    },
+  };
+  sql.exec(`INSERT INTO user(id,email,emailVerified) VALUES('p','studio@example.invalid',1),('a','a@example.invalid',1),('b','b@example.invalid',1);
+ INSERT INTO photographer(userId,enabled) VALUES('p',1);
+ INSERT INTO gallery(id,photographerId,title,share,expiresAt) VALUES('${g}','p','test','inv',${now + 14 * day});
+ INSERT INTO galleryPhoto(id,galleryId,name,size,ready) VALUES('${photo}','${g}','test.jpg',5,1);
+ INSERT INTO galleryRecipient VALUES('${g}','a','inv','en',NULL),('${g}','b','inv','en',1);`);
+  return { env, sql, objects };
+}
+test("a protected order overrides an expired gallery, followed by grace, hold, retry and audit", async (t) => {
+  const { env, sql, objects } = fixture(t);
+  sql.exec(`UPDATE gallery SET expiresAt=${now - 9 * day};
+ INSERT INTO "order"(id,email,items,photoExpires,status) VALUES('o','a@example.invalid','["${key}"]',${now - 7 * day},'delivered')`);
+  assert.equal(await inspect(env.DB, key, now), "protected");
+  sql.exec('UPDATE "order" SET paid=1,photoHold=1');
+  assert.equal(await inspect(env.DB, key, now), "protected");
+  sql.exec('UPDATE "order" SET photoHold=0');
+  assert.equal(await inspect(env.DB, key, now - 1), "protected");
+  assert.equal((await sweep(env, now, false)).eligible, 2);
+  assert.equal(objects.size, 2);
+  const remove = env.PHOTOS.delete;
+  env.PHOTOS.delete = () => {
+    throw Error("unavailable");
+  };
+  assert.equal((await sweep(env, now, true)).failed, 2);
+  env.PHOTOS.delete = remove;
+  assert.equal((await sweep(env, now, true)).removed, 2);
+  assert.equal(objects.size, 0);
+  assert.equal(
+    sql
+      .prepare("SELECT count(*) n FROM retentionLog WHERE state='deleted'")
+      .get().n,
+    2,
+  );
+  assert.ok(sql.prepare('SELECT items FROM "order"').get().items.includes(key));
+});
+test("orphan timer starts again after a bag reference and ignores unknown files", async (t) => {
+  const { env, sql, objects } = fixture(t);
+  sql.exec("DELETE FROM galleryPhoto");
+  objects.set("logo", { key: "logo" });
+  assert.equal((await sweep(env, now, true)).waiting, 2);
+  sql.exec(
+    `INSERT INTO "guest-cart"(id,content) VALUES('guest','{"key":"${key}"}')`,
+  );
+  assert.equal((await sweep(env, now + day, true)).protected, 2);
+  sql.exec('DELETE FROM "guest-cart"');
+  assert.equal((await sweep(env, now + 2 * day, true)).waiting, 2);
+  assert.equal((await sweep(env, now + 3 * day, true)).removed, 2);
+  assert.ok(objects.has("logo"));
+});
+test("gallery mail is per recipient and deadline, excludes downloaders, respects extension and revocation", async (t) => {
+  const { env, sql } = fixture(t);
+  const sent = [];
+  const run = async (at) => notify(env, at, (_, email) => sent.push(email));
+  await run(now);
+  await run(now);
+  assert.deepEqual(sent.sort(), [
+    "a@example.invalid",
+    "studio@example.invalid",
+  ]);
+  sql.exec("UPDATE gallery SET expiresAt=expiresAt+" + day);
+  await run(now);
+  assert.equal(sent.length, 2);
+  sql.exec("UPDATE galleryRecipient SET downloaded=1");
+  await run(now + day);
+  await run(now + 15 * day);
+  assert.deepEqual(sent.slice(2), [
+    "studio@example.invalid",
+    "studio@example.invalid",
+  ]);
+  sql.exec("UPDATE gallery SET share=NULL,expiresAt=expiresAt+1");
+  await run(now + 16 * day);
+  assert.equal(sent.length, 4);
+});
+test("verified and opted-in bags only, once per interval, never after expiry or checkout", async (t) => {
+  const { env, sql } = fixture(t);
+  sql.exec("UPDATE gallery SET share=NULL");
+  const cart = JSON.stringify({
+    id: "bag",
+    saved: new Date(now).toISOString(),
+    items: [{ files: { items: [{ s3Key: key, size: 5 }] } }],
+  });
+  sql.prepare("UPDATE user SET cart=? WHERE id='a'").run(cart);
+  let count = 0;
+  const run = (days) => notify(env, now + days * day, () => count++);
+  await run(1);
+  assert.equal(count, 0);
+  sql.exec("UPDATE user SET reminderLocale='en'");
+  await run(1);
+  await run(1);
+  await run(7);
+  assert.equal(count, 2);
+  assert.equal(
+    bagStage(new Date(now).toISOString(), now + 90 * day),
+    undefined,
+  );
+  sql.exec("UPDATE user SET cart=NULL");
+  await run(10);
+  assert.equal(count, 2);
+});
+test("only explicit cancellations start a cancellation deadline", async (t) => {
+  const { sql, env } = fixture(t);
+  sql.exec(
+    `DELETE FROM galleryPhoto; INSERT INTO "order"(id,email,items) VALUES('o','a@example.invalid','["${key}"]')`,
+  );
+  assert.equal(await inspect(env.DB, key, now + 90 * day), "protected");
+  sql.exec(
+    `UPDATE "order" SET cancelledAt=${now},photoExpires=${now + 14 * day}`,
+  );
+  assert.equal(await inspect(env.DB, key, now + 21 * day - 1), "protected");
+  assert.equal(await inspect(env.DB, key, now + 21 * day), "expired");
+});
+
+test("late reference and object replacement both veto physical deletion", async (t) => {
+  const { env, sql, objects } = fixture(t);
+  sql.exec("UPDATE gallery SET expiresAt=" + (now - 9 * day));
+  env.PHOTOS.head = (k) => {
+    if (k.startsWith("original/")) {
+      sql.exec(
+        `INSERT INTO "guest-cart" (id,content) VALUES ('late','{"key":"${key}"}')`,
+      );
+    }
+    return objects.get(k);
+  };
+  assert.equal((await sweep(env, now, true)).removed, 0);
+  sql.exec('DELETE FROM "guest-cart"');
+  env.PHOTOS.head = (k) => ({ ...objects.get(k), version: "replaced" });
+  assert.equal((await sweep(env, now, true)).removed, 0);
+  assert.equal(objects.size, 2);
+});
+
+test("correction-only photos remain protected while a correction is pending", async (t) => {
+  const { env, sql } = fixture(t);
+  sql.exec(`DELETE FROM galleryPhoto;
+    INSERT INTO "order"(id,email,status,paid,photoExpires) VALUES('o','a@example.invalid','delivered',1,${now - 10 * day});
+    INSERT INTO orderCorrection(id,orderId,version,flags,uploads) VALUES('c','o',1,'[]','["${key}"]')`);
+  assert.equal(await inspect(env.DB, key, now), "protected");
+  sql.exec("UPDATE orderCorrection SET submittedAt=datetime('now')");
+  assert.equal(await inspect(env.DB, key, now), "expired");
+});

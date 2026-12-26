@@ -105,23 +105,61 @@ export async function editCart(
 
 export class CartExpired extends Error {}
 
-async function storedCart(source: ActiveCart["source"], id: string) {
+export async function storedCart(
+  source: ActiveCart["source"],
+  id: string,
+  retries = 4,
+): Promise<ShoppingCart | null | undefined> {
   const db = getDb();
-  return source === "user"
-    ? (
-        await db
-          .select({ cart: users.cart })
-          .from(users)
-          .where(eq(users.id, id))
-          .get()
-      )?.cart
-    : (
-        await db
-          .select({ cart: guestCarts.content })
-          .from(guestCarts)
-          .where(eq(guestCarts.id, id))
-          .get()
-      )?.cart;
+  const stored =
+    source === "user"
+      ? (
+          await db
+            .select({ cart: users.cart })
+            .from(users)
+            .where(eq(users.id, id))
+            .get()
+        )?.cart
+      : (
+          await db
+            .select({ cart: guestCarts.content })
+            .from(guestCarts)
+            .where(eq(guestCarts.id, id))
+            .get()
+        )?.cart;
+  if (
+    stored &&
+    Date.parse(stored.saved) <=
+      Date.now() - (source === "user" ? 90 : 30) * 86400000
+  ) {
+    const d1 = db.$client;
+    // A returning customer needs a fresh bag. Protect the expired bag's
+    // objects through the remaining grace period before freeing its slot.
+    const expiry =
+      Date.parse(stored.saved) + (source === "user" ? 90 : 30) * 86400000;
+    const raw = JSON.stringify(stored);
+    const [changed] = await d1.batch([
+      d1
+        .prepare(
+          source === "user"
+            ? "UPDATE user SET cart=NULL WHERE id=? AND json(cart)=json(?)"
+            : 'DELETE FROM "guest-cart" WHERE id=? AND json(content)=json(?)',
+        )
+        .bind(id, raw),
+      d1
+        .prepare(
+          `INSERT INTO retentionLog(key,since,state,reason)
+          SELECT 'grace:'||value,?,'grace','cart' FROM json_tree(?) WHERE changes()=1 AND key='s3Key' AND type='text' ON CONFLICT(key) DO UPDATE SET since=max(since,excluded.since)`,
+        )
+        .bind(expiry, raw),
+    ]);
+    if (!changed.meta.changes) {
+      if (!retries) throw new CartExpired("Cart changed while expiring");
+      return storedCart(source, id, retries - 1);
+    }
+    return;
+  }
+  return stored;
 }
 
 export async function updateStoredCart(

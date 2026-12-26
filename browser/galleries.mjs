@@ -245,6 +245,22 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     return field.inputValue();
   };
   const link = await share();
+  const deadline = () =>
+    db
+      .prepare("SELECT expiresAt FROM gallery WHERE id=?")
+      .bind(id)
+      .first("expiresAt");
+  const firstExpiry = await deadline();
+  assert.ok(Math.abs(firstExpiry - Date.now() - 90 * 86400000) < 60000);
+  await button(owner, "Extend").click();
+  await owner
+    .locator(
+      'time[datetime="' +
+        new Date(firstExpiry + 30 * 86400000).toISOString() +
+        '"]',
+    )
+    .waitFor();
+  assert.equal(await deadline(), firstExpiry + 30 * 86400000);
   assert.ok(link.startsWith(origin + "/en/gallery#"));
   await owner.getByText("Add a message").click();
   await owner
@@ -256,6 +272,23 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     await page.getByText("High Tatras", { exact: true }).waitFor();
     assert.ok(!page.url().includes("#"));
   };
+  await open(outsider, link);
+  const downloaded = () =>
+    db
+      .prepare(
+        "SELECT downloaded FROM galleryRecipient WHERE userId='Alex' AND galleryId=?",
+      )
+      .bind(id)
+      .first();
+  assert.equal((await downloaded()).downloaded, null);
+  const tracked = await outsider
+    .locator("main li a[download]")
+    .first()
+    .getAttribute("href");
+  const response = await outsider.request.get(tracked);
+  assert.equal(response.status(), 200);
+  assert.ok((await response.body()).length);
+  assert.ok((await downloaded()).downloaded);
   await open(guest, link);
   await open(second, link);
   const original = guest.locator("main li a[download]").first();
@@ -373,6 +406,14 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   const preserved = "/api/s3/download?key=" + encodeURIComponent(sourceKey);
   assert.equal((await guest.request.get(preserved)).status(), 200);
   assert.equal((await second.request.get(preserved)).status(), 404);
+  await db.prepare("UPDATE gallery SET expiresAt=1 WHERE id=?").bind(id).run();
+  assert.equal((await guest.request.get(direct)).status(), 404);
+  assert.equal((await guest.request.get(all)).status(), 404);
+  assert.equal((await guest.request.get(preserved)).status(), 200);
+  await db
+    .prepare("UPDATE gallery SET expiresAt=? WHERE id=?")
+    .bind(firstExpiry, id)
+    .run();
   await button(owner, "Stop sharing").click();
   await button(confirm, "Stop sharing").click();
   await button(owner, "Create private link").waitFor();

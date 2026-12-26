@@ -43,11 +43,25 @@ const title = z.string().trim().min(1).max(100);
 export async function createGallery(form: FormData) {
   const owner = await photographer();
   const name = title.safeParse(form.get("title"));
-  if (!owner || !name.success) return;
+  const retentionDays = Number(form.get("days") ?? 90);
+  if (
+    !owner ||
+    !name.success ||
+    !Number.isInteger(retentionDays) ||
+    retentionDays < 1 ||
+    retentionDays > 365
+  )
+    return;
   const id = crypto.randomUUID();
   await getDb()
     .insert(galleries)
-    .values({ id, photographerId: owner.userId, title: name.data });
+    .values({
+      id,
+      photographerId: owner.userId,
+      title: name.data,
+      retentionDays,
+      ownerLocale: await getLocale(),
+    });
   redirect(
     getPathname({
       locale: (await getLocale()) as Locales,
@@ -70,13 +84,19 @@ export async function manage(id: string, revision: number, form: FormData) {
     eq(galleries.revision, revision),
     eq(galleries.photographerId, owner.userId),
   );
-  if (gallery.share) {
+  if (operation === "extend" && gallery.expiresAt) {
+    const extra = Number(form.get("extra"));
+    if (!Number.isInteger(extra) || extra < 1 || extra > 365) return;
+    update.expiresAt = gallery.expiresAt + extra * 86400000;
+  } else if (gallery.share) {
     if (operation !== "stop") return;
     update.share = null;
     update.host = null;
   } else if (operation === "share") {
     const { root } = await site();
     update.host = owner.slug ? owner.slug + "." + root : root;
+    update.expiresAt =
+      gallery.expiresAt ?? Date.now() + gallery.retentionDays * 86400000;
     update.share = randomBytes(32).toString("base64url");
     await db
       .update(galleries)

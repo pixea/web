@@ -38,11 +38,17 @@ export async function managedGallery(id: string) {
       eq(galleries.photographerId, owner.userId),
     ),
   });
-  if (gallery) return { gallery, owner };
+  if (gallery && (gallery.expiresAt === null || gallery.expiresAt > Date.now()))
+    return { gallery, owner };
 }
 
 export function invitation(gallery: typeof galleries.$inferSelect) {
-  if (!gallery.share || !gallery.host) return;
+  if (
+    (gallery.expiresAt !== null && gallery.expiresAt <= Date.now()) ||
+    !gallery.share ||
+    !gallery.host
+  )
+    return;
   return createHmac("sha256", process.env.AUTH_SECRET!)
     .update(gallery.id + "." + gallery.host + "." + gallery.share)
     .digest("base64url");

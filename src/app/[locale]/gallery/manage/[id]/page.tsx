@@ -57,6 +57,35 @@ export default async function Manager({
           {photos.length} / {capacity}
         </span>
       </div>
+      {gallery.expiresAt ? (
+        <form action={change} className="flex flex-wrap gap-3 my-4">
+          <label>
+            {sk ? "Platí do" : "Available until"}{" "}
+            <time dateTime={new Date(gallery.expiresAt).toISOString()}>
+              {new Date(gallery.expiresAt).toLocaleString(locale, {
+                timeZone: "Europe/Bratislava",
+              })}
+            </time>{" "}
+            · {sk ? "Pridať dni" : "Add days"}
+            <TextField.Root
+              name="extra"
+              type="number"
+              min="1"
+              max="365"
+              defaultValue="30"
+              required
+            />
+          </label>
+          <Button name="operation" value="extend">
+            {sk ? "Predĺžiť" : "Extend"}
+          </Button>
+        </form>
+      ) : (
+        <p>
+          {gallery.retentionDays}{" "}
+          {sk ? "dní od zverejnenia" : "days from publication"}
+        </p>
+      )}
       {!key && (
         <details className="mt-2">
           <summary className="cursor-pointer py-1 text-sm text-blue-11">

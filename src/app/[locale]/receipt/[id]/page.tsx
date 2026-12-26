@@ -1,3 +1,5 @@
+import { redirect as navigate } from "next/navigation";
+import { readCart, startCart, editCart } from "@/db/cart";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { eq } from "drizzle-orm";
@@ -82,6 +84,38 @@ export default async function Receipt({
           width: 320,
         })
       : null;
+  const expired =
+    order.photoExpires !== null &&
+    order.photoExpires <= new Date().getTime() &&
+    !order.photoHold;
+  async function reorder() {
+    "use server";
+    const original = await personalOrder(id);
+    if (
+      !original ||
+      !original.photoExpires ||
+      original.photoExpires > new Date().getTime() ||
+      original.photoHold
+    )
+      return;
+    const bag = (await readCart()) ?? (await startCart());
+    if (bag.access) return;
+    await editCart((draft) => {
+      for (const { item } of original.snapshot.lines) {
+        (draft.items ??= []).push({
+          id: crypto.randomUUID(),
+          productId: item.productId,
+          size: item.size,
+          configuration: item.configuration,
+          replacementCopies: item.files.items.map(
+            (f) => f.pieces ?? item.files.pieces ?? 1,
+          ),
+          files: { pieces: item.files.pieces, items: [] },
+        });
+      }
+    }, bag.content.id);
+    navigate(getPathname({ locale, href: "/order" }));
+  }
   const complete = status === "delivered";
   const corrections = enabled() ? await requests(id) : [];
   const pending = !complete && corrections[0] && !corrections[0].response;
@@ -106,12 +140,51 @@ export default async function Receipt({
             <p className="text-sm tabular-nums text-[var(--muted)]">
               {t.order} {reference}
             </p>
-            <h1 className="mt-1">{t.status[status]}</h1>
-            {!complete && <p className="mt-2">{t.progress[status]}</p>}
+            <h1 className="mt-1">
+              {order.cancelledAt
+                ? locale === "sk"
+                  ? "Zrušená"
+                  : "Cancelled"
+                : t.status[status]}
+            </h1>
+            {!order.cancelledAt && !complete && (
+              <p className="mt-2">{t.progress[status]}</p>
+            )}
           </div>
         </header>
       )}
-      <CorrectionPanel order={order} records={corrections} />
+      {expired ? (
+        <form action={reorder} className="space-y-3">
+          <p>
+            {locale === "sk"
+              ? "Platnosť fotografií skončila. Nahrajte nové fotografie a skontrolujte počty a aktuálne ceny."
+              : "Photo access has expired. Upload replacement photos and review quantities and current prices."}
+          </p>
+          <button className="btn btn-main">
+            {locale === "sk"
+              ? "Objednať s novými fotografiami"
+              : "Reorder with new photos"}
+          </button>
+        </form>
+      ) : (
+        <>
+          <p>
+            {order.photoExpires && !order.photoHold
+              ? (locale === "sk"
+                  ? "Fotografie do "
+                  : "Photos available until ") +
+                new Date(order.photoExpires).toLocaleString(locale, {
+                  timeZone: "Europe/Bratislava",
+                })
+              : locale === "sk"
+                ? "Fotografie uchovávame 60 dní od doručenia alebo prevzatia."
+                : "We keep photos for 60 days after delivery or collection."}
+          </p>
+          {!order.cancelledAt && (
+            <CorrectionPanel order={order} records={corrections} />
+          )}
+        </>
+      )}
       {complete &&
         (answered ? (
           <div role="status" className="space-y-2">
@@ -147,7 +220,7 @@ export default async function Receipt({
             {t.signIn}
           </Link>
         ))}
-      {qr && bank ? (
+      {order.cancelledAt ? null : qr && bank ? (
         <section className="panel !bg-[var(--tint)]">
           <h2>{t.transfer}</h2>
           <p className="mt-1">{t.instructions}</p>
@@ -182,10 +255,7 @@ export default async function Receipt({
           <Transfer locale={locale} check={checkPayment.bind(null, id)} />
         </section>
       ) : (
-        <h2
-          role="status"
-          className="panel flex items-center gap-2"
-        >
+        <h2 role="status" className="panel flex items-center gap-2">
           {paid && (
             <CheckCircleIcon className="size-6 shrink-0 text-green-11" />
           )}

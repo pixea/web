@@ -38,6 +38,17 @@ export default async function GalleriesPage() {
             required
           />
         </label>
+        <label className="grid gap-2">
+          {sk ? "Dni od zverejnenia" : "Days from publication"}
+          <TextField.Root
+            type="number"
+            min="1"
+            max="365"
+            name="days"
+            defaultValue="90"
+            required
+          />
+        </label>
         <Button size="3" type="submit">
           {sk ? "Vytvoriť" : "Create gallery"}
         </Button>
@@ -57,13 +68,17 @@ export default async function GalleriesPage() {
                 {gallery.title}
               </span>
               <span className="shrink-0 text-sm text-gray-11">
-                {gallery.share
+                {gallery.expiresAt && gallery.expiresAt <= new Date().getTime()
                   ? sk
-                    ? "Zdieľaná"
-                    : "Shared"
-                  : sk
-                    ? "Súkromná"
-                    : "Private"}{" "}
+                    ? "Platnosť skončila"
+                    : "Expired"
+                  : gallery.share
+                    ? sk
+                      ? "Zdieľaná"
+                      : "Shared"
+                    : sk
+                      ? "Súkromná"
+                      : "Private"}{" "}
                 →
               </span>
             </Link>

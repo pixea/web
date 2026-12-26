@@ -33,7 +33,7 @@ export const s3PluginOptions = {
       const result = await retry(() =>
         post<{ url: string }>(
           "single-part",
-          { fileSize: file.size, contentType },
+          { fileSize: file.size, contentType, staged: file.id },
           options.signal,
         ),
       );
@@ -92,13 +92,14 @@ export const s3PluginOptions = {
   // its old bytes, so an interrupted upload can safely resend all chunks.
   listParts: () => [],
 
-  completeMultipartUpload(_file, { key, uploadId, parts, signal }) {
+  completeMultipartUpload(file, { key, uploadId, parts, signal }) {
     return post<{ location: string; key: string }>(
       "multipart-completion",
       {
         key,
         uploadId,
         parts,
+        staged: file.id,
       },
       signal,
     );

@@ -260,6 +260,7 @@ export type ShoppingCartItem = Partial<OrderItemPayload> & {
   needsConfirmation?: boolean;
   pendingUploads?: { id: string; name: string; started?: number }[];
   uploadOrder?: string[];
+  replacementCopies?: number[];
 };
 export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
   id: string;

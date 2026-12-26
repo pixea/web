@@ -1,0 +1,42 @@
+import app from "../.open-next/worker.js";
+export * from "../.open-next/worker.js";
+import { sweep } from "./storage.mjs";
+import { notify } from "./notifications.mjs";
+
+export default {
+  ...app,
+  async scheduled(event, env) {
+    if (env.PIXEA_ENVIRONMENT !== "production") return;
+    const now = event.scheduledTime;
+    const summary = await sweep(env, now, env.PIXEA_RETENTION === "apply");
+    console.log("Photo retention", summary);
+    if (
+      env.PIXEA_NOTICES === "enabled" &&
+      (event.cron === "17 3 * * *" || summary.failed)
+    )
+      await notify(
+        env,
+        now,
+        async (key, to, subject, text) => {
+          const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + env.AUTH_RESEND_KEY,
+              "Content-Type": "application/json",
+              "Idempotency-Key": key,
+            },
+            body: JSON.stringify({
+              from: "Pixea <no-reply@pixea.sk>",
+              to,
+              subject,
+              text,
+            }),
+          });
+          if (!response.ok)
+            throw Error("Notice delivery failed " + response.status);
+        },
+        summary.failed,
+        event.cron === "17 3 * * *",
+      );
+  },
+};

@@ -4,5 +4,7 @@
   "0003_material_costs.sql": "e25d97b25b5ed39b6b0ddd84c0209555707cd5fe1ab779a065db7c2484296bd6",
   "0004_feedback_rewards.sql": "745d35c4872286c460d7a75c5e07a87ea04c9cb61260de339450c53d7b823b27",
   "0005_incoming_transfers.sql": "3116f24e3c2742e72802d06c53f5d5e33047b9f399a0f05b7ac34ca8d7ce3da9",
-  "0006_order_corrections.sql": "51e38f91111da17d48e08d3b238d9aedd12873e4f5ca36f7dcf6d04ddd18fa24"
+  "0006_order_corrections.sql": "51e38f91111da17d48e08d3b238d9aedd12873e4f5ca36f7dcf6d04ddd18fa24",
+  "0007_photo_retention.sql": "5e0c84793381d1e99453dec7d0a5bfe63491f0a02721ae3a0f4995a66352bd40",
+  "0008_order_cancellation.sql": "f1b96110017e0150e2aa804aa3763b8ba2d28a1cb7c09252880039d2c69ed77b"
 }
