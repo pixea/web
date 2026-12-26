@@ -173,11 +173,14 @@ test("verified feedback and reward checkout survive changed offers and lost resp
     )
     .run();
   const review = shop.getByRole("button", { name: "Review order" });
-  const place = shop.getByRole("button", { name: "Place order" });
+  const place = shop.getByRole("button", {
+    name: "Order with obligation to pay",
+  });
   await customer.goto("/en/order?bag=1");
   await shop.getByText(/Feedback discount · 10%/).waitFor();
   await shop.locator("select[name=point]").selectOption("Z001");
   await review.click();
+  await shop.getByRole("checkbox").check();
   await place.waitFor();
   const other = await customer.context().newPage();
   await other.goto("/en/receipt/second");
@@ -198,6 +201,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   );
   await shot(customer, "bag", 390);
   await review.click();
+  await shop.getByRole("checkbox").check();
   await place.waitFor();
   await shot(customer, "review");
   let dropped = false;
@@ -338,6 +342,7 @@ test("the normal Worker cannot expose, grant or spend rewards, including with pr
     .prepare("UPDATE feedback SET percent=10 WHERE orderId='normal'")
     .run();
   await customer.goto("/en/order?bag=1");
+  await customer.locator("main").getByText(/12\.50/).first().waitFor();
   const text = await customer.locator("main").innerText();
   assert.doesNotMatch(text, /Feedback discount/);
   assert.match(text, /12\.50/);

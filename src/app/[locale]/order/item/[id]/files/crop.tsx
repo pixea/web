@@ -1,9 +1,10 @@
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import {
   centered,
   cropArea,
+  toCm,
   type Crop,
   type PhotoFit,
 } from "@/utils/photo-fit";
@@ -26,6 +27,7 @@ export function CropEditor({
   onCancel,
 }: Props) {
   const t = useTranslations("PhotoCheck");
+  const format = useFormatter();
   const order = useTranslations("Order");
   const horizontal = !!fit.trimX;
   const [offset, setOffset] = useState(initial[horizontal ? "x" : "y"]);
@@ -114,8 +116,10 @@ export function CropEditor({
           disabled={busy}
           aria-label={t("position")}
           aria-valuetext={t(horizontal ? "leftRight" : "topBottom", {
-            start: horizontal ? crop.left : crop.top,
-            end: horizontal ? crop.right : crop.bottom,
+            start: format.number(toCm(horizontal ? crop.left : crop.top, fit)),
+            end: format.number(
+              toCm(horizontal ? crop.right : crop.bottom, fit),
+            ),
           })}
           className="h-11 w-full accent-[var(--action)]"
           onChange={(event) => setOffset(event.target.valueAsNumber)}

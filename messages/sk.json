@@ -33,7 +33,7 @@
   },
   "Order": {
     "title": "Objednávka",
-    "empty": "Začnite objednávku pridaním položky.",
+    "empty": "V košíku zatiaľ nič nemáte.",
     "add": "Pridať",
     "item": "položku",
     "dimensions": "Rozmer",
@@ -44,7 +44,7 @@
     "remove": "Odstrániť",
     "download": "Stiahnuť",
     "close": "Zavrieť",
-    "addItem": "Pridať položku",
+    "addItem": "Pridať ďalší produkt",
     "cancel": "Zrušiť",
     "removeConfirm": "Odstrániť z košíka túto položku {count, plural, one {aj s fotografiou} few {aj s # fotografiami} other {aj s # fotografiami}}?",
     "removed": "Položka bola odstránená.",
@@ -52,7 +52,8 @@
     "removeFailed": "Položku sa nepodarilo odstrániť. Skúste to znova.",
     "contact": "Kontaktujte nás",
     "choose": "Vybrať fotky",
-    "checkout": "Platba a doručenie online ešte nie sú dostupné. Ozvite sa nám ohľadom objednávky."
+    "checkout": "Platba a doručenie online ešte nie sú dostupné. Ozvite sa nám ohľadom objednávky.",
+    "invalidEmail": "Zadajte e-mail v tvare meno@priklad.sk."
   },
   "OrderItemSelection": {
     "title": "Výber produktu",
@@ -114,7 +115,7 @@
     "wallRequest": "Chcem niečo na stenu. Aký rozmer odporúčate?"
   },
   "Phone": {
-    "title": "Pokračovať na inom zariadení",
+    "title": "Otvoriť na inom zariadení",
     "scan": "Naskenujte kód na druhom zariadení. Kto má odkaz, môže 24 hodín vidieť všetky fotky a upravovať celý košík.",
     "code": "QR kód na otvorenie košíka",
     "shared": "Prístup z iného zariadenia",
@@ -209,7 +210,7 @@
     "photos": "Fotky",
     "photoCount": "{count, plural, one {# fotka} few {# fotky} other {# fotiek}}",
     "selected": "{count, plural, one {Vybraná # fotka} few {Vybrané # fotky} other {Vybraných # fotiek}}",
-    "mix": "Kombinovať rozmery",
+    "mix": "Iný rozmer pre niektoré fotky",
     "choosePhotos": "Vyberte fotky s rozmerom {size}.",
     "target": "Nový rozmer",
     "move": "Zmeniť rozmer všetkých kópií",
@@ -221,7 +222,7 @@
     "upload": "Vyberte fotky alebo ich sem presuňte",
     "size": "Rozmer tlače",
     "product": "Produkt",
-    "continue": "Skontrolovať",
+    "continue": "Pokračovať",
     "reload": "Načítať znova",
     "saveFailed": "Zmeny sa nepodarilo uložiť. Skontrolujte produkt a skúste to znova.",
     "contact": "Kontaktujte nás",
@@ -269,17 +270,18 @@
     "updated": "Počet kópií bol zmenený.",
     "resized": "Rozmery boli upravené.",
     "pending": "Počítame cenu…",
-    "customCount": "Iný"
+    "customCount": "Iný",
+    "refused": "Tieto súbory sa nepodarilo pridať:"
   },
   "PhotoCheck": {
     "soft": "Môže byť neostrá",
-    "crop": "Náhľad orezu",
+    "crop": "Čo sa odreže",
     "softCount": "Nižšia ostrosť · {count} z {total}",
     "cropCount": "Orez · {count} z {total}",
     "all": "Zobraziť všetky",
     "noPreview": "Náhľad nie je k dispozícii.",
-    "sides": "Pri oreze na stred sa zľava aj sprava odstráni približne {pixels} px.",
-    "ends": "Pri oreze na stred sa zhora aj zdola odstráni približne {pixels} px.",
+    "sides": "Zľava aj sprava sa odreže približne {size} cm.",
+    "ends": "Zhora aj zdola sa odreže približne {size} cm.",
     "smaller": "Fotka môže byť neostrá. Menší rozmer zachová rovnaký výrez.",
     "replace": "Fotka môže byť neostrá. Pre ostrejšiu tlač nahrajte väčší originál.",
     "keep": "Ponechať rozmer",
@@ -290,9 +292,10 @@
     "dragX": "Potiahnite fotku doľava alebo doprava.",
     "dragY": "Potiahnite fotku hore alebo dole.",
     "position": "Poloha výrezu",
-    "leftRight": "Orez zľava {start} px, sprava {end} px.",
-    "topBottom": "Orez zhora {start} px, zdola {end} px.",
-    "stale": "Orez sa nepodarilo uložiť. Skontrolujte fotku a skúste znova."
+    "leftRight": "Zľava sa odreže približne {start} cm, sprava {end} cm.",
+    "topBottom": "Zhora sa odreže približne {start} cm, zdola {end} cm.",
+    "stale": "Orez sa nepodarilo uložiť. Skontrolujte fotku a skúste znova.",
+    "softPhotos": "{count, plural, one {# fotka môže byť neostrá} few {# fotky môžu byť neostré} other {# fotiek môže byť neostrých}}"
   },
   "Records": {
     "search": "Hľadať",
@@ -492,7 +495,10 @@
     "copied": "Skopírované",
     "manual": "Označený údaj skopírujte ručne.",
     "point": "Vyberte miesto",
-    "address": "Doručenie a platba"
+    "address": "Doručenie a platba",
+    "agree": "Súhlasím s <terms>obchodnými podmienkami</terms>, oboznámil(a) som sa s <privacy>ochranou osobných údajov</privacy> a potvrdzujem, že objednávka je spojená s povinnosťou platby.",
+    "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
+    "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať."
   },
   "404": {
     "title": "Stránka nebola nájdená",
@@ -547,7 +553,8 @@
     "notForSale": "Tento produkt si momentálne nemôžete objednať.",
     "frame": "Jedna do rámika.",
     "gift": "Jedna pre mamu.",
-    "from": "Od {price}"
+    "from": "Od {price}",
+    "draft": "Návrh. Obchod tento text zatiaľ neschválil, preto ho zákazníci nevidia."
   },
   "Settings": {
     "settings": "Nastavenia",
@@ -674,28 +681,84 @@
     "title": "Dotknite sa spomienok",
     "lead": "Premeňte fotky z mobilu na výtlačky, ktoré môžete chytiť do ruky. Účet nepotrebujete.",
     "start": "Vybrať fotky",
-    "try": "Vyskúšajte rozmer",
-    "photo": "Ukážková fotka v skutočnom rozmere",
+    "photo": "Ukážkové fotky vytlačené na plátne, doske a fotopapieri",
     "products": "Čo si chcete vyrobiť?",
+    "productsText": "Na každom obrázku je skutočný výtlačok odfotený zblízka.",
+    "stories": {
+      "more": "Pozrieť zblízka",
+      "paper": {
+        "title": "Farby, ktoré vystupujú z papiera",
+        "text": "Klasická fotka do albumu, rámika aj na chladničku."
+      },
+      "canvas": {
+        "title": "Štruktúra, ktorej sa chcete dotknúť",
+        "text": "Vaša fotka na plátne. Obraz pokračuje aj na hranách, takže nepotrebuje rám."
+      },
+      "panel": {
+        "title": "Fotka, ktorú neprehliadnete",
+        "text": "Vaša fotka na pevnej doske. Vďaka čistej hrane vystúpi zo steny."
+      }
+    },
+    "try": "Pozrite si skutočnú veľkosť vopred",
+    "tryText": "Vyberte rozmer a porovnajte ho s bežným hárkom A4. Najlepšie rovno s vlastnou fotkou.",
     "how": "Tri kroky a hotovo",
     "stepText": {
       "photos": "Ešte pred objednaním uvidíte, aký veľký výtlačok naozaj bude.",
-      "delivery": "Domov, na výdajné miesto alebo k nám na pobočku.",
+      "delivery": "Kuriérom domov v rámci Slovenska alebo do Z-BOXu.",
       "check": "Jedna jasná cena a môžeme tlačiť."
     },
-    "trust": {
+    "delivery": {
+      "title": "Od našej tlačiarne až k vám",
+      "text": "Kuriér vám zásielku prinesie domov kdekoľvek na Slovensku alebo si ju vyzdvihnete v Z-BOXe od Packety, kedy sa vám to hodí."
+    },
+    "visit": {
+      "title": "Alebo sa porozprávajte s nami",
+      "text": "Sme tlačiareň, kam môžete prísť alebo zavolať. Nájdete tu aj DPD Pickup a Balíkovo."
+    },
+    "promises": {
+      "title": "Na čo sa môžete spoľahnúť",
       "private": {
-        "title": "Vaše fotky zostanú súkromné",
-        "text": "Originály mažeme po 30 dňoch, náhľady po 6 mesiacoch. Dodržiavame GDPR."
+        "big": "60 dní",
+        "title": "Potom vaše fotky vymažeme",
+        "text": "Počítame od doručenia, aby zostal čas na dotlač. Dodržiavame GDPR."
       },
       "experience": {
-        "title": "10+ rokov skúseností",
-        "text": "Skutočná tlačiareň, kam môžete prísť alebo zavolať."
+        "big": "10+ rokov",
+        "title": "Skúseností s tlačou",
+        "text": "O vaše fotky sa starajú skutoční ľudia."
       },
-      "delivery": {
-        "title": "Doručenie podľa vás",
-        "text": "DPD Pickup a Balíkovo aj na našej pobočke: Dukelská 57/64, Giraltovce."
+      "sharp": {
+        "big": "0 prekvapení",
+        "title": "Na nižšiu ostrosť vás upozorníme",
+        "text": "Rozmer, orez aj cenu vidíte ešte pred objednaním."
       }
+    },
+    "questions": {
+      "title": "Dobré vedieť",
+      "account": {
+        "q": "Potrebujem účet?",
+        "a": "Nie. Vyberte fotky, vyplňte údaje na doručenie a objednávku odošlite."
+      },
+      "blurry": {
+        "q": "Bude moja fotka vyzerať dobre aj vo veľkom?",
+        "a": "Každú fotku porovnáme s rozmerom, ktorý si vyberiete. Ak by mohla byť menej ostrá, upozorníme vás a môžete zvoliť menší rozmer."
+      },
+      "sizes": {
+        "q": "Môžem si naraz objednať rôzne rozmery?",
+        "a": "Áno. Rozmery môžete kombinovať a pri každej fotke nastaviť počet kusov."
+      },
+      "private": {
+        "q": "Čo sa stane s mojimi fotkami?",
+        "a": "Použijeme ich na výrobu vašej objednávky. Uchováme ich ešte 60 dní po doručení, keby ste potrebovali dotlač, a potom ich vymažeme. Košík, ktorý neodošlete, zatvoríme po 30 dňoch bez zmeny, po prihlásení po 90 dňoch."
+      },
+      "returns": {
+        "q": "Môžem objednávku vrátiť?",
+        "a": "Výtlačky vyrábame na mieru z vašich fotiek, preto ich nemôžete vrátiť len preto, že ste si to rozmysleli. Ak prídu poškodené alebo majú vadu, ozvite sa nám a opravíme ich alebo vymeníme. Ak to nie je možné, dostanete zľavu alebo peniaze späť."
+      }
+    },
+    "closing": {
+      "title": "Vaša najkrajšia fotka je stále v mobile",
+      "text": "Dajte jej miesto, kde ju uvidíte každý deň."
     },
     "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme"
   },
@@ -761,5 +824,101 @@
     "total": "Zatiaľ spolu",
     "copiesOf": "Počet kópií súboru {name}",
     "settings": "Nastavenia tlače"
+  },
+  "Try": {
+    "size": "Rozmer výtlačku",
+    "example": "Ukážková fotka v skutočnom rozmere",
+    "own": "Vaša fotka v skutočnom rozmere",
+    "choose": "Vyskúšať vlastnú fotku",
+    "another": "Vyskúšať inú fotku",
+    "private": "Vaša fotka zostane v tomto zariadení.",
+    "sharp": "V tomto rozmere bude fotka ostrá.",
+    "soft": "V tomto rozmere môže byť fotka menej ostrá.",
+    "failed": "Tento súbor sa nepodarilo otvoriť. Skúste fotku vo formáte JPG alebo PNG."
+  },
+  "Product": {
+    "example": "Ukážková fotka ako hotový výtlačok",
+    "turn": "Otočiť výtlačok",
+    "turnLeft": "Otočiť doľava",
+    "turnRight": "Otočiť doprava",
+    "drag": "Potiahnutím otočíte",
+    "show": {
+      "paper": {
+        "title": "Lesk alebo mat?",
+        "text": "Tá istá fotka v tom istom svetle. Posuňte čiaru a pozrite sa, čo s ním urobí každý povrch.",
+        "slider": "Porovnať lesklý a matný povrch",
+        "value": "{share} % lesklá",
+        "glossy": "Lesklá",
+        "matte": "Matná",
+        "glossyText": "Odráža svetlo. Farby sú sýte a živé.",
+        "matteText": "Svetlo rozptýli. Pôsobí pokojne, takmer bez odleskov."
+      },
+      "canvas": {
+        "title": "Poďte bližšie",
+        "text": "Skutočné fotoplátno odfotené zblízka. Obraz pokračuje aj po bokoch a v rohoch je úhľadne zložený.",
+        "look": "Pozrieť zblízka",
+        "alt": "Rohy troch hotových fotoplátien položených na sebe",
+        "whole": "Celý pohľad",
+        "weave": "Štruktúra",
+        "corner": "Roh",
+        "side": "Bok",
+        "wholeText": "Tri hotové fotoplátna. Vyberte, čo chcete vidieť zblízka.",
+        "weaveText": "Fotka je vytlačená priamo na tkanine. Zblízka vidno jej vlákna.",
+        "cornerText": "Plátno je preložené cez rám, preto roh zostáva mäkký.",
+        "sideText": "Obraz sa nekončí vpredu. Pokračuje aj na boku."
+      },
+      "panel": {
+        "title": "Hrúbka, ktorá vynikne",
+        "text": "Vaša fotka je na pevnej doske. Pri pohľade zboku uvidíte jej čistú a rovnú hranu.",
+        "alt": "Rohy štyroch hotových panelov, na ktorých vidno hrúbku dosky"
+      },
+      "other": {
+        "title": "Všetko sa začína vašou fotkou",
+        "text": "Dovolenka, rodina alebo obyčajný utorok. Vyberte fotku, ktorú máte radi, a vytiahnite ju zo súborov na svetlo."
+      }
+    },
+    "sizes": "Nájdite správny rozmer",
+    "sizesText": "Všetko je v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
+    "sizeText": "Pozrite si ho v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
+    "options": "Upravte si ho podľa seba",
+    "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
+  },
+  "Range": {
+    "title": "Všetky rozmery aj povrchy",
+    "text": "Všetko v rovnakej mierke. Vyberte povrch a pozrite si rozdiel.",
+    "looks": "Povrch",
+    "glossy": "Lesklá fotka",
+    "matte": "Matná fotka",
+    "canvas": "Fotoplátno",
+    "panel": "Panel",
+    "sizes": "Rozmery v centimetroch",
+    "notes": {
+      "glossy": "Živé farby a zrkadlový lesk.",
+      "matte": "Jemná a pokojná, takmer bez odleskov.",
+      "canvas": "Tkané plátno s mäkkými hranami.",
+      "panel": "Pevná doska s čistou a rovnou hranou."
+    }
+  },
+  "Guarantee": {
+    "open": "Vaše práva zo zákonnej záruky",
+    "about": "Úradné oznámenie Európskej únie. Platí aj pre výtlačky vyrobené na mieru.",
+    "notice": "Úradné oznámenie",
+    "more": "Viac na stránke EÚ",
+    "file": "Otvoriť ako PDF",
+    "made": "Každý výtlačok vyrábame na mieru z vašich fotiek, preto ho nemôžete vrátiť len preto, že ste si to rozmysleli. Ak má vadu, môžete ho reklamovať najmenej dva roky.",
+    "text": "ZÁKONNÁ ZÁRUKA Minimálne dvojročná zákonná záruka na tovar predávaný v Európskej únii. Spotrebitelia si môžu uplatniť svoje práva na základe zákonnej záruky súladu, napríklad ak tovar: nezodpovedá opisu, nefunguje tak, ako má. Predajcovia sú zodpovední za akýkoľvek nesúlad, ktorý existoval v čase dodania tovaru a ktorý sa prejaví v zákonnej záručnej lehote. Predajcovia sú v takejto situácii povinní ponúknuť: bezplatnú opravu alebo bezplatnú výmenu, v niektorých prípadoch zníženú cenu alebo úplné vrátenie peňazí. Čo robiť, ak dostanete tovar, ktorý nie je v súlade so zmluvou: čo najskôr kontaktujte predajcu a nahláste chybu; poskytnite doklad o kúpe, ako napríklad potvrdenie o zaplatení, faktúru alebo výpis z bankového účtu. Niektoré krajiny majú dlhšiu zákonnú záručnú lehotu. Na použitý tovar sa môže uplatňovať kratšia lehota, nie však kratšia než jeden rok. Ak sa chcete dozvedieť viac o svojich právach v konkrétnej krajine, naskenujte kód QR uvedený nižšie alebo sa opýtajte predajcu. europa.eu/youreurope/záruky_sk Predajcovia a výrobcovia môžu ponúkať aj obchodné záruky, ktoré sa uplatňujú nezávisle od zákonnej záruky. Môžete si napríklad všimnúť toto označenie GARAN. Predstavuje obchodnú záruku životnosti, ktorú ponúka výrobca bez dodatočných nákladov a ktorá sa vzťahuje na celý tovar."
+  },
+  "Retention": {
+    "active": "Vaše fotky uchovávame počas výroby a ešte {days} dní po doručení, keby ste potrebovali dotlač. Potom ich vymažeme.",
+    "completed": "Vaše fotky uchovávame do {date}. Ak potrebujete dotlač alebo niečo nie je v poriadku, napíšte nám dovtedy.",
+    "cancelled": "Fotky z tejto objednávky uchovávame do {date}. Potom ich vymažeme.",
+    "open": "Vaše fotky uchovávame, kým objednávku úplne neuzavrieme.",
+    "goneTitle": "Platnosť fotiek z tejto objednávky sa skončila",
+    "gone": "Objednávka a jej údaje tu zostávajú. Ak chcete tlačiť znova, pridajte fotky a použijeme rovnaké nastavenia za aktuálne ceny.",
+    "again": "Objednať s novými fotografiami",
+    "history": {
+      "until": "Fotky uchovávame do {date}",
+      "gone": "Platnosť fotiek sa skončila"
+    }
   }
 }

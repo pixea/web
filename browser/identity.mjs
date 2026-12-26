@@ -568,7 +568,7 @@ for (const [bag, remove] of [
         await verify(shop, context)
       )();
       await page.reload();
-      await page.getByText("saved.jpg").waitFor();
+      await page.getByText("saved.jpg").waitFor({ state: "attached" });
       await page.locator("main input[name=email]:enabled").waitFor();
       assert.equal(await field("email").inputValue(), customer);
       assert.equal(await field("additional").inputValue(), "2B");

@@ -1,0 +1,335 @@
+/* Each material's own moment on its product page. Everything moves through
+   transforms and opacity. The resting styles are the finished picture, for
+   people who prefer less motion and browsers without scroll timelines. */
+.show-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+}
+.show-note {
+  min-height: 3.5rem;
+  max-width: 36rem;
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+/* Paper: --w is how much of the photo is glossy, from 0 to 1. */
+.finish {
+  display: grid;
+  padding: 2.5rem 1.75rem 3rem;
+  place-items: center;
+  background:
+    radial-gradient(90% 90% at 12% 0%, var(--wall-light), transparent 75%),
+    var(--wall);
+}
+.finish-print {
+  position: relative;
+  width: min(100%, 50rem);
+  aspect-ratio: 3 / 2;
+  transform: rotateX(calc(var(--py) * -2deg)) rotateY(calc(var(--px) * 3deg));
+}
+.finish-print .p3[data-material="paper"] .p3-front {
+  padding: 0;
+}
+.finish-wipe,
+.finish-wipe > div {
+  position: absolute;
+  inset: 0;
+}
+.finish-wipe {
+  overflow: hidden;
+  transform: translateX(calc(var(--w) * 100%));
+}
+.finish-wipe > div {
+  transform: translateX(calc(var(--w) * -100%));
+}
+.finish-wipe .p3-shadow {
+  display: none;
+}
+/* The same window, mirrored by the glossy side and scattered by the matte. */
+.finish-print .p3 .p3-light {
+  inset: 0;
+  background: none;
+  transform: translateX(calc((0.5 - var(--w)) * 46% + var(--px) * -9% + 4%));
+}
+.finish-print .p3-light::before {
+  content: "";
+  position: absolute;
+  inset: -6% 32% 34% 33%;
+  background:
+    linear-gradient(#ffffffe0, #ffffff80) 0 0 / 47% 47%,
+    linear-gradient(#ffffffd1, #ffffff6e) 100% 0 / 47% 47%,
+    linear-gradient(#ffffff9e, #ffffff45) 0 100% / 47% 47%,
+    linear-gradient(#ffffff8c, #ffffff38) 100% 100% / 47% 47%;
+  background-repeat: no-repeat;
+  filter: blur(1.5px);
+  transform: skewX(-16deg) rotate(4deg);
+}
+.finish-wipe .p3-light::before {
+  background: radial-gradient(closest-side, #ffffff52, transparent);
+  filter: none;
+  transform: scale(1.9);
+}
+.finish-line {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--w) * 100%));
+}
+.finish-line::before {
+  content: "";
+  position: absolute;
+  inset: -0.75rem auto -0.75rem -1.5px;
+  width: 3px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #0b102066;
+}
+.finish-knob {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  width: 3rem;
+  height: 3rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  background: var(--action);
+  color: var(--on-action);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 6px 18px #0b102080;
+  transform: translate(-50%, -50%);
+}
+.finish-knob svg {
+  width: 1.125rem;
+}
+.finish-print:has(:focus-visible) .finish-knob {
+  outline: 3px solid var(--link);
+  outline-offset: 5px;
+}
+/* The slider lies over the photo, wider by half a knob on each side, so the
+   finger and the line always meet. */
+.finish-print input {
+  position: absolute;
+  inset: 0 -1.5rem;
+  width: calc(100% + 3rem);
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.finish-print input::-webkit-slider-thumb {
+  width: 3rem;
+  height: 100%;
+  appearance: none;
+}
+.finish-print input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+.finish-print input::-moz-range-thumb {
+  width: 3rem;
+  height: 100%;
+  border: 0;
+}
+.finish-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.finish-ends > :last-child {
+  text-align: right;
+}
+.finish-ends p {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+/* Canvas: the photo is moved so that --x and --y meet the middle. */
+.zoom {
+  container-type: size;
+  aspect-ratio: 1;
+}
+.zoom-in {
+  --close: 0.8;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, 150cqh);
+  height: max(100cqh, 66.7cqw);
+  transform: scale(max(1, var(--zoom) * var(--close)))
+    translate(var(--x), var(--y));
+  transform-origin: 0 0;
+}
+.zoom-spots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.shop .zoom-spots .choice {
+  justify-content: center;
+  text-align: center;
+}
+@media (min-width: 768px) {
+  .zoom {
+    aspect-ratio: 2 / 1;
+  }
+  .zoom-in {
+    --close: 1;
+  }
+  .zoom-spots {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Panel: our board stands in the empty part of the real photo. */
+.board {
+  aspect-ratio: 3 / 4;
+  background: #f0e8eb;
+}
+.board .board-photo {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 4 / 3;
+  mask: linear-gradient(#000 72%, #0000);
+}
+.board .board-photo img {
+  object-position: 0 0;
+}
+.board-stage {
+  position: absolute;
+  inset: 46% 0 0;
+  display: grid;
+  place-items: center;
+  perspective: 1200px;
+}
+.board-turn {
+  position: relative;
+  width: 62%;
+  aspect-ratio: 3 / 2;
+  transform-style: preserve-3d;
+  transform: rotateX(9deg) rotateY(-52deg);
+}
+.board .p3 {
+  --depth: 30px;
+}
+.board .p3-shadow {
+  opacity: 0.42;
+}
+.board .p3-side {
+  background: #f7f5f1;
+}
+.board .p3-side::after {
+  opacity: 0.07;
+}
+.board-face {
+  position: absolute;
+  inset: 0;
+  background: #f7f5f1;
+  transform: translateZ(14px);
+}
+@media (min-width: 768px) {
+  .board {
+    aspect-ratio: 2 / 1;
+  }
+  .board .board-photo {
+    inset: 0;
+    aspect-ratio: auto;
+    mask: none;
+  }
+  .board-stage {
+    inset: 0 0 0 52%;
+  }
+  .board-turn {
+    width: 76%;
+  }
+}
+
+/* Anything else: two sheets, the second one in front. */
+.appear {
+  display: grid;
+  height: clamp(17rem, 52vw, 34rem);
+  container-type: inline-size;
+  place-items: center;
+  background:
+    radial-gradient(90% 90% at 12% 0%, var(--wall-light), transparent 75%),
+    var(--wall);
+}
+.appear-sheet {
+  position: relative;
+  width: min(62cqw, 36rem);
+  grid-area: 1 / 1;
+  aspect-ratio: 3 / 2;
+  background: #fff;
+  box-shadow: 0 1.25rem 2.5rem -0.75rem #0b102080;
+  transform: translate(-22%, 4%) rotate(-5deg);
+}
+.appear-sheet:first-child {
+  transform: translate(27%, -10%) rotate(7deg) scale(0.84);
+}
+.appear-blank {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, #fff, #eef0f5);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zoom-in {
+    transition: transform 1.5s cubic-bezier(0.6, 0, 0.15, 1);
+  }
+  @supports (animation-timeline: view()) {
+    .show-stage:is(.board, .appear) {
+      view-timeline: --show;
+    }
+    .board-turn {
+      animation: show-edge ease-in-out backwards;
+      animation-range: cover 33% cover 57%;
+      animation-timeline: --show;
+    }
+    .board .p3-front {
+      animation: land-on-board ease-in backwards;
+      animation-range: cover 14% cover 34%;
+      animation-timeline: --show;
+    }
+    .appear-sheet {
+      animation: fan-out ease-out backwards;
+      animation-range: cover 22% cover 46%;
+      animation-timeline: --show;
+    }
+    .appear-blank {
+      animation: show-photo linear backwards;
+      animation-range: cover 34% cover 54%;
+      animation-timeline: --show;
+    }
+  }
+}
+@keyframes show-edge {
+  from {
+    transform: rotateX(9deg) rotateY(24deg);
+  }
+}
+@keyframes land-on-board {
+  from {
+    transform: translate3d(0, -18%, 130px);
+  }
+}
+@keyframes fan-out {
+  from {
+    transform: translateY(12%) rotate(0deg) scale(0.9);
+  }
+}
+@keyframes show-photo {
+  from {
+    opacity: 1;
+  }
+}

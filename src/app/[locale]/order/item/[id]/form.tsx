@@ -1,7 +1,13 @@
 "use client";
 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Alert } from "@/components/shop/alert";
 import { Copies } from "@/components/shop/copies";
 import { sizeLabel, toSize } from "@/components/shop/print";
@@ -120,12 +126,11 @@ export default function Form({
 
   // The bag gets the item with its first photo. Until then the size waits here.
   const [early, setEarly] = useState(() =>
-    known || initial.item.size ? undefined : sizes[0].dimensions,
+    known || initial.item.size
+      ? undefined
+      : (sizes.find((option) => option.common) ?? sizes[0]).dimensions,
   );
-  const dimensions =
-    view.share && view.stored
-      ? (item.size?.dimensions ?? early)
-      : (early ?? item.size?.dimensions);
+  const dimensions = item.size?.dimensions ?? early;
   const pickSize = async (next: number[]) =>
     save(
       saveCartItemSizeAction(
@@ -137,17 +142,23 @@ export default function Form({
         view.cartId,
       ),
     );
+  // The first photo can also come from a phone, so this watches the item.
+  const settle = useEffectEvent(async () => {
+    if (early && (await pickSize(early))) setEarly(undefined);
+  });
+  const unsized = known && !item.size;
+  useEffect(() => {
+    if (!unsized) return;
+    const timer = setTimeout(() => void settle());
+    return () => clearTimeout(timer);
+  }, [unsized]);
 
   const maxSize = authenticated ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE;
-  const { uploads, urls, add, remove, again } = useUploads({
+  const { uploads, refused, dismiss, urls, add, remove, again } = useUploads({
     view,
     save,
     maxSize,
     limit: product.files.max,
-    onStaged: async () => {
-      if (!(view.share && view.stored) && early && (await pickSize(early)))
-        setEarly(undefined);
-    },
   });
 
   // Clicks count at once and are saved together after a short pause.
@@ -504,7 +515,7 @@ export default function Form({
                 <p>{t(`uploadErrors.${reason}`)}</p>
               </Alert>
               <div className="flex gap-5 px-4">
-                {(reason === "transfer" || reason === "attach") && (
+                {reason !== "interrupted" && (
                   <button
                     type="button"
                     className="text-link"
@@ -525,13 +536,38 @@ export default function Form({
           );
         })}
         problem={
-          failed && (
-            <p>
-              {t("saveFailed")}{" "}
-              <a className="font-semibold underline" href={redirect}>
-                {t("reload")}
-              </a>
-            </p>
+          (failed || refused.length > 0) && (
+            <>
+              {refused.length > 0 && (
+                <div className="flex flex-col items-start gap-1">
+                  <strong>{t("refused")}</strong>
+                  <ul>
+                    {refused.map(({ id, name, reason }) => (
+                      <li key={id}>
+                        <span className="break-all">{name}</span>
+                        {" · "}
+                        {t(`uploadErrors.${reason}`)}
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    className="min-h-11 font-semibold underline"
+                    onClick={dismiss}
+                  >
+                    {order("close")}
+                  </button>
+                </div>
+              )}
+              {failed && (
+                <p>
+                  {t("saveFailed")}{" "}
+                  <a className="font-semibold underline" href={redirect}>
+                    {t("reload")}
+                  </a>
+                </p>
+              )}
+            </>
           )
         }
         product={

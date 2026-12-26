@@ -1,7 +1,8 @@
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { readCart } from "@/db/cart";
-import { PolicyLinks, SupportLinks } from "@/components/shop-info";
+import { SupportLinks } from "@/components/shop-info";
+import { termsVersion } from "@/lib/policies";
 import { digest, quoteCart } from "@/shop/orders";
 import { shipping, merchant } from "@/shop/delivery";
 import { copy } from "@/shop/copy";
@@ -40,7 +41,8 @@ export default async function Checkout({
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const config = shipping();
-  if (!config)
+  const terms = termsVersion(locale);
+  if (!config || !terms)
     return waiting(
       <p className="panel flex flex-wrap gap-x-3 gap-y-1">
         {t.paused} <SupportLinks />
@@ -69,8 +71,7 @@ export default async function Checkout({
       email={user?.email ?? ""}
       phone={user?.phone ?? ""}
       saved={user?.address}
-    >
-      <PolicyLinks />
-    </CheckoutForm>
+      terms={terms}
+    />
   );
 }

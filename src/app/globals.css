@@ -6,6 +6,10 @@
 @import "./_themes/pink.css";
 @import "./_themes/yellow.css";
 @import "../components/shop/shop.css";
+@import "../components/shop/print-3d.css";
+@import "../components/shop/home.css";
+@import "../components/shop/product.css";
+@import "../components/shop/material-show.css";
 
 @tailwind components;
 @tailwind utilities;

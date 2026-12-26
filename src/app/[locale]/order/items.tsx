@@ -20,6 +20,7 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
   const t = await getTranslations("OrderItem");
   const instructions = await getTranslations("Instructions");
   const locale = (await getLocale()) as Locales;
+  const check = await getTranslations("PhotoCheck");
   const format = await getFormatter();
 
   return lines.map(({ item, product, quote }) => {
@@ -28,6 +29,11 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
     const dimensions = quote.ok
       ? quote.item.size.dimensions
       : item.size?.dimensions;
+    const soft =
+      perPhoto && dimensions
+        ? photos.filter((photo) => photoFit(photo.metadata, dimensions)?.soft)
+            .length
+        : 0;
     const summary = [
       dimensions && sizeLabel(toSize(dimensions), locale) + " cm",
       quote.ok &&
@@ -51,6 +57,7 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
               ? instructions("review")
               : undefined
         }
+        note={soft ? check("softPhotos", { count: soft }) : undefined}
         photos={photos.map((photo) => {
           const fit =
             dimensions && photo.crop && photoFit(photo.metadata, dimensions);

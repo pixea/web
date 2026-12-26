@@ -45,7 +45,7 @@ const Personalized = ({ session }: { session?: Session | null }) => {
             size="3"
             radius="full"
           >
-            {firstLetter ? firstLetter : <UserCircleIcon className="size-5" />}
+            {firstLetter ? firstLetter : <UserCircleIcon className="size-5 shrink-0" />}
           </Button>
         </DropdownMenu.Trigger>
       </Tooltip>

@@ -16,13 +16,20 @@ const newDraft = (product: ProductId): Draft => ({
 
 function useDesignState() {
   const [lines, setLines] = useState<Line[]>([]);
+  /** A product whose picture says nothing about its material. */
+  const [other, setOther] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => newDraft("prints"));
   return {
     lines,
     draft,
+    other,
+    showOther: () => setOther(true),
     setDraft: (change: Partial<Draft>) =>
       setDraft((current) => ({ ...current, ...change })),
-    startProduct: (product: ProductId) => setDraft(newDraft(product)),
+    startProduct: (product: ProductId) => {
+      setOther(false);
+      setDraft(newDraft(product));
+    },
     editLine: (line: Line) => setDraft(line),
     removeLine: (id: string) =>
       setLines((current) => current.filter((line) => line.id !== id)),

@@ -60,6 +60,8 @@ test("the public catalog follows availability, language and product identity", a
     await page.goto(locale.home);
     assert.equal(await page.locator(`a[href="${locale.order}"]`).count(), 0);
     await main.locator(`a[href="${locale.contact}"]`).click();
+    // The home page shows the same address, so wait for the page itself.
+    await page.waitForURL(locale.contact);
     await main.locator('a[href^="mailto:"]').waitFor();
     assert.equal(
       await main.locator('a[href^="mailto:"]').getAttribute("href"),
@@ -104,7 +106,9 @@ test("the public catalog follows availability, language and product identity", a
       await page.goto(locale.home);
       await checkWidth();
       assert.equal(
-        await main.locator(`a[href^="${locale.product}"]`).count(),
+        await main
+          .locator(`a[href^="${locale.product}"]`)
+          .evaluateAll((links) => new Set(links.map((a) => a.href)).size),
         2,
       );
       // The main button goes straight to choosing a product.
@@ -123,8 +127,22 @@ test("the public catalog follows availability, language and product identity", a
       assert.match(detail, /10 × 15 cm/);
       assert.match(detail, locale === en ? /From €3\.14/ : /Od 3,14\s€/);
       assert.doesNotMatch(detail, /totalPieces/);
-      assert.equal(await main.locator("input,select,textarea").count(), 0);
-      const entry = main.locator('a[href*="?productId="]');
+      assert.equal(
+        await main
+          // A slider only changes a picture, it orders nothing.
+          .locator("input:not([type=range]),select,textarea")
+          .filter({ visible: true })
+          .count(),
+        0,
+      );
+      // The second one stays within reach while a phone scrolls.
+      const entries = main.locator('a[href*="?productId="]');
+      assert.equal(await entries.count(), 2);
+      assert.equal(
+        await entries.nth(0).getAttribute("href"),
+        await entries.nth(1).getAttribute("href"),
+      );
+      const entry = entries.first();
       assert.match(await entry.getAttribute("href"), /\?productId=one$/);
       await page.getByRole("link", { name: locale.language }).click();
       await page.waitForURL(other.product + other.slug);
@@ -133,6 +151,8 @@ test("the public catalog follows availability, language and product identity", a
       assert.equal(await main.locator('img[src*="missing"]').count(), 0);
       assert.match(await entry.getAttribute("href"), /\?productId=two$/);
       await entry.click();
+      // The product page has a file input of its own for trying a size.
+      await page.waitForURL(/\?productId=two$/);
       await main
         .locator('input[type="file"]')
         .first()
@@ -335,7 +355,7 @@ test("the starting price is attainable and never guesses a configurable quote", 
     const response = await page.goto("/en/product/photo-print");
     assert.equal(response.status(), 200);
     const text = await main.innerText();
-    assert.match(text, /Matte, Gloss/);
+    assert.match(text, /Matte\s+Gloss/);
     if (price) assert.ok(text.includes(price), text);
     else assert.doesNotMatch(text, /From|€/);
     assert.doesNotMatch(text, /configTotals|files\.count/);

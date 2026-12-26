@@ -10,7 +10,8 @@ import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { retry } from "@/utils/retry";
 import type { createUploader } from "./uppy";
 
-type Failure = "format" | "size" | "limit" | "transfer" | "attach";
+type Refusal = "format" | "size" | "limit";
+type Failure = "transfer" | "attach";
 type Upload = {
   file: File;
   progress: number;
@@ -31,19 +32,20 @@ export function useUploads({
   save,
   maxSize,
   limit,
-  onStaged,
 }: {
   view: EditorView;
   save: (change: Promise<EditorView>) => Promise<boolean>;
   maxSize: number;
   limit?: number;
-  /** Runs once the item exists in the bag, before its first upload. */
-  onStaged: () => Promise<void>;
 }) {
   const { id, productId, files } = view.item;
   const [uploads, setUploads] = useState<Record<string, Upload | undefined>>(
     {},
   );
+  // Files we can't print never reach the order, so they don't hold it up.
+  const [refused, setRefused] = useState<
+    { id: string; name: string; reason: Refusal }[]
+  >([]);
   // Pictures the browser can show are previewed from the device.
   const [urls, setUrls] = useState<Record<string, string>>({});
   const uploader = useRef<Promise<ReturnType<typeof createUploader>>>(null);
@@ -100,11 +102,9 @@ export function useUploads({
   }
 
   async function add(selected: File[]) {
-    const batch = selected.map((file) => ({ id: crypto.randomUUID(), file }));
-    const staged = batch.map(({ id, file }) => ({ id, name: file.name }));
     let count = files.items.length;
-    const checked = batch.map(({ id, file }) => {
-      const error: Failure | undefined =
+    const checked = selected.map((file) => {
+      const reason: Refusal | undefined =
         !file.size || file.size > maxSize
           ? "size"
           : !supported(file)
@@ -112,10 +112,18 @@ export function useUploads({
             : limit && ++count > limit
               ? "limit"
               : undefined;
-      return { id, file, error };
+      return { id: crypto.randomUUID(), file, reason };
     });
-    const pictures = checked.filter(
-      ({ file, error }) => !error && /^image\/(jpeg|png|webp)$/.test(file.type),
+    setRefused(
+      checked.flatMap(({ id, file, reason }) =>
+        reason ? [{ id, name: file.name, reason }] : [],
+      ),
+    );
+    const batch = checked.filter(({ reason }) => !reason);
+    if (!batch.length) return;
+    const staged = batch.map(({ id, file }) => ({ id, name: file.name }));
+    const pictures = batch.filter(({ file }) =>
+      /^image\/(jpeg|png|webp)$/.test(file.type),
     );
     const shown = Object.fromEntries(
       pictures.map(({ id, file }) => [id, URL.createObjectURL(file)]),
@@ -125,10 +133,7 @@ export function useUploads({
     setUploads((all) => ({
       ...all,
       ...Object.fromEntries(
-        checked.map(({ id, file, error }) => [
-          id,
-          { file, error, progress: 0 },
-        ]),
+        batch.map(({ id, file }) => [id, { file, progress: 0 }]),
       ),
     }));
     if (
@@ -142,8 +147,7 @@ export function useUploads({
       }));
       return;
     }
-    await onStaged();
-    for (const { id, file, error } of checked) if (!error) void send(id, file);
+    for (const { id, file } of batch) void send(id, file);
   }
 
   async function remove(fileId: string) {
@@ -162,5 +166,13 @@ export function useUploads({
     void send(fileId, upload.file);
   }
 
-  return { uploads, urls, add, remove, again };
+  return {
+    uploads,
+    refused,
+    dismiss: () => setRefused([]),
+    urls,
+    add,
+    remove,
+    again,
+  };
 }

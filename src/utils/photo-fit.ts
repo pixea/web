@@ -55,6 +55,10 @@ export function sharperSize<T extends { dimensions: number[] }>(
     .sort((a, b) => Math.max(...b.dimensions) - Math.max(...a.dimensions))[0];
 }
 
+/** How much paper a strip of the photo takes up. */
+export const toCm = (pixels: number, fit?: PhotoFit) =>
+  Math.round((pixels / (fit?.ppi || 1)) * 25.4) / 10;
+
 export type Crop = { x: number; y: number };
 export const centered: Crop = { x: 50, y: 50 };
 

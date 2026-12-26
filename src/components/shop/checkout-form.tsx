@@ -9,10 +9,12 @@ import {
   type FormEvent,
 } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import RewardLine from "@/components/reward-line";
+import { GuaranteeNotice } from "@/components/shop/guarantee";
+import { EMAIL, PHONE } from "@/shop/contact";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
@@ -40,14 +42,16 @@ type Props = {
   phone: string;
   saved?: Partial<Address>;
   items: ReactNode;
+  /** The exact terms and privacy texts the customer agrees to. */
+  terms: string;
   liveCart?: ReactNode;
-  children: ReactNode;
   /** The title and anything above the items. */
   header: ReactNode;
   place: (
     values: Details,
     revision: string,
     bankRevision: string,
+    terms: string,
   ) => Promise<{
     id?: string;
     error?: "changed" | "invalid" | "missing" | "retry";
@@ -79,8 +83,8 @@ function Fields({
   phone,
   saved,
   items,
+  terms,
   liveCart,
-  children,
   header,
   place,
   storageKey = "pixea.checkout",
@@ -88,7 +92,8 @@ function Fields({
 }: Props) {
   const router = useRouter();
   const order = useTranslations("Order");
-  const [phoneError, setPhoneError] = useState(false);
+  const [wrong, setWrong] = useState<string[]>([]);
+  const [agreed, setAgreed] = useState(false);
   const t = copy[locale];
   const labels = useTranslations("Checkout");
   const [values, setValues] = useState<Details>({
@@ -119,6 +124,21 @@ function Fields({
     details.current?.querySelector("legend")?.focus({ preventScroll: true });
     details.current?.scrollIntoView({ block: "nearest" });
   }, [review]);
+  // The browser's own Back leads from the check to the delivery details.
+  useEffect(() => {
+    const back = () =>
+      setReview((open) => {
+        if (open) moveFocus.current = true;
+        return false;
+      });
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  const mark = (key: string, on: boolean) =>
+    setWrong((all) => [
+      ...all.filter((entry) => entry !== key),
+      ...(on ? [key] : []),
+    ]);
   const rate = config[values.delivery]!;
   const paymentFee =
     values.payment === "collection" ? (rate.collection ?? 0) : 0;
@@ -201,12 +221,13 @@ function Fields({
       setChanged(false);
       moveFocus.current = true;
       setReview(true);
+      window.history.pushState(null, "", window.location.href);
       return;
     }
     setError(undefined);
     start(async () => {
       try {
-        const result = await place(values, revision, bankRevision);
+        const result = await place(values, revision, bankRevision, terms);
         if ("id" in result && result.id) {
           try {
             sessionStorage.removeItem(storageKey);
@@ -233,11 +254,14 @@ function Fields({
   function field(key: keyof Address | "email" | "phone", autoComplete: string) {
     const contact = key === "email" || key === "phone";
     const value = contact ? values[key] : address[key];
-    const invalid = key === "phone" && phoneError;
     return (
       <Field
         label={t[key]}
-        error={invalid ? order("invalidPhone") : undefined}
+        error={
+          contact && wrong.includes(key)
+            ? order(key === "email" ? "invalidEmail" : "invalidPhone")
+            : undefined
+        }
         name={key}
         type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
         required={key !== "additional"}
@@ -251,20 +275,22 @@ function Fields({
           key === "zip"
             ? "[0-9]{3} ?[0-9]{2}"
             : key === "phone"
-              ? String.raw`\+?(?:[ \(\)\-]*[0-9]){7,15}[ \(\)\-]*`
-              : undefined
+              ? PHONE
+              : key === "email"
+                ? EMAIL
+                : undefined
         }
         onInvalid={(event) => {
-          if (key !== "phone") return;
+          if (!contact) return;
           // Our own message replaces the browser's, so we also move the focus.
           event.preventDefault();
-          setPhoneError(true);
+          mark(key, true);
           const input = event.currentTarget;
           if (input.form?.querySelector(":is(input, select):invalid") === input)
             input.focus();
         }}
         onChange={(event) => {
-          if (key === "phone") setPhoneError(false);
+          mark(key, false);
           const next = event.target.value;
           const match =
             key === "street" &&
@@ -309,6 +335,8 @@ function Fields({
       </label>
     );
   }
+  const policy =
+    "font-semibold text-[var(--link)] underline underline-offset-2";
   const options = "grid gap-2";
   const heading = "mb-3 text-xl font-bold leading-snug";
   return (
@@ -323,7 +351,16 @@ function Fields({
         {header}
       </div>
       <div className="grid min-w-0 gap-8">
-        {items}
+        {/* On a phone the details come first, so the photo list waits. */}
+        <div
+          className={
+            review
+              ? "grid gap-8"
+              : "grid gap-8 max-md:[&_details]:hidden max-md:[&_ul]:hidden"
+          }
+        >
+          {items}
+        </div>
         <fieldset
           ref={details}
           disabled={!ready || pending}
@@ -357,9 +394,8 @@ function Fields({
                 type="button"
                 className="btn btn-quiet"
                 onClick={() => {
-                  moveFocus.current = true;
-                  setReview(false);
                   setError(undefined);
+                  window.history.back();
                 }}
               >
                 {t.edit}
@@ -454,10 +490,7 @@ function Fields({
               price={currency(subtotal + (reward?.cents ?? 0))}
             />
             {reward && <RewardLine reward={reward} locale={locale} />}
-            <SummaryRow
-              label={t[values.delivery]}
-              price={currency(rate.fee)}
-            />
+            <SummaryRow label={t[values.delivery]} price={currency(rate.fee)} />
             {values.payment === "collection" && (
               <SummaryRow label={t.collection} price={currency(paymentFee)} />
             )}
@@ -469,10 +502,58 @@ function Fields({
         ]}
       >
         {review && (
-          <div className="grid gap-1 text-sm">
-            <p>{t.next}</p>
-            <div className="flex flex-wrap gap-x-4 underline underline-offset-2 empty:hidden">
-              {children}
+          <div className="grid gap-3 text-sm">
+            <p>{values.payment === "transfer" ? t.pay : t.next}</p>
+            <div>
+              <p>{labels("custom")}</p>
+              <GuaranteeNotice className="text-link" />
+            </div>
+            <div>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+                <input
+                  type="checkbox"
+                  name="terms"
+                  required
+                  checked={agreed}
+                  aria-invalid={wrong.includes("terms")}
+                  aria-describedby={
+                    wrong.includes("terms") ? "terms-note" : undefined
+                  }
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[var(--link)]"
+                  onInvalid={(event) => {
+                    event.preventDefault();
+                    mark("terms", true);
+                    event.currentTarget.focus();
+                  }}
+                  onChange={(event) => {
+                    mark("terms", false);
+                    setAgreed(event.target.checked);
+                  }}
+                />
+                <span>
+                  {labels.rich("agree", {
+                    terms: (text) => (
+                      <Link href="/terms" target="_blank" className={policy}>
+                        {text}
+                      </Link>
+                    ),
+                    privacy: (text) => (
+                      <Link href="/privacy" target="_blank" className={policy}>
+                        {text}
+                      </Link>
+                    ),
+                  })}
+                </span>
+              </label>
+              {wrong.includes("terms") && (
+                <p
+                  id="terms-note"
+                  role="alert"
+                  className="font-medium text-[var(--danger)]"
+                >
+                  {labels("agreeFirst")}
+                </p>
+              )}
             </div>
           </div>
         )}

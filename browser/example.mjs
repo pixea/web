@@ -108,7 +108,7 @@ test("the frame reuses the visible photo across reloads and never gates a print"
     await modal.waitFor({ state: "detached" });
     watch = false;
     await main
-      .getByRole("button", { name: sk ? "Skontrolovať" : "Review order" })
+      .getByRole("button", { name: sk ? "Pokračovať" : "Continue" })
       .click();
     await page.waitForURL(/bag=1/);
     const bucket = await mf.getR2Bucket("PHOTOS");

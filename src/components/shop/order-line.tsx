@@ -16,6 +16,7 @@ export function OrderLine({
   name,
   details,
   error,
+  note,
   photos,
   price,
   actions,
@@ -23,6 +24,8 @@ export function OrderLine({
   name: string;
   details: string[];
   error?: string;
+  /** Something to know before ordering. It doesn't stop the order. */
+  note?: string;
   photos: LinePhoto[];
   price?: string;
   actions: ReactNode;
@@ -73,6 +76,9 @@ export function OrderLine({
               {detail}
             </p>
           ))}
+          {note && (
+            <p className="text-sm font-medium text-[var(--danger)]">{note}</p>
+          )}
           {error && (
             <p className="text-sm font-medium text-[var(--danger)]">{error}</p>
           )}

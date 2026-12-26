@@ -3,10 +3,12 @@ import type { Locales } from "@/i18n/locales";
 // Copy that only the preview needs. Everything the shop shows too is in messages/*.json.
 const en = {
   bar: "Nothing is saved, uploaded or ordered.",
-  frame: { title: "Design preview", mockup: "Mockup", leave: "Back to shop" },
+  frame: { title: "Design preview", mockup: "Mockup", leave: "Back to shop", show: "Show" },
+  other: "Without a picture",
   screens: {
     library: "Library",
     home: "Home",
+    product: "Product",
     photos: "Selection",
     order: "Order",
   },
@@ -15,6 +17,14 @@ const en = {
     prints: ["Photo prints", "For albums, frames and fridges."],
     canvas: ["Canvas", "Stretched on a frame, ready to hang."],
     panel: ["Panels", "Rigid, flat and modern."],
+  },
+  finish: {
+    id: "finish",
+    name: "Finish",
+    choices: [
+      { id: "glossy", name: "Glossy", description: "Deep colours with a shine." },
+      { id: "matte", name: "Matte", description: "Soft, with no reflections." },
+    ],
   },
   photos: {
     hint: "Try your own photos. They stay on this device.",
@@ -64,10 +74,12 @@ type Copy = typeof en;
 
 const sk: Copy = {
   bar: "Nič sa neukladá, nenahráva ani neobjednáva.",
-  frame: { title: "Ukážka dizajnu", mockup: "Mockup", leave: "Späť do obchodu" },
+  frame: { title: "Ukážka dizajnu", mockup: "Mockup", leave: "Späť do obchodu", show: "Zobraziť" },
+  other: "Bez obrázka",
   screens: {
     library: "Knižnica",
     home: "Úvod",
+    product: "Produkt",
     photos: "Výber",
     order: "Objednávka",
   },
@@ -76,6 +88,14 @@ const sk: Copy = {
     prints: ["Fotografie", "Do albumu, rámika aj na chladničku."],
     canvas: ["Obraz na plátne", "Napnutý na ráme, pripravený na zavesenie."],
     panel: ["Panely", "Pevné, rovné a moderné."],
+  },
+  finish: {
+    id: "finish",
+    name: "Povrch",
+    choices: [
+      { id: "glossy", name: "Lesklý", description: "Sýte farby s leskom." },
+      { id: "matte", name: "Matný", description: "Jemný, bez odleskov." },
+    ],
   },
   photos: {
     hint: "Vyskúšajte vlastné fotky. Zostanú v tomto zariadení.",

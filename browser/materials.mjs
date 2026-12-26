@@ -138,9 +138,12 @@ test("private material prices, quote coverage, actual costs and margin", async (
   const shop = customer.locator("main");
   assert.match(await shop.innerText(), /50\.00/);
   const review = shop.getByRole("button", { name: "Review order" });
-  const place = shop.getByRole("button", { name: "Place order" });
+  const place = shop.getByRole("button", {
+    name: "Order with obligation to pay",
+  });
   await shop.locator('select[name="point"]').selectOption("Z001");
   await review.click();
+  await shop.getByRole("checkbox").check();
   await place.waitFor();
   await db
     .prepare("UPDATE product SET materialRules=NULL WHERE id='sample'")
@@ -158,6 +161,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
     .run();
   await customer.reload();
   await review.click();
+  await shop.getByRole("checkbox").check();
   await place.click();
   await customer.waitForURL(/\/receipt\//);
   const order = await db.prepare('SELECT * FROM "order"').first();

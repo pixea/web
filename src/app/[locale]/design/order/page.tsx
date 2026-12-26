@@ -27,7 +27,10 @@ export default function OrderScreen() {
     return (
       <div className="overflow-hidden rounded-[1.25rem] bg-[var(--surface)]">
         <ColorStrip />
-        <div className="flex flex-col items-start gap-3 p-6 xs:p-9" role="status">
+        <div
+          className="flex flex-col items-start gap-3 p-6 xs:p-9"
+          role="status"
+        >
           <PrintPile photos={lines.flatMap((line) => line.photos)} />
           <h1>{t.done.title}</h1>
           <p>{t.done.text}</p>
@@ -74,6 +77,7 @@ export default function OrderScreen() {
       firstItem=""
       revision={String(total)}
       bankRevision=""
+      terms="design"
       email=""
       phone=""
       place={async () => ({ id: "design" })}
@@ -116,8 +120,6 @@ export default function OrderScreen() {
           }
         />
       ))}
-    >
-      {null}
-    </CheckoutForm>
+    />
   );
 }

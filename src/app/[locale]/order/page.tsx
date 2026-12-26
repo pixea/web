@@ -59,7 +59,7 @@ export default async function OrderPage({
   const header = (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4">
       <h1>{t("title")}</h1>
-      {products.length > 0 && (
+      {products.length > 0 && lines.length > 0 && (
         <Link href="/order/selection" className="text-link font-semibold">
           {t("addItem")}
         </Link>
@@ -115,7 +115,16 @@ export default async function OrderPage({
           <Steps current={0} />
           {header}
           <div className="grid max-w-3xl gap-7">
-            {!lines.length && <p>{t("empty")}</p>}
+            {!lines.length && (
+              <div className="grid justify-items-start gap-5">
+                <p>{t("empty")}</p>
+                {products.length > 0 && (
+                  <Link href="/order" className="btn btn-main">
+                    {t("choose")}
+                  </Link>
+                )}
+              </div>
+            )}
             {!products.length && (
               <Link className="text-link justify-self-start" href="/contact">
                 {t("contact")}

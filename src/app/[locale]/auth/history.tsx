@@ -1,6 +1,11 @@
 import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import type { Session } from "next-auth";
-import { getLocale, getFormatter, getTranslations } from "next-intl/server";
+import {
+  getLocale,
+  getFormatter,
+  getNow,
+  getTranslations,
+} from "next-intl/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
@@ -18,6 +23,8 @@ export default async function History({ user }: { user: Session["user"] }) {
             reference: orders.reference,
             created: orders.created,
             cancelledAt: orders.cancelledAt,
+            photoExpires: orders.photoExpires,
+            photoHold: orders.photoHold,
             status: orders.status,
             total: orders.total,
           })
@@ -48,10 +55,21 @@ export default async function History({ user }: { user: Session["user"] }) {
       </div>
     );
 
+  const photos = await getTranslations("Retention.history");
+  const now = await getNow();
   return (
     <ul className="divide-y divide-[var(--line)]">
       {purchases.map(
-        ({ id, reference, total, status, cancelledAt, created }) => (
+        ({
+          id,
+          reference,
+          total,
+          status,
+          cancelledAt,
+          created,
+          photoExpires,
+          photoHold,
+        }) => (
           <li key={id}>
             <Link
               href={{ pathname: "/receipt/[id]", params: { id } }}
@@ -73,6 +91,18 @@ export default async function History({ user }: { user: Session["user"] }) {
                     ? "Zrušená"
                     : "Cancelled"
                   : t(`status.${status}`)}
+                {photoExpires && !photoHold && (
+                  <span className="block">
+                    {photoExpires <= now.getTime()
+                      ? photos("gone")
+                      : photos("until", {
+                          date: format.dateTime(new Date(photoExpires), {
+                            dateStyle: "medium",
+                            timeZone: "Europe/Bratislava",
+                          }),
+                        })}
+                  </span>
+                )}
               </span>
               <span className="col-start-2 row-start-1 row-span-2 font-semibold tabular-nums">
                 {format.number(total! / 100, {

@@ -1,0 +1,171 @@
+/* Prints with real edges. --depth is how thick the material is. Everything
+   turns through transforms alone, so nothing is laid out or painted again. */
+.tilt {
+  --px: 0;
+  --py: 0;
+  perspective: 1400px;
+}
+.p3 {
+  --depth: 0px;
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+}
+.p3[data-material="canvas"] {
+  --depth: 24px;
+}
+.p3[data-material="panel"] {
+  --depth: 18px;
+}
+.p3-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateZ(calc(var(--depth) / 2));
+}
+.p3[data-material="paper"] .p3-front {
+  padding: clamp(5px, 2.2%, 12px);
+  background: #fff;
+}
+.p3-side {
+  position: absolute;
+  overflow: hidden;
+  background: #e9e7e2;
+}
+.p3-left,
+.p3-right {
+  top: 0;
+  width: var(--depth);
+  height: 100%;
+  margin-left: calc(var(--depth) / -2);
+}
+.p3-left {
+  left: 0;
+  transform: rotateY(-90deg);
+}
+.p3-right {
+  left: 100%;
+  transform: rotateY(90deg);
+}
+.p3-top,
+.p3-bottom {
+  left: 0;
+  width: 100%;
+  height: var(--depth);
+  margin-top: calc(var(--depth) / -2);
+}
+.p3-top {
+  top: 0;
+  transform: rotateX(90deg);
+}
+.p3-bottom {
+  top: 100%;
+  transform: rotateX(-90deg);
+}
+.p3-side::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0b1020;
+  opacity: 0.16;
+}
+/* Canvas: rounded layers from front (--n 0) to back (--n 1). The first ones
+   are a touch smaller, which rounds the edge over. */
+.p3-layer {
+  --shade: rgb(11 16 32 / calc(var(--n) * 0.42));
+  position: absolute;
+  inset: max(0px, 1.5px - var(--n) * 7px);
+  border-radius: var(--round);
+  background-position: center;
+  background-size: cover;
+  transform: translateZ(calc(var(--depth) * (0.47 - var(--n) * 0.97)));
+}
+.p3[data-material="canvas"] {
+  --round: 7px;
+}
+.p3[data-material="canvas"] .p3-front {
+  inset: 2px;
+  border-radius: var(--round);
+}
+/* Shade towards the rim, where the fabric bends away. */
+.p3[data-material="canvas"] .p3-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 1px 1px 3px #ffffff33,
+    inset 0 0 7px #0b102033;
+}
+.p3-weave,
+.room-print[data-product="canvas"]::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: url("/textures/canvas.webp") 0 0 / 128px;
+  mix-blend-mode: hard-light;
+  opacity: 0.38;
+  pointer-events: none;
+}
+/* The weave fades out where the fabric bends over the edge. */
+.p3-weave {
+  mask:
+    linear-gradient(90deg, #0000, #000 9px calc(100% - 9px), #0000),
+    linear-gradient(#0000, #000 9px calc(100% - 9px), #0000);
+  mask-composite: intersect;
+}
+.room-print[data-product="canvas"]::before {
+  content: "";
+}
+.room-print[data-product="canvas"],
+.room-print[data-product="canvas"]::after,
+.room-print[data-product="canvas"] > .photo {
+  border-radius: 5px;
+}
+/* The soft edge stays inside the element's own box. Painting outside it gets
+   cut off in 3D. */
+.p3-shadow {
+  position: absolute;
+  inset: -4.5rem;
+  pointer-events: none;
+  opacity: 0.42;
+  transform: translateZ(calc(var(--depth) / -2 - 1px));
+}
+.p3-shadow::before {
+  content: "";
+  position: absolute;
+  inset: 5.5rem 5rem 5rem;
+  border-radius: 0.5rem;
+  background: #0b1020;
+  box-shadow: 0 1rem 2.25rem 0.5rem #0b1020;
+}
+.dark .p3-shadow {
+  opacity: 0.8;
+}
+/* Light slides over the surface as the print turns. */
+.p3-light {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    #ffffff75 48%,
+    #ffffff2b 55%,
+    transparent 62%
+  );
+  transform: translate(calc(var(--px, 0) * -34%), calc(var(--py, 0) * -12%));
+}
+/* Fabric and matte paper scatter light instead of mirroring it. */
+.p3:is([data-material="canvas"], [data-finish="matte"]) .p3-light {
+  background: radial-gradient(closest-side, #ffffff2e, transparent);
+}
+.p3[data-finish="matte"] .p3-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f4f1ea;
+  opacity: 0.13;
+}
+.p3[data-finish="matte"] img {
+  filter: saturate(0.88);
+}

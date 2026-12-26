@@ -1,7 +1,7 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/24/solid";
 import { Dialog } from "@radix-ui/themes";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { OrderItemFilePayload } from "@/db/validation";
 import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
@@ -9,6 +9,7 @@ import { CropEditor } from "./crop";
 import {
   photoFit,
   cropArea,
+  toCm,
   type Crop,
   type PhotoFit,
 } from "@/utils/photo-fit";
@@ -31,6 +32,7 @@ export default function PhotoCheck({
 }) {
   const t = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
+  const format = useFormatter();
   const [editing, setEditing] = useState(false);
   const [broken, setBroken] = useState(false);
   const [preview, setPreview] = useState(fit);
@@ -46,6 +48,7 @@ export default function PhotoCheck({
   ].filter(Boolean);
   const area = preview && cropArea(preview, file.crop);
   const trim = preview && (preview.trimX || preview.trimY);
+  const cm = (pixels: number) => format.number(toCm(pixels, preview));
 
   return (
     <Dialog.Root
@@ -77,7 +80,6 @@ export default function PhotoCheck({
           </Dialog.Title>
           <Dialog.Description className="text-sm text-[var(--muted)]">
             {formatFileSize(file.size)}
-            {preview && fit?.soft && ` · ${preview.ppi} PPI`}
           </Dialog.Description>
           {editing && preview && canOpen ? (
             <CropEditor
@@ -132,11 +134,11 @@ export default function PhotoCheck({
                   <p className="text-sm text-[var(--muted)]">
                     {file.crop
                       ? check(preview.trimX ? "leftRight" : "topBottom", {
-                          start: preview.trimX ? area.left : area.top,
-                          end: preview.trimX ? area.right : area.bottom,
+                          start: cm(preview.trimX ? area.left : area.top),
+                          end: cm(preview.trimX ? area.right : area.bottom),
                         })
                       : check(preview.trimX ? "sides" : "ends", {
-                          pixels: trim,
+                          size: cm(trim),
                         })}
                   </p>
                   {canOpen && fit && (

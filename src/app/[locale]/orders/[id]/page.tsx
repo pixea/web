@@ -8,10 +8,11 @@ import {
   CheckCircleIcon,
   EnvelopeIcon,
   PhoneIcon,
+  PhotoIcon,
   CreditCardIcon,
   TruckIcon,
 } from "@heroicons/react/24/outline";
-import { Badge, Button, Callout, Heading } from "@radix-ui/themes";
+import { Badge, Button, Callout, Heading, TextArea } from "@radix-ui/themes";
 import Image from "next/image";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
@@ -27,6 +28,7 @@ import RewardLine from "@/components/reward-line";
 import Materials from "./materials";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
+import { cancellationId, flush } from "@/shop/mail";
 
 export default async function OrderPage({
   params,
@@ -80,15 +82,26 @@ export default async function OrderPage({
       form.get("confirmed") !== "yes"
     )
       return;
+    const message = String(form.get("message") ?? "").trim();
+    if (message.length > 2000) return;
     const now = new Date().getTime();
-    await getDb()
-      .$client.prepare(
-        `UPDATE "order" SET cancelledAt=?,photoExpires=?,revision=revision+1
+    const db = getDb().$client;
+    const [changed] = await db.batch([
+      db
+        .prepare(
+          `UPDATE "order" SET cancelledAt=?,photoExpires=?,revision=revision+1
       WHERE id=? AND revision=? AND status='new' AND paid=0 AND cancelledAt IS NULL
       AND NOT EXISTS(SELECT 1 FROM orderCorrection WHERE orderId=? AND submittedAt IS NULL)`,
-      )
-      .bind(now, now + 14 * 86400000, id, revision, id)
-      .run();
+        )
+        .bind(now, now + 14 * 86400000, id, revision, id),
+      db
+        .prepare(
+          `INSERT INTO outbox(id,orderId,staff,status,revision,note)
+          SELECT ?,id,0,status,revision,? FROM "order" WHERE id=? AND changes()=1`,
+        )
+        .bind(cancellationId(id), message || null, id),
+    ]);
+    if (changed.meta.changes) await flush(id);
     revalidatePath("/[locale]/orders", "layout");
   }
   async function toggleHold() {
@@ -123,7 +136,11 @@ export default async function OrderPage({
         <time dateTime={order.created}>
           {date.format(new Date(order.created))}
         </time>
-        <Badge size="2">
+        <Badge
+          size="2"
+          color={order.cancelledAt ? "red" : undefined}
+          highContrast
+        >
           {order.cancelledAt
             ? sk
               ? "Zrušená"
@@ -147,70 +164,6 @@ export default async function OrderPage({
           {date.format(cleanup.last)}
         </p>
       ) : null}
-      <form
-        className="flex flex-wrap gap-3 items-center my-4"
-        action={toggleHold}
-      >
-        {order.photoExpires &&
-          !expired &&
-          !order.photoHold &&
-          order.photoExpires <= new Date().getTime() + 7 * 86400000 && (
-            <Badge color="orange">
-              {sk ? "Čoskoro vyprší" : "Expiring soon"}
-            </Badge>
-          )}
-        <span>
-          {order.photoHold
-            ? sk
-              ? "Chránené fotografie"
-              : "Photos on hold"
-            : expired
-              ? sk
-                ? "Platnosť fotografií skončila"
-                : "Photo access expired"
-              : order.photoExpires
-                ? (sk ? "Fotografie do " : "Photos available until ") +
-                  date.format(order.photoExpires)
-                : sk
-                  ? "Fotografie chránené"
-                  : "Photos protected"}
-        </span>
-        {(!expired ||
-          order.photoExpires! > new Date().getTime() - 7 * 86400000) && (
-          <Button type="submit" variant="soft">
-            {order.photoHold
-              ? sk
-                ? "Zrušiť ochranu"
-                : "Release hold"
-              : sk
-                ? "Chrániť pre reklamáciu"
-                : "Hold for complaint or reprint"}
-          </Button>
-        )}
-      </form>
-      {order.cancelledAt ? (
-        <strong>{sk ? "Zrušená" : "Cancelled"}</strong>
-      ) : (
-        order.status === "new" &&
-        !order.paid && (
-          <details>
-            <summary>
-              {sk ? "Zaznamenať zrušenie" : "Record cancellation"}
-            </summary>
-            <form action={recordCancellation}>
-              <label>
-                <input required name="confirmed" value="yes" type="checkbox" />{" "}
-                {sk
-                  ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
-                  : "I confirm cancellation. Photo access ends in 14 days."}
-              </label>
-              <Button type="submit">
-                {sk ? "Zrušiť objednávku" : "Cancel order"}
-              </Button>
-            </form>
-          </details>
-        )
-      )}
       {!expired && !canDownload && (
         <Callout.Root role="alert" color="red" highContrast mt="4">
           <Callout.Text>{missing.size ? t.partial : t.large}</Callout.Text>
@@ -422,7 +375,86 @@ export default async function OrderPage({
               </>
             )}
           </section>
-          {!order.cancelledAt && <Fulfilment order={order} />}
+          <Fulfilment order={order} />
+          <form
+            action={toggleHold}
+            className="grid justify-items-start gap-3 border-t border-gray-6 pt-5"
+          >
+            <Heading as="h2" size="4" className="flex items-center gap-2">
+              <PhotoIcon className="size-5" /> {sk ? "Fotografie" : "Photos"}
+            </Heading>
+            {order.photoExpires &&
+              !expired &&
+              !order.photoHold &&
+              order.photoExpires <= new Date().getTime() + 7 * 86400000 && (
+                <Badge size="2" color="orange" highContrast>
+                  {sk ? "Čoskoro vyprší" : "Expiring soon"}
+                </Badge>
+              )}
+            <p>
+              {order.photoHold
+                ? sk
+                  ? "Chránené fotografie"
+                  : "Photos on hold"
+                : expired
+                  ? sk
+                    ? "Platnosť fotografií skončila"
+                    : "Photo access expired"
+                  : order.photoExpires
+                    ? (sk ? "Fotografie do " : "Photos available until ") +
+                      date.format(order.photoExpires)
+                    : sk
+                      ? "Fotografie chránené"
+                      : "Photos protected"}
+            </p>
+            {(!expired ||
+              order.photoExpires! > new Date().getTime() - 7 * 86400000) && (
+              <Button type="submit" size="3" variant="soft">
+                {order.photoHold
+                  ? sk
+                    ? "Zrušiť ochranu"
+                    : "Release hold"
+                  : sk
+                    ? "Chrániť pre reklamáciu"
+                    : "Hold for complaint or reprint"}
+              </Button>
+            )}
+          </form>
+          {!order.cancelledAt && order.status === "new" && !order.paid && (
+            <details className="border-t border-gray-6 pt-3">
+              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center font-medium text-red-11 hover:underline">
+                {sk ? "Zaznamenať zrušenie" : "Record cancellation"}
+              </summary>
+              <form
+                action={recordCancellation}
+                className="grid justify-items-start gap-3 pt-2"
+              >
+                <label className="flex min-h-11 items-center gap-3">
+                  <input
+                    required
+                    name="confirmed"
+                    value="yes"
+                    type="checkbox"
+                    className="size-5 shrink-0"
+                  />
+                  <span>
+                    {sk
+                      ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
+                      : "I confirm cancellation. Photo access ends in 14 days."}
+                  </span>
+                </label>
+                <label className="grid w-full gap-2 text-sm font-medium">
+                  {sk
+                    ? "Správa pre zákazníka (nepovinné)"
+                    : "Message to customer (optional)"}
+                  <TextArea size="3" rows={2} name="message" maxLength={2000} />
+                </label>
+                <Button type="submit" size="3" color="red" highContrast>
+                  {sk ? "Zrušiť a poslať e-mail" : "Cancel and email customer"}
+                </Button>
+              </form>
+            </details>
+          )}
         </aside>
       </div>
       <Materials order={order} locale={locale} />

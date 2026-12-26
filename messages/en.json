@@ -33,7 +33,7 @@
   },
   "Order": {
     "title": "Order",
-    "empty": "Start your order by adding an item.",
+    "empty": "Your bag is empty.",
     "add": "Add",
     "item": "item",
     "dimensions": "Dimensions",
@@ -44,7 +44,7 @@
     "remove": "Remove",
     "download": "Download",
     "close": "Close",
-    "addItem": "Add item",
+    "addItem": "Add another product",
     "cancel": "Cancel",
     "removeConfirm": "Remove this item and {count, plural, one {its photo} other {its # photos}} from your bag?",
     "removed": "Item removed.",
@@ -52,7 +52,8 @@
     "removeFailed": "Could not remove this item. Try again.",
     "contact": "Contact the shop",
     "choose": "Choose photos",
-    "checkout": "Online payment and delivery are not available yet. Get in touch about your order."
+    "checkout": "Online payment and delivery are not available yet. Get in touch about your order.",
+    "invalidEmail": "Enter your email like this: name@example.com."
   },
   "OrderItemSelection": {
     "title": "Product selection",
@@ -114,7 +115,7 @@
     "wallRequest": "What size would you suggest for my wall?"
   },
   "Phone": {
-    "title": "Continue on another device",
+    "title": "Open on another device",
     "scan": "Scan on your other device. Anyone with the link can see all photos and edit your entire bag for 24 hours.",
     "code": "QR code to open your bag",
     "shared": "Access on another device",
@@ -209,7 +210,7 @@
     "photos": "Photos",
     "photoCount": "{count, plural, one {# photo} other {# photos}}",
     "selected": "{count, plural, one {# photo selected} other {# photos selected}}",
-    "mix": "Mix print sizes",
+    "mix": "Another size for some photos",
     "choosePhotos": "Select photos from your {size} prints.",
     "target": "New size",
     "move": "Change the size of all selected copies",
@@ -221,7 +222,7 @@
     "upload": "Choose photos or drop them here",
     "size": "Print size",
     "product": "Product",
-    "continue": "Review order",
+    "continue": "Continue",
     "reload": "Reload item",
     "saveFailed": "Could not save your changes. Check the product and try again.",
     "contact": "Contact the shop",
@@ -269,17 +270,18 @@
     "updated": "Copy counts updated.",
     "resized": "Print sizes updated.",
     "pending": "Calculating price…",
-    "customCount": "Other"
+    "customCount": "Other",
+    "refused": "We couldn’t add these files:"
   },
   "PhotoCheck": {
     "soft": "May look blurry",
-    "crop": "Check crop",
+    "crop": "See what gets cut off",
     "softCount": "May look blurry · {count} of {total}",
     "cropCount": "Cropped · {count} of {total}",
     "all": "Show all",
     "noPreview": "No preview available.",
-    "sides": "Estimated center crop, {pixels} px off the left and right edges.",
-    "ends": "Estimated center crop, {pixels} px off the top and bottom.",
+    "sides": "About {size} cm will be cut off the left and right edges.",
+    "ends": "About {size} cm will be cut off the top and bottom.",
     "smaller": "This photo may look blurry. A smaller print keeps the same framing.",
     "replace": "This photo may look blurry. A larger original will print more clearly.",
     "keep": "Keep this size",
@@ -290,9 +292,10 @@
     "dragX": "Drag the photo left or right.",
     "dragY": "Drag the photo up or down.",
     "position": "Crop position",
-    "leftRight": "Crop removes {start} px on the left and {end} px on the right.",
-    "topBottom": "Crop removes {start} px at the top and {end} px at the bottom.",
-    "stale": "Could not save this crop. Check the photo and try again."
+    "leftRight": "About {start} cm will be cut off the left and {end} cm off the right.",
+    "topBottom": "About {start} cm will be cut off the top and {end} cm off the bottom.",
+    "stale": "Could not save this crop. Check the photo and try again.",
+    "softPhotos": "{count, plural, one {# photo may look blurry} other {# photos may look blurry}}"
   },
   "Records": {
     "search": "Search",
@@ -492,7 +495,10 @@
     "copied": "Copied",
     "manual": "Copy the selected value manually.",
     "point": "Select a location",
-    "address": "Delivery and payment"
+    "address": "Delivery and payment",
+    "agree": "I agree to the <terms>terms and conditions</terms>, I have read the <privacy>privacy policy</privacy>, and I confirm that my order comes with an obligation to pay.",
+    "agreeFirst": "Please tick this box to send your order.",
+    "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect."
   },
   "404": {
     "title": "Page not found",
@@ -547,7 +553,8 @@
     "notForSale": "This product is currently unavailable.",
     "frame": "One for the frame.",
     "gift": "One for Mum.",
-    "from": "From {price}"
+    "from": "From {price}",
+    "draft": "Draft. The shop hasn’t approved this text yet, so customers can’t see it."
   },
   "Settings": {
     "settings": "Settings",
@@ -674,28 +681,84 @@
     "title": "Touch your memories",
     "lead": "Turn the photos on your phone into prints you can hold. No account needed.",
     "start": "Choose your photos",
-    "try": "Try a print size",
-    "photo": "Example photo at its printed size",
+    "photo": "Example photos printed on canvas, on a board and on photo paper",
     "products": "What would you like to make?",
+    "productsText": "Every picture here is a real print, photographed up close.",
+    "stories": {
+      "more": "Take a closer look",
+      "paper": {
+        "title": "Colours that jump off the paper",
+        "text": "The classic print for albums, frames and the fridge door."
+      },
+      "canvas": {
+        "title": "Texture you’ll want to touch",
+        "text": "Your photo on canvas. The picture carries on around the edges, so it needs no frame."
+      },
+      "panel": {
+        "title": "A photo with real presence",
+        "text": "Your photo on a solid board. Its clean edge lifts the picture off the wall."
+      }
+    },
+    "try": "See the real size before you buy",
+    "tryText": "Pick a size and see it next to an ordinary A4 sheet. Even better, try it with your own photo.",
     "how": "Three steps and you’re done",
     "stepText": {
       "photos": "See how big each print really is before you order.",
-      "delivery": "To your door, a pickup point or our counter.",
+      "delivery": "By courier to your door in Slovakia, or to a Z-BOX.",
       "check": "One clear price, then we start printing."
     },
-    "trust": {
+    "delivery": {
+      "title": "From our printer to your hands",
+      "text": "A courier brings it to your door anywhere in Slovakia, or you pick it up from a Packeta Z-BOX whenever it suits you."
+    },
+    "visit": {
+      "title": "Or talk to a real person",
+      "text": "We’re a print shop you can visit or call. DPD Pickup and Balíkovo parcels are here too."
+    },
+    "promises": {
+      "title": "What you can count on",
       "private": {
-        "title": "Your photos stay private",
-        "text": "Originals are deleted after 30 days, previews after 6 months. We follow GDPR."
+        "big": "60 days",
+        "title": "Then your photos are deleted",
+        "text": "We count from delivery, so there’s time for a reprint. We follow GDPR."
       },
       "experience": {
-        "title": "10+ years of experience",
-        "text": "A real print shop you can visit or call."
+        "big": "10+ years",
+        "title": "Of printing experience",
+        "text": "Real people who look after your photos."
       },
-      "delivery": {
-        "title": "Delivered your way",
-        "text": "DPD Pickup and Balikovo also at our branch: Dukelská 57/64, Giraltovce."
+      "sharp": {
+        "big": "0 surprises",
+        "title": "We warn you before it prints blurry",
+        "text": "You see the size, the crop and the price before you order."
       }
+    },
+    "questions": {
+      "title": "Good to know",
+      "account": {
+        "q": "Do I need an account?",
+        "a": "No. Choose your photos, fill in the delivery details and send the order."
+      },
+      "blurry": {
+        "q": "Will my photo look good when it’s big?",
+        "a": "We check every photo against the size you choose. If it could look blurry, we tell you and you can pick a smaller size."
+      },
+      "sizes": {
+        "q": "Can I order different sizes at once?",
+        "a": "Yes. You can mix sizes and set the number of copies for each photo."
+      },
+      "private": {
+        "q": "What happens to my photos?",
+        "a": "We use them to make your order. We keep them for 60 days after delivery in case you need a reprint, then delete them. A bag you don’t send is closed after 30 days without changes, or 90 days if you’re signed in."
+      },
+      "returns": {
+        "q": "Can I return my order?",
+        "a": "We make prints to order from your photos, so you can’t return them just because you change your mind. If they arrive damaged or with a defect, let us know and we’ll repair or replace them. If that isn’t possible, you’ll get a discount or your money back."
+      }
+    },
+    "closing": {
+      "title": "Your best photo is still in your phone",
+      "text": "Give it a place where you’ll see it every day."
     },
     "carriers": "Delivery companies we work with"
   },
@@ -761,5 +824,101 @@
     "total": "Total so far",
     "copiesOf": "Copies of {name}",
     "settings": "Print settings"
+  },
+  "Try": {
+    "size": "Print size",
+    "example": "Example photo at its printed size",
+    "own": "Your photo at its printed size",
+    "choose": "Try your own photo",
+    "another": "Try another photo",
+    "private": "Your photo stays on this device.",
+    "sharp": "This photo will look sharp at this size.",
+    "soft": "This photo may look blurry at this size.",
+    "failed": "We couldn’t open this file. Try a JPG or PNG photo."
+  },
+  "Product": {
+    "example": "Example photo as a finished print",
+    "turn": "Turn the print",
+    "turnLeft": "Turn left",
+    "turnRight": "Turn right",
+    "drag": "Drag to turn",
+    "show": {
+      "paper": {
+        "title": "Glossy or matte?",
+        "text": "The same photo in the same light. Move the line and see what each surface does with it.",
+        "slider": "Compare glossy and matte",
+        "value": "{share}% glossy",
+        "glossy": "Glossy",
+        "matte": "Matte",
+        "glossyText": "Mirrors the light. Colours look deep and vivid.",
+        "matteText": "Scatters the light. Calm, with hardly any reflections."
+      },
+      "canvas": {
+        "title": "Come closer",
+        "text": "A real canvas, photographed up close. The picture wraps around the sides and is folded neatly at the corners.",
+        "look": "Look closer",
+        "alt": "The corners of three finished canvases lying on top of each other",
+        "whole": "Whole view",
+        "weave": "Weave",
+        "corner": "Corner",
+        "side": "Side",
+        "wholeText": "Three finished canvases. Choose what you want to see up close.",
+        "weaveText": "The photo is printed right on the fabric. Up close you can see the threads.",
+        "cornerText": "The canvas is folded over the frame, so the corner stays soft.",
+        "sideText": "The picture doesn’t stop at the front. It carries on around the side."
+      },
+      "panel": {
+        "title": "Thick enough to stand out",
+        "text": "Your photo sits on a solid board. From the side you’ll see its clean, straight edge.",
+        "alt": "The corners of four finished panels showing how thick their boards are"
+      },
+      "other": {
+        "title": "It starts with your photo",
+        "text": "A holiday, a family, an ordinary Tuesday. Pick a photo you love and let it out of your files."
+      }
+    },
+    "sizes": "Find the right size",
+    "sizesText": "Everything is to scale with an ordinary A4 sheet. Try it with your own photo.",
+    "sizeText": "See it to scale with an ordinary A4 sheet. Try it with your own photo.",
+    "options": "Make it yours",
+    "optionsText": "You’ll choose these when you order."
+  },
+  "Range": {
+    "title": "Every size, every surface",
+    "text": "All to the same scale. Pick a surface and see how it changes.",
+    "looks": "Surface",
+    "glossy": "Glossy photo",
+    "matte": "Matte photo",
+    "canvas": "Canvas",
+    "panel": "Panel",
+    "sizes": "Sizes in centimetres",
+    "notes": {
+      "glossy": "Vivid colours and a mirror-like shine.",
+      "matte": "Soft and calm, with hardly any reflections.",
+      "canvas": "Woven fabric with soft, wrapped edges.",
+      "panel": "A solid board with a clean, straight edge."
+    }
+  },
+  "Guarantee": {
+    "open": "Your legal guarantee rights",
+    "about": "The official European Union notice. It applies to made-to-order prints too.",
+    "notice": "Official notice",
+    "more": "More on the EU website",
+    "file": "Open as PDF",
+    "made": "We make every print to order from your photos, so you can’t return it just because you change your mind. If something is wrong with it, you can complain for at least two years.",
+    "text": "LEGAL GUARANTEE Minimum two-year legal guarantee protection for goods sold in the European Union. Consumers can claim their rights under the legal guarantee of conformity, for example if goods: do not match the description; do not function as intended. Sellers are liable for any lack of conformity which existed when the goods were delivered, and which becomes apparent within the legal guarantee period. Sellers in such a situation are required to offer: free repair or free replacement; in some cases, a price reduction or full reimbursement. What to do if you receive non-conforming goods: Contact the seller as soon as possible to report the issue; Provide proof of purchase, such as a receipt, invoice, or bank statement. Some countries have a longer legal guarantee period. For second-hand goods, a shorter period may apply, but not less than one year. For more information on your rights in a specific country, scan the QR code below or ask the seller. europa.eu/youreurope/guarantees Sellers and producers may also offer commercial guarantees, which apply independently from the legal guarantee. For example, you may see this GARAN label representing a commercial guarantee of durability offered by the producer at no additional cost and covering the entire good."
+  },
+  "Retention": {
+    "active": "We keep your photos while we make your order and for {days} days after delivery, in case you need a reprint. Then we delete them.",
+    "completed": "We keep your photos until {date}. If you need a reprint or something isn’t right, tell us before then.",
+    "cancelled": "We keep the photos from this order until {date}. Then we delete them.",
+    "open": "We’re keeping your photos until this order is fully settled.",
+    "goneTitle": "The photos from this order have expired",
+    "gone": "Your order and its details stay here. To print again, add your photos and we’ll use the same settings at today’s prices.",
+    "again": "Reorder with new photos",
+    "history": {
+      "until": "Photos kept until {date}",
+      "gone": "Photos have expired"
+    }
   }
 }

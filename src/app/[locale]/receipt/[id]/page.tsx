@@ -1,3 +1,4 @@
+import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
 import { readCart, startCart, editCart } from "@/db/cart";
 import { enabled, requests } from "@/shop/corrections/records";
@@ -16,7 +17,7 @@ import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import { personalOrder } from "@/shop/orders";
 import Transfer, { BankValue } from "./transfer";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
+import { CheckCircleIcon, PhotoIcon } from "@heroicons/react/24/outline";
 import { payCode } from "@/shop/payment";
 import { ColorStrip } from "@/components/shop/color-strip";
 import { OrderSummary, SummaryRow } from "@/components/shop/order-summary";
@@ -84,6 +85,7 @@ export default async function Receipt({
           width: 320,
         })
       : null;
+  const photos = await getTranslations("Retention");
   const expired =
     order.photoExpires !== null &&
     order.photoExpires <= new Date().getTime() &&
@@ -153,37 +155,8 @@ export default async function Receipt({
           </div>
         </header>
       )}
-      {expired ? (
-        <form action={reorder} className="space-y-3">
-          <p>
-            {locale === "sk"
-              ? "Platnosť fotografií skončila. Nahrajte nové fotografie a skontrolujte počty a aktuálne ceny."
-              : "Photo access has expired. Upload replacement photos and review quantities and current prices."}
-          </p>
-          <button className="btn btn-main">
-            {locale === "sk"
-              ? "Objednať s novými fotografiami"
-              : "Reorder with new photos"}
-          </button>
-        </form>
-      ) : (
-        <>
-          <p>
-            {order.photoExpires && !order.photoHold
-              ? (locale === "sk"
-                  ? "Fotografie do "
-                  : "Photos available until ") +
-                new Date(order.photoExpires).toLocaleString(locale, {
-                  timeZone: "Europe/Bratislava",
-                })
-              : locale === "sk"
-                ? "Fotografie uchovávame 60 dní od doručenia alebo prevzatia."
-                : "We keep photos for 60 days after delivery or collection."}
-          </p>
-          {!order.cancelledAt && (
-            <CorrectionPanel order={order} records={corrections} />
-          )}
-        </>
+      {!expired && !order.cancelledAt && (
+        <CorrectionPanel order={order} records={corrections} />
       )}
       {complete &&
         (answered ? (
@@ -225,14 +198,23 @@ export default async function Receipt({
           <h2>{t.transfer}</h2>
           <p className="mt-1">{t.instructions}</p>
           <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
-            <Image
-              unoptimized
-              width={192}
-              height={192}
-              src={qr}
-              alt="PAY by square"
-              className="justify-self-center rounded-lg md:col-start-2 md:row-start-1"
-            />
+            <div className="grid justify-items-center gap-1 md:col-start-2 md:row-start-1">
+              <Image
+                unoptimized
+                width={192}
+                height={192}
+                src={qr}
+                alt="PAY by square"
+                className="rounded-lg"
+              />
+              <a
+                href={qr}
+                download={`pixea-${reference}.png`}
+                className="text-link"
+              >
+                {t.saveCode}
+              </a>
+            </div>
             <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
               <dt className="text-sm">{t.payee}</dt>
               <dd className="mb-2 select-all font-medium [overflow-wrap:anywhere] sm:mb-0">
@@ -360,6 +342,36 @@ export default async function Receipt({
           total={[t.total, amount]}
         />
       </div>
+      {expired ? (
+        <section className="panel flex flex-wrap items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">
+            <PhotoIcon aria-hidden className="size-7" />
+          </span>
+          <div className="min-w-0 flex-[1_1_16rem]">
+            <h2>{photos("goneTitle")}</h2>
+            <p className="mt-1">{photos("gone")}</p>
+          </div>
+          <form action={reorder}>
+            <button type="submit" className="btn btn-main">
+              {photos("again")}
+            </button>
+          </form>
+        </section>
+      ) : (
+        <p className="text-sm text-[var(--muted)]">
+          {order.photoHold
+            ? photos("open")
+            : order.photoExpires
+              ? photos(order.cancelledAt ? "cancelled" : "completed", {
+                  date: new Date(order.photoExpires).toLocaleDateString(
+                    locale,
+                    { dateStyle: "long", timeZone: "Europe/Bratislava" },
+                  ),
+                })
+              : photos("active", { days: 60 })}
+        </p>
+      )}
+      <MadeForYou className="max-w-[40rem]" />
       <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
         <span>{t.help}</span>
         <span className="inline-flex flex-wrap gap-x-4">

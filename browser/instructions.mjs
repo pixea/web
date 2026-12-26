@@ -296,7 +296,7 @@ test("clarification and a failed interpretation keep words editable and out of p
   await page.waitForURL(/bag=1/);
   assert.equal((await read()).price, 4);
   assert.equal(requests, 2);
-  await button("Continue on another device").click();
+  await button("Open on another device").click();
   await page.getByRole("link", { name: "Confirm your email" }).click();
   await page.waitForURL(/\/en\/auth\?/);
   const submit = main.locator(
@@ -321,7 +321,8 @@ test("clarification and a failed interpretation keep words editable and out of p
   await main.locator("input[value=zbox]").check();
   await main.locator("select[name=point]").selectOption("Z001");
   await button("Review order").click();
-  await button("Place order").click();
+  await main.getByRole("checkbox").check();
+  await button("Order with obligation to pay").click();
   await page.waitForURL(/\/en\/receipt\//);
   const { snapshot } = await db.prepare('select snapshot from "order"').first();
   assert.equal(snapshot.split(edited).length, 2);

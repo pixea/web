@@ -13,7 +13,7 @@ Chromium screenshots from the local Worker use sample products and prices. The Q
 | Reposition the photo within its print | [Mobile](sk-reposition.png) | [Desktop](en-reposition.png) |
 | Select the family photo from two uploads | [Mobile](frame/sk-selected.jpg) | [Desktop](frame/en-selected.jpg) |
 | Preview a print in a frame on this device | [Mobile](frame/sk.jpg) | [Desktop](frame/en.jpg) |
-| Continue on another device from a two-item cart | [Mobile](sk-email-choice.png) | [Mobile](en-email-choice.png) |
+| Open on another device from a two-item cart | [Mobile](sk-email-choice.png) | [Mobile](en-email-choice.png) |
 | Continue after confirming email | [Desktop](sk-continue.png) | [Mobile](en-continue.png) |
 | Open a single-use QR code | [Desktop](sk-share.png) | [Desktop](en-share.png) |
 | Accept an invitation | [Mobile](sk-join.png) | [Mobile](en-join.png) |
@@ -22,7 +22,7 @@ Chromium screenshots from the local Worker use sample products and prices. The Q
 
 [Order in a sentence · #161](instructions/README.md)
 
-## Continue on another device
+## Open on another device
 
 Confirm the same email address on each device to open the full cart. The guest’s prints carry over when they verify their email.
 

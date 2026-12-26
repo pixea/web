@@ -14,6 +14,7 @@ const messages = Object.fromEntries(
 test("the shop and the design preview render the same screens", () => {
   for (const [part, live, preview] of [
     ["home-view", "page.tsx", "design/home/page.tsx"],
+    ["product-view", "product/[slug]/page.tsx", "design/product/page.tsx"],
     ["print-editor", "order/item/[id]/form.tsx", "design/photos/page.tsx"],
     ["order-line", "order/items.tsx", "design/order/page.tsx"],
     ["checkout-form", "order/checkout.tsx", "design/order/page.tsx"],
@@ -53,5 +54,6 @@ test("both languages have every text the app asks for", () => {
     for (const [, name] of read(file).matchAll(/Translations\("([^"]+)"\)/g))
       assert.ok(
         name.split(".").reduce((all, key) => all?.[key], messages.en),
-        `${name} is missing, used in ${file}`);
+        `${name} is missing, used in ${file}`,
+      );
 });

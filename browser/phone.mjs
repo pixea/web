@@ -9,8 +9,8 @@ async function pair(page, origin, locale) {
   const button = page.getByRole("button", {
     name:
       locale === "en"
-        ? "Continue on another device"
-        : "Pokračovať na inom zariadení",
+        ? "Open on another device"
+        : "Otvoriť na inom zariadení",
   });
   let token;
   const route = async (request) => {
@@ -160,7 +160,7 @@ for (const locale of ["en", "sk"]) {
         page.getByRole("textbox", { name: new RegExp(file) });
       const ready = (page) =>
         page.getByRole("button", {
-          name: guest ? "Review order" : "Skontrolovať",
+          name: guest ? "Continue" : "Pokračovať",
           disabled: false,
         });
       await upload(desktop, desktopPhotos);
@@ -190,8 +190,8 @@ for (const locale of ["en", "sk"]) {
         await phone
           .getByRole("button", {
             name: guest
-              ? "Continue on another device"
-              : "Pokračovať na inom zariadení",
+              ? "Open on another device"
+              : "Otvoriť na inom zariadení",
           })
           .count(),
         0,
@@ -250,7 +250,7 @@ for (const locale of ["en", "sk"]) {
         await dialog.getByRole("button", { name: "Save crop" }).click();
         await desktop
           .getByRole("dialog")
-          .getByText(/0 px on the right/)
+          .getByText(/cut off the left and 0 cm off the right/)
           .waitFor();
         for (const page of [phone, desktop])
           await page
@@ -383,7 +383,9 @@ test("a guest can start with an empty bag and expired invitations cannot be rede
     .click();
   await phone.getByText(/no longer active/).waitFor();
   const { saved } = await db
-    .prepare(`select json_extract(content,'$.saved') as saved from "guest-cart"`)
+    .prepare(
+      `select json_extract(content,'$.saved') as saved from "guest-cart"`,
+    )
     .first();
   const status = await desktop.request.get("/api/phone", { params: { saved } });
   assert.equal(status.status(), 204);
@@ -425,13 +427,13 @@ test("email and QR open every item, with live edits and owner-only checkout", as
     );
     await first.locator("main input[type=file]").setInputFiles(photos([entry]));
     await first
-      .getByRole("button", { name: "Review order", disabled: false })
+      .getByRole("button", { name: "Continue", disabled: false })
       .click();
     await first.waitForURL(/bag=1/);
   }
   async function verify(page) {
     await page
-      .getByRole("button", { name: "Continue on another device" })
+      .getByRole("button", { name: "Open on another device" })
       .click();
     const dialog = page.getByRole("dialog");
     if (process.env.PIXEA_REVIEW_EVIDENCE && page === first)
@@ -456,14 +458,17 @@ test("email and QR open every item, with live edits and owner-only checkout", as
         .replace("-", ""),
     );
     await submit.click();
-    await main.getByText("bicykel.jpg", { exact: true }).waitFor();
-    await main.getByText("jeseň.jpg", { exact: true }).waitFor();
+    // Phones fold the photo names away on this step.
+    for (const name of ["bicykel.jpg", "jeseň.jpg"])
+      await main
+        .getByText(name, { exact: true })
+        .waitFor({ state: "attached" });
     await main.locator("input[name=phone]").waitFor();
   }
   if (process.env.PIXEA_REVIEW_EVIDENCE) {
     await first.goto("/sk/objednavka?bag=1");
     await first
-      .getByRole("button", { name: "Pokračovať na inom zariadení" })
+      .getByRole("button", { name: "Otvoriť na inom zariadení" })
       .click();
     await first.getByRole("dialog").waitFor();
     await first.screenshot({
@@ -498,4 +503,55 @@ test("email and QR open every item, with live edits and owner-only checkout", as
   await third.getByText(/no longer active/).waitFor();
   await canvas.waitFor({ state: "detached" });
   assert.equal((await third.request.get("/api/phone")).status(), 410);
+});
+
+test("the first photo can come from a phone, and the size shown is the size saved", async (t) => {
+  const { db, origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  await db
+    .prepare(
+      `UPDATE product SET size='{"options":[{"dimensions":[90,130]},{"dimensions":[100,150],"common":true},{"dimensions":[200,300]}]}'`,
+    )
+    .run();
+  const desktop = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  desktop.setDefaultTimeout(20000);
+  await desktop.goto(origin + "/en/order");
+  const main = desktop.locator("main");
+  const picked = (name) => main.getByRole("radio", { name, checked: true });
+  const saved = async () =>
+    JSON.parse(
+      await db
+        .prepare(
+          `select content from "guest-cart" where json_array_length(content,'$.items')>0`,
+        )
+        .first("content"),
+    ).items[0].size?.dimensions;
+  const link = await pair(desktop, origin, "en");
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await phone.goto(link);
+  await phone
+    .getByRole("button", { name: "Open bag", disabled: false })
+    .click();
+  await phone
+    .locator('main input[type="file"]')
+    .setInputFiles(photos([desktopPhotos[0]]));
+  await main.getByText("1 print", { exact: true }).waitFor();
+  const next = main.getByRole("button", { name: "Continue", disabled: false });
+  await next.waitFor();
+  // The shop marks this one as the most common.
+  await picked("10 × 15 cm").waitFor();
+  assert.deepEqual(await saved(), [100, 150]);
+  await main.getByRole("radio", { name: "20 × 30 cm" }).click();
+  await picked("20 × 30 cm").waitFor();
+  await next.waitFor();
+  assert.deepEqual(await saved(), [200, 300]);
+  await main.getByText("20 × 30 cm next to").waitFor();
 });

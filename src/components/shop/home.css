@@ -1,0 +1,494 @@
+/* The home page's own scenes. Colours and controls come from shop.css. */
+.home-head {
+  max-width: 36rem;
+  margin-bottom: 1.5rem;
+}
+.shop .home-head h2 {
+  font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.5rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.home-head p {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+/* Prints land on the wall one by one. Sizes follow the scene's width. */
+.hero {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(90% 90% at 12% 0%, var(--wall-light), transparent 75%),
+    var(--wall);
+  isolation: isolate;
+}
+.hero .hero-glow {
+  position: absolute;
+  z-index: -1;
+  right: -12%;
+  bottom: -20%;
+  width: 78%;
+  height: 90%;
+  filter: blur(70px) saturate(1.6);
+  opacity: var(--glow);
+}
+.hero-text {
+  /* Prints flying past never cover the button. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 2rem 1.5rem 0;
+}
+.hero-scene {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 34rem;
+  height: 19.5rem;
+  margin-inline: auto;
+}
+.hero-stage {
+  position: relative;
+  width: 100cqw;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--py) * -5deg)) rotateY(calc(var(--px) * 9deg));
+}
+.hero-stage > * {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+.hero-canvas {
+  left: 5cqw;
+  top: 7%;
+  width: 66cqw;
+}
+.hero-canvas > .p3 {
+  --depth: 28px;
+  aspect-ratio: 3 / 2;
+  transform: rotateY(-24deg) rotateX(7deg);
+}
+.hero-panel {
+  right: 6cqw;
+  bottom: 12%;
+  width: 43cqw;
+}
+.hero-panel > .p3 {
+  aspect-ratio: 3 / 2;
+  transform: translateZ(90px) rotateY(-30deg) rotateX(7deg);
+}
+.hero-paper {
+  left: 10cqw;
+  bottom: 9%;
+  width: 24cqw;
+}
+.hero-paper > .p3 {
+  aspect-ratio: 3 / 2;
+  transform: translateZ(120px) rotateY(-10deg) rotateZ(-9deg);
+}
+.hero-paper-2 {
+  left: 25cqw;
+  bottom: 4%;
+  width: 21cqw;
+}
+.hero-paper-2 > .p3 {
+  transform: translateZ(150px) rotateY(-12deg) rotateZ(6deg);
+}
+@media (min-width: 1024px) {
+  .hero {
+    grid-template-columns: 25rem 1fr;
+    align-items: center;
+    min-height: 37rem;
+  }
+  .hero-text {
+    padding: 2.5rem 0 2.5rem 3rem;
+  }
+  .hero-scene {
+    max-width: none;
+    height: 34rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-fly {
+    animation: land 1.1s calc(0.15s + var(--n, 0) * 0.17s)
+      cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  }
+  .hero-panel {
+    --n: 1;
+  }
+  .hero-paper {
+    --n: 2;
+  }
+  .hero-paper-2 {
+    --n: 3;
+  }
+}
+@keyframes land {
+  from {
+    translate: 0 32rem;
+    rotate: 14deg;
+  }
+}
+
+/* Every size and surface in one small display, all to the same scale. */
+.range {
+  display: grid;
+  gap: 1.75rem;
+  padding: 1.5rem;
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+.range-looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.range-wall {
+  container-type: inline-size;
+}
+/* --u is one centimetre. It fits the widest screen and keeps labels apart. */
+.range-prints {
+  --u: min(
+    (100cqw - var(--small) * 3.1rem - var(--count) * 0.5rem) / var(--across),
+    21rem / var(--tallest)
+  );
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  gap: 0.5rem;
+  padding-top: 1rem;
+}
+.range-prints > li {
+  display: grid;
+  min-width: 3.1rem;
+  justify-items: center;
+  gap: 1.25rem;
+  text-align: center;
+  /* Each print has its own space, stacked so no shadow falls on a label. */
+  z-index: calc(var(--count) - var(--i));
+  perspective: 1100px;
+}
+.range-prints > li > :last-child {
+  position: relative;
+  z-index: 1;
+}
+.range-prints .p3 {
+  --round: clamp(1.5px, var(--u) * 1.4, 7px);
+  width: calc(var(--u) * var(--short));
+  height: calc(var(--u) * var(--long));
+  transform: rotateY(calc(-22deg + var(--px) * 16deg))
+    rotateX(calc(4deg - var(--py) * 5deg));
+}
+@media (min-width: 900px) {
+  .range {
+    grid-template-columns: 21rem 1fr;
+    align-items: center;
+    gap: 3rem;
+    padding: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .range-prints .p3 {
+    animation: turn-in 0.6s calc(var(--i) * 60ms)
+      cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  }
+}
+@keyframes turn-in {
+  from {
+    transform: rotateY(-88deg);
+  }
+}
+
+/* A product, told through its close-up. */
+.story {
+  display: grid;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+.story-photo {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+}
+.story-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+}
+.story-title {
+  font-family: var(--heading-font-family);
+  font-size: clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+@media (min-width: 768px) {
+  .story {
+    grid-template-columns: 1.65fr 1fr;
+    min-height: 26rem;
+  }
+  li:nth-child(even) > .story {
+    grid-template-columns: 1fr 1.65fr;
+  }
+  li:nth-child(even) > .story .story-photo {
+    order: 1;
+  }
+  .story-photo {
+    aspect-ratio: auto;
+  }
+  .story-text {
+    padding: 2.5rem;
+  }
+}
+
+.size-try {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .size-try {
+    grid-template-columns: 1fr 17.5rem;
+    align-items: center;
+    gap: 2rem;
+  }
+}
+
+/* Small pictures for the three steps, drawn from the real thing. */
+.how-picture {
+  display: grid;
+  height: 12rem;
+  place-items: center;
+  background:
+    radial-gradient(
+      70% 90% at 50% 110%,
+      color-mix(in srgb, var(--accent) 26%, transparent),
+      transparent
+    ),
+    var(--wall);
+}
+.how-line {
+  display: block;
+  height: 4px;
+  transform-origin: left;
+}
+.how-sizes {
+  display: flex;
+  width: min(100% - 2.5rem, 18.25rem);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.how-sizes > span {
+  width: 18%;
+  aspect-ratio: 3 / 2;
+  padding: 2px;
+  background: #fff;
+  box-shadow: 0 8px 16px -6px #0b102066;
+}
+.how-sizes > span:nth-child(2) {
+  width: 28%;
+}
+.how-sizes > span:nth-child(3) {
+  width: 44%;
+}
+.how-lockers {
+  display: grid;
+  grid-template-columns: repeat(4, 2.5rem);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 0.75rem;
+  background: #2b2f39;
+  box-shadow: 0 16px 28px -12px #0b102080;
+  perspective: 500px;
+}
+.how-lockers > span {
+  position: relative;
+  height: 2.4rem;
+  border-radius: 3px;
+  background: #c9cfdb;
+}
+.how-lockers > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: #eceff5;
+}
+.how-lockers > span:nth-child(7) {
+  background: #ffc640;
+}
+.how-lockers > span:nth-child(7)::after {
+  background: #f43072;
+  transform-origin: left;
+  transform: rotateY(-68deg);
+}
+.how-receipt {
+  position: relative;
+  display: grid;
+  width: 8rem;
+  gap: 0.7rem;
+  padding: 1.5rem 1.1rem 2rem;
+  background: #fff;
+  box-shadow: 0 16px 28px -12px #0b102080;
+  transform: rotate(-3deg);
+}
+.how-receipt > span {
+  height: 5px;
+  border-radius: 9px;
+  background: #c9cfdb;
+}
+.how-receipt > span:nth-child(3) {
+  width: 55%;
+  background: #14161c;
+}
+.how-receipt > svg {
+  position: absolute;
+  right: -1.1rem;
+  bottom: -0.6rem;
+  width: 2.75rem;
+  padding: 0.6rem;
+  border-radius: 99px;
+  background: #0a5c36;
+  color: #fff;
+}
+
+.promises {
+  display: grid;
+  gap: 2rem;
+  padding-block: 2.5rem;
+  border-block: 1px solid var(--line);
+}
+.promises strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-family: var(--heading-font-family);
+  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+  font-variant-numeric: lining-nums;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+@media (min-width: 768px) {
+  .promises {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.question {
+  border-bottom: 1px solid var(--line);
+}
+.question summary {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.question summary::-webkit-details-marker {
+  display: none;
+}
+.question summary::after {
+  content: "";
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.3rem;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-25%) rotate(45deg);
+}
+.question[open] summary::after {
+  transform: translateY(25%) rotate(225deg);
+}
+.question p {
+  max-width: 38rem;
+  padding-bottom: 1.25rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.closing {
+  display: grid;
+  overflow: hidden;
+  align-items: center;
+  border-radius: 1.5rem;
+  background: var(--tint);
+}
+.closing-photo {
+  aspect-ratio: 3 / 2;
+}
+.shop .closing-title {
+  font-size: clamp(1.875rem, 1.5rem + 1.7vw, 2.75rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+@media (min-width: 768px) {
+  .closing {
+    grid-template-columns: 1fr 1fr;
+  }
+  .closing-photo {
+    height: 100%;
+    order: 1;
+  }
+}
+
+/* Tied to scrolling by the browser itself, no script. Browsers without it
+   show the finished page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+    .story-image {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+    .how-line {
+      animation: draw linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+  }
+  .question summary::after {
+    transition: transform 0.2s;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 3.5rem;
+  }
+}
+@keyframes drift {
+  from {
+    scale: 1.16;
+    translate: 0 3%;
+  }
+  to {
+    scale: 1.02;
+    translate: 0 -1%;
+  }
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}

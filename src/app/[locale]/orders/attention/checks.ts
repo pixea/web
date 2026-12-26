@@ -29,7 +29,7 @@ async function failedMail(
       `
     SELECT q.orderId, o.reference, q.staff, min(q.tried) AS since
     FROM outbox q INDEXED BY mail_queue JOIN "order" o ON o.id=q.orderId
-    WHERE o.cancelledAt IS NULL AND q.sent IS NULL AND q.tried IS NOT NULL AND (q.lease IS NULL OR q.tried<?)
+    WHERE (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id) AND q.sent IS NULL AND q.tried IS NOT NULL AND (q.lease IS NULL OR q.tried<?)
       AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
     GROUP BY q.orderId,q.staff
   `,

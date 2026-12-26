@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { outbox } from "@/db/schema";
 import { findOrder, type AcceptedOrder } from "@/shop/orders";
-import { flush } from "@/shop/mail";
+import { cancellationId, flush } from "@/shop/mail";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 
@@ -77,11 +77,18 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
   const pending = await getDb()
     .select({ staff: outbox.staff })
     .from(outbox)
-    .where(and(eq(outbox.orderId, order.id), isNull(outbox.sent)));
-  if (!pending.length && order.status === "delivered") return null;
+    .where(
+      and(
+        eq(outbox.orderId, order.id),
+        isNull(outbox.sent),
+        order.cancelledAt ? eq(outbox.id, cancellationId(order.id)) : undefined,
+      ),
+    );
+  const closed = order.status === "delivered" || !!order.cancelledAt;
+  if (!pending.length && closed) return null;
   return (
     <section className="space-y-4 border-t border-gray-6 pt-5">
-      {order.status !== "delivered" && (
+      {!closed && (
         <form
           className="grid gap-3"
           action={update.bind(null, order.id, order.revision)}
