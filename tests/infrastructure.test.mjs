@@ -175,6 +175,36 @@ test("plans are read-only and additive, fail on public storage and converge", as
   );
 });
 
+test("the retired Worker stays offline while its namesake database remains active", async () => {
+  const inventoryRequest = resources();
+  const legacy = {
+    name: "pixea-preview",
+    id: "legacy",
+    subdomain: { enabled: false, previews_enabled: false },
+  };
+  const domains = [];
+  const triggers = [];
+  const check = () =>
+    inspect(async (op) => {
+      assert.equal(op.method, "GET");
+      if (op.path === "/workers/workers") return [legacy, worker];
+      if (op.path === "/workers/domains") return domains;
+      if (op.path === "/builds/workers/legacy/triggers") return triggers;
+      return inventoryRequest(op);
+    }, inventory);
+  assert.deepEqual(await check(), { ids, create: [] });
+  for (const flag of ["enabled", "previews_enabled"]) {
+    legacy.subdomain[flag] = true;
+    await assert.rejects(check(), /retired/);
+    legacy.subdomain[flag] = false;
+  }
+  domains.push({ service: legacy.name });
+  await assert.rejects(check(), /retired/);
+  domains.pop();
+  triggers.push({ branch_includes: ["main"] });
+  await assert.rejects(check(), /retired/);
+});
+
 test("Previews Base fills missing bindings without rotating or exposing secrets", async () => {
   const env = {};
   let writes = 0;

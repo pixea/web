@@ -23,8 +23,8 @@
     "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run"
   },
   "dependencies": {
-    "@ai-sdk/google": "^3.0.58",
-    "@auth/drizzle-adapter": "^1.11.1",
+    "@ai-sdk/google": "^3.0.156",
+    "@auth/drizzle-adapter": "^1.11.3",
     "@fontsource-variable/raleway": "^5.3.1",
     "@heroicons/react": "^2.2.0",
     "@monaco-editor/react": "^4.7.0",
@@ -32,7 +32,7 @@
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-toast": "^1.2.15",
     "@radix-ui/themes": "^3.3.0",
-    "@react-email/components": "1.0.11",
+    "@react-email/components": "1.0.12",
     "@react-email/tailwind": "2.0.7",
     "@uppy/aws-s3": "^4.3.2",
     "@uppy/core": "^4.5.3",
@@ -42,21 +42,21 @@
     "@uppy/locales": "^4.8.4",
     "@uppy/progress-bar": "^4.3.2",
     "@uppy/react": "^4.5.2",
-    "ai": "^6.0.146",
+    "ai": "^6.0.353",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "crockford-base32": "^2.0.0",
     "drizzle-orm": "^0.45.2",
     "luxon": "^3.7.2",
     "next": "16.5.3",
-    "next-auth": "^5.0.0-beta.25",
-    "next-intl": "^4.9.0",
+    "next-auth": "5.0.0-beta.32",
+    "next-intl": "^4.17.5",
     "next-themes": "^0.4.6",
     "ohm-js": "^17.5.0",
     "radash": "^12.1.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "resend": "^6.10.0",
+    "resend": "^6.51.2",
     "tailwind-merge": "^3.4.0",
     "zod": "^4.3.6"
   },
@@ -69,13 +69,13 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "autoprefixer": "^10.4.27",
-    "drizzle-kit": "^0.31.10",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.4",
     "eslint-config-next": "16.5.3",
     "miniflare": "5.20261216.0",
     "postcss": "^8",
     "postcss-import": "^16.1.1",
-    "react-email": "5.2.10",
+    "react-email": "6.11.23",
     "tailwindcss": "^3.4.1",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^6",
@@ -89,6 +89,18 @@
     "@uppy/react": {
       "react": "^19.2.4",
       "react-dom": "^19.2.4"
+    },
+    "@node-minify/terser": {
+      "terser": "5.51.4"
+    },
+    "monaco-editor": {
+      "dompurify": "3.5.2"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
+    "htmlparser2": {
+      "domutils": "4.1.2"
     }
   }
 }
