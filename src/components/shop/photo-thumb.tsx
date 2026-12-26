@@ -18,7 +18,7 @@ export function PhotoThumb({
   onRemove: () => void;
 }) {
   return (
-    <li className="relative size-[4.75rem]">
+    <li className="relative size-[5.25rem]">
       <button
         type="button"
         aria-label={labels.select}
@@ -42,10 +42,10 @@ export function PhotoThumb({
         type="button"
         aria-label={labels.remove}
         onClick={onRemove}
-        className="absolute right-0 top-0 flex size-9 items-start justify-end p-1"
+        className="absolute right-0 top-0 flex size-11 items-start justify-end p-1"
       >
-        <span className="flex size-6 items-center justify-center rounded-full bg-white text-[#14161c] shadow">
-          <XMarkIcon className="size-3.5" />
+        <span className="flex size-7 items-center justify-center rounded-full bg-white text-[#14161c] shadow">
+          <XMarkIcon className="size-4" />
         </span>
       </button>
     </li>

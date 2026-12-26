@@ -55,13 +55,24 @@
   --gray-12: var(--ink);
 }
 
+/* Sizes: 15 supporting, 16 text, 18 lead, 20 heading, 24 price.
+   Controls are 44px, or 48px for fingers. */
 .shop {
+  --control: 2.75rem;
   color: var(--ink);
   font-size: 1rem;
   line-height: 1.5;
 }
+@media (pointer: coarse) {
+  .shop {
+    --control: 3rem;
+  }
+}
+.shop .text-sm {
+  font-size: 0.9375rem;
+}
 .shop h1 {
-  font-size: clamp(1.875rem, 1.5rem + 1.6vw, 2.625rem);
+  font-size: clamp(1.75rem, 1.55rem + 0.9vw, 2.25rem);
   font-weight: 750;
   letter-spacing: -0.035em;
   line-height: 1.08;
@@ -73,14 +84,14 @@
   line-height: 1.3;
 }
 .shop .display {
-  font-size: clamp(2.375rem, 1.6rem + 3.3vw, 4rem);
+  font-size: clamp(2.25rem, 1.65rem + 2.5vw, 3.5rem);
   letter-spacing: -0.045em;
   line-height: 1;
 }
 
 .btn {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: var(--control);
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
@@ -119,6 +130,7 @@
 }
 .text-link {
   display: inline-flex;
+  min-width: 2.75rem;
   min-height: 2.75rem;
   align-items: center;
   color: var(--link);
@@ -138,7 +150,7 @@
 
 .input {
   width: 100%;
-  height: 2.75rem;
+  height: var(--control);
   padding-inline: 0.875rem;
   border: 1px solid var(--edge);
   border-radius: 0.75rem;
@@ -153,6 +165,40 @@
 .input[aria-invalid="true"] {
   border-color: var(--danger);
   box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+/* Snaps in at once, eases back, so even a quick tap is felt. */
+.shop :is(.press, .choice) {
+  transition:
+    transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+    background-color 0.15s;
+}
+.shop .press:active:not(:disabled) {
+  transform: scale(0.86);
+  background: var(--tint);
+  transition-duration: 0s;
+}
+.shop .choice:active {
+  transform: scale(0.98);
+  transition-duration: 0s;
+}
+.bump-up,
+.bump-down {
+  --from: 0.4em;
+  animation: bump 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.bump-down {
+  --from: -0.4em;
+}
+@keyframes bump {
+  from {
+    opacity: 0.3;
+    transform: translateY(var(--from)) scale(0.9);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
 }
 
 /* Radix RadioCards supplies the behaviour, this is the look. */
@@ -272,7 +318,7 @@
   padding-bottom: 4%;
   background: #ffffff;
   color: #14161c;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1;
   box-shadow: 0 3px 8px -2px #0b10203d;

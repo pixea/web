@@ -1,9 +1,10 @@
 "use client";
 
 import { MinusIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { Bump } from "./bump";
 
 const button =
-  "flex size-11 items-center justify-center rounded-[0.875rem] hover:bg-[var(--surface)] disabled:text-[var(--edge)] disabled:hover:bg-transparent";
+  "press flex size-[var(--control)] items-center justify-center rounded-[0.8125rem] [@media(hover:hover)]:hover:bg-[var(--surface)] disabled:text-[var(--edge)] disabled:!bg-transparent";
 
 export function Copies({
   value,
@@ -20,7 +21,7 @@ export function Copies({
     <div
       role="group"
       aria-label={labels.group}
-      className="inline-flex items-center rounded-[0.875rem] shadow-[inset_0_0_0_1px_var(--edge)]"
+      className="inline-flex items-center rounded-[0.875rem] border border-[var(--edge)]"
     >
       <button
         type="button"
@@ -29,9 +30,11 @@ export function Copies({
         disabled={value <= 1}
         onClick={() => onChange(value - 1)}
       >
-        <MinusIcon aria-hidden className="size-4 stroke-2" />
+        <MinusIcon aria-hidden className="size-5 stroke-2" />
       </button>
-      <output className="min-w-9 text-center font-bold tabular-nums">{value}</output>
+      <output className="min-w-10 text-center text-lg font-bold tabular-nums">
+        <Bump value={value} />
+      </output>
       <button
         type="button"
         className={button}
@@ -39,7 +42,7 @@ export function Copies({
         disabled={value >= max}
         onClick={() => onChange(value + 1)}
       >
-        <PlusIcon aria-hidden className="size-4 stroke-2" />
+        <PlusIcon aria-hidden className="size-5 stroke-2" />
       </button>
     </div>
   );

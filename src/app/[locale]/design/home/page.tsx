@@ -9,7 +9,7 @@ import { mainButton, sizeLabel } from "../parts";
 import { printed, products, samplePhotos, sizes } from "../sample";
 import { useCopy, useDesign } from "../state";
 
-const heading = "mb-5 !text-2xl md:!text-3xl !tracking-[-.03em]";
+const heading = "mb-5 !text-2xl md:!text-[1.75rem] !tracking-[-.03em]";
 
 export default function HomeScreen() {
   const { t, money } = useCopy();
@@ -49,7 +49,7 @@ export default function HomeScreen() {
         <div
           role="group"
           aria-label={t.home.try}
-          className="absolute left-1/2 top-[15.5rem] flex -translate-x-1/2 rounded-[0.875rem] bg-[var(--page)] p-1 shadow-lg sm:top-[23rem] md:left-auto md:right-6 md:top-6 md:translate-x-0"
+          className="absolute inset-x-3 top-[15rem] grid grid-cols-4 rounded-[0.875rem] bg-[var(--page)] p-1 shadow-lg xs:inset-x-auto xs:left-1/2 xs:-translate-x-1/2 sm:top-[22.75rem] md:left-auto md:right-6 md:top-6 md:translate-x-0"
         >
           {sizes.map(({ id }) => (
             <button
@@ -58,7 +58,7 @@ export default function HomeScreen() {
               aria-label={sizeLabel(id)}
               aria-pressed={id === shown}
               onClick={() => setSize(id)}
-              className="min-h-10 whitespace-nowrap rounded-[0.625rem] px-2.5 text-sm font-semibold tabular-nums aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--page)] xs:px-3.5"
+              className="press min-h-11 whitespace-nowrap rounded-[0.625rem] text-sm font-semibold tabular-nums aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--page)] xs:px-3.5"
             >
               {id.replace("x", " × ")}
             </button>
