@@ -319,7 +319,7 @@ test("main and branch previews share one trigger isolated from production", asyn
   assert.equal(triggers.length, 0);
   assert.deepEqual(await branch(true), []);
   assert.deepEqual(await branch(false), []);
-  assert.deepEqual(triggers[0].branch_excludes, []);
+  assert.deepEqual(triggers[0].branch_excludes, ["HEAD"]);
   assert.deepEqual(triggers[0].branch_includes, ["*"]);
   assert.ok(triggers[0].build_command.startsWith(upstreamGuard + "; npm ci"));
   assert.ok(triggers[0].deploy_command.startsWith(upstreamGuard));

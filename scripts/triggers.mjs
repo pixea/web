@@ -55,7 +55,7 @@ export function previewTrigger(worker, repo, connectionId, token) {
     trigger_name: "Pixea trusted previews",
     root_directory: "/",
     branch_includes: ["*"],
-    branch_excludes: [],
+    branch_excludes: ["HEAD"],
     path_includes: ["*"],
     path_excludes: [],
     build_command:
