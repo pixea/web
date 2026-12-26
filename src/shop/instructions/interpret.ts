@@ -1,3 +1,4 @@
+import { orderEffort } from "./model.ts";
 import { z } from "zod";
 import type { Product } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
@@ -14,7 +15,7 @@ export function payload(
   text: string,
   item: ShoppingCartItem,
   products: Product[],
-  effort = "low",
+  effort: string = orderEffort,
 ) {
   const geometry = {
     landscape: 0,

@@ -77,6 +77,12 @@ test("storefront promotion checks main, Access and DNS before routing and conver
         { name: "ASSETS", type: "assets" },
         { name: "CONTACT_LIMIT", type: "ratelimit", namespace_id: "1001" },
         { name: "ORDER_LIMIT", type: "ratelimit", namespace_id: "1002" },
+        { name: "TIMING_LIMIT", type: "ratelimit", namespace_id: "1003" },
+        {
+          name: "ORDER_METRICS",
+          type: "analytics_engine",
+          dataset: "pixea_orders_production",
+        },
       ],
     },
   };
