@@ -33,8 +33,15 @@ export function trustedPreviewName(branch) {
   return branch === "main" ? "dev" : previewName(branch);
 }
 
-export function previewConfig(config, databaseId) {
-  return targetConfig(config, "preview", databaseId);
+export function previewConfig(config, databaseId, name) {
+  const target = targetConfig(config, "preview", databaseId);
+  if (name === "dev") {
+    target.main = "retention/preview.mjs";
+    target.migrations = [
+      { tag: "preview-retention-v1", new_sqlite_classes: ["PreviewRetention"] },
+    ];
+  }
+  return target;
 }
 
 // Wrangler preserves existing preview secrets on redeploy. Verify both
@@ -144,7 +151,11 @@ if (
         encoding: "utf8",
       }).trim();
   const name = trusted ? checkTrustedBuild(process.env) : previewName(branch);
-  const config = previewConfig(baseConfig(), process.env.PIXEA_PREVIEW_D1_ID);
+  const config = previewConfig(
+    baseConfig(),
+    process.env.PIXEA_PREVIEW_D1_ID,
+    dryRun ? "dev" : name,
+  );
   if (!dryRun) {
     if (!trusted) {
       const { enabled } = await previewRouting(
