@@ -1,0 +1,94 @@
+import type { ActiveCart } from "@/db/cart";
+import type { Product } from "@/db/schema";
+import type { Snapshot } from "./model";
+
+export async function commitOrder(
+  db: D1Database,
+  cart: ActiveCart,
+  account: string,
+  owner: string,
+  checkoutKey: string,
+  snapshot: Snapshot,
+  products: Product[],
+) {
+  const id = crypto.randomUUID();
+  const reference = String(
+    crypto.getRandomValues(new Uint32Array(1))[0],
+  ).padStart(10, "0");
+  const user = cart.source === "user";
+  const { email, phone, delivery, address } = snapshot.checkout;
+  const matches = user
+    ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?'
+    : 'SELECT 1 FROM "guest-cart" WHERE id=? AND content=?';
+  const insert = db
+    .prepare(
+      `
+    INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(?) j LEFT JOIN product p ON p.id=json_extract(j.value,'$.id')
+      WHERE p.id IS NULL OR p.status!='active' OR json(p.pricing)!=json_extract(j.value,'$.pricing')
+      OR json(p.size)!=json_extract(j.value,'$.size') OR json(p.files)!=json_extract(j.value,'$.files')
+      OR json(p.configuration)!=json_extract(j.value,'$.configuration') OR json(p.name)!=json_extract(j.value,'$.name')
+    )`,
+    )
+    .bind(
+      id,
+      reference,
+      checkoutKey,
+      owner,
+      JSON.stringify(snapshot),
+      snapshot.total,
+      email,
+      phone,
+      user ? account : null,
+      JSON.stringify(snapshot.lines.map((line) => line.item)),
+      JSON.stringify({
+        type: delivery === "zbox" ? "pickup" : "courier",
+        destination: snapshot.destination,
+      }),
+      JSON.stringify({ ...address, country: "SK" }),
+      account,
+      JSON.stringify(cart.content),
+      JSON.stringify(
+        products.map(({ id, pricing, size, files, configuration, name }) => ({
+          id,
+          pricing,
+          size,
+          files,
+          configuration,
+          name,
+        })),
+      ),
+    );
+  const consume = user
+    ? db
+        .prepare(
+          'UPDATE "user" SET cart=NULL WHERE id=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)',
+        )
+        .bind(account, id)
+    : db
+        .prepare(
+          'UPDATE "guest-cart" SET content=? WHERE id=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)',
+        )
+        .bind(
+          JSON.stringify({
+            id: crypto.randomUUID(),
+            saved: new Date().toISOString(),
+          }),
+          account,
+          id,
+        );
+  const [accepted] = await db.batch([
+    insert,
+    consume,
+    ...[0, 1].map((staff) =>
+      db
+        .prepare(
+          'INSERT INTO outbox (id,orderId,staff,status,revision) SELECT ?,id,?,status,0 FROM "order" WHERE id=?',
+        )
+        .bind(crypto.randomUUID(), staff, id),
+    ),
+  ]);
+  return accepted.meta.changes === 1 ? id : null;
+}

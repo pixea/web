@@ -1,0 +1,42 @@
+import type { OrderItemPayload } from "@/db/validation";
+import type { Locales } from "@/i18n/locales";
+
+export type Delivery = "courier" | "zbox";
+export type Payment = "transfer" | "collection";
+export type Rate = { fee: number; collection?: number };
+export type Destination = { id: string; label: string };
+export type Address = { street: string; additional: string; zip: string; city: string };
+export type Shipping = {
+  courier?: Rate;
+  zbox?: Rate;
+  points: Destination[];
+  suggestions: Address[];
+  transfer: boolean;
+};
+export type Details = {
+  email: string;
+  phone: string;
+  delivery: Delivery;
+  payment: Payment;
+  point: string;
+  address: Address;
+};
+export type Line = {
+  item: OrderItemPayload;
+  name: Record<Locales, string>;
+  options: Record<Locales, string[]>;
+  quantity: number;
+  perPhoto: boolean;
+  cents: number;
+};
+export type Bank = { name: string; iban: string };
+export type Snapshot = {
+  locale: Locales;
+  lines: Line[];
+  checkout: Details;
+  destination: string;
+  deliveryFee: number;
+  paymentFee: number;
+  total: number;
+  bank?: Bank;
+};
