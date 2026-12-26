@@ -90,7 +90,7 @@ export default function Upload({
   return (
     <div className="min-w-0">
       {!failed.length && (
-        <label className="inline-flex cursor-pointer items-center rounded-3 bg-blue-9 px-4 py-2 text-white focus-within:ring">
+        <label className="inline-flex cursor-pointer items-center rounded-3 bg-blue-9 px-4 py-2 text-white hover:bg-blue-10 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-11 has-[:disabled]:cursor-default has-[:disabled]:opacity-60">
           {sk ? "Pridať fotografie" : "Add photos"}
           <input
             type="file"
@@ -113,7 +113,7 @@ export default function Upload({
         JPEG, PNG, WebP, AVIF, HEIC · {sk ? "do 20 MB" : "up to 20 MB"}
       </p>
       {progress && (
-        <p role="status">
+        <p role="status" className="mt-2 font-medium tabular-nums">
           {sk ? "Nahrávam" : "Uploading"} {progress.done} / {progress.total}
         </p>
       )}

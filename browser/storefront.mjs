@@ -147,3 +147,56 @@ test("the public catalog follows availability, language and product identity", a
   assert.deepEqual(errors, []);
   assert.deepEqual(mail, []);
 });
+
+test("keyboard and phone users can reach a print in either language", async (t) => {
+  const { origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  for (const [locale, width, selection, target] of [
+    ["sk", 320, "/sk/objednavka/vyber", "/sk/objednavka/polozka/"],
+    ["en", 1440, "/en/order/selection", "/en/order/item/"],
+  ]) {
+    const page = await browser.newPage({
+      baseURL: origin,
+      viewport: { width, height: 680 },
+      reducedMotion: "reduce",
+      colorScheme: width === 320 ? "dark" : "light",
+    });
+    await page.goto("/" + locale);
+    await page.keyboard.press("Tab");
+    assert.equal(await page.locator(":focus").getAttribute("href"), "#main");
+    await page.keyboard.press("Enter");
+    await page.locator("main:focus").waitFor();
+    await page.keyboard.press("Tab");
+    assert.ok((await page.locator("main a:focus").boundingBox()).y > 60);
+    assert.equal(
+      await page
+        .locator(
+          "footer a[href*='tlac-fotografii'],footer a[href*='photo-print']",
+        )
+        .count(),
+      1,
+    );
+    if (width === 320) {
+      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Zavrieť menu" }).click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+    }
+    await page.goto(selection);
+    await page.locator('main a[href*="productId=sample"]').click();
+    await page.waitForURL((url) => url.pathname.startsWith(target));
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .waitFor({ state: "attached" });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.close();
+  }
+});

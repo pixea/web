@@ -27,7 +27,7 @@ export default async function ProductPage({
   );
   return (
     <Container className="w-full">
-      <article className="my-8 grid items-center gap-8 md:my-16 md:grid-cols-2 md:gap-16">
+      <article className="my-5 grid items-center gap-7 sm:my-12 sm:grid-cols-2 md:gap-16">
         <div className="min-w-0 break-words">
           <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">
             {product.name[locale]}
@@ -37,7 +37,7 @@ export default async function ProductPage({
               {description}
             </p>
           )}
-          <dl className="mt-6 grid gap-4">
+          <dl className="mt-6 grid gap-4 border-y border-gray-6 py-4">
             <div>
               <dt className="font-semibold">{t("sizes")}</dt>
               <dd>{dimensions.join(", ")}</dd>
@@ -58,7 +58,7 @@ export default async function ProductPage({
               );
             })}
           </dl>
-          <p className="mt-8 text-gray-11">
+          <p className="mt-6 text-pretty text-gray-11">
             {product.priced ? t("quote") : t("notForSale")}
           </p>
           <Button size="4" mt="4" asChild>
@@ -82,10 +82,11 @@ export default async function ProductPage({
           <Image
             src={src}
             alt=""
-            width={740}
-            height={560}
-            sizes="(min-width: 1024px) 550px, 100vw"
-            className="w-full md:order-first"
+            width={900}
+            height={600}
+            loading="eager"
+            sizes="(min-width: 1168px) 536px, (min-width:768px) 45vw, 100vw"
+            className="w-full aspect-[3/2] order-first object-cover rounded-3"
           />
         )}
       </article>

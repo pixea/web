@@ -1,9 +1,9 @@
 import { Link } from "@/i18n/routing";
-import { Button, Flex, Heading, Grid, Container } from "@radix-ui/themes";
+import { Button, Flex, Heading, Container } from "@radix-ui/themes";
 import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import ProductPreview from "./product";
+import ProductList from "@/components/product-list";
 import { getTranslations } from "next-intl/server";
-import { getCatalog, productImage } from "@/lib/catalog";
+import { getCatalog } from "@/lib/catalog";
 
 const OrderItemSelectionPage = async () => {
   const t = await getTranslations("OrderItemSelection");
@@ -13,8 +13,17 @@ const OrderItemSelectionPage = async () => {
 
   return (
     <Container className="w-full" mt="4">
-      <Flex direction="row" justify="between" align="center" gap="4">
-        <Heading size="7">{t("title")}</Heading>
+      <Flex
+        direction="row"
+        justify="between"
+        align="center"
+        gap="4"
+        wrap="wrap"
+        mb="5"
+      >
+        <Heading as="h1" size="7">
+          {t("title")}
+        </Heading>
 
         <Button asChild color="gray" variant="ghost">
           <Link
@@ -35,24 +44,7 @@ const OrderItemSelectionPage = async () => {
           </Link>
         </p>
       )}
-      <Grid
-        columns={{
-          initial: "1",
-          xs: "2",
-          sm: "3",
-          md: "4",
-        }}
-        gap="4"
-        width="full"
-        mt="4"
-      >
-        {products.map(({ id, name, image, description }) => (
-          <ProductPreview
-            key={id}
-            product={{ id, name, image: productImage(image), description }}
-          />
-        ))}
-      </Grid>
+      <ProductList products={products} select />
     </Container>
   );
 };

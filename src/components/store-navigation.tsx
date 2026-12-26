@@ -50,7 +50,7 @@ export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
         href={href}
         locale={locale}
         lang={locale}
-        aria-label={locale === "en" ? "English" : "Slovenčina"}
+        aria-label={locale === "en" ? "EN · English" : "SK · Slovenčina"}
         className="inline-flex min-h-10 min-w-9 items-center justify-center text-sm font-semibold text-gray-11 hover:underline"
       >
         {locale.toUpperCase()}
@@ -66,7 +66,12 @@ export function OrderLink({
   const t = useTranslations("Header");
   if (!products.length && !cartItemCount) return null;
   return (
-    <Button variant="soft" size="3" className="font-semibold" asChild>
+    <Button
+      variant="soft"
+      size="3"
+      className="font-semibold max-[359px]:px-2 max-[359px]:gap-1"
+      asChild
+    >
       <Link
         href={
           cartItemCount ? { pathname: "/order", query: { bag: "1" } } : "/order"

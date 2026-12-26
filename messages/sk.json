@@ -27,7 +27,9 @@
       "products": "Produkty",
       "users": "Používatelia"
     },
-    "logout": "Odhlásiť sa"
+    "logout": "Odhlásiť sa",
+    "skip": "Prejsť na obsah",
+    "close": "Zavrieť menu"
   },
   "Order": {
     "title": "Objednávka",

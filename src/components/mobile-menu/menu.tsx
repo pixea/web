@@ -38,10 +38,14 @@ export default function MobileMenu({
           <Bars3Icon className="size-6" />
         </Button>
       </SheetTrigger>
-      <SheetContent aria-describedby={undefined} className="w-full xs:w-96">
-        <SheetTitle className="text-xl">{t("menu")}</SheetTitle>
+      <SheetContent
+        closeLabel={t("close")}
+        aria-describedby={undefined}
+        className="w-full xs:w-96 text-gray-12"
+      >
+        <SheetTitle className="text-2xl font-semibold">{t("menu")}</SheetTitle>
         <Theme {...themeConfig} hasBackground={false}>
-          <nav className="mt-6 flex flex-col text-lg font-medium [&>a]:py-3">
+          <nav className="mt-6 flex flex-col text-lg font-medium break-words [&>a]:py-3 [&>a:hover]:text-blue-11">
             {products.map(({ name, slug }) => (
               <Link
                 key={slug}
