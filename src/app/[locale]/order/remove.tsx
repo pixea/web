@@ -93,7 +93,13 @@ export default function Remove({ id, count }: { id: string; count: number }) {
               {t("cancel")}
             </Button>
           </AlertDialog.Cancel>
-          <Button type="button" color="red" loading={pending} onClick={remove}>
+          <Button
+            type="button"
+            color="red"
+            highContrast
+            loading={pending}
+            onClick={remove}
+          >
             {t("remove")}
           </Button>
         </div>

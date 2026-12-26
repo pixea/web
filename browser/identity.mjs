@@ -554,6 +554,14 @@ for (const [bag, remove] of [
       await page.route("**/*", interrupt);
       await button.click();
       await dialog.getByRole("alert").waitFor();
+      if (process.env.IDENTITY_SHOTS) {
+        const locale = bag.startsWith("/sk") ? "sk" : "en";
+        await page.screenshot({
+          path: `${process.env.IDENTITY_SHOTS}/${locale}-remove-retry.png`,
+          animations: "disabled",
+          fullPage: false,
+        });
+      }
       assert.equal((await shop.account()).items.length, 2);
       await page.unroute("**/*", interrupt);
       await button.click();
