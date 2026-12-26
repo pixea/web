@@ -53,8 +53,8 @@ async function verify(shop, context, email = customer) {
   return () => context.request.get(callback, { maxRedirects: 0 });
 }
 
-async function fixture(t) {
-  const shop = await startShop();
+async function fixture(t, options) {
+  const shop = await startShop(options);
   t.after(shop.close);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -477,3 +477,143 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await page.keyboard.press("ArrowLeft");
   await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
 });
+
+for (const [bag, remove] of [
+  ["/en/order?bag=1", "Remove item"],
+  ["/sk/objednavka?bag=1", "Odstrániť položku"],
+]) {
+  test(
+    bag + " keeps delivery edits when signing in and removing the first print",
+    async (t) => {
+      const shop = await fixture(t, { checkout: true });
+      const line = (name) => ({
+        id: name,
+        productId: "sample",
+        size: { dimensions: [100, 150] },
+        configuration: [],
+        files: {
+          items: [
+            {
+              id: name,
+              name,
+              size: 12,
+              s3Key: crypto.randomUUID(),
+              hasThumbnail: false,
+            },
+          ],
+        },
+      });
+      const saved = {
+        id: crypto.randomUUID(),
+        saved: new Date().toISOString(),
+        items: [line("saved.jpg")],
+      };
+      await shop.db
+        .prepare(
+          "INSERT INTO user(id,email,emailVerified,cart) VALUES(?,?,?,?)",
+        )
+        .bind(crypto.randomUUID(), customer, Date.now(), JSON.stringify(saved))
+        .run();
+
+      const { context, page } = await shop.visit(bag);
+      const cookie = (await context.cookies()).find((c) => c.name === "cartId");
+      await shop.db
+        .prepare(
+          `UPDATE "guest-cart" SET content=json_set(content,'$.items',json(?)) WHERE id=?`,
+        )
+        .bind(JSON.stringify([line("guest.jpg")]), cookie.value)
+        .run();
+      await page.reload();
+      const field = (name) => page.locator("main input[name=" + name + "]");
+      await field("phone").fill("+421 900 000 111");
+      await page.locator("input[value=courier]").check();
+      await field("street").fill("Testovacia 1");
+      await field("additional").fill("2B");
+      await page.locator("input[value=collection]").check();
+      await (
+        await verify(shop, context)
+      )();
+      await page.reload();
+      await page.getByText("saved.jpg").waitFor();
+      await page.locator("main input[name=email]:enabled").waitFor();
+      assert.equal(await field("email").inputValue(), customer);
+      assert.equal(await field("additional").inputValue(), "2B");
+      const guest = page
+        .locator("main section")
+        .filter({ hasText: "guest.jpg", hasNotText: "saved.jpg" });
+      await guest.getByRole("button", { name: remove }).click();
+      const dialog = page.getByRole("alertdialog");
+      const button = dialog.getByRole("button", {
+        name: bag.startsWith("/sk") ? "Odstrániť" : "Remove",
+        exact: true,
+      });
+      const interrupt = (route) =>
+        route.request().headers()["next-action"]
+          ? route.abort()
+          : route.fallback();
+      await page.route("**/*", interrupt);
+      await button.click();
+      await dialog.getByRole("alert").waitFor();
+      assert.equal((await shop.account()).items.length, 2);
+      await page.unroute("**/*", interrupt);
+      await button.click();
+      await guest.waitFor({ state: "detached" });
+      const notice = bag.startsWith("/sk")
+        ? "Položka bola odstránená."
+        : "Item removed.";
+      await page.getByText(notice).waitFor();
+      await page.locator("main input[name=phone]:enabled").waitFor();
+      assert.equal(await field("phone").inputValue(), "+421 900 000 111");
+      assert.equal(await field("city").inputValue(), "Bratislava");
+      assert.equal(await field("additional").inputValue(), "2B");
+      assert.ok(await page.locator("input[value=collection]").isChecked());
+      await page.reload();
+      await page.locator("main input[name=phone]:enabled").waitFor();
+      assert.equal(await field("additional").inputValue(), "2B");
+
+      await field("phone").fill("123");
+      await page
+        .locator("main form:has(input[name=phone]) button[type=submit]")
+        .click();
+      await page.locator("#phone-error").waitFor();
+      assert.ok(
+        await field("phone").evaluate(
+          (input) => input === document.activeElement,
+        ),
+      );
+      assert.equal(await field("additional").inputValue(), "2B");
+      await field("phone").fill("+421 900 000 111");
+      assert.equal(await page.locator("#phone-error").count(), 0);
+
+      await page.evaluate(() => {
+        const draft = JSON.parse(sessionStorage.getItem("pixea.checkout"));
+        draft.values.delivery = "pickup";
+        draft.values.point = "Z001";
+        draft.bankRevision = "old";
+        sessionStorage.setItem("pixea.checkout", JSON.stringify(draft));
+      });
+      await page.reload();
+      await page.locator("main input[name=phone]:enabled").waitFor();
+      assert.equal(await field("phone").inputValue(), "+421 900 000 111");
+      assert.ok(await page.locator("input[value=zbox]").isChecked());
+      assert.equal(await page.locator("select[name=point]").inputValue(), "");
+      assert.ok(await page.locator("input[value=transfer]").isChecked());
+      await page.locator("input[value=courier]").check();
+      assert.equal(await field("additional").inputValue(), "2B");
+
+      await context.clearCookies();
+      await page.reload();
+      const next = (await context.cookies()).find((c) => c.name === "cartId");
+      await shop.db
+        .prepare(
+          `UPDATE "guest-cart" SET content=json_set(content,'$.items',json(?)) WHERE id=?`,
+        )
+        .bind(JSON.stringify([line("saved.jpg")]), next.value)
+        .run();
+      await page.reload();
+      await page.locator("main input[name=phone]:enabled").waitFor();
+      assert.equal(await field("phone").inputValue(), "");
+      assert.equal(await field("email").inputValue(), "");
+    },
+  );
+}

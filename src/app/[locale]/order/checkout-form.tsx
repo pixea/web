@@ -8,9 +8,9 @@ import {
   type ReactNode,
   type FormEvent,
 } from "react";
-import { useTranslations } from "next-intl";
 import { ArrowRightIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
 import { Button, TextField } from "@radix-ui/themes";
+import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
@@ -18,12 +18,23 @@ import RewardLine from "@/components/reward-line";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { placeOrder } from "./actions";
 
+const storageKey = "pixea.checkout";
+const limits = {
+  email: 254,
+  phone: 32,
+  additional: 100,
+  street: 160,
+  zip: 6,
+  city: 160,
+};
+
 type Props = {
   config: Shipping;
   locale: Locales;
   subtotal: number;
   reward?: Saving;
-  itemId: string;
+  cartKey: string;
+  firstItem: string;
   revision: string;
   bankRevision: string;
   email: string;
@@ -34,7 +45,12 @@ type Props = {
 };
 
 export default function CheckoutForm(props: Props) {
-  return <Fields {...props} key={props.revision + props.bankRevision} />;
+  return (
+    <Fields
+      {...props}
+      key={props.cartKey + props.revision + props.bankRevision}
+    />
+  );
 }
 
 function Fields({
@@ -42,7 +58,8 @@ function Fields({
   config,
   subtotal,
   reward,
-  itemId,
+  cartKey,
+  firstItem,
   revision,
   bankRevision,
   email,
@@ -52,9 +69,10 @@ function Fields({
   children,
 }: Props) {
   const router = useRouter();
+  const order = useTranslations("Order");
+  const [phoneError, setPhoneError] = useState(false);
   const t = copy[locale];
   const labels = useTranslations("Checkout");
-  const storageKey = "pixea.checkout." + itemId;
   const [values, setValues] = useState<Details>({
     email,
     phone,
@@ -92,29 +110,59 @@ function Fields({
   const point = config.points.find((p) => p.id === values.point);
   const currency = (n: number) => money(n, locale);
 
+  function persist(next: Details) {
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        owner: email,
+        cartKey,
+        firstItem,
+        values: next,
+        revision,
+        bankRevision,
+      }),
+    );
+  }
+
   const [restore] = useState(() => (element: HTMLFormElement | null) => {
     if (!element) return;
     setReady(true);
     try {
       const draft = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
-      if (!draft || (draft.owner && draft.owner !== email)) return;
+      if (!draft) return;
+      const claimed =
+        draft.owner === "" && !!email && draft.firstItem === firstItem;
+      if (!claimed && (draft.cartKey !== cartKey || draft.owner !== email))
+        return;
       setChanged(
         draft.revision !== revision || draft.bankRevision !== bankRevision,
       );
       const data: Details = draft.values;
-      if (!data?.address || !config[data.delivery]) return;
-      if (
-        data.payment === "collection" &&
-        config[data.delivery]?.collection === undefined
-      )
-        data.payment = "transfer";
-      if (!config.transfer) data.payment = "collection";
-      if (!config.points.some((p) => p.id === data.point)) data.point = "";
-      setValues({
+      if (!data?.address) return;
+      const delivery =
+        (data.delivery === "zbox" || data.delivery === "courier") &&
+        config[data.delivery]
+          ? data.delivery
+          : values.delivery;
+      const collection = config[delivery]?.collection !== undefined;
+      const restored: Details = {
         ...data,
+        delivery,
+        payment:
+          collection && (data.payment === "collection" || !config.transfer)
+            ? "collection"
+            : "transfer",
+        point:
+          delivery === "zbox" &&
+          data.delivery === delivery &&
+          config.points.some((p) => p.id === data.point)
+            ? data.point
+            : "",
         email: email || data.email,
         phone: data.phone || phone,
-      });
+      };
+      setValues(restored);
+      if (claimed) persist(restored);
     } catch {
       return;
     }
@@ -124,10 +172,7 @@ function Fields({
     setValues(next);
     setError(undefined);
     try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify({ owner: email, values: next, revision, bankRevision }),
-      );
+      persist(next);
     } catch {
       return;
     }
@@ -169,6 +214,7 @@ function Fields({
   function field(key: keyof Address | "email" | "phone", autoComplete: string) {
     const contact = key === "email" || key === "phone";
     const value = contact ? values[key] : address[key];
+    const invalid = key === "phone" && phoneError;
     return (
       <label className="grid min-w-0 gap-1.5 text-sm font-medium">
         {t[key]}
@@ -183,18 +229,22 @@ function Fields({
           autoComplete={autoComplete}
           value={value}
           readOnly={key === "email" && !!email}
-          maxLength={
-            key === "email"
-              ? 254
-              : key === "additional"
-                ? 100
-                : key === "phone"
-                  ? 32
-                  : 160
-          }
+          maxLength={limits[key]}
           list={key === "street" ? "streets" : undefined}
-          pattern={key === "zip" ? "[0-9]{3} ?[0-9]{2}" : undefined}
+          pattern={
+            key === "zip"
+              ? "[0-9]{3} ?[0-9]{2}"
+              : key === "phone"
+                ? String.raw`\+?(?:[ \(\)\-]*[0-9]){7,15}[ \(\)\-]*`
+                : undefined
+          }
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? "phone-error" : undefined}
+          onInvalid={() => {
+            if (key === "phone") setPhoneError(true);
+          }}
           onChange={(event) => {
+            if (key === "phone") setPhoneError(false);
             const next = event.target.value;
             const match =
               key === "street" &&
@@ -210,6 +260,11 @@ function Fields({
               });
           }}
         />
+        {invalid && (
+          <span id="phone-error" role="alert" className="text-red-11">
+            {order("invalidPhone")}
+          </span>
+        )}
       </label>
     );
   }

@@ -50,6 +50,8 @@
     "addItem": "Add item",
     "cancel": "Cancel",
     "removeConfirm": "Remove this item and {count, plural, one {its photo} other {its # photos}} from your bag?",
+    "removed": "Item removed.",
+    "invalidPhone": "Enter a phone number with 7 to 15 digits.",
     "removeFailed": "Could not remove this item. Try again.",
     "contact": "Contact the shop"
   },

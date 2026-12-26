@@ -8,6 +8,7 @@ import { activeProducts } from "@/hooks/useCart/editor";
 import { quoteItem } from "@/utils/pricing";
 import OrderEditor from "./item/[id]/editor";
 import OrderItems from "./items";
+import { RemovalNotice } from "./remove";
 import Checkout from "./checkout";
 
 export default async function OrderPage({
@@ -70,6 +71,7 @@ export default async function OrderPage({
             {t("contact")}
           </Link>
         )}
+        <RemovalNotice count={lines.length} />
         {lines.length > 0 && lines.every(({ quote }) => quote.ok) ? (
           <Checkout>{list}</Checkout>
         ) : (

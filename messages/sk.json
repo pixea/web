@@ -50,6 +50,8 @@
     "addItem": "Pridať položku",
     "cancel": "Zrušiť",
     "removeConfirm": "Odstrániť z košíka túto položku {count, plural, one {aj s fotografiou} few {aj s # fotografiami} other {aj s # fotografiami}}?",
+    "removed": "Položka bola odstránená.",
+    "invalidPhone": "Zadajte telefónne číslo so 7 až 15 číslicami.",
     "removeFailed": "Položku sa nepodarilo odstrániť. Skúste to znova.",
     "contact": "Kontaktujte nás"
   },
