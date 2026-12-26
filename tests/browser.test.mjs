@@ -27,7 +27,10 @@ function harness(change = () => {}) {
       "workers/repository_url": "https://github.com/pixea/web",
       "workers/tag": "aaaaaaa",
     },
-    urls: ["https://abcdef01-pixea-production.duras.workers.dev"],
+    urls: [
+      "https://abcdef01.pixea.sk",
+      "https://abcdef01-pixea-production.duras.workers.dev",
+    ],
     env: {
       DB: { database_id: "test-db" },
       PHOTOS: { bucket_name: "pixea-photos-preview" },
@@ -148,7 +151,7 @@ test("never delete outside the synthetic guest photo prefix", async () => {
     runPreview(
       async (op) => {
         const reply = await api(op);
-        if (op.query?.prefix.startsWith("original/"))
+        if (op.query?.prefix?.startsWith("original/"))
           reply.result = [{ key: "original/unrelated" }];
         return reply;
       },
@@ -157,7 +160,7 @@ test("never delete outside the synthetic guest photo prefix", async () => {
     ),
     /cleanup/,
   );
-  assert.ok(calls.some((c) => c.query?.prefix.startsWith("thumbnail/")));
+  assert.ok(calls.some((c) => c.query?.prefix?.startsWith("thumbnail/")));
   assert.ok(
     !calls.some((c) => c.method === "DELETE" && c.path.includes("buckets")),
   );

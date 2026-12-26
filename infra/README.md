@@ -59,6 +59,8 @@ A fork pull request is not a trusted push. Keep outside contributions on their f
 
 For initial setup, verify the existing GitHub connection for repository ID `274494272` and set `PIXEA_REPO_CONNECTION_UUID` and `PIXEA_PREVIEW_BUILD_TOKEN_UUID` in the operator shell. Use the same Access and inventory checks as above. Plan with `npm run infra:plan`, then use `npm run infra:plan -- --configure-trusted` with Workers Builds write permission. The script can adopt the exact existing trigger and read its IDs on later runs. Review any conflicts before changing commands. CI receives the test database ID, Node version and install switch. It does not require the tester list or either mail key at build time.
 
+The `pixea.sk` custom domain serves production at the apex and Worker Previews under `*.pixea.sk`. The named preview is [dev.pixea.sk](https://dev.pixea.sk). Check the Worker’s preview-only Access destination before enabling custom preview traffic. Verify signed-out redirects on both URL families after routing changes. Disable preview traffic on the custom domain as well as workers.dev in an emergency. Keep production enabled at the apex.
+
 The first preview must be published manually. Keep at least one verified preview as a signed-out login check for subsequent deployments. Inspect the branch URL, immutable deployment and binding names after the first push. To pause branch deployments, exclude all paths on the trusted trigger and review the reported drift before restoring it.
 
 ### Protect main

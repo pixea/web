@@ -45,7 +45,7 @@ export async function runPreview(
   const [apps, parent, previews] = await Promise.all([
     api("/access/apps"),
     api(worker),
-    api(worker + "/previews"),
+    api(worker + "/previews", "GET", undefined, { name, per_page: 100 }),
   ]);
   const matches = apps.filter((a) => a.name === "Pixea branch previews");
   if (
@@ -76,7 +76,7 @@ export async function runPreview(
     worker + "/previews/" + preview.id + "/deployments/latest",
   );
   const { annotations, env, urls } = deployment;
-  const origin = urls?.[0];
+  const origin = urls?.find((url) => url.endsWith(".workers.dev"));
   const db = env?.DB?.database_id;
   if (
     annotations?.["workers/repository_url"] !==

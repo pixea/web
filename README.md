@@ -67,7 +67,7 @@ Run `npm ci`, `npm audit`, `npm run infra:check`, `npm run lint`, `npm run cf:ch
 
 Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on the **Previews Base** tab of `pixea-production`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.
 
-The [persistent preview](https://dev-pixea-production.duras.workers.dev) runs the last successful preview build of `main` on test storage. Sign in through Cloudflare Access. Product edits and uploads persist across deploys and are shared with feature previews. Contact forms never email the shop.
+The [persistent preview](https://dev.pixea.sk) runs the last successful preview build of `main` on test storage. Sign in through Cloudflare Access. Product edits and uploads persist across deploys and are shared with feature previews. Contact forms never email the shop.
 
 Workers Builds has a separate preview trigger for pushes to `pixea/web`. It checks the commit against the upstream branch before dependency installation and again before deployment. An external fork opening a PR cannot satisfy this check with its own code. Treat pushing a branch to this repository as authorizing its code to use preview resources. Keep fork contributions on the fork until reviewed. The separate production connection requires protected `main`. See [the build setup](infra/README.md#trusted-branch-pushes).
 

@@ -75,6 +75,7 @@ test("storefront promotion checks main, Access and DNS before routing and conver
         { name: "PIXEA_ENVIRONMENT", type: "plain_text", text: "production" },
         { name: "IMAGES", type: "images" },
         { name: "ASSETS", type: "assets" },
+        { name: "CONTACT_LIMIT", type: "ratelimit", namespace_id: "1001" },
       ],
     },
   };
@@ -146,6 +147,8 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   ]);
   assert.equal(domains[0].hostname, "pixea.sk");
   assert.equal(domains[0].previews_enabled, false);
+  domains[0].previews_enabled = true;
+  await run();
   apps[1].policies[0].decision = "bypass";
   await assert.rejects(run(), /allowlist/);
 });
@@ -230,6 +233,22 @@ test("preview must redirect an anonymous visitor to Access", async () => {
       host +
       "?redirect_url=/",
   );
+  await checkLogin(
+    "https://dev.pixea.sk",
+    send(
+      302,
+      "https://team.cloudflareaccess.com/cdn-cgi/access/login/dev.pixea.sk",
+    ),
+  );
+  for (const url of [
+    "https://pixea.sk",
+    "https://mail.pixea.sk",
+    "https://dev.pixea.sk.example.org",
+  ])
+    await assert.rejects(
+      checkLogin(url, send(302, "/")),
+      /existing Pixea preview/,
+    );
   await assert.rejects(probe(200, "/"));
   await assert.rejects(
     probe(302, "https://wrong.example.org/cdn-cgi/access/login/" + host),

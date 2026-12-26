@@ -60,7 +60,9 @@ export async function checkPreviewTarget(
       throw new Error("Incomplete preview bindings");
   }
   check(parent.previews_base_config?.env ?? {});
-  const previews = await get(path + "/previews");
+  const previews = await get(
+    path + "/previews?per_page=100&name=" + encodeURIComponent(name),
+  );
   const existing = previews.find((p) => p.name === name);
   if (trusted) {
     if (
@@ -70,8 +72,9 @@ export async function checkPreviewTarget(
       throw new Error("Review shared Worker routing");
     const probe = existing?.deployed_on
       ? existing
-      : previews.find((p) => p.deployed_on);
-    await checkLogin(probe?.urls?.[0]);
+      : (await get(path + "/previews")).find((p) => p.deployed_on);
+    if (!probe?.urls?.length) throw new Error("Missing preview URLs");
+    for (const url of probe.urls) await checkLogin(url);
   }
   if (existing?.deployed_on) {
     const { ASSETS, ...env } = (
@@ -90,7 +93,7 @@ export async function checkLogin(url, send = fetch) {
   const origin = new URL(url);
   if (
     origin.protocol !== "https:" ||
-    !/^[-a-z0-9]+-pixea-production\.[a-z0-9-]+\.workers\.dev$/.test(
+    !/^(?:(?:dev|[a-z0-9-]+-[a-f0-9]{10})\.pixea\.sk|[-a-z0-9]+-pixea-production\.[a-z0-9-]+\.workers\.dev)$/.test(
       origin.hostname,
     ) ||
     origin.port ||
