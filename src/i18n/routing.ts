@@ -32,21 +32,25 @@ export const routing = defineRouting({
       en: "/products",
       sk: "/produkty",
     },
-    "/product/photo-print": {
-      en: "/product/photo-print",
-      sk: "/produkt/tlac-fotografii",
+    "/product/[slug]": {
+      en: "/product/[slug]",
+      sk: "/produkt/[slug]",
     },
-    "/product/photo-panels": {
-      en: "/product/photo-panels",
-      sk: "/produkt/fotopanely",
+    "/receipt/[id]": {
+      en: "/receipt/[id]",
+      sk: "/potvrdenie/[id]",
     },
-    "/product/canvas-print": {
-      en: "/product/canvas-print",
-      sk: "/produkt/fotoplatna",
+    "/delivery": {
+      en: "/delivery",
+      sk: "/doprava-a-platba",
     },
-    "/product/photo-magnets": {
-      en: "/product/photo-magnets",
-      sk: "/produkt/fotomagnetky",
+    "/terms": {
+      en: "/terms",
+      sk: "/obchodne-podmienky",
+    },
+    "/privacy": {
+      en: "/privacy",
+      sk: "/ochrana-osobnych-udajov",
     },
     "/about": {
       en: "/about",
