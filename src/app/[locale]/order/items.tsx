@@ -18,6 +18,7 @@ type Line = {
 
 export default async function OrderItems({ lines }: { lines: Line[] }) {
   const t = await getTranslations("OrderItem");
+  const instructions = await getTranslations("Instructions");
   const locale = (await getLocale()) as Locales;
   const format = await getFormatter();
 
@@ -40,9 +41,16 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
         name={product?.name[locale] ?? t("errors.product")}
         details={[
           summary.join(" · "),
+          item.comment ? instructions("note") + " · " + item.comment : "",
           ...(product && quote.ok ? options(product, quote.item, locale) : []),
         ].filter(Boolean)}
-        error={product && !quote.ok ? t(`errors.${quote.error}`) : undefined}
+        error={
+          product && !quote.ok
+            ? t(`errors.${quote.error}`)
+            : item.needsConfirmation
+              ? instructions("review")
+              : undefined
+        }
         photos={photos.map((photo) => {
           const fit =
             dimensions && photo.crop && photoFit(photo.metadata, dimensions);

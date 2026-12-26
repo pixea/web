@@ -48,6 +48,8 @@ Under Workers & Pages → pixea-production → Settings → Runtime variables an
 | `pixea-production` | Production | `AUTH_SECRET`, `AUTH_RESEND_KEY` |
 | `pixea-production` | Previews Base | `AUTH_SECRET`, `PIXEA_PREVIEW_RESEND_KEY` |
 
+For [ordering in a sentence](../docs/ux/review/02/instructions/README.md), add a separate `OPENAI_API_KEY` secret on each tab. Use a test project for Previews Base. The model override is optional. For an existing preview such as `dev`, enter the preview project key on that preview as well.
+
 Previews Base is a template for new previews under that Worker. The generated `previews` configuration supplies test bindings. [Base secret updates](https://developers.cloudflare.com/workers/previews/configuration/) leave existing previews unchanged. For a reviewed existing preview, deploy the updated code and use `npx wrangler preview secret put PIXEA_PREVIEW_RESEND_KEY --worker-name pixea-production --name <preview>`. Enter the key at the prompt. Verify its independent authentication secret too.
 
 ### Prepare a trusted preview

@@ -32,6 +32,8 @@ The look is defined once, in `src/components/shop`. `shop.css` holds the colours
 | `AUTH_SECRET` | Required for Auth.js. Generate independent values for local development, remote previews and production. |
 | `AUTH_TRUST_HOST` | Set to `true` for local development and managed preview hostnames. |
 | `AUTH_RESEND_KEY` | Production runtime secret for email verification. Use a mail sink locally. |
+| `OPENAI_API_KEY` | Optional runtime key for sentence-based ordering. Set independent keys on production and protected previews. |
+| `OPENAI_ORDER_MODEL` | Optional override for the [order model](docs/ux/review/02/instructions/README.md). Defaults to `gpt-6-luna`. |
 | `PIXEA_PREVIEW_RESEND_KEY` | Separate runtime secret for live sign-in codes on trusted remote previews. Never pass either key to a build. |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Optional. Enables product drafting for administrators. |
 | `GOOGLE_GENERATIVE_AI_MODEL` | Optional model override. |
