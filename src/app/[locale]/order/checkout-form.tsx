@@ -53,7 +53,9 @@ function Fields({
       zip: saved?.zip ?? "",
     },
   });
+  const [ready, setReady] = useState(false);
   const [review, setReview] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [error, setError] = useState<
     "changed" | "invalid" | "missing" | "retry"
   >();
@@ -69,9 +71,11 @@ function Fields({
 
   const [restore] = useState(() => (element: HTMLFormElement | null) => {
     if (!element) return;
+    setReady(true);
     try {
       const draft = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
       if (!draft || (draft.owner && draft.owner !== email)) return;
+      setChanged(draft.revision !== revision || draft.bankRevision !== bankRevision);
       const data: Details = draft.values;
       if (!data?.address || !config[data.delivery]) return;
       if (
@@ -97,7 +101,7 @@ function Fields({
     try {
       sessionStorage.setItem(
         storageKey,
-        JSON.stringify({ owner: email, values: next }),
+        JSON.stringify({ owner: email, values: next, revision, bankRevision }),
       );
     } catch {
       return;
@@ -106,6 +110,7 @@ function Fields({
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!review) {
+      setChanged(false);
       setReview(true);
       return;
     }
@@ -172,9 +177,9 @@ function Fields({
     <form
       ref={restore}
       onSubmit={submit}
-      className="grid gap-6 border-t border-gray-6 pt-6 mb-12 md:grid-cols-[minmax(0,1.3fr)_minmax(16rem,1fr)] md:gap-12"
+      className="grid gap-6 mb-12 md:grid-cols-[minmax(0,1.3fr)_minmax(16rem,1fr)] md:gap-12"
     >
-      <div className="min-w-0 space-y-4">
+      <fieldset disabled={!ready || pending} className="min-w-0 space-y-4">
         <h2 className="text-xl font-semibold">{t.delivery}</h2>
         {review ? (
           <div className="space-y-2 break-words">
@@ -314,7 +319,7 @@ function Fields({
             </fieldset>
           </>
         )}
-      </div>
+      </fieldset>
       <div className="grid gap-3 content-start tabular-nums">
         <p className="flex justify-between">
           {t.products}
@@ -340,6 +345,7 @@ function Fields({
             <div className="flex gap-4 text-sm underline">{children}</div>
           </>
         )}
+        {changed && !error && <p role="status">{t.changed}</p>}
         {error && (
           <p role="alert" className="text-red-11">
             {t[error]}
@@ -348,7 +354,7 @@ function Fields({
         <Button
           type="submit"
           size="3"
-          disabled={pending || error === "changed" || error === "missing"}
+          disabled={!ready || pending || error === "changed" || error === "missing"}
           loading={pending}
         >
           {review ? t.place : t.confirm}
