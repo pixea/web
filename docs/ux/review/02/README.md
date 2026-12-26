@@ -11,6 +11,7 @@ Chromium screenshots from the local Worker use sample products and prices. The Q
 | Check the resulting sizes and undo | [Mobile](sk-bag.png) | [Desktop](en-bag.png) |
 | Preview a square print with enough resolution | [Detail](sk-crop.png) | [Detail](en-crop.png) |
 | Reposition the photo within its print | [Mobile](sk-reposition.png) | [Desktop](en-reposition.png) |
+| Select the family photo from two uploads | [Mobile](frame/sk-selected.jpg) | [Desktop](frame/en-selected.jpg) |
 | Preview a print in a frame on this device | [Mobile](frame/sk.jpg) | [Desktop](frame/en.jpg) |
 | Continue on another device from a two-item cart | [Mobile](sk-email-choice.png) | [Mobile](en-email-choice.png) |
 | Continue after confirming email | [Desktop](sk-continue.png) | [Mobile](en-continue.png) |
@@ -25,6 +26,12 @@ Confirm the same email address on each device to open the full cart. The guest�
 A guest or verified customer can also show a QR code. Anyone who gets the code or link can accept it once within ten minutes. They can view every photo and edit the whole cart for up to 24 hours. The owner can revoke access. The invitation grants no access to checkout or the owner’s account. The invited device keeps its own cart separate.
 
 While visible, the editor and cart check for changes every 1.8 seconds and catch up on reconnect. A subsequent cart edit invalidates undo.
+
+## Framed preview · #105
+
+The frame uses the selected local file and its crop. It stays hidden if that file is unavailable on the device. Opening the example makes no image request. Closing it or failing to render it leaves the order unchanged.
+
+To evaluate the example without tracking, give people the same two photos and ask them to pick one for a 10 × 15 cm print. Alternate whether the example is available first. Observe whether they reach the correct order unaided, change their mind about size, or expect a frame to arrive. Ask what they expect to receive before showing the final summary. Record only the outcome and points of confusion.
 
 ## Checks
 

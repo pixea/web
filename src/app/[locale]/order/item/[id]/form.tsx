@@ -201,7 +201,6 @@ export default function Form({
       : filter === "crop" && cropped.length
         ? cropped
         : photos;
-  const example = photos.find(({ file }) => local[file.id]);
 
   const count = perPhoto
     ? files.items.reduce(
@@ -328,12 +327,13 @@ export default function Form({
             />
           );
         }}
-        photoAction={
+        photoAction={({ id, crop }) =>
           printSize &&
-          example && (
+          local[id] && (
             <Example
-              photo={local[example.file.id]}
-              crop={example.file.crop}
+              key={id}
+              photo={local[id]}
+              crop={crop}
               dimensions={printSize}
             />
           )

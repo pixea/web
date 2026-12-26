@@ -87,7 +87,7 @@ export function PrintEditor({
   /** Leave out for products such as calendars, where all photos make one. */
   onPhotoCopies?: (id: string, copies: number) => void;
   photoDetails?: (id: string) => ReactNode;
-  photoAction?: ReactNode;
+  photoAction?: (photo: EditorPhoto) => ReactNode;
   addExtra?: ReactNode;
   product?: ReactNode;
   sizes: SizeOption[];
@@ -184,7 +184,7 @@ export function PrintEditor({
                     {t("quality.soft")}
                   </span>
                 )}
-                {photoAction}
+                {photo && photoAction?.(photo)}
               </figcaption>
             </figure>
           ) : (
