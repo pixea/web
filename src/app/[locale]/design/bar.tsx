@@ -17,8 +17,8 @@ export default function DesignBar() {
   const { t } = useCopy();
   const pathname = usePathname();
   return (
-    <div className="mb-8">
-      <p className="mb-1 text-base text-gray-11">{t.bar}</p>
+    <div className="mb-6">
+      <p className="mb-1 text-sm text-[var(--muted)]">{t.bar}</p>
       <TabNav.Root size="2" aria-label={t.library.title}>
         {screens.map(([id, href]) => (
           <TabNav.Link key={id} asChild active={pathname === href}>

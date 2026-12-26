@@ -1,6 +1,5 @@
 "use client";
 
-import { TextField } from "@radix-ui/themes";
 import { useId, type ComponentProps } from "react";
 
 export function Field({
@@ -8,7 +7,7 @@ export function Field({
   hint,
   error,
   ...props
-}: ComponentProps<typeof TextField.Root> & {
+}: ComponentProps<"input"> & {
   label: string;
   hint?: string;
   error?: string;
@@ -16,14 +15,12 @@ export function Field({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
-      <TextField.Root
+      <input
         id={id}
-        size="3"
-        className="h-[3.25rem] text-lg"
-        color={error ? "red" : undefined}
+        className="input"
         aria-invalid={!!error}
         aria-describedby={error || hint ? id + "-note" : undefined}
         {...props}
@@ -31,7 +28,10 @@ export function Field({
       {(error || hint) && (
         <p
           id={id + "-note"}
-          className={"text-base " + (error ? "text-red-11" : "text-gray-11")}
+          className={
+            "text-sm " +
+            (error ? "font-medium text-[var(--danger)]" : "text-[var(--muted)]")
+          }
         >
           {error ?? hint}
         </p>

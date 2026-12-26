@@ -1,6 +1,6 @@
+import { CheckIcon } from "@heroicons/react/24/solid";
 import { cn } from "@/lib/utils";
-
-const colors = ["bg-blue-9", "bg-pink-9", "bg-yellow-9"];
+import { brandColors } from "./color-strip";
 
 export function OrderSteps({
   label,
@@ -20,19 +20,29 @@ export function OrderSteps({
             key={step}
             aria-current={index === current ? "step" : undefined}
             className={cn(
-              "flex flex-col gap-2 text-sm leading-tight xs:text-base",
-              index === current ? "font-bold" : "text-gray-11",
+              "flex flex-col gap-1.5 text-sm leading-tight",
+              index === current ? "font-bold" : "text-[var(--muted)]",
             )}
           >
             <span
               aria-hidden
-              className={cn(
-                "h-1.5 rounded-full",
-                index <= current ? colors[index % colors.length] : "bg-gray-5",
+              className="h-1 overflow-hidden rounded-full bg-[var(--line)]"
+            >
+              <span
+                className="block h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-500"
+                style={{
+                  background: brandColors[index % brandColors.length],
+                  transform: `scaleX(${index <= current ? 1 : 0})`,
+                }}
+              />
+            </span>
+            <span className="flex items-start gap-1">
+              {index < current ? (
+                <CheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              ) : (
+                <span>{index + 1}.</span>
               )}
-            />
-            <span>
-              {index + 1}. {step}
+              {step}
             </span>
           </li>
         ))}

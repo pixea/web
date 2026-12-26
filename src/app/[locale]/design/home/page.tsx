@@ -1,46 +1,81 @@
 "use client";
 
-import { Button } from "@radix-ui/themes";
-import { ColorStrip } from "@/components/shop/color-strip";
+import { useEffect, useState } from "react";
+import { brandColors } from "@/components/shop/color-strip";
+import { PrintRoom } from "@/components/shop/print-room";
 import { ProductTile } from "@/components/shop/product-tile";
-import { PrintPair } from "@/components/print-pair";
 import { Link } from "@/i18n/routing";
-import { mainButton, panel } from "../parts";
-import { products } from "../sample";
+import { mainButton, sizeLabel } from "../parts";
+import { printed, products, samplePhotos, sizes } from "../sample";
 import { useCopy, useDesign } from "../state";
 
-const marks = ["bg-blue-9", "bg-pink-9", "bg-yellow-9"];
-const heading = "mb-6 text-3xl font-bold leading-tight tracking-tight md:text-4xl";
+const heading = "mb-5 !text-2xl md:!text-3xl !tracking-[-.03em]";
 
 export default function HomeScreen() {
   const { t, money } = useCopy();
   const { startProduct } = useDesign();
+  // Opens on the smallest print, then steps back once to the largest.
+  const [size, setSize] = useState<string>();
+  useEffect(() => {
+    const timer = setTimeout(() => setSize((now) => now ?? "60x90"), 900);
+    return () => clearTimeout(timer);
+  }, []);
+  const shown = size ?? "10x15";
+
   return (
-    <div className="flex flex-col gap-16">
-      <section className="overflow-hidden rounded-6 bg-blue-3">
-        <div className="grid items-center gap-8 px-5 py-10 xs:px-10 sm:grid-cols-2 md:py-14">
-          <div className="flex flex-col items-start gap-5">
-            <h1 className="text-[clamp(2.75rem,6vw,4.75rem)] font-bold leading-[1.04] tracking-[-.03em]">
-              {t.home.title}
-            </h1>
-            <p className="max-w-md text-pretty text-xl">{t.home.lead}</p>
-            <Button size="4" className={mainButton} asChild>
-              <Link href="/design/photos" onClick={() => startProduct("prints")}>
-                {t.home.start}
-              </Link>
-            </Button>
-          </div>
-          <PrintPair />
+    <div className="flex flex-col gap-14 md:gap-20">
+      <section className="relative overflow-hidden rounded-[1.5rem] md:h-[34rem]">
+        <PrintRoom
+          priority
+          src={samplePhotos[1].src}
+          alt={t.home.photo}
+          product="panel"
+          {...printed(samplePhotos[1], shown)}
+          className="h-[19rem] sm:h-[27rem] sm:[--zoom:1.25] md:!absolute md:inset-0 md:h-auto md:[--x:70%] md:[--zoom:1.72]"
+        />
+        <div className="relative flex flex-col items-start gap-4 bg-[var(--surface)] p-6 sm:p-10 md:h-full md:max-w-[25rem] md:justify-center md:bg-transparent">
+          <h1 className="display">{t.home.title}</h1>
+          <p className="max-w-[21rem] text-pretty text-lg leading-normal">
+            {t.home.lead}
+          </p>
+          <Link
+            href="/design/photos"
+            className={mainButton}
+            onClick={() => startProduct("prints")}
+          >
+            {t.home.start}
+          </Link>
         </div>
-        <ColorStrip className="h-2" />
+        <div
+          role="group"
+          aria-label={t.home.try}
+          className="absolute left-1/2 top-[15.5rem] flex -translate-x-1/2 rounded-[0.875rem] bg-[var(--page)] p-1 shadow-lg sm:top-[23rem] md:left-auto md:right-6 md:top-6 md:translate-x-0"
+        >
+          {sizes.map(({ id }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={sizeLabel(id)}
+              aria-pressed={id === shown}
+              onClick={() => setSize(id)}
+              className="min-h-10 whitespace-nowrap rounded-[0.625rem] px-2.5 text-sm font-semibold tabular-nums aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--page)] xs:px-3.5"
+            >
+              {id.replace("x", " × ")}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section>
         <h2 className={heading}>{t.home.products}</h2>
-        <ul className="grid gap-8 sm:grid-cols-3">
-          {products.map(({ id, image, prices }) => (
-            <li key={id}>
-              <Link href="/design/photos" onClick={() => startProduct(id)}>
+        <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 sm:grid-rows-2">
+          {products.map(({ id, image, prices }, index) => (
+            <li key={id} className={index === 0 ? "sm:row-span-2" : undefined}>
+              <Link
+                href="/design/photos"
+                className="block h-full"
+                onClick={() => startProduct(id)}
+              >
                 <ProductTile
                   image={image}
                   name={t.products[id][0]}
@@ -55,27 +90,30 @@ export default function HomeScreen() {
 
       <section>
         <h2 className={heading}>{t.home.how}</h2>
-        <ol className="grid gap-8 sm:grid-cols-3">
+        <ol className="grid gap-6 sm:grid-cols-3 sm:gap-5">
           {t.steps.map((step, index) => (
-            <li key={step} className="flex flex-col gap-2">
+            <li key={step} className="flex flex-col gap-1">
               <span
                 aria-hidden
-                className={"h-1.5 w-14 rounded-full " + marks[index]}
+                className="mb-2 h-1 rounded-full"
+                style={{ background: brandColors[index] }}
               />
-              <h3 className="text-xl font-bold">
+              <h3 className="text-lg font-bold leading-snug">
                 {index + 1}. {step}
               </h3>
-              <p className="text-gray-11">{t.home.stepText[index]}</p>
+              <p className="text-pretty text-[var(--muted)]">
+                {t.home.stepText[index]}
+              </p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className={panel + " grid gap-6 sm:grid-cols-3"}>
+      <section className="grid gap-5 border-t border-[var(--line)] pt-8 sm:grid-cols-3">
         {t.home.trust.map(([title, text]) => (
           <div key={title}>
             <h3 className="font-bold">{title}</h3>
-            <p className="text-gray-11">{text}</p>
+            <p className="text-pretty text-[var(--muted)]">{text}</p>
           </div>
         ))}
       </section>

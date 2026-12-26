@@ -23,7 +23,7 @@ export const sizes = [
 ];
 
 export const samplePhotos: Photo[] = [
-  { id: "sample-butterfly", src: "/products/photo.jpg", width: 4724, height: 2362 },
+  { id: "sample-butterfly", src: "/design/butterfly.jpg", width: 2040, height: 1360 },
   { id: "sample-family", src: "/family.jpg", width: 640, height: 427 },
 ];
 

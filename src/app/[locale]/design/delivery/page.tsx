@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, RadioCards } from "@radix-ui/themes";
+import { RadioCards } from "@radix-ui/themes";
 import {
   BuildingStorefrontIcon,
   HomeIcon,
@@ -9,7 +9,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/routing";
 import { Field } from "../field";
-import { EmptyOrder, h1, h2, mainButton, Steps, textLink } from "../parts";
+import { EmptyOrder, mainButton, Steps, textLink } from "../parts";
 import { useCopy, useDesign, type Method } from "../state";
 
 const methods = [
@@ -58,15 +58,15 @@ export default function DeliveryScreen() {
   return (
     <>
       <Steps current={1} />
-      <h1 className={h1 + " mb-6"}>{t.delivery.title}</h1>
+      <h1 className="mb-5">{t.delivery.title}</h1>
       {!lines.length ? (
         <EmptyOrder />
       ) : (
-        <form noValidate onSubmit={submit} className="flex max-w-2xl flex-col gap-8">
+        <form noValidate onSubmit={submit} className="flex max-w-xl flex-col gap-6">
           <RadioCards.Root
             aria-label={t.delivery.title}
             columns="1"
-            gap="3"
+            gap="2"
             value={details.method}
             onValueChange={(method) => {
               // An address and a pickup point are different answers.
@@ -78,13 +78,15 @@ export default function DeliveryScreen() {
               <RadioCards.Item
                 key={id}
                 value={id}
-                className="justify-start gap-4 text-left data-[state=checked]:bg-blue-3"
+                className="choice gap-3.5"
               >
-                <Icon aria-hidden className="size-7 shrink-0 text-blue-11" />
-                <span className="flex flex-1 flex-col">
-                  <strong className="text-lg">{t.delivery.methods[id][0]}</strong>
-                  <span className="text-base">{t.delivery.methods[id][1]}</span>
-                  <span className="text-base text-gray-11">{t.delivery.price}</span>
+                <Icon aria-hidden className="size-6 shrink-0 text-[var(--link)]" />
+                <span className="flex flex-1 flex-col leading-snug">
+                  <strong className="font-semibold">{t.delivery.methods[id][0]}</strong>
+                  <span className="text-sm">{t.delivery.methods[id][1]}</span>
+                  </span>
+                <span className="max-w-24 text-right text-sm text-[var(--muted)]">
+                  {t.delivery.price}
                 </span>
               </RadioCards.Item>
             ))}
@@ -103,8 +105,8 @@ export default function DeliveryScreen() {
               {...field("address")}
             />
           )}
-          <section className="flex flex-col gap-5">
-            <h2 className={h2}>{t.delivery.contact}</h2>
+          <section className="flex flex-col gap-4">
+            <h2>{t.delivery.contact}</h2>
             <Field label={t.delivery.name} autoComplete="name" {...field("name")} />
             <Field
               label={t.delivery.email}
@@ -120,9 +122,9 @@ export default function DeliveryScreen() {
             />
           </section>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Button type="submit" size="4" className={mainButton}>
+            <button type="submit" className={mainButton}>
               {t.delivery.next}
-            </Button>
+            </button>
             <Link href="/design/order" className={textLink}>
               {t.delivery.back}
             </Link>

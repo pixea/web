@@ -1,6 +1,5 @@
 "use client";
 
-import { Button, Callout } from "@radix-ui/themes";
 import {
   ExclamationTriangleIcon,
   PhotoIcon,
@@ -9,17 +8,16 @@ import {
 import { useRef, useState } from "react";
 import { Copies } from "@/components/shop/copies";
 import { PhotoThumb } from "@/components/shop/photo-thumb";
+import { PrintRoom } from "@/components/shop/print-room";
 import { SizePicker } from "@/components/shop/size-picker";
-import { SizePreview } from "@/components/shop/size-preview";
 import { useRouter } from "@/i18n/routing";
-import { h1, h2, mainButton, Steps } from "../parts";
+import { mainButton, quietButton, sizeLabel, sizeOptions, Steps } from "../parts";
 import {
   linePrice,
   printCount,
   printed,
   quality,
   samplePhotos,
-  sizes,
   unitPrice,
   type Photo,
 } from "../sample";
@@ -53,7 +51,6 @@ export default function PhotosScreen() {
   const [failed, setFailed] = useState<string[]>([]);
 
   const photo = draft.photos.find(({ id }) => id === selected) ?? draft.photos[0];
-  const sizeLabel = (id: string) => id.replace("x", " × ") + " cm";
   const rating = photo && quality(photo, draft.size);
 
   const addFiles = async (files: File[]) => {
@@ -72,15 +69,19 @@ export default function PhotosScreen() {
   return (
     <>
       <Steps current={0} />
-      <h1 className={h1}>{t.products[draft.product][0]}</h1>
-      <div className="mt-6 grid gap-x-14 gap-y-8 md:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
+      <h1>{t.products[draft.product][0]}</h1>
+      <div className="mt-4 grid items-start gap-x-10 gap-y-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
           {photo ? (
-            <SizePreview
-              src={photo.src}
-              alt={t.photos.select}
-              {...printed(photo, draft.size)}
-            >
+            <figure className="flex flex-col gap-2.5">
+              <PrintRoom
+                src={photo.src}
+                alt={t.photos.select}
+                product={draft.product}
+                {...printed(photo, draft.size)}
+                className="aspect-[5/4] rounded-[1.25rem]"
+              />
+              <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
               <span>
                 <strong>{sizeLabel(draft.size)}</strong> {t.photos.a4}
               </span>
@@ -88,23 +89,24 @@ export default function PhotosScreen() {
                 role="status"
                 className={
                   "font-semibold " +
-                  (rating === "soft" ? "text-red-11" : "text-green-11")
+                  (rating === "soft" ? "text-[var(--danger)]" : "text-[var(--ok)]")
                 }
               >
                 {t.photos.quality[rating!]}
               </span>
-            </SizePreview>
+            </figcaption>
+            </figure>
           ) : (
-            <div className="flex aspect-[125/98] flex-col items-center justify-center gap-3 rounded-5 bg-gray-3 p-6 text-center">
-              <PhotoIcon aria-hidden className="size-12 text-gray-11" />
+            <div className="flex aspect-[5/4] flex-col items-center justify-center gap-3 rounded-[1.25rem] bg-[var(--surface)] p-6 text-center">
+              <PhotoIcon aria-hidden className="size-10 text-[var(--muted)]" />
               <p>{t.photos.empty}</p>
             </div>
           )}
 
           <section>
-            <h2 className={h2}>{t.photos.title}</h2>
-            <p className="mb-4 text-base text-gray-11">{t.photos.hint}</p>
-            <ul className="grid grid-cols-3 gap-3 xs:grid-cols-4">
+            <h2>{t.photos.title}</h2>
+            <p className="mb-3 text-sm text-[var(--muted)]">{t.photos.hint}</p>
+            <ul className="flex flex-wrap gap-2.5">
               {draft.photos.map((item) => (
                 <PhotoThumb
                   key={item.id}
@@ -119,13 +121,13 @@ export default function PhotosScreen() {
                   }
                 />
               ))}
-              <li className="aspect-square">
+              <li className="h-[4.75rem]">
                 <button
                   type="button"
                   onClick={() => input.current?.click()}
-                  className="flex size-full flex-col items-center justify-center gap-1 rounded-4 border-2 border-dashed border-blue-9 p-1 text-base font-semibold leading-tight text-blue-11 hover:bg-blue-3"
+                  className="flex h-full items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]"
                 >
-                  <PlusIcon aria-hidden className="size-6" />
+                  <PlusIcon aria-hidden className="size-5" />
                   {t.photos.add}
                 </button>
               </li>
@@ -143,44 +145,43 @@ export default function PhotosScreen() {
               }}
             />
             {!draft.photos.length && (
-              <Button
-                size="4"
-                variant="soft"
-                mt="4"
+              <button
+                type="button"
+                className={quietButton + " mt-3"}
                 onClick={() => setDraft({ photos: samplePhotos })}
               >
                 {t.photos.sample}
-              </Button>
+              </button>
             )}
             {failed.length > 0 && (
-              <Callout.Root color="red" size="2" mt="4" role="alert">
-                <Callout.Icon>
-                  <ExclamationTriangleIcon className="size-5" />
-                </Callout.Icon>
-                <Callout.Text size="3" className="break-words">
+              <p
+                role="alert"
+                className="mt-3 flex gap-2.5 rounded-[0.875rem] bg-[var(--danger-tint)] px-4 py-3 text-[var(--danger)]"
+              >
+                <ExclamationTriangleIcon aria-hidden className="mt-0.5 size-5 shrink-0" />
+                <span className="min-w-0 break-words">
                   {t.photos.failed} {failed.join(", ")}
-                </Callout.Text>
-              </Callout.Root>
+                </span>
+              </p>
             )}
           </section>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-6">
           <section>
-            <h2 className={h2 + " mb-3"}>{t.photos.size}</h2>
+            <h2 className="mb-2.5">{t.photos.size}</h2>
             <SizePicker
               label={t.photos.size}
               value={draft.size}
               onChange={(size) => setDraft({ size })}
-              options={sizes.map(({ id }) => ({
-                id,
-                label: sizeLabel(id),
-                detail: `${money(unitPrice(draft.product, id))} ${t.photos.each}`,
+              options={sizeOptions.map((option) => ({
+                ...option,
+                detail: `${money(unitPrice(draft.product, option.id))} ${t.photos.each}`,
               }))}
             />
           </section>
           <section>
-            <h2 className={h2 + " mb-3"}>{t.photos.copies}</h2>
+            <h2 className="mb-2.5">{t.photos.copies}</h2>
             <div className="flex flex-wrap items-center gap-3">
               <Copies
                 value={draft.copies}
@@ -191,20 +192,20 @@ export default function PhotosScreen() {
                   more: t.photos.more,
                 }}
               />
-              <span className="text-gray-11">{t.photos.ofEach}</span>
+              <span className="text-[var(--muted)]">{t.photos.ofEach}</span>
             </div>
           </section>
-          <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-gray-6 bg-panel-solid px-4 py-4 md:static md:mx-0 md:px-0 md:pt-6">
+          <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-5">
             <p aria-live="polite">
-              <span className="block text-base text-gray-11">
+              <span className="block text-sm text-[var(--muted)]">
                 {prints(printCount(draft))}
               </span>
-              <strong className="text-2xl leading-tight tabular-nums md:text-3xl">
+              <strong className="text-2xl leading-tight tabular-nums">
                 {money(linePrice(draft))}
               </strong>
             </p>
-            <Button
-              size="4"
+            <button
+              type="button"
               className={mainButton}
               disabled={!draft.photos.length}
               onClick={() => {
@@ -213,7 +214,7 @@ export default function PhotosScreen() {
               }}
             >
               {draft.id ? t.photos.update : t.photos.save}
-            </Button>
+            </button>
           </div>
         </div>
       </div>

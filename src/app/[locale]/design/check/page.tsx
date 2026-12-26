@@ -1,12 +1,10 @@
 "use client";
 
-import { Button } from "@radix-ui/themes";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
 import { ColorStrip } from "@/components/shop/color-strip";
 import { PrintPile } from "@/components/shop/print-pile";
 import { Link, useRouter } from "@/i18n/routing";
-import { EmptyOrder, h1, h2, mainButton, panel, Steps, textLink } from "../parts";
+import { EmptyOrder, mainButton, panel, Steps, textLink } from "../parts";
 import { linePrice } from "../sample";
 import { useCopy, useDesign } from "../state";
 
@@ -20,9 +18,9 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="border-b border-gray-6 py-5">
+    <section className="border-b border-[var(--line)] py-4">
       <div className="flex items-center justify-between gap-4">
-        <h2 className={h2}>{title}</h2>
+        <h2>{title}</h2>
         {change && (
           <Link
             href={change.href}
@@ -46,14 +44,14 @@ export default function CheckScreen() {
 
   if (sent)
     return (
-      <div className="overflow-hidden rounded-5 bg-blue-3">
-        <ColorStrip className="h-2" />
-        <div className="flex flex-col items-start gap-4 p-6 xs:p-10" role="status">
-          <CheckCircleIcon aria-hidden className="size-14 text-blue-11" />
-          <h1 className={h1}>{t.check.done}</h1>
+      <div className="overflow-hidden rounded-[1.25rem] bg-[var(--surface)]">
+        <ColorStrip  />
+        <div className="flex flex-col items-start gap-3 p-6 xs:p-9" role="status">
+          <PrintPile photos={lines.flatMap((line) => line.photos)} />
+          <h1>{t.check.done}</h1>
           <p>{t.check.doneText}</p>
-          <Button
-            size="4"
+          <button
+            type="button"
             className={mainButton}
             onClick={() => {
               reset();
@@ -61,7 +59,7 @@ export default function CheckScreen() {
             }}
           >
             {t.check.again}
-          </Button>
+          </button>
         </div>
       </div>
     );
@@ -70,18 +68,18 @@ export default function CheckScreen() {
   return (
     <>
       <Steps current={2} />
-      <h1 className={h1 + " mb-4"}>{t.check.title}</h1>
+      <h1 className="mb-3">{t.check.title}</h1>
       {!lines.length ? (
         <EmptyOrder />
       ) : !details.complete ? (
         <div className={panel + " flex flex-col items-start gap-5"}>
           <p>{t.check.missing}</p>
-          <Button size="4" className={mainButton} asChild>
-            <Link href="/design/delivery">{t.check.toDelivery}</Link>
-          </Button>
+          <Link href="/design/delivery" className={mainButton}>
+            {t.check.toDelivery}
+          </Link>
         </div>
       ) : (
-        <div className="max-w-2xl">
+        <div className="max-w-xl">
           <Section
             title={t.check.items}
             change={{ href: "/design/order", label: t.check.change }}
@@ -92,7 +90,7 @@ export default function CheckScreen() {
                   <PrintPile photos={line.photos} />
                   <span className="min-w-36 flex-1">
                     {t.products[line.product][0]}
-                    <span className="block text-gray-11">
+                    <span className="block text-[var(--muted)]">
                       {line.size.replace("x", " × ")} cm
                     </span>
                   </span>
@@ -106,7 +104,7 @@ export default function CheckScreen() {
             change={{ href: "/design/delivery", label: t.check.change }}
           >
             <p>{t.delivery.methods[details.method][0]}</p>
-            <p className="break-words text-gray-11">
+            <p className="break-words text-[var(--muted)]">
               {details.method === "shop"
                 ? t.delivery.methods.shop[1]
                 : details.address}
@@ -125,15 +123,15 @@ export default function CheckScreen() {
             </p>
           </Section>
           <Section title={t.check.payment}>
-            <p className="text-gray-11">{t.check.paymentNote}</p>
+            <p className="text-[var(--muted)]">{t.check.paymentNote}</p>
           </Section>
           <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
             <p>
-              <span className="block text-base text-gray-11">{t.order.total}</span>
-              <strong className="text-3xl leading-tight">{money(total)}</strong>
+              <span className="block text-sm text-[var(--muted)]">{t.order.total}</span>
+              <strong className="text-2xl leading-tight tabular-nums">{money(total)}</strong>
             </p>
-            <Button
-              size="4"
+            <button
+              type="button"
               className={mainButton}
               onClick={() => {
                 setSent(true);
@@ -141,7 +139,7 @@ export default function CheckScreen() {
               }}
             >
               {t.check.send}
-            </Button>
+            </button>
           </div>
         </div>
       )}

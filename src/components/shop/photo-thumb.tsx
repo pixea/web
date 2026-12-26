@@ -18,15 +18,15 @@ export function PhotoThumb({
   onRemove: () => void;
 }) {
   return (
-    <li className="relative aspect-square">
+    <li className="relative size-[4.75rem]">
       <button
         type="button"
         aria-label={labels.select}
         aria-pressed={!!selected}
         onClick={onSelect}
         className={cn(
-          "relative block size-full overflow-hidden rounded-4",
-          selected && "ring-[3px] ring-blue-9 ring-offset-2",
+          "relative block size-full overflow-hidden rounded-[0.875rem]",
+          selected && "ring-[3px] ring-[var(--link)] ring-offset-2 ring-offset-[var(--page)]",
         )}
       >
         <Image
@@ -42,10 +42,10 @@ export function PhotoThumb({
         type="button"
         aria-label={labels.remove}
         onClick={onRemove}
-        className="absolute right-0 top-0 flex size-11 items-center justify-center"
+        className="absolute right-0 top-0 flex size-9 items-start justify-end p-1"
       >
-        <span className="flex size-7 items-center justify-center rounded-full bg-gray-1 text-gray-12 shadow">
-          <XMarkIcon className="size-4" />
+        <span className="flex size-6 items-center justify-center rounded-full bg-white text-[#14161c] shadow">
+          <XMarkIcon className="size-3.5" />
         </span>
       </button>
     </li>

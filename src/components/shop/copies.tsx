@@ -1,7 +1,9 @@
 "use client";
 
 import { MinusIcon, PlusIcon } from "@heroicons/react/24/outline";
-import { IconButton } from "@radix-ui/themes";
+
+const button =
+  "flex size-11 items-center justify-center rounded-[0.875rem] hover:bg-[var(--surface)] disabled:text-[var(--edge)] disabled:hover:bg-transparent";
 
 export function Copies({
   value,
@@ -15,34 +17,30 @@ export function Copies({
   max?: number;
 }) {
   return (
-    <div role="group" aria-label={labels.group} className="flex items-center gap-3">
-      <IconButton
+    <div
+      role="group"
+      aria-label={labels.group}
+      className="inline-flex items-center rounded-[0.875rem] shadow-[inset_0_0_0_1px_var(--edge)]"
+    >
+      <button
         type="button"
-        size="4"
-        variant="outline"
-        color="gray"
-        highContrast
+        className={button}
         aria-label={labels.fewer}
         disabled={value <= 1}
         onClick={() => onChange(value - 1)}
       >
-        <MinusIcon className="size-5" />
-      </IconButton>
-      <output className="min-w-10 text-center text-xl font-bold tabular-nums">
-        {value}
-      </output>
-      <IconButton
+        <MinusIcon aria-hidden className="size-4 stroke-2" />
+      </button>
+      <output className="min-w-9 text-center font-bold tabular-nums">{value}</output>
+      <button
         type="button"
-        size="4"
-        variant="outline"
-        color="gray"
-        highContrast
+        className={button}
         aria-label={labels.more}
         disabled={value >= max}
         onClick={() => onChange(value + 1)}
       >
-        <PlusIcon className="size-5" />
-      </IconButton>
+        <PlusIcon aria-hidden className="size-4 stroke-2" />
+      </button>
     </div>
   );
 }

@@ -1,27 +1,18 @@
 "use client";
 
-import { Button } from "@radix-ui/themes";
 import { useState, type ReactNode } from "react";
 import { ColorStrip } from "@/components/shop/color-strip";
 import { Copies } from "@/components/shop/copies";
 import { OrderSteps } from "@/components/shop/order-steps";
 import { PrintPile } from "@/components/shop/print-pile";
+import { PrintRoom } from "@/components/shop/print-room";
 import { SizePicker } from "@/components/shop/size-picker";
-import { SizePreview } from "@/components/shop/size-preview";
 import { Link } from "@/i18n/routing";
+import { Contrast } from "./contrast";
 import { Field } from "./field";
-import { h1, h2, mainButton } from "./parts";
-import { printed, samplePhotos, sizes } from "./sample";
+import { mainButton, quietButton, sizeOptions, textLink } from "./parts";
+import { printed, samplePhotos } from "./sample";
 import { useCopy } from "./state";
-
-const swatches = [
-  "bg-blue-9",
-  "bg-pink-9",
-  "bg-yellow-9",
-  "bg-gray-12",
-  "bg-blue-3",
-  "bg-gray-3",
-];
 
 function Part({
   title,
@@ -33,10 +24,14 @@ function Part({
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-gray-6 py-8">
-      <h2 className={h2}>{title}</h2>
-      {note && <p className="max-w-2xl text-gray-11">{note}</p>}
-      <div className="mt-5">{children}</div>
+    <section className="grid gap-x-10 gap-y-4 border-t border-[var(--line)] py-8 md:grid-cols-[15rem_minmax(0,1fr)]">
+      <div>
+        <h2>{title}</h2>
+        {note && (
+          <p className="mt-1 text-pretty text-sm text-[var(--muted)]">{note}</p>
+        )}
+      </div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
@@ -46,89 +41,89 @@ export default function LibraryScreen() {
   const l = t.library;
   const [size, setSize] = useState("30x45");
   const [copies, setCopies] = useState(1);
+  const [photo, setPhoto] = useState(0);
   return (
     <>
-      <header className="mb-10 flex flex-col items-start gap-5">
-        <h1 className={h1}>{l.title}</h1>
-        <p className="max-w-2xl text-xl">{l.lead}</p>
-        <Button size="4" className={mainButton} asChild>
-          <Link href="/design/home">{l.open}</Link>
-        </Button>
+      <header className="mb-8 flex flex-col items-start gap-4">
+        <h1 className="display">{l.title}</h1>
+        <p className="max-w-xl text-pretty text-lg">{l.lead}</p>
+        <Link href="/design/home" className={mainButton}>
+          {l.open}
+        </Link>
       </header>
+      <Part title={l.room} note={l.roomNote}>
+        <PrintRoom
+          src={samplePhotos[photo].src}
+          alt={t.home.photo}
+          {...printed(samplePhotos[photo], size)}
+          className="aspect-[4/3] rounded-[1.25rem] xs:aspect-[16/10]"
+        />
+        <div className="mt-4 grid items-start gap-4 xs:grid-cols-[minmax(0,1fr)_auto]">
+          <SizePicker
+            label={t.photos.size}
+            value={size}
+            onChange={setSize}
+            options={sizeOptions}
+          />
+          <button
+            type="button"
+            className={quietButton}
+            onClick={() => setPhoto((n) => (n + 1) % samplePhotos.length)}
+          >
+            {l.swap}
+          </button>
+        </div>
+      </Part>
       <Part title={l.colors} note={l.colorsNote}>
-        <ColorStrip className="mb-6 h-2" />
-        <ul className="grid grid-cols-2 gap-4 xs:grid-cols-3 md:grid-cols-6">
-          {swatches.map((color, index) => (
-            <li key={color}>
-              <span
-                className={"mb-2 block h-20 rounded-4 border border-gray-6 " + color}
-              />
-              {t.colors[index]}
-            </li>
-          ))}
-        </ul>
+        <ColorStrip className="mb-5 h-1.5 overflow-hidden rounded-full" />
+        <Contrast />
       </Part>
       <Part title={l.type} note={l.typeNote}>
-        <div className="flex flex-col gap-4">
-          <p className="font-[family-name:var(--heading-font-family)] text-5xl font-bold tracking-tight md:text-6xl">
+        <div className="flex flex-col gap-3">
+          <p className="display font-[family-name:var(--heading-font-family)] font-bold">
             {l.headline}
           </p>
-          <p className="font-[family-name:var(--heading-font-family)] text-2xl font-bold">
-            {l.heading}
-          </p>
+          <h2>{l.heading}</h2>
           <p>{l.body}</p>
-          <p className="text-base text-gray-11">{l.secondary}</p>
+          <p className="text-sm text-[var(--muted)]">{l.secondary}</p>
         </div>
       </Part>
       <Part title={l.buttons} note={l.buttonsNote}>
-        <div className="flex flex-wrap gap-4">
-          <Button size="4" className={mainButton}>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={mainButton}>
             {l.main}
-          </Button>
-          <Button size="4" variant="outline" className="h-14">
+          </button>
+          <button type="button" className={quietButton}>
             {l.other}
-          </Button>
-          <Button size="4" className={mainButton} disabled>
+          </button>
+          <button type="button" className={mainButton} disabled>
             {l.disabled}
-          </Button>
+          </button>
+          <button type="button" className={textLink}>
+            {l.link}
+          </button>
         </div>
       </Part>
       <Part title={l.form}>
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t.delivery.name} />
           <Field label={t.delivery.email} error={t.delivery.invalidEmail} />
         </div>
       </Part>
       <Part title={l.parts}>
-        <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-7">
           <OrderSteps label={t.progress} steps={t.steps} current={1} />
-          <div className="grid gap-10 md:grid-cols-2">
-            <SizePreview
-              src={samplePhotos[0].src}
-              alt={t.photos.select}
-              {...printed(samplePhotos[0], size)}
+          <div className="flex flex-wrap items-center gap-8">
+            <Copies
+              value={copies}
+              onChange={setCopies}
+              labels={{
+                group: t.photos.copies,
+                fewer: t.photos.fewer,
+                more: t.photos.more,
+              }}
             />
-            <div className="flex flex-col gap-8">
-              <SizePicker
-                label={t.photos.size}
-                value={size}
-                onChange={setSize}
-                options={sizes.map(({ id }) => ({
-                  id,
-                  label: id.replace("x", " × ") + " cm",
-                }))}
-              />
-              <Copies
-                value={copies}
-                onChange={setCopies}
-                labels={{
-                  group: t.photos.copies,
-                  fewer: t.photos.fewer,
-                  more: t.photos.more,
-                }}
-              />
-              <PrintPile photos={samplePhotos} />
-            </div>
+            <PrintPile photos={samplePhotos} />
           </div>
         </div>
       </Part>
