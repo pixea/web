@@ -91,6 +91,7 @@ export const routing = defineRouting({
       en: "/orders",
       sk: "/objednavky",
     },
+    "/users/[id]": { en: "/users/[id]", sk: "/pouzivatelia/[id]" },
     "/users": {
       en: "/users",
       sk: "/pouzivatelia",

@@ -1,3 +1,4 @@
+import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { eq, and, isNull } from "drizzle-orm";
@@ -70,17 +71,18 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
     .select({ staff: outbox.staff })
     .from(outbox)
     .where(and(eq(outbox.orderId, order.id), isNull(outbox.sent)));
+  if (!pending.length && order.status === "delivered") return null;
   return (
-    <section className="my-6 space-y-4 max-w-xl">
+    <section className="space-y-4 border-t border-gray-6 pt-5">
       {order.status !== "delivered" && (
         <form
           className="grid gap-3"
           action={update.bind(null, order.id, order.revision)}
         >
-          <label className="grid gap-2 font-medium">
+          <label className="grid gap-2 text-lg font-semibold">
             {sk ? "Stav objednávky" : "Order status"}
             <select
-              className="rounded border border-gray-7 px-3 py-2 bg-panel-solid"
+              className="min-w-0 rounded-3 border border-gray-7 px-3 py-2 text-base font-normal bg-panel-solid"
               name="status"
               defaultValue={order.status}
             >
@@ -91,19 +93,20 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
               ))}
             </select>
           </label>
-          <label className="grid gap-2">
+          <label className="grid gap-2 text-sm font-medium">
             {sk
               ? "Správa pre zákazníka (nepovinné)"
               : "Message to customer (optional)"}
-            <TextArea rows={3} name="note" maxLength={2000} />
+            <TextArea size="3" rows={3} name="note" maxLength={2000} />
           </label>
-          <p className="text-sm text-gray-11">
+          <p className="break-words text-sm text-gray-11">
             {sk
               ? "Zmenu stavu aj správu pošleme na"
               : "Status changes and messages will be emailed to"}{" "}
             {order.email}.
           </p>
-          <Button className="justify-self-start" size="3" type="submit">
+          <Button size="3" type="submit">
+            <PaperAirplaneIcon className="size-4" />
             {sk ? "Uložiť a poslať e-mail" : "Save and email customer"}
           </Button>
         </form>

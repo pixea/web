@@ -217,6 +217,18 @@
     "replace": "Fotka môže byť neostrá. Pre ostrejšiu tlač nahrajte väčší originál.",
     "keep": "Ponechať rozmer"
   },
+  "Records": {
+    "search": "Hľadať",
+    "noMatches": "Žiadne výsledky.",
+    "empty": "Zatiaľ žiadne záznamy.",
+    "created": "Vytvorené",
+    "updated": "Upravené",
+    "edit": "Upraviť",
+    "delete": "Vymazať",
+    "confirm": "Vymazať {name}?",
+    "permanent": "Túto zmenu nie je možné vrátiť.",
+    "cancel": "Zrušiť"
+  },
   "Products": {
     "title": "Administrácia produktov",
     "name": "Názov",
@@ -226,7 +238,7 @@
     "updated": "Upravené",
     "actions": "Akcie",
     "active": "Aktívny",
-    "draft": "Draft",
+    "draft": "Koncept",
     "add": "Pridať",
     "edit": "Upraviť",
     "delete": "Vymazať",
@@ -234,10 +246,16 @@
     "save": "Uložiť",
     "aiPromptCreate": "Popíšte produkt, ktorý chcete vytvoriť",
     "aiPromptUpdate": "Popíšte, čo sa má na tomto produkte zmeniť",
-    "aiPromptPlaceholder": "Príklad: Plátno, veľkosti 30x40 a 40x60, konfigurácia vrátane ...",
+    "aiPromptPlaceholder": "Fotoplátno v rozmeroch 30 × 40 a 40 × 60 cm",
     "aiHelp": "AI vytvorí návrh JSON. Pred uložením ho skontrolujte v editore.",
     "generateDraft": "Vygenerovať návrh",
-    "applyAiUpdate": "Použiť AI úpravu"
+    "applyAiUpdate": "Použiť AI úpravu",
+    "new": "Nový produkt",
+    "slug": "Časť URL",
+    "perFile": "Nastaviť počet kópií pre každú fotografiu",
+    "definition": "Produkt vo formáte JSON",
+    "monaco": "Otvoriť v editore Monaco",
+    "plain": "Použiť čistý text"
   },
   "Users": {
     "title": "Administrácia používateľov",
@@ -253,7 +271,15 @@
     "edit": "Upraviť",
     "delete": "Vymazať",
     "back": "Späť",
-    "save": "Uložiť"
+    "save": "Uložiť",
+    "photographer": "Prístup fotografa",
+    "unverified": "Neoverený e-mail",
+    "saved": "Uložené",
+    "image": "Profilová fotografia",
+    "changeEmail": "Zmeniť prihlasovací e-mail? Novú adresu bude potrebné overiť.",
+    "invalid": "Skontrolujte e-mail a údaje účtu.",
+    "failure": "Údaje sa nepodarilo uložiť. Skontrolujte, či sa e-mail už nepoužíva.",
+    "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku."
   },
   "Auth": {
     "title": "Prihlásenie",

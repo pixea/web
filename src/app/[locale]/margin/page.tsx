@@ -1,3 +1,4 @@
+import StaffHeading from "../orders/heading";
 import { Button, Container, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
@@ -10,7 +11,7 @@ import { margin, marginReport, pageSize, type MarginRow } from "@/shop/margin";
 import { staff } from "../orders/labels";
 
 const fieldClass =
-  "min-w-0 rounded border border-gray-7 bg-panel-solid p-2 text-base";
+  "h-10 min-w-0 max-w-full rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal";
 export default async function MarginPage({
   searchParams,
 }: {
@@ -58,7 +59,7 @@ export default async function MarginPage({
           {" "}
           {money(amount, locale)}
           {count !== r.items && (
-            <small className="block text-amber-11">
+            <small className="block text-yellow-12">
               {materials("partial", { count, total: r.items })}
             </small>
           )}
@@ -67,7 +68,7 @@ export default async function MarginPage({
     return (
       <div
         key={r.kind + r.id}
-        className="grid gap-3 border-b border-gray-6 py-4 sm:grid-cols-[1fr_3fr]"
+        className={`grid gap-3 border-b border-gray-6 px-3 py-4 sm:grid-cols-[1fr_3fr] ${r.kind === "total" ? "bg-blue-2 text-blue-12" : ""}`}
       >
         {r.kind === "order" ? (
           <div>
@@ -116,7 +117,7 @@ export default async function MarginPage({
                   )}
                 </>
               ) : (
-                <span className="text-amber-11">{t("incomplete")}</span>
+                <span className="text-yellow-12">{t("incomplete")}</span>
               )}
             </dd>
           </div>
@@ -127,7 +128,7 @@ export default async function MarginPage({
   const columns = (
     <div
       aria-hidden
-      className="hidden grid-cols-[1fr_3fr] gap-3 border-b border-gray-6 pb-2 sm:grid"
+      className="hidden grid-cols-[1fr_3fr] gap-3 px-3 border-b border-gray-6 pb-2 sm:grid"
     >
       <div className="col-start-2 grid grid-cols-4 items-end gap-3 text-right text-sm text-gray-11">
         <span>{t("sales")}</span>
@@ -139,16 +140,14 @@ export default async function MarginPage({
   );
   return (
     <Container className="w-full" size="3" mt="5">
-      <Link href="/orders" className="text-sm text-blue-11 hover:underline">
-        ← {s.title}
-      </Link>
-      <Heading size="7" mt="2">
-        {t("title")}
-      </Heading>
+      <StaffHeading
+        back={{ href: "/orders", label: s.title }}
+        title={t("title")}
+      />
       <p className="mt-2 text-sm text-gray-11">{t("scope")}</p>
-      <form className="my-6 grid grid-cols-2 items-end gap-3 text-sm sm:grid-cols-[1fr_1fr_1.5fr_auto]">
+      <form className="my-6 grid grid-cols-2 items-end gap-3 text-sm font-medium sm:grid-cols-[1fr_1fr_1.5fr_auto]">
         {(["from", "to"] as const).map((key) => (
-          <label key={key} className="grid gap-1">
+          <label key={key} className="grid min-w-0 gap-1.5">
             {t(key)}
             <input
               type="date"
@@ -159,7 +158,7 @@ export default async function MarginPage({
             />
           </label>
         ))}
-        <label className="grid gap-1">
+        <label className="grid min-w-0 gap-1.5">
           {t("product")}
           <select
             name="product"

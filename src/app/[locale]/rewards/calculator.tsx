@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { TextField } from "@radix-ui/themes";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -27,16 +28,23 @@ export default function Calculator() {
     Number(fields.gallery),
   );
   return (
-    <details className="my-6 border-t border-gray-6 pt-4">
-      <summary className="cursor-pointer font-semibold">{t("title")}</summary>
+    <details className="group my-8 border-t border-gray-6">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 pt-5 text-lg font-semibold hover:text-blue-11">
+        {t("title")}{" "}
+        <ChevronDownIcon className="size-5 group-open:rotate-180" />
+      </summary>
       <p className="my-3 text-sm text-gray-11">{t("scope")}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 xs:grid-cols-2">
         {(["price", "cost", "reduction", "gallery"] as const).map((key) => {
           const percent = key === "reduction" || key === "gallery";
           return (
-            <label key={key} className="grid gap-1 font-medium">
+            <label
+              key={key}
+              className="grid min-w-0 gap-1.5 text-sm font-medium"
+            >
               {t(key)}
               <TextField.Root
+                size="3"
                 type="number"
                 step={percent ? 1 : 0.01}
                 min={key === "price" ? 0.01 : 0}
@@ -50,7 +58,7 @@ export default function Calculator() {
           );
         })}
       </div>
-      <div className="mt-4 text-sm" aria-live="polite">
+      <div className="mt-5 rounded-3 bg-blue-2 p-3 text-sm" aria-live="polite">
         {result ? (
           <table className="w-full text-right tabular-nums">
             <thead className="text-gray-11">
@@ -65,7 +73,7 @@ export default function Calculator() {
                 const row = result[key];
                 return (
                   <tr key={key} className="border-t border-gray-6">
-                    <th scope="row" className="py-2 text-left font-medium">
+                    <th scope="row" className="py-3 text-left font-medium">
                       {t(key)}
                     </th>
                     {row ? (

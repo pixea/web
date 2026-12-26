@@ -15,7 +15,7 @@ import {
   SegmentedControl,
 } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
-import { ExclamationCircleIcon, SparklesIcon } from "@heroicons/react/24/solid";
+import { ExclamationCircleIcon } from "@heroicons/react/24/solid";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
 import { draftMaterial, readMaterial } from "@/components/material-fields";
@@ -33,12 +33,14 @@ import MonacoInput from "@/components/monaco";
 
 const ProductForm = ({
   id,
+  enableDrafts,
   schema,
   value,
   rules,
   updated,
 }: {
   id?: string;
+  enableDrafts: boolean;
   schema: ZodStandardJSONSchemaPayload<typeof productSchema>;
   value: string;
   rules: MaterialRule[];
@@ -47,8 +49,9 @@ const ProductForm = ({
   const t = useTranslations("Products");
   const labels = useTranslations("Settings");
   const materials = useTranslations("Materials");
-  const [tab, setTab] = useState(id === "new" ? "json" : "settings");
+  const [tab, setTab] = useState("settings");
   const advanced = tab === "json";
+  const [monaco, setMonaco] = useState(false);
   const [drafts, setDrafts] = useState(() => rules.map(draftMaterial));
   const [editedJson, setEditedJson] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -73,31 +76,31 @@ const ProductForm = ({
 
   return (
     <Flex direction="column" gap="4">
-      <div className="sticky top-[72px] z-[1] border-b border-gray-6 bg-gray-1 py-3 md:top-[75px]">
+      <div className="sticky top-[72px] z-[1] mb-1 mt-2 border-b border-gray-6 bg-panel-solid py-3 md:top-[75px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {mode === "update" && (
-            <SegmentedControl.Root
-              className="min-w-0"
-              value={tab}
-              onValueChange={setTab}
-            >
-              <SegmentedControl.Item value="settings">
-                {labels("settings")}
-              </SegmentedControl.Item>
+          <SegmentedControl.Root
+            className="min-w-0 !max-w-full flex-1 max-[375px]:basis-full xs:flex-none max-xs:[&_.rt-SegmentedControlItemLabel]:!px-1"
+            value={tab}
+            onValueChange={setTab}
+          >
+            <SegmentedControl.Item value="settings">
+              {labels("settings")}
+            </SegmentedControl.Item>
+            {mode === "update" && (
               <SegmentedControl.Item value="materials">
                 {materials("tab")}
               </SegmentedControl.Item>
-              <SegmentedControl.Item value="json">
-                <span className="sm:hidden">JSON</span>
-                <span className="hidden sm:inline">{labels("advanced")}</span>
-              </SegmentedControl.Item>
-            </SegmentedControl.Root>
-          )}
+            )}
+            <SegmentedControl.Item value="json">
+              <span className="sm:hidden">JSON</span>
+              <span className="hidden sm:inline">{labels("advanced")}</span>
+            </SegmentedControl.Item>
+          </SegmentedControl.Root>
           <Button
             type="submit"
             form="save-product"
             size="3"
-            className="font-semibold"
+            className="ml-auto font-semibold"
             loading={actionPending}
             disabled={isGenerating || saved}
           >
@@ -107,12 +110,12 @@ const ProductForm = ({
           </Button>
         </div>
         {!changed && !actionPending && actionState.result === "error" && (
-          <Text as="p" mt="2" color="red" role="alert">
+          <Text as="p" mt="2" color="red" highContrast role="alert">
             {labels(actionState.message)}
           </Text>
         )}
       </div>
-      {advanced && (
+      {advanced && enableDrafts && (
         <>
           <form
             action={(formData) => {
@@ -130,11 +133,12 @@ const ProductForm = ({
             }}
           >
             <Flex direction="column" gap="3">
-              <Text as="label" size="2" weight="medium">
+              <Text as="label" htmlFor="prompt" size="2" weight="medium">
                 {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
               </Text>
 
               <TextArea
+                id="prompt"
                 name="prompt"
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
@@ -156,7 +160,6 @@ const ProductForm = ({
                   loading={isGenerating}
                   disabled={!prompt.trim()}
                 >
-                  <SparklesIcon className="size-4" />
                   {mode === "create" ? t("generateDraft") : t("applyAiUpdate")}
                 </Button>
               </Flex>
@@ -164,7 +167,12 @@ const ProductForm = ({
           </form>
 
           {aiState.result === "error" ? (
-            <Callout.Root variant="surface" color="red" role="alert">
+            <Callout.Root
+              variant="surface"
+              color="red"
+              highContrast
+              role="alert"
+            >
               <Callout.Icon>
                 <ExclamationCircleIcon className="size-4" />
               </Callout.Icon>
@@ -200,13 +208,39 @@ const ProductForm = ({
           value={String(!editedJson && mode === "update")}
         />
         {advanced ? (
-          <MonacoInput
-            name="values"
-            defaultValue={editorValue}
-            value={editorValue}
-            onChangeValue={edit}
-            schema={schema}
-          />
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold">{t("definition")}</h2>
+              <Button
+                type="button"
+                color="gray"
+                variant="soft"
+                onClick={() => setMonaco(!monaco)}
+              >
+                {t(monaco ? "plain" : "monaco")}
+              </Button>
+            </div>
+            {monaco ? (
+              <MonacoInput
+                name="values"
+                defaultValue={editorValue}
+                value={editorValue}
+                onChangeValue={edit}
+                schema={schema}
+              />
+            ) : (
+              <textarea
+                aria-label={t("definition")}
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                className="h-[55vh] w-full rounded-3 border border-gray-7 bg-gray-2 p-4 font-mono text-sm leading-6"
+                name="values"
+                value={editorValue}
+                onChange={(event) => edit(event.target.value)}
+              />
+            )}
+          </div>
         ) : (
           <fieldset disabled={actionPending}>
             <input type="hidden" name="values" value={editorValue} />
@@ -220,7 +254,11 @@ const ProductForm = ({
                 }}
               />
             ) : (
-              <Settings value={editorValue} onChange={edit} />
+              <Settings
+                value={editorValue}
+                onChange={edit}
+                creating={mode === "create"}
+              />
             )}
           </fieldset>
         )}

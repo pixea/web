@@ -28,18 +28,22 @@ export default async function Materials({
           t("partial", { count: rows.length, total: lines.length });
   }
   return (
-    <section className="mb-6 space-y-3 border-t border-gray-6 pt-5">
+    <section className="mb-6 space-y-4 border-t border-gray-6 pt-6">
       <Heading as="h2" size="5">
         {t("tab")}
       </Heading>
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <dl className="grid grid-cols-2 gap-3 rounded-3 bg-gray-2 p-4 sm:grid-cols-[1fr_1fr]">
         <div>
           <dt className="text-sm text-gray-11">{t("estimate")}</dt>
-          <dd className="font-semibold">{total(order.materialEstimates)}</dd>
+          <dd className="mt-1 text-lg font-semibold tabular-nums">
+            {total(order.materialEstimates)}
+          </dd>
         </div>
         <div>
           <dt className="text-sm text-gray-11">{t("actual")}</dt>
-          <dd className="font-semibold">{total(order.materialActuals)}</dd>
+          <dd className="mt-1 text-lg font-semibold tabular-nums">
+            {total(order.materialActuals)}
+          </dd>
         </div>
       </dl>
       {lines.length > 1 && <p className="text-sm text-gray-11">{t("split")}</p>}
@@ -50,7 +54,7 @@ export default async function Materials({
         const actual = order.materialActuals?.find((r) => r.itemId === item.id);
         return (
           <details key={item.id} className="border-t border-gray-6">
-            <summary className="cursor-pointer py-3">
+            <summary className="cursor-pointer py-3 marker:text-blue-11 hover:text-blue-11">
               <span className="font-medium">
                 {i + 1}. {name[locale]}
               </span>
@@ -68,7 +72,7 @@ export default async function Materials({
                 {actual ? (
                   money(actual.cents, locale)
                 ) : (
-                  <span className="text-amber-11">{t("missing")}</span>
+                  <span className="text-yellow-11">{t("missing")}</span>
                 )}
               </span>
             </summary>

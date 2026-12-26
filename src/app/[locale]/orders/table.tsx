@@ -1,5 +1,10 @@
 import { useTranslations } from "next-intl";
-import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import {
+  CheckCircleIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  TruckIcon,
+} from "@heroicons/react/24/outline";
 import type { Order } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/routing";
@@ -28,7 +33,7 @@ export default function OrdersTable({
     timeZone: "Europe/Bratislava",
   });
   return (
-    <ol className="divide-y divide-gray-6">
+    <ol className="mb-5">
       {rows.map(
         (
           { id, reference, total, status, paid, payment, created, correction },
@@ -36,19 +41,19 @@ export default function OrdersTable({
         ) => (
           <li key={id}>
             {rows[index - 1]?.status !== status && (
-              <h2 className="bg-gray-3 px-3 py-2 font-semibold">
+              <h2 className="mb-1 mt-6 text-lg font-semibold">
                 {labels.status[status]}
               </h2>
             )}
             <Link
               href={{ pathname: "/orders/[id]", params: { id } }}
               prefetch={false}
-              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1 px-3 py-4 hover:bg-gray-2 sm:grid-cols-[1fr_1.2fr_1.5fr_auto_auto]"
+              className="group grid grid-cols-[1fr_1fr_auto] items-center gap-x-2 gap-y-1.5 border-b border-gray-6 py-3.5 hover:bg-blue-2 sm:grid-cols-[1fr_1.2fr_1.5fr_6rem_auto] sm:gap-x-5 sm:px-2"
             >
-              <span className="font-semibold text-blue-11">
+              <span className="font-semibold tabular-nums text-blue-11 group-hover:underline">
                 #{reference}
                 {correction && (
-                  <span className="block text-xs text-gray-12">
+                  <span className="block text-xs font-medium text-gray-11">
                     {correctionLabel(correction)}
                   </span>
                 )}
@@ -59,17 +64,28 @@ export default function OrdersTable({
               >
                 {date.format(new Date(created))}
               </time>
-              <span className="row-start-2 text-right text-sm sm:row-auto sm:text-left">
-                {paid
-                  ? labels.received
-                  : payment === "collection"
-                    ? t.collect
-                    : t.waiting}
+              <span className="row-start-2 flex items-center justify-end gap-1.5 text-right text-sm sm:row-auto sm:justify-start sm:text-left">
+                {paid ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-green-11">
+                    <CheckCircleIcon className="size-[18px] shrink-0" />
+                    {labels.received}
+                  </span>
+                ) : payment === "collection" ? (
+                  <>
+                    <TruckIcon className="size-[18px] shrink-0 text-gray-11" />{" "}
+                    {t.collect}
+                  </>
+                ) : (
+                  <>
+                    <ClockIcon className="size-[18px] shrink-0 text-yellow-11" />{" "}
+                    {t.waiting}
+                  </>
+                )}
               </span>
-              <span className="text-right font-medium">
+              <span className="text-right font-semibold tabular-nums">
                 {money(total!, locale)}
               </span>
-              <ChevronRightIcon className="col-start-3 row-span-2 row-start-1 size-4 sm:col-auto sm:row-auto" />
+              <ChevronRightIcon className="col-start-3 row-span-2 row-start-1 size-4 text-gray-10 group-hover:text-blue-11 sm:col-auto sm:row-auto" />
             </Link>
           </li>
         ),

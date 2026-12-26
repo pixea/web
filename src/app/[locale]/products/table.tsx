@@ -1,104 +1,83 @@
 "use client";
 
 import { useActionState } from "react";
-import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
-import { Badge, Button, Flex, Table } from "@radix-ui/themes";
+import Image from "next/image";
+import { Badge } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/routing";
-import { DateTime } from "luxon";
-
-import { Product } from "@/db/schema";
-import { Locales } from "@/i18n/locales";
+import type { Product } from "@/db/schema";
+import type { Locales } from "@/i18n/locales";
 import { ActionToasts } from "@/components/actionToasts";
-
+import { Records, RecordActions, RecordDates } from "../orders/records";
 import { deleteProductAction } from "./actions";
-import { ActionState } from "@/lib/utils";
 
-const ProductsTable = ({ products }: { products: Product[] }) => {
+type Row = Pick<
+  Product,
+  "id" | "name" | "description" | "status" | "image" | "created" | "updated"
+>;
+
+export default function ProductsTable({ products }: { products: Row[] }) {
   const t = useTranslations("Products");
   const locale = useLocale() as Locales;
-
-  const [deleteState, deleteAction, deletePending] = useActionState(
-    deleteProductAction,
-    {} as ActionState,
-  );
-
+  const [state, remove, pending] = useActionState(deleteProductAction, {
+    message: "",
+  });
   return (
     <>
-      <Table.Root>
-        <Table.Header>
-          <Table.Row align="center">
-            <Table.ColumnHeaderCell>{t("name")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("description")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("status")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("created")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("updated")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("actions")}</Table.ColumnHeaderCell>
-          </Table.Row>
-        </Table.Header>
-
-        <Table.Body>
-          {products.map((product) => (
-            <Table.Row key={product.id}>
-              <Table.Cell>{product.name[locale]}</Table.Cell>
-              <Table.Cell>{product.description[locale]}</Table.Cell>
-              <Table.Cell>
-                {product.status === "active" && (
-                  <Badge size="2" color="green">
-                    {t("active")}
-                  </Badge>
+      <Records
+        items={products}
+        search={(p) =>
+          [p.name.en, p.name.sk, p.description[locale], t(p.status)].join(" ")
+        }
+        columns={[t("name"), t("status"), t("updated"), t("actions")]}
+      >
+        {(p) => (
+          <>
+            <td className="min-w-0">
+              <div className="flex items-center gap-3">
+                {p.image && (
+                  <Image
+                    src={p.image}
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="size-12 shrink-0 rounded-3 object-cover sm:size-16"
+                  />
                 )}
-                {product.status === "draft" && (
-                  <Badge size="2" color="gray">
-                    {t("draft")}
-                  </Badge>
-                )}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(product.created, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(product.updated, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                <Flex gap="2">
-                  <Button variant="soft" asChild>
-                    <Link
-                      href={{
-                        pathname: "/products/[id]",
-                        params: { id: product.id },
-                      }}
+                <div className="min-w-0 break-words">
+                  <strong className="text-base font-semibold">
+                    {p.name[locale]}
+                  </strong>
+                  {p.description[locale] && (
+                    <p
+                      className="mt-1 line-clamp-2 text-gray-11"
+                      title={p.description[locale]}
                     >
-                      <PencilIcon className="size-4" /> {t("edit")}
-                    </Link>
-                  </Button>
-
-                  <form action={deleteAction}>
-                    <input type="hidden" name="id" value={product.id} />
-
-                    <Button
-                      variant="surface"
-                      type="submit"
-                      color="red"
-                      loading={deletePending}
-                    >
-                      <TrashIcon className="size-3" /> {t("delete")}
-                    </Button>
-                  </form>
-                </Flex>
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table.Root>
-
-      <ActionToasts state={deleteState} />
+                      {p.description[locale]}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </td>
+            <td className="text-right sm:text-left">
+              <Badge
+                highContrast
+                size="2"
+                color={p.status === "active" ? "green" : "gray"}
+              >
+                {t(p.status)}
+              </Badge>
+            </td>
+            <RecordDates created={p.created} updated={p.updated} />
+            <RecordActions
+              name={p.name[locale]}
+              href={{ pathname: "/products/[id]", params: { id: p.id } }}
+              remove={remove}
+              pending={pending}
+            />
+          </>
+        )}
+      </Records>
+      <ActionToasts state={state} />
     </>
   );
-};
-
-export default ProductsTable;
+}
