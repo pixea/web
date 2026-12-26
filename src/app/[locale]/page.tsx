@@ -14,9 +14,9 @@ export default async function Home() {
   const canOrder = products.length > 0;
   return (
     <Container className="w-full">
-      <section className="grid items-center gap-6 py-7 sm:grid-cols-2 sm:gap-8 sm:py-14 md:py-20">
+      <section className="grid items-center gap-4 py-6 sm:grid-cols-2 sm:gap-7 sm:py-12 md:py-14">
         <div>
-          <h1 className="text-[clamp(2rem,7.8vw,3rem)] font-semibold tracking-[-.045em] leading-[1.08] sm:text-[clamp(2rem,4.7vw,4.1rem)]">
+          <h1 className="text-[clamp(1.875rem,9.3vw,3rem)] font-bold tracking-[-.05em] leading-[1.08] sm:text-[clamp(2rem,4.6vw,3.8rem)]">
             {canOrder ? (
               <>
                 {t("frame")}
@@ -27,7 +27,7 @@ export default async function Home() {
               t("title")
             )}
           </h1>
-          <p className="mt-5 max-w-sm text-lg leading-relaxed text-gray-11">
+          <p className="mt-4 max-w-sm text-pretty leading-relaxed sm:text-lg text-gray-11">
             {canOrder ? t("intro") : t("closed")}
           </p>
           <Button size="4" mt="5" asChild>

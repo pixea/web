@@ -1,6 +1,4 @@
 import { Link } from "@/i18n/routing";
-// TODO: Use i18n Link once DropdownItem is fixed
-import NextLink from "next/link";
 import { ArrowLeftEndOnRectangleIcon } from "@heroicons/react/24/outline";
 import { UserCircleIcon } from "@heroicons/react/24/solid";
 import { Button, DropdownMenu, Tooltip } from "@radix-ui/themes";
@@ -36,13 +34,12 @@ const Personalized = ({ session }: { session?: Session | null }) => {
     </Tooltip>
   );
 
-  const accountMenuIconSize = 4;
-
   const accountDropdown = (
     <DropdownMenu.Root>
       <Tooltip content={t("manageAccount")}>
         <DropdownMenu.Trigger className="w-10">
           <Button
+            aria-label={t("manageAccount")}
             variant="solid"
             color={role === "admin" ? "yellow" : "pink"}
             size="3"
@@ -53,22 +50,13 @@ const Personalized = ({ session }: { session?: Session | null }) => {
         </DropdownMenu.Trigger>
       </Tooltip>
       <DropdownMenu.Content>
-        {items.map((item, index) =>
-          item === "SEPARATOR" ? (
-            <DropdownMenu.Separator key={"Separator" + index} />
-          ) : (
-            <DropdownMenu.Item
-              key={item.name}
-              color={"color" in item ? item.color : undefined}
-              asChild
-            >
-              <NextLink href={item.href}>
-                <item.icon className={`size-${accountMenuIconSize}`} />{" "}
-                {t(item.name)}
-              </NextLink>
-            </DropdownMenu.Item>
-          ),
-        )}
+        {items.map((item) => (
+          <DropdownMenu.Item key={item.name} asChild>
+            <Link href={item.href}>
+              <item.icon className="size-4" aria-hidden /> {t(item.name)}
+            </Link>
+          </DropdownMenu.Item>
+        ))}
 
         <DropdownMenu.Separator />
 

@@ -27,7 +27,9 @@
       "products": "Products",
       "users": "Users"
     },
-    "logout": "Log out"
+    "logout": "Log out",
+    "skip": "Skip to content",
+    "close": "Close menu"
   },
   "Order": {
     "title": "Order",

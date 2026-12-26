@@ -9,6 +9,36 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --font-releway: "Raleway Variable", sans-serif;
+html {
+  scroll-padding-block: 5.5rem 6rem;
+}
+
+.radix-themes {
+  --heading-font-family: "Raleway Variable", var(--default-font-family);
+}
+
+:where(h1, h2) {
+  font-family: var(--heading-font-family);
+  font-variant-numeric: lining-nums;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--blue-11);
+  outline-offset: 3px;
+}
+
+:where(table, dl) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radix-themes *,
+  [role="dialog"],
+  [data-state] {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
