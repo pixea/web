@@ -391,6 +391,18 @@
     "missing": "Missing",
     "blocked": "Unavailable",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "quantity": "Quantity",
+    "usage": "Actual usage",
+    "actual": "Actual cost",
+    "confirm": "Confirm estimate",
+    "saved": "Saved",
+    "save": "Save usage",
+    "split": "For shared materials, enter only the amount used for each item.",
+    "partial": "Incomplete ({count}/{total})",
+    "invalid": "Enter a name, unit, quantity and unit cost. Use non-negative values with up to four decimal places.",
+    "stale": "Usage changed. Reload this order before saving.",
+    "forbidden": "Only staff can record usage.",
+    "retry": "Couldn’t save usage. Try again."
   }
 }

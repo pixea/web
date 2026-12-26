@@ -11,6 +11,7 @@ import { findOrder } from "@/shop/orders";
 import { fitsZip } from "@/shop/archive";
 import { staff } from "../labels";
 import { missingPhotos, printJob } from "../photos";
+import Materials from "./materials";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
 
@@ -208,6 +209,7 @@ export default async function OrderPage({
         <dd className="text-lg font-semibold">{money(order.total, locale)}</dd>
       </dl>
       <Fulfilment order={order} />
+      <Materials order={order} locale={locale} />
     </Container>
   );
 }

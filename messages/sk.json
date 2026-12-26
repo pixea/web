@@ -391,6 +391,18 @@
     "missing": "Chýba",
     "blocked": "Nedostupná",
     "previous": "Predchádzajúce",
-    "next": "Ďalšie"
+    "next": "Ďalšie",
+    "quantity": "Množstvo",
+    "usage": "Skutočná spotreba",
+    "actual": "Skutočné náklady",
+    "confirm": "Potvrdiť odhad",
+    "saved": "Uložené",
+    "save": "Uložiť spotrebu",
+    "split": "Pri spoločnom materiáli zadajte pre každú položku len jej podiel.",
+    "partial": "Neúplné ({count}/{total})",
+    "invalid": "Zadajte názov, jednotku, množstvo a cenu za jednotku. Použite nezáporné hodnoty s najviac štyrmi desatinnými miestami.",
+    "stale": "Spotreba sa zmenila. Pred uložením znovu načítajte objednávku.",
+    "forbidden": "Spotrebu môže zaznamenať len personál.",
+    "retry": "Spotrebu sa nepodarilo uložiť. Skúste to znova."
   }
 }
