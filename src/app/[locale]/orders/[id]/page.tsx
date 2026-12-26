@@ -44,6 +44,7 @@ export default async function OrderPage({
   }
   const order = await findOrder(id);
   if (!order) notFound();
+  const { revision, photoHold } = order;
   const t = staff[locale];
   const labels = copy[locale];
   const date = new Intl.DateTimeFormat(locale, {
@@ -86,7 +87,7 @@ export default async function OrderPage({
       WHERE id=? AND revision=? AND status='new' AND paid=0 AND cancelledAt IS NULL
       AND NOT EXISTS(SELECT 1 FROM orderCorrection WHERE orderId=? AND submittedAt IS NULL)`,
       )
-      .bind(now, now + 14 * 86400000, id, order!.revision, id)
+      .bind(now, now + 14 * 86400000, id, revision, id)
       .run();
     revalidatePath("/[locale]/orders", "layout");
   }
@@ -97,7 +98,7 @@ export default async function OrderPage({
       .$client.prepare(
         `UPDATE "order" SET photoHold=1-photoHold WHERE id=? AND photoHold=? AND (photoExpires IS NULL OR photoExpires>? OR photoHold=1)`,
       )
-      .bind(id, Number(order!.photoHold), new Date().getTime() - 7 * 86400000)
+      .bind(id, Number(photoHold), new Date().getTime() - 7 * 86400000)
       .run();
     revalidatePath("/[locale]/orders/[id]", "page");
   }

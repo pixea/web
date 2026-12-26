@@ -1,3 +1,4 @@
+import { sweep } from "../retention/storage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -22,7 +23,7 @@ for (const locale of ["en", "sk"]) {
       " review, changed quote, lost receipt response and customer access",
     async (t) => {
       let reject = true;
-      const { db, origin, mail, close } = await startShop({
+      const { db, mf, origin, mail, close } = await startShop({
         checkout: true,
         loseMailResponse: (msg) =>
           guest && reject && !JSON.stringify(msg.to).includes("staff@"),
@@ -471,6 +472,53 @@ for (const locale of ["en", "sk"]) {
         async () =>
           (await db.prepare("SELECT count(*) n FROM feedback").first("n")) ===
           1,
+      );
+      assert.equal(mail.length, 4);
+      const day = 86400000;
+      const deadline = await db
+        .prepare('SELECT photoExpires FROM "order"')
+        .first("photoExpires");
+      assert.ok(Math.abs(deadline - Date.now() - 60 * day) < 60000);
+      const original = snapshot.lines[0].item.files.items[0];
+      assert.ok(original.metadata.checksum);
+      const url = "/api/staff/orders/" + accepted.id + "?line=0&photo=0";
+      const photos = await mf.getR2Bucket("PHOTOS");
+      const env = { DB: db, PHOTOS: photos };
+      await staff.reload();
+      await staff
+        .getByRole("button", { name: "Hold for complaint or reprint" })
+        .click();
+      await staff.getByRole("button", { name: "Release hold" }).waitFor();
+      await db
+        .prepare('UPDATE "order" SET photoExpires=?')
+        .bind(Date.now() - day)
+        .run();
+      assert.equal((await staff.request.get(url)).status(), 200);
+      assert.equal((await sweep(env, Date.now() + 8 * day, true)).removed, 0);
+      await staff.getByRole("button", { name: "Release hold" }).click();
+      await staff.getByText("Photo access expired").waitFor();
+      assert.equal((await staff.request.get(url)).status(), 404);
+      assert.ok(await photos.head("original/" + original.s3Key));
+      const result = await sweep(env, Date.now() + 8 * day, true);
+      if (guest) {
+        assert.ok(result.removed > 0);
+        assert.equal(await photos.head("original/" + original.s3Key), null);
+        assert.equal(await photos.head("thumbnail/" + original.s3Key), null);
+      } else assert.equal(result.removed, 0);
+      assert.equal(
+        await db.prepare('SELECT snapshot FROM "order"').first("snapshot"),
+        accepted.snapshot,
+      );
+      await viaMail.reload();
+      await viaMail
+        .getByRole("button", {
+          name: guest
+            ? "Reorder with new photos"
+            : "Objednať s novými fotografiami",
+        })
+        .click();
+      await viaMail.waitForURL(
+        origin + (guest ? "/en/order" : "/sk/objednavka"),
       );
       assert.equal(mail.length, 4);
     },

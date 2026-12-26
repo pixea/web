@@ -173,7 +173,9 @@ export default async function Receipt({
               ? (locale === "sk"
                   ? "Fotografie do "
                   : "Photos available until ") +
-                new Date(order.photoExpires).toLocaleString(locale)
+                new Date(order.photoExpires).toLocaleString(locale, {
+                  timeZone: "Europe/Bratislava",
+                })
               : locale === "sk"
                 ? "Fotografie uchovávame 60 dní od doručenia alebo prevzatia."
                 : "We keep photos for 60 days after delivery or collection."}

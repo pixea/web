@@ -61,8 +61,12 @@ export default async function Manager({
         <form action={change} className="flex flex-wrap gap-3 my-4">
           <label>
             {sk ? "Platí do" : "Available until"}{" "}
-            {new Date(gallery.expiresAt).toLocaleString(locale)} ·{" "}
-            {sk ? "Pridať dni" : "Add days"}
+            <time dateTime={new Date(gallery.expiresAt).toISOString()}>
+              {new Date(gallery.expiresAt).toLocaleString(locale, {
+                timeZone: "Europe/Bratislava",
+              })}
+            </time>{" "}
+            · {sk ? "Pridať dni" : "Add days"}
             <TextField.Root
               name="extra"
               type="number"

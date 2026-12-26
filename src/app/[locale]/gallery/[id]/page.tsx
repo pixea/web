@@ -39,7 +39,9 @@ export default async function GalleryPage({
       {gallery.expiresAt && (
         <p className="text-sm">
           {locale === "sk" ? "Platí do" : "Available until"}{" "}
-          {new Date(gallery.expiresAt).toLocaleString(locale)}
+          {new Date(gallery.expiresAt).toLocaleString(locale, {
+            timeZone: "Europe/Bratislava",
+          })}
         </p>
       )}
       <View

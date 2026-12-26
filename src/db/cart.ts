@@ -105,9 +105,10 @@ export async function editCart(
 
 export class CartExpired extends Error {}
 
-async function storedCart(
+export async function storedCart(
   source: ActiveCart["source"],
   id: string,
+  retries = 4,
 ): Promise<ShoppingCart | null | undefined> {
   const db = getDb();
   const stored =
@@ -141,18 +142,21 @@ async function storedCart(
       d1
         .prepare(
           source === "user"
-            ? "UPDATE user SET cart=NULL WHERE id=? AND cart=?"
-            : 'DELETE FROM "guest-cart" WHERE id=? AND content=?',
+            ? "UPDATE user SET cart=NULL WHERE id=? AND json(cart)=json(?)"
+            : 'DELETE FROM "guest-cart" WHERE id=? AND json(content)=json(?)',
         )
         .bind(id, raw),
       d1
         .prepare(
-          `INSERT OR REPLACE INTO retentionLog(key,since,state,reason)
-          SELECT 'grace:'||value,?,'grace','cart' FROM json_tree(?) WHERE changes()=1 AND key='s3Key' AND type='text'`,
+          `INSERT INTO retentionLog(key,since,state,reason)
+          SELECT 'grace:'||value,?,'grace','cart' FROM json_tree(?) WHERE changes()=1 AND key='s3Key' AND type='text' ON CONFLICT(key) DO UPDATE SET since=max(since,excluded.since)`,
         )
         .bind(expiry, raw),
     ]);
-    if (!changed.meta.changes) return storedCart(source, id);
+    if (!changed.meta.changes) {
+      if (!retries) throw new CartExpired("Cart changed while expiring");
+      return storedCart(source, id, retries - 1);
+    }
     return;
   }
   return stored;

@@ -71,7 +71,9 @@ async function compose(order: AcceptedOrder, message: Message) {
     details.push(
       order.photoExpires
         ? (locale === "sk" ? "Fotografie do " : "Photos available until ") +
-            new Date(order.photoExpires).toISOString().slice(0, 10)
+            new Date(order.photoExpires).toLocaleString(locale, {
+              timeZone: "Europe/Bratislava",
+            })
         : locale === "sk"
           ? "Fotografie uchovávame 60 dní od doručenia alebo prevzatia."
           : "Photos are kept for 60 days after delivery or collection.",

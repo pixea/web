@@ -279,6 +279,41 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
   );
 
   await t.test(
+    "a returning guest gets a fresh bag with the old files protected through grace",
+    async () => {
+      const row = await db
+        .prepare(
+          `SELECT id,content FROM "guest-cart" WHERE json_extract(content,'$.items[0].id')='test'`,
+        )
+        .first();
+      const previous = JSON.parse(row.content);
+      const key = previous.items[0].files.items[0].s3Key;
+      previous.saved = new Date(Date.now() - 31 * 86400000).toISOString();
+      await db
+        .prepare('UPDATE "guest-cart" SET content=? WHERE id=?')
+        .bind(JSON.stringify(previous, null, 2), row.id)
+        .run();
+      const response = await guest("/en/order");
+      assert.equal(response.status, 200);
+      await response.text();
+      const content = await db
+        .prepare('SELECT content FROM "guest-cart" WHERE id=?')
+        .bind(row.id)
+        .first("content");
+      assert.notEqual(JSON.parse(content).id, previous.id);
+      assert.equal(
+        (await guest("/api/s3/download?key=" + encodeURIComponent(key))).status,
+        404,
+      );
+      const grace = await db
+        .prepare("SELECT since FROM retentionLog WHERE key=?")
+        .bind("grace:" + key)
+        .first("since");
+      assert.equal(grace, Date.parse(previous.saved) + 30 * 86400000);
+    },
+  );
+
+  await t.test(
     "email code sign-in uses the D1 Auth.js adapter without sending mail",
     async () => {
       const { csrfToken } = await (await user("/api/auth/csrf")).json();

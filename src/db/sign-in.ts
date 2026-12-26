@@ -2,15 +2,13 @@ import { cookies } from "next/headers";
 import type { AdapterSession } from "next-auth/adapters";
 import getDb from "@/db";
 import { sessions } from "./schema";
-import { guestCartId } from "./cart";
+import { guestCartId, storedCart } from "./cart";
 import type { ShoppingCart } from "./validation";
 
 function combine(
   account: ShoppingCart | null,
   guest: ShoppingCart,
 ): ShoppingCart {
-  if (account && Date.parse(account.saved) <= Date.now() - 90 * 86400000)
-    account = null;
   const items = [...(guest.items ?? [])];
   const ids = new Set(items.map((item) => item.id));
   for (const item of account?.items ?? []) {
@@ -49,10 +47,13 @@ export async function createSession(session: AdapterSession) {
       Date.parse(JSON.parse(row.content).saved) <= Date.now() - 30 * 86400000
     )
       return db.insert(sessions).values(session).returning().get();
-    const merged = combine(
-      row.cart && JSON.parse(row.cart),
-      JSON.parse(row.content),
-    );
+    const saved = row.cart && JSON.parse(row.cart);
+    if (saved && Date.parse(saved.saved) <= Date.now() - 90 * 86400000) {
+      // Release the expired account bag with the same grace as a normal visit.
+      await storedCart("user", session.userId);
+      continue;
+    }
+    const merged = combine(saved, JSON.parse(row.content));
 
     // D1 executes the batch atomically. Each write depends on the one before it.
     const [, , insert] = await d1.batch([
