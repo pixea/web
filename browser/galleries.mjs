@@ -411,6 +411,50 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     2,
   );
   assert.equal((await photos.list()).objects.length, 14);
+  await db
+    .prepare("DELETE FROM galleryPhoto WHERE galleryId=? AND id=?")
+    .bind(id, rows[1].id)
+    .run();
+  const saved = "gallery/" + id + "/" + crypto.randomUUID();
+  const ordered = "gallery/" + id + "/" + crypto.randomUUID();
+  const pending = crypto.randomUUID();
+  const stored = (s3Key) =>
+    JSON.stringify({ items: [{ files: { items: [{ s3Key }] } }] });
+  await db
+    .prepare("UPDATE user SET cart=? WHERE id='Alex'")
+    .bind(stored(saved))
+    .run();
+  await db
+    .prepare('INSERT INTO "order" (id,email,snapshot) VALUES (?,?,?)')
+    .bind(crypto.randomUUID(), "client@example.invalid", stored(ordered))
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO galleryPhoto (id,galleryId,name,size) VALUES (?,?,'partial.jpg',4)",
+    )
+    .bind(pending, id)
+    .run();
+  for (const key of [
+    saved,
+    ordered,
+    "gallery/" + id + "/" + pending,
+    "unknown",
+  ]) {
+    await photos.put("original/" + key, new Uint8Array(4));
+  }
+  const audit = await (await admin.request.get(lookup)).json();
+  for (const [state, count] of [
+    ["cart", 3],
+    ["order", 1],
+    ["pending", 1],
+    ["uncertain", 1],
+  ]) {
+    assert.equal(
+      audit.objects.filter((row) => row.state === state).length,
+      count,
+    );
+  }
+  assert.equal((await photos.list()).objects.length, 18);
   await other.goto("/en/gallery/manage");
   await other.getByText("Studio settings").click();
   const form = other.locator("main details form");
