@@ -67,8 +67,9 @@ export async function placeOrder(
       account,
       owner,
       checkoutKey,
-      { ...fees, lines: quote.lines, locale, total },
+      { ...fees, lines: quote.lines, reward: quote.reward, locale, total },
       quote.catalog,
+      quote.award,
     );
     if (id) {
       after(() => flush(id));

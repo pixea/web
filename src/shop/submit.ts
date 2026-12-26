@@ -1,6 +1,7 @@
 import { estimateMaterials } from "./materials.ts";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
+import { bestReward, type Reward } from "./rewards.ts";
 import type { Snapshot } from "./model";
 
 export async function commitOrder(
@@ -11,6 +12,7 @@ export async function commitOrder(
   checkoutKey: string,
   snapshot: Snapshot,
   products: Product[],
+  award: Reward | null = null,
 ) {
   const estimates = snapshot.lines.flatMap(({ item, quantity }) => {
     const product = products.find((p) => p.id === item.productId);
@@ -21,6 +23,8 @@ export async function commitOrder(
     crypto.getRandomValues(new Uint32Array(1))[0],
   ).padStart(10, "0");
   const user = cart.source === "user";
+  if (snapshot.reward && (!user || award?.percent !== snapshot.reward.percent))
+    return null;
   const { email, phone, delivery, address } = snapshot.checkout;
   const matches = user
     ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?'
@@ -30,6 +34,7 @@ export async function commitOrder(
       `
     INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress,materialEstimates)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
+    AND (SELECT json_array(orderId,percent) FROM (${bestReward})) IS ?
     AND NOT EXISTS (
       SELECT 1 FROM json_each(?) j LEFT JOIN product p ON p.id=json_extract(j.value,'$.id')
       WHERE p.id IS NULL OR p.status!='active' OR json(p.pricing)!=json_extract(j.value,'$.pricing')
@@ -57,6 +62,8 @@ export async function commitOrder(
       JSON.stringify(estimates),
       account,
       JSON.stringify(cart.content),
+      user ? account : null,
+      award ? JSON.stringify([award.orderId, award.percent]) : null,
       JSON.stringify(
         products.map(
           ({
@@ -100,6 +107,16 @@ export async function commitOrder(
   const [accepted] = await db.batch([
     insert,
     consume,
+    ...(award && snapshot.reward
+      ? [
+          db
+            .prepare(
+              `UPDATE feedback SET redeemedBy=?
+        WHERE orderId=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)`,
+            )
+            .bind(id, award.orderId, id),
+        ]
+      : []),
     ...[0, 1].map((staff) =>
       db
         .prepare(

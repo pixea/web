@@ -1,0 +1,113 @@
+"use client";
+
+import { Button, TextField } from "@radix-ui/themes";
+import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { saveFeedbackPolicy } from "./actions";
+
+export default function PolicyForm({
+  revision,
+  rates,
+  minimum,
+}: {
+  revision: number;
+  rates: number[];
+  minimum: number;
+}) {
+  const t = useTranslations("Rewards");
+  const [mode, setMode] = useState(
+    !rates.length ? "off" : rates.length === 1 ? "fixed" : "random",
+  );
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState("");
+  const [version, setVersion] = useState(revision);
+  return (
+    <form
+      className="mt-5 grid max-w-md gap-5"
+      onChange={() => setResult("")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const fields = Object.fromEntries(new FormData(event.currentTarget));
+        start(async () => {
+          try {
+            const result = await saveFeedbackPolicy(version, fields);
+            if (result === "saved") setVersion(version + 1);
+            setResult(result);
+          } catch {
+            setResult("retry");
+          }
+        });
+      }}
+    >
+      <fieldset className="grid gap-4" disabled={pending}>
+        <label className="grid gap-2 font-medium">
+          {t("mode")}
+          <select
+            className="rounded border border-gray-7 bg-panel-solid p-2"
+            name="mode"
+            value={mode}
+            onChange={(event) => setMode(event.target.value)}
+          >
+            {(["off", "fixed", "random"] as const).map((value) => (
+              <option key={value} value={value}>
+                {t(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {mode !== "off" && (
+          <>
+            <label key={mode} className="grid gap-2 font-medium">
+              {t(mode === "fixed" ? "rate" : "rates")}
+              <TextField.Root
+                size="3"
+                name="rates"
+                defaultValue={mode === "fixed" ? rates[0] : rates.join(", ")}
+                required
+                {...(mode === "fixed"
+                  ? ({ type: "number", min: 1, max: 99 } as const)
+                  : { maxLength: 400 })}
+              />
+              {mode === "random" && (
+                <span className="text-sm font-normal text-gray-11">
+                  {t("draw")}
+                </span>
+              )}
+            </label>
+            <label className="grid gap-2 font-medium">
+              {t("minimum")}
+              <TextField.Root
+                name="minimum"
+                size="3"
+                type="number"
+                step="0.01"
+                min="0"
+                max="21474836.47"
+                defaultValue={minimum / 100}
+                required
+              />
+              <span className="text-sm font-normal text-gray-11">
+                {t("basis")}
+              </span>
+            </label>
+          </>
+        )}
+      </fieldset>
+      <p className="text-sm text-gray-11">{t("terms")}</p>
+      <Button
+        type="submit"
+        className="justify-self-start"
+        size="3"
+        loading={pending}
+        disabled={result === "saved"}
+      >
+        {t(result === "saved" ? "saved" : "save")}
+      </Button>
+      {result && result !== "saved" && (
+        <p role="alert" className="text-red-11">
+          {t(result)}
+        </p>
+      )}
+    </form>
+  );
+}

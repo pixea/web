@@ -6,6 +6,7 @@ import { guestCartId, type ActiveCart } from "@/db/cart";
 import { orders, products, type Order, type Product } from "@/db/schema";
 import { quoteItem } from "@/utils/pricing";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
+import { applyReward, bestReward, type Reward } from "./rewards";
 import type { Line, Snapshot } from "./model";
 
 export function digest(value: unknown) {
@@ -91,15 +92,24 @@ export async function quoteCart(cart: ActiveCart) {
       },
     });
   }
-  const subtotal = lines.reduce((sum, line) => sum + line.cents, 0);
+  const award =
+    cart.source === "user"
+      ? await getDb()
+          .$client.prepare(bestReward)
+          .bind(cart.userId)
+          .first<Reward>()
+      : null;
+  const priced = applyReward(lines, award);
+  const subtotal = priced.lines.reduce((sum, line) => sum + line.cents, 0);
   if (!Number.isSafeInteger(subtotal)) return;
   const revision = digest([
     cart.source,
     cart.content.id,
     cart.content.saved,
-    lines,
+    priced.lines,
+    ...(award ? [award] : []),
   ]);
-  return { catalog, lines, subtotal, revision };
+  return { catalog, ...priced, award, subtotal, revision };
 }
 
 export async function originalsPresent(cart: ActiveCart, lines: Line[]) {

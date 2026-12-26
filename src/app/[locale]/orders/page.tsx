@@ -24,6 +24,7 @@ export default async function OrdersPage({
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }
   const t = staff[locale];
+  const rewards = await getTranslations("Rewards");
   const margin = await getTranslations("Margin");
   const query = await searchParams;
   const history = query.history === "1";
@@ -81,6 +82,9 @@ export default async function OrdersPage({
           </Link>
           <Link prefetch={false} href="/orders/attention" className="py-2 text-blue-11 hover:underline">
             {locale === "sk" ? "Na riešenie" : "Needs attention"} →
+          </Link>
+          <Link prefetch={false} href="/rewards" className="hover:underline">
+            {rewards("title")}
           </Link>
         </div>
       </div>

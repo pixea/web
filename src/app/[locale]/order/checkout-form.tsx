@@ -5,13 +5,15 @@ import { Button, TextField } from "@radix-ui/themes";
 import { useRouter } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
-import type { Address, Details, Shipping } from "@/shop/model";
+import RewardLine from "@/components/reward-line";
+import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { placeOrder } from "./actions";
 
 type Props = {
   config: Shipping;
   locale: Locales;
   subtotal: number;
+  reward?: Saving;
   itemId: string;
   revision: string;
   bankRevision: string;
@@ -29,6 +31,7 @@ function Fields({
   locale,
   config,
   subtotal,
+  reward,
   itemId,
   revision,
   bankRevision,
@@ -325,8 +328,9 @@ function Fields({
       <div className="grid gap-3 content-start tabular-nums">
         <p className="flex justify-between">
           {t.products}
-          <span>{currency(subtotal)}</span>
+          <span>{currency(subtotal + (reward?.cents ?? 0))}</span>
         </p>
+        {reward && <RewardLine reward={reward} locale={locale} />}
         <p className="flex justify-between">
           {t[values.delivery]}
           <span>{currency(rate.fee)}</span>
