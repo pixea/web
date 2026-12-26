@@ -21,8 +21,11 @@ The screenshots below use the built Worker in Chromium, a local test catalog and
 | Clarify whether the quantity applies to each photo | | [Phone](en-clarify.png) |
 | Continue manually with an editable comment | | [Phone](en-manual.png) |
 | Read the comment alongside confirmed settings as staff | [Phone](staff-390.png) | [Desktop](staff-1280.png) |
+| Recover after the receipt response is lost | [Phone](sk-retry.jpg) | [Desktop](en-retry.jpg) |
 
 The picker checks open a product link on a phone and the general order page on desktop. Both pause the upload, select matte paper manually, verify the saved choice after transfer and remove the last photo. The next selection opens the request field again. Both tests verify that the header opens the basket containing the selected photo.
+
+The checkout test drops the response to an accepted order. A signed-in customer waits through the next cart update before retrying. The retry opens the original receipt and the database contains one order. The guest test also checks that the price was reviewed again after a catalog change.
 
 ## What goes to OpenAI
 

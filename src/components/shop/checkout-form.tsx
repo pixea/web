@@ -40,6 +40,7 @@ type Props = {
   phone: string;
   saved?: Partial<Address>;
   items: ReactNode;
+  liveCart?: ReactNode;
   children: ReactNode;
   /** The title and anything above the items. */
   header: ReactNode;
@@ -78,6 +79,7 @@ function Fields({
   phone,
   saved,
   items,
+  liveCart,
   children,
   header,
   place,
@@ -316,6 +318,7 @@ function Fields({
       className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
       <div className="-mb-7 md:col-span-2">
+        {!pending && error !== "retry" && liveCart}
         <Steps current={review ? 2 : 1} />
         {header}
       </div>

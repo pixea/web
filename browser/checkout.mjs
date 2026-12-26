@@ -235,6 +235,12 @@ for (const locale of ["en", "sk"]) {
         guest ? "transfer" : "collection",
       );
       assert.equal(snapshot.checkout.point, guest ? "Z001" : "");
+      if (!guest) {
+        await page.waitForTimeout(2500);
+        assert.equal(new URL(page.url()).searchParams.get("bag"), "1");
+        assert.ok(await place.isEnabled());
+      }
+      await capture("retry");
       await place.click();
       const receipt =
         (guest ? "/en/receipt/" : "/sk/potvrdenie/") + accepted.id;

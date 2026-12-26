@@ -12,14 +12,17 @@ import { placeOrder } from "./actions";
 
 export default async function Checkout({
   header,
+  liveCart,
   children,
 }: {
   header: React.ReactNode;
+  liveCart: React.ReactNode;
   children: React.ReactNode;
 }) {
   const cart = await readCart();
   const waiting = (note?: React.ReactNode) => (
     <>
+      {liveCart}
       <Steps current={0} />
       {header}
       <div className="grid gap-6">
@@ -49,6 +52,7 @@ export default async function Checkout({
   return (
     <CheckoutForm
       header={header}
+      liveCart={liveCart}
       place={placeOrder}
       items={children}
       locale={locale}
