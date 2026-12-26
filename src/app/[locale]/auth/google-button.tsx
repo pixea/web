@@ -123,6 +123,9 @@ export default function GoogleButton({
               : "grid min-w-0 gap-4"
         }
       >
+        <span className="flex items-center gap-3 text-sm text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">
+          {t("or")}
+        </span>
         <div
           ref={button}
           className="min-h-10 min-w-0"
@@ -134,9 +137,6 @@ export default function GoogleButton({
             {t("googleError")}
           </p>
         )}
-        <span className="flex items-center gap-3 text-sm text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">
-          {t("or")}
-        </span>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
 
 const client = "9876543210-test.apps.googleusercontent.com";
-const email = "customer@example.invalid";
+const email = "jana@atelier.example";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
 });
@@ -19,11 +19,28 @@ const sdk = "https://accounts.google.com/gsi/client";
 const claims = {
   email,
   email_verified: true,
-  hd: "example.invalid",
+  hd: "atelier.example",
   sub: "customer",
   iss: "https://accounts.google.com",
   aud: client,
 };
+
+async function shot(page, name) {
+  if (!process.env.IDENTITY_SHOTS) return;
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({
+    path: process.env.IDENTITY_SHOTS + "/" + name + ".png",
+    animations: "disabled",
+  });
+}
+
+async function confirmCode(shop, page) {
+  const field = page.locator("input[name=token]");
+  const code = shop.mail.at(-1).text.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)[0];
+  await field.fill(code.replace("-", ""));
+  await field.press("Enter");
+}
 
 async function fixture(t) {
   const shop = await startShop({ google: { client, key } });
@@ -155,7 +172,18 @@ for (const locale of ["sk", "en"]) {
           "INSERT INTO account(userId,provider,providerAccountId,type) VALUES('shopper','google','customer','oidc')",
         )
         .run();
+      await button.waitFor();
       assert.equal(await button.getAttribute("lang"), locale);
+      const send = await page
+        .locator("main form button[type=submit]")
+        .boundingBox();
+      const divider = await page
+        .getByText(locale === "sk" ? "alebo" : "or", { exact: true })
+        .boundingBox();
+      const google = await button.boundingBox();
+      assert.ok(send.y + send.height <= divider.y);
+      assert.ok(divider.y + divider.height <= google.y);
+      assert.equal(google.width, send.width);
       assert.equal(
         await page.locator("main a[href]").first().getAttribute("href"),
         path,
@@ -205,22 +233,14 @@ test("existing email accounts require their own code once, then use Google on a 
   const field = first.page.locator("input[name=token]");
   await field.waitFor();
   assert.match(await first.page.locator("main").innerText(), /Google/);
-  if (process.env.IDENTITY_SHOTS) {
-    await first.page.waitForLoadState("networkidle");
-    await first.page.screenshot({
-      path: process.env.IDENTITY_SHOTS + "/sk-google-code.png",
-      animations: "disabled",
-    });
-  }
+  await shot(first.page, "sk-google-code");
   assert.equal(await first.session(), undefined);
   const linked = () =>
     shop.db
       .prepare("SELECT userId FROM account WHERE provider='google'")
       .first("userId");
   assert.equal(await linked(), null);
-  const code = shop.mail.at(-1).text.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)[0];
-  await field.fill(code.replace("-", ""));
-  await field.press("Enter");
+  await confirmCode(shop, first.page);
   await first.page.waitForURL(shop.origin + first.path);
   assert.equal((await first.session()).id, "first");
   assert.equal(await linked(), "first");
@@ -247,6 +267,45 @@ test("existing email accounts require their own code once, then use Google on a 
   await checkout.page.waitForURL(shop.origin + checkout.path);
   assert.equal((await checkout.session()).id, "first");
   assert.equal(shop.mail.length, 1);
+});
+
+test("Google first, then an email code on a second device opens the same order history", async (t) => {
+  const shop = await fixture(t);
+  const target = "/sk/auth?tab=orders";
+  const first = await shop.visit("sk", target);
+  await shop.db
+    .prepare(
+      'INSERT INTO "order" (id,reference,total,snapshot,email) VALUES (?,?,1290,?,?)',
+    )
+    .bind(crypto.randomUUID(), "2026-0042", "{}", email)
+    .run();
+  await first.attempt();
+  await first.page.waitForURL(shop.origin + target);
+  const customer = await first.session();
+  assert.ok(customer.verified);
+  assert.equal(shop.mail.length, 0);
+  await first.page.getByText(/2026-0042/).waitFor();
+  await shot(first.page, "sk-orders-google");
+
+  const second = await shop.visit("sk", target);
+  const input = second.page.locator("input[type=email]");
+  await input.fill(email.toUpperCase());
+  await input.press("Enter");
+  await second.page.locator("input[name=token]").waitFor();
+  await shot(second.page, "sk-email-code");
+  await confirmCode(shop, second.page);
+  await second.page.waitForURL(shop.origin + target);
+  await second.page.getByText(/2026-0042/).waitFor();
+  assert.equal((await second.session()).id, customer.id);
+  assert.equal(
+    await shop.db.prepare("SELECT count(*) n FROM user").first("n"),
+    1,
+  );
+  assert.equal(
+    await shop.db.prepare("SELECT count(*) n FROM account").first("n"),
+    1,
+  );
+  await shot(second.page, "sk-orders-email");
 });
 
 test("reject forged, mismatched and unverified identities, staff and changed links", async (t) => {

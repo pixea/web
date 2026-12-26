@@ -42,7 +42,6 @@ const LogIn = ({ email, google }: { email?: string; google?: string }) => {
         }
       />
 
-      {google && <GoogleButton client={google} path={redirectUrl} />}
       <form action={formAction}>
         <input type="hidden" name="lastPath" value={redirectUrl || ""} />
 
@@ -64,6 +63,7 @@ const LogIn = ({ email, google }: { email?: string; google?: string }) => {
           {t("continue")}
         </button>
       </form>
+      {google && <GoogleButton client={google} path={redirectUrl} />}
       {editing && (
         <a className="text-link justify-self-center" href={redirectUrl}>
           {t("guest")}
