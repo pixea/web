@@ -20,14 +20,17 @@ import {
 } from "@/hooks/useCart/actions";
 import type { EditorView } from "@/hooks/useCart/editor";
 import type { OrderItemFilePayload } from "@/db/validation";
-import { retry, s3PluginOptions } from "./s3";
+import { retry } from "@/utils/retry";
+import { s3PluginOptions } from "./s3";
 import FileItem from "./fileItem";
 import Quantity from "../quantity";
+import Phone from "./phone";
 import { photoFit } from "@/utils/photo-fit";
 
 interface Props {
   children?: React.ReactNode;
-  item: EditorView["item"];
+  view: EditorView;
+  sync: (update: EditorView) => void;
   perPhoto: boolean;
   limit?: number;
   sizes: { dimensions: number[] }[];
@@ -39,13 +42,15 @@ type Failure = "format" | "size" | "limit" | "transfer" | "attach";
 
 export default function Files({
   children,
-  item,
+  view,
+  sync,
   perPhoto,
   limit,
   sizes,
   isAuthenticated,
   save,
 }: Props) {
+  const { item } = view;
   const t = useTranslations("OrderItem");
   const order = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
@@ -183,8 +188,8 @@ export default function Files({
 
   return (
     <Flex direction="column" gap="4">
-      <label
-        className={`flex flex-col items-center gap-2 rounded-3 cursor-pointer text-center border border-dashed py-7 px-3 focus-within:ring-2 focus-within:ring-blue-9 ${dragging ? "border-blue-9 bg-blue-3" : "border-gray-8 hover:bg-gray-2"}`}
+      <div
+        className={`rounded-3 text-center border border-dashed py-7 px-3 focus-within:ring-2 focus-within:ring-blue-9 ${dragging ? "border-blue-9 bg-blue-3" : "border-gray-8 hover:bg-gray-2"}`}
         onDragOver={(event) => {
           event.preventDefault();
           setDragging(true);
@@ -196,28 +201,31 @@ export default function Files({
           void addFiles(Array.from(event.dataTransfer.files));
         }}
       >
-        <PlusIcon className="size-7 text-blue-11" />
-        <Text weight="medium" color="blue">
-          {t("upload")}
-        </Text>
-        <Text color="gray" size="2">
-          {t("maxFileSize")}{" "}
-          {isAuthenticated
-            ? `${maxSize / 1024 ** 3} GB`
-            : `${maxSize / 1024 ** 2} MB`}
-        </Text>
-        <input
-          type="file"
-          multiple
-          accept={SUPPORTED_FILE_TYPES.join(",")}
-          className="sr-only"
-          aria-label={t("upload")}
-          onChange={(event) => {
-            void addFiles(Array.from(event.target.files ?? []));
-            event.target.value = "";
-          }}
-        />
-      </label>
+        <label className="flex flex-col items-center gap-2 cursor-pointer">
+          <PlusIcon className="size-7 text-blue-11" />
+          <Text weight="medium" color="blue">
+            {t("upload")}
+          </Text>
+          <Text color="gray" size="2">
+            {t("maxFileSize")}{" "}
+            {isAuthenticated
+              ? `${maxSize / 1024 ** 3} GB`
+              : `${maxSize / 1024 ** 2} MB`}
+          </Text>
+          <input
+            type="file"
+            multiple
+            accept={SUPPORTED_FILE_TYPES.join(",")}
+            className="sr-only"
+            aria-label={t("upload")}
+            onChange={(event) => {
+              void addFiles(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }}
+          />
+        </label>
+        <Phone view={view} sync={sync} />
+      </div>
       {pendingUploads.map((pending) => {
         const file = uploads[pending.id];
         const error = errors[pending.id] ?? (!file ? "interrupted" : undefined);

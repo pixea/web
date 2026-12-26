@@ -61,8 +61,20 @@ export function editorView(
     size,
     configuration,
     pendingUploads: item.pendingUploads ?? [],
+    phone:
+      item.phone && item.phone.expires > Date.now()
+        ? {
+            id: item.phone.id,
+            expires: item.phone.expires,
+            paired: !!item.phone.device,
+          }
+        : undefined,
   };
-  const quote = quoteItem(product, { ...draft, pendingUploads: [] });
+  const quote = quoteItem(product, {
+    ...draft,
+    phone: undefined,
+    pendingUploads: [],
+  });
   return {
     saved,
     item: draft,

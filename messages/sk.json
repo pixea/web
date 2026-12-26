@@ -55,6 +55,27 @@
     "back": "Späť",
     "select": "Vybrať"
   },
+  "Phone": {
+    "title": "Nahrať z telefónu",
+    "scan": "Naskenujte kód jedným telefónom. Na pridanie fotiek k tejto položke máte 10 minút.",
+    "code": "QR kód na pridanie fotiek",
+    "connected": "Telefón je pripojený",
+    "waiting": "Čaká sa na telefón",
+    "stop": "Ukončiť pripojenie",
+    "failed": "Nahrávanie zlyhalo",
+    "choose": "Vybrať fotky",
+    "max": "Najviac {size} MB na fotku. Počas nahrávania nechajte stránku otvorenú.",
+    "connecting": "Pripája sa k objednávke…",
+    "ended": "Platnosť odkazu vypršala. Ak chcete pridať ďalšie fotky, naskenujte nový kód z počítača.",
+    "offline": "Pripojenie zlyhalo. Skontrolujte internetové pripojenie a skúste to znova.",
+    "retry": "Skúsiť znova",
+    "count": "Nahrané {count} z {total}",
+    "queued": "Čaká sa",
+    "sent": "Nahraná",
+    "unsent": "Nenahraná",
+    "invalid": "Overte typ a veľkosť",
+    "limit": "Dosiahnutý limit fotiek"
+  },
   "OrderItem": {
     "mix": "Kombinovať rozmery",
     "choosePhotos": "Vyberte fotky s rozmerom {size}.",
