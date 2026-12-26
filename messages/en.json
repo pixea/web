@@ -237,7 +237,17 @@
     "error": {
       "InvalidEmail": "Enter a valid email address.",
       "Verification": "This code is invalid or has expired. Check it or request a new one.",
-      "Default": "Couldn’t sign you in. Please try again."
+      "Default": "Couldn’t sign you in. Please try again.",
+      "OrderLink": "This link is no longer valid. Sign in with the email you used for this order."
+    },
+    "orderLink": {
+      "opening": "Opening your order…",
+      "merge": "Sign in as {email} and save the photos in this bag to that account?",
+      "continue": "Sign in and save photos",
+      "cancel": "Back to bag",
+      "account": "This link can’t be opened. Check your orders or sign in with the email used at checkout.",
+      "failed": "Couldn’t open the link. Try again or sign in with your email.",
+      "profile": "Go to account"
     }
   },
   "AuthVerify": {

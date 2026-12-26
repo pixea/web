@@ -237,7 +237,17 @@
     "error": {
       "InvalidEmail": "Zadajte platnú e-mailovú adresu.",
       "Verification": "Kód je nesprávny alebo už neplatí. Skontrolujte ho alebo si vyžiadajte nový.",
-      "Default": "Prihlásenie sa nepodarilo. Skúste to znova."
+      "Default": "Prihlásenie sa nepodarilo. Skúste to znova.",
+      "OrderLink": "Odkaz už neplatí. Prihláste sa e-mailom, ktorý ste zadali pri objednávke."
+    },
+    "orderLink": {
+      "opening": "Otvára sa objednávka…",
+      "merge": "Prihlásiť sa ako {email} a uložiť fotografie z košíka do tohto účtu?",
+      "continue": "Prihlásiť sa a uložiť fotografie",
+      "cancel": "Späť do košíka",
+      "account": "Odkaz sa nedá otvoriť. Skontrolujte svoje objednávky alebo sa prihláste e-mailom z objednávky.",
+      "failed": "Odkaz sa nepodarilo otvoriť. Skúste to znova alebo sa prihláste e-mailom.",
+      "profile": "Prejsť na účet"
     }
   },
   "AuthVerify": {

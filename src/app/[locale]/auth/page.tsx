@@ -7,19 +7,24 @@ import { auth } from "@/auth";
 import LogIn from "./login";
 import Profile from "./account";
 import History from "./history";
+import OrderLink from "./order-link";
+import { uuidV4 } from "@/utils/uuid";
 import { cn } from "@/lib/utils";
 
 const AuthPage = async ({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; order?: string }>;
 }) => {
-  const { tab } = await searchParams;
+  const { tab, order } = await searchParams;
   const t = await getTranslations("Auth");
 
   const cookieStore = await cookies();
 
   const session = await auth();
+
+  if (typeof order === "string" && uuidV4.test(order))
+    return <OrderLink id={order} signedIn={!!session} />;
 
   const name = session?.user?.name;
   const role = session?.user?.role;
