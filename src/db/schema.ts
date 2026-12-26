@@ -242,3 +242,40 @@ export const feedback = sqliteTable("feedback", {
   response: text().notNull(),
   created: text().notNull().default(now),
 });
+
+export const photographers = sqliteTable("photographer", {
+  userId: text().primaryKey().references(() => users.id),
+  enabled: integer({ mode: "boolean" }).notNull().default(false),
+  slug: text().unique(),
+  name: text(),
+  accent: text(),
+  logo: text(),
+});
+
+export const galleries = sqliteTable(
+  "gallery",
+  {
+    id: id(),
+    photographerId: text().notNull().references(() => photographers.userId),
+    title: text().notNull(),
+    created: text().notNull().default(now),
+    revision: integer().notNull().default(0),
+    coverId: text(),
+    share: text(),
+    host: text(),
+  },
+  (table) => [index("gallery_by_owner").on(table.photographerId, table.created)]
+);
+
+export const galleryPhotos = sqliteTable(
+  "galleryPhoto",
+  {
+    id: id(),
+    galleryId: text().notNull().references(() => galleries.id),
+    name: text().notNull(),
+    size: integer().notNull(),
+    created: text().notNull().default(now),
+    ready: integer({ mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [index("photo_by_gallery").on(table.galleryId, table.created)]
+);

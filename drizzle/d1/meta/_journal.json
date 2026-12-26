@@ -15,6 +15,13 @@
       "when": 1798279506290,
       "tag": "0001_accepted_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798280631955,
+      "tag": "0002_private_galleries",
+      "breakpoints": true
     }
   ]
 }
