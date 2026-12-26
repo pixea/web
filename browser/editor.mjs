@@ -606,3 +606,33 @@ test("size groups keep finishes separate and a lost acknowledgement cannot dupli
     ],
   );
 });
+
+test("keyboard shortcuts reach print settings and change copies on a narrow phone", async (t) => {
+  const { page, origin, read } = await setup(t);
+  await page.setViewportSize({ width: 320, height: 705 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.route(/family\.jpg(?:[&?]|$)/, (route) => route.abort());
+  await page.goto(origin + "/en/order");
+  const main = page.locator("main");
+  await page.waitForLoadState("networkidle");
+  const chooser = page.waitForEvent("filechooser");
+  await main.locator('input[type="file"]').press("Enter");
+  await (await chooser).setFiles([]);
+  await upload(page, ["one.jpg", "two.jpg", "three.jpg", "four.jpg"]);
+  await main.getByRole("heading", { name: "4 photos" }).waitFor();
+  for (const id of ["settings", "photos"]) {
+    await main.locator('a[href="#' + id + '"]').press("Enter");
+    await page.waitForURL(new RegExp("#" + id + "$"));
+    assert.equal(await page.evaluate(() => document.activeElement.id), id);
+  }
+  const copies = main.getByRole("textbox", { name: "Copies of one.jpg" });
+  await copies.press("ArrowUp");
+  await main.getByText("5 prints", { exact: true }).waitFor();
+  await copies.press("Enter");
+  assert.equal((await read()).files.items[0].pieces, 2);
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+});

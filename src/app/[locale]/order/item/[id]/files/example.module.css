@@ -7,6 +7,7 @@
   margin-bottom: 14px;
   padding: 18px;
   overflow: hidden;
+  border-radius: var(--radius-3);
 }
 .wall canvas {
   background: #fffef9;

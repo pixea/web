@@ -1,5 +1,6 @@
 "use client";
 
+import { FlagIcon } from "@heroicons/react/24/outline";
 import { useEffect, useMemo, useState } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
@@ -129,7 +130,7 @@ export default function Editor({
   function upload(item: string, replace?: OrderItemFilePayload) {
     const label = t(replace ? "replace" : "add");
     return (
-      <label className="text-sm text-blue-11 cursor-pointer underline focus-within:ring-2">
+      <label className="text-sm text-blue-11 py-2 cursor-pointer underline underline-offset-2 focus-within:ring-2">
         {label}
         <input
           type="file"
@@ -218,7 +219,7 @@ export default function Editor({
           )}
           {upload(item.id, file)}
           <button
-            className="text-sm text-gray-11"
+            className="text-sm text-gray-11 hover:text-red-11 py-2"
             onClick={() =>
               line(
                 item.id,
@@ -233,11 +234,11 @@ export default function Editor({
           </button>
         </div>
         {edited && (
-          <div className="text-sm text-blue-11">
+          <div className="text-sm text-blue-11 flex gap-3 items-center">
             {t("edited")}{" "}
             {previous && (
               <button
-                className="underline"
+                className="underline underline-offset-2"
                 onClick={() =>
                   line(
                     item.id,
@@ -280,14 +281,26 @@ export default function Editor({
       [index]: approve ? framing(current, flags[index]) : "",
     }));
   }
-  const root = () => document.getElementById("correction")?.scrollIntoView();
+  function showReview(next: boolean) {
+    setReview(next);
+    requestAnimationFrame(() => {
+      const title = document.getElementById("correction-title");
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView();
+    });
+  }
   return (
     <fieldset
       id="correction"
       disabled={busy}
       className="min-w-0 grid gap-4 scroll-mt-24"
+      aria-labelledby="correction-title"
     >
-      <h2 className="text-xl font-semibold">
+      <h2
+        id="correction-title"
+        tabIndex={-1}
+        className="text-xl font-semibold scroll-mt-24"
+      >
         {review ? t("review") : t("attention", { count: flags.length })}
       </h2>
       {!review && (
@@ -300,10 +313,11 @@ export default function Editor({
             return (
               <section
                 key={index}
-                className="grid min-w-0 gap-3 border-l-4 border-amber-8 pl-3"
+                className="grid min-w-0 gap-3 border-b border-gray-6 pb-4"
               >
                 <div className="break-words">
-                  <span className="text-sm text-gray-11">
+                  <span className="text-sm font-medium text-blue-11 flex items-center gap-1.5 mb-1">
+                    <FlagIcon className="size-4" aria-hidden />
                     {t("reason")} {index + 1}
                   </span>
                   <p className="font-medium">{flag.note}</p>
@@ -321,6 +335,8 @@ export default function Editor({
                 )}
                 <TextArea
                   rows={1}
+                  className="min-h-11"
+                  resize="vertical"
                   aria-label={t("reply") + " " + (index + 1)}
                   placeholder={t("reply")}
                   value={input.answers[index]}
@@ -331,7 +347,9 @@ export default function Editor({
             );
           })}
           <details>
-            <summary className="cursor-pointer font-medium">{t("all")}</summary>
+            <summary className="cursor-pointer font-medium py-1 text-blue-11">
+              {t("all")}
+            </summary>
             <div className="mt-3 grid gap-4">
               <input
                 type="search"
@@ -477,10 +495,10 @@ export default function Editor({
       )}
       {review ? (
         <div className="flex flex-wrap gap-3">
-          <Button variant="soft" onClick={() => setReview(false)}>
+          <Button size="3" variant="soft" onClick={() => showReview(false)}>
             {t("edit")}
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button size="3" loading={busy} onClick={submit}>
             {t("submit")}
           </Button>
         </div>
@@ -491,16 +509,15 @@ export default function Editor({
           )}
           <div className="flex gap-3 flex-wrap">
             <Button
+              size="3"
               disabled={!quote?.answered || busy}
-              onClick={() => {
-                setReview(true);
-                root();
-              }}
+              onClick={() => showReview(true)}
             >
               {t("review")}
             </Button>
             {(delta.length > 0 || input.answers.some(Boolean)) && (
               <Button
+                size="3"
                 variant="soft"
                 color="gray"
                 onClick={() => {

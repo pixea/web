@@ -4,7 +4,8 @@ import Uppy, { type Meta } from "@uppy/core";
 import { useUppyState, useUppyEvent } from "@uppy/react";
 import AwsS3, { type AwsBody } from "@uppy/aws-s3";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { PlusIcon } from "@heroicons/react/24/outline";
+import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
+import Uploader from "./uploader";
 import Slovak from "@uppy/locales/lib/sk_SK";
 
 import {
@@ -29,7 +30,6 @@ import Example from "./example";
 import { photoFit } from "@/utils/photo-fit";
 
 interface Props {
-  children?: React.ReactNode;
   view: EditorView;
   sync: (update: EditorView) => void;
   perPhoto: boolean;
@@ -42,7 +42,6 @@ interface Props {
 type Failure = "format" | "size" | "limit" | "transfer" | "attach";
 
 export default function Files({
-  children,
   view,
   sync,
   perPhoto,
@@ -80,7 +79,6 @@ export default function Files({
     : MAX_UNAUTHENTICATED_FILE_SIZE;
   const { id, productId, files, pendingUploads } = item;
   const [example, setExample] = useState<{ id: string; photo: File }>();
-  const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, Failure | undefined>>({});
   const [uppy] = useState(() =>
     new Uppy<Meta, AwsBody>({
@@ -197,49 +195,32 @@ export default function Files({
 
   return (
     <Flex direction="column" gap="4">
-      <div
-        className={`rounded-3 text-center border border-dashed py-7 px-3 focus-within:ring-2 focus-within:ring-blue-9 ${dragging ? "border-blue-9 bg-blue-3" : "border-gray-8 hover:bg-gray-2"}`}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          void addFiles(Array.from(event.dataTransfer.files));
-        }}
+      <Uploader
+        compact={!!(files.items.length || pendingUploads.length)}
+        addFiles={addFiles}
+        maxSize={
+          isAuthenticated
+            ? `${maxSize / 1024 ** 3} GB`
+            : `${maxSize / 1024 ** 2} MB`
+        }
       >
-        <label className="flex flex-col items-center gap-2 cursor-pointer">
-          <PlusIcon className="size-7 text-blue-11" />
-          <Text weight="medium" color="blue">
-            {t("upload")}
-          </Text>
-          <Text color="gray" size="2">
-            {t("maxFileSize")}{" "}
-            {isAuthenticated
-              ? `${maxSize / 1024 ** 3} GB`
-              : `${maxSize / 1024 ** 2} MB`}
-          </Text>
-          <input
-            type="file"
-            multiple
-            accept={SUPPORTED_FILE_TYPES.join(",")}
-            className="sr-only"
-            aria-label={t("upload")}
-            onChange={(event) => {
-              void addFiles(Array.from(event.target.files ?? []));
-              event.target.value = "";
-            }}
-          />
-        </label>
+        {dimensions &&
+          example &&
+          photos.some(({ file }) => file.id === example.id) && (
+            <Example photo={example.photo} dimensions={dimensions} />
+          )}
         <Phone view={view} sync={sync} />
-      </div>
+      </Uploader>
       {pendingUploads.map((pending) => {
         const file = uploads[pending.id];
         const error = errors[pending.id] ?? (!file ? "interrupted" : undefined);
         return (
-          <Flex key={pending.id} direction="column" gap="2">
+          <Flex
+            key={pending.id}
+            direction="column"
+            gap="2"
+            className={error ? "rounded-3 bg-red-2 p-4" : undefined}
+          >
             <Text className="break-all" weight="medium">
               {pending.name}
             </Text>
@@ -282,14 +263,8 @@ export default function Files({
           </Flex>
         );
       })}
-      {(example || children || soft.length > 0 || cropped.length > 0) && (
+      {(soft.length > 0 || cropped.length > 0) && (
         <Flex gap="2" align="center" wrap="wrap">
-          {children}
-          {dimensions &&
-            example &&
-            photos.some(({ file }) => file.id === example.id) && (
-              <Example photo={example.photo} dimensions={dimensions} />
-            )}
           {soft.length > 0 && (
             <Button
               size="2"
@@ -298,6 +273,7 @@ export default function Files({
               aria-pressed={visible === soft}
               onClick={() => setFilter(visible === soft ? undefined : "soft")}
             >
+              <ExclamationTriangleIcon aria-hidden className="size-4" />
               {check("softCount", { count: soft.length, total: photos.length })}
             </Button>
           )}
@@ -325,8 +301,14 @@ export default function Files({
         </Flex>
       )}
       <Grid
-        columns={{ initial: "2", xs: "3", sm: "4", md: "3", lg: "4" }}
-        gap="3"
+        columns={{
+          initial: visible.length === 1 ? "1" : "2",
+          xs: visible.length <= 2 ? "2" : "3",
+          sm: visible.length <= 2 ? "2" : visible.length === 3 ? "3" : "4",
+          md: visible.length <= 2 ? "2" : "3",
+          lg: visible.length <= 2 ? "2" : visible.length === 3 ? "3" : "4",
+        }}
+        gap={{ initial: "3", xs: "4" }}
       >
         {visible.map(({ file, fit, key }) => {
           const smaller =
@@ -341,8 +323,8 @@ export default function Files({
               key={file.id}
               direction="column"
               gap="2"
-              align="stretch"
-              className="min-w-0"
+              align="center"
+              className="min-w-0 pb-2"
             >
               <FileItem
                 key={key}

@@ -1,3 +1,4 @@
+import { PhotoIcon } from "@heroicons/react/24/outline";
 import { Button, Dialog } from "@radix-ui/themes";
 import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -95,16 +96,20 @@ export default function Example({
     <Dialog.Root>
       <Dialog.Trigger>
         <Button variant="soft" type="button" size="2">
+          <PhotoIcon className="size-4" aria-hidden />
           {sk ? "Ukážka v ráme" : "See it framed"}
         </Button>
       </Dialog.Trigger>
       <Dialog.Content maxWidth="580px">
-        <Dialog.Title>
+        <Dialog.Title mb="1">
           {sk ? "Ukážka fotografie" : "Print example"}
         </Dialog.Title>
+        <p className="text-sm text-gray-11 break-all mb-4">
+          {photo.name} · {dimensions.join(" × ")} mm
+        </p>
         <FramedPhoto photo={photo} dimensions={dimensions} />
         <Dialog.Close>
-          <Button type="button" className="mt-4 float-right">
+          <Button type="button" size="3" className="mt-4 float-right">
             {sk ? "Späť k objednávke" : "Back to order"}
           </Button>
         </Dialog.Close>

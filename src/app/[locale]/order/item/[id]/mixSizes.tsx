@@ -1,4 +1,5 @@
 import { Button, Dialog, Flex, Text } from "@radix-ui/themes";
+import { RectangleStackIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -88,20 +89,26 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
       }}
     >
       <Dialog.Trigger>
-        <Button variant="outline" disabled={disabled}>
+        <Button
+          className="self-start"
+          variant="soft"
+          mt="1"
+          disabled={disabled}
+        >
+          <RectangleStackIcon aria-hidden className="size-4" />
           {t("mix")}
         </Button>
       </Dialog.Trigger>
-      <Dialog.Content maxWidth="490px">
+      <Dialog.Content maxWidth="520px">
         <Dialog.Title mb="1">{t("mix")}</Dialog.Title>
         <Dialog.Description size="2" color="gray" mb="4">
           {t("choosePhotos", { size: sizeLabel(item.size!.dimensions) })}
         </Dialog.Description>
-        <fieldset className="flex flex-col gap-3" disabled={saving}>
+        <fieldset className="min-w-0 flex flex-col gap-3" disabled={saving}>
           <label className="flex items-center justify-between gap-2 font-medium">
             {t("target")}
             <select
-              className="bg-panel-solid border border-gray-7 rounded-2 p-2"
+              className="min-w-0 bg-panel-solid border border-gray-7 rounded-2 p-2"
               value={target}
               onChange={(event) => setTarget(event.target.value)}
             >
@@ -115,19 +122,19 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
           {(["move", "extra"] as const).map((choice) => (
             <label
               key={choice}
-              className="flex items-center gap-2 cursor-pointer text-sm"
+              className="flex items-center gap-3 cursor-pointer text-sm min-h-7"
             >
               <input
                 type="radio"
                 name="mode"
-                className="size-4"
+                className="size-5 shrink-0 accent-blue-9"
                 checked={mode === choice}
                 onChange={() => setMode(choice)}
               />
               {t(choice)}
             </label>
           ))}
-          <div className="max-h-[36dvh] overflow-y-auto border-y border-gray-6 divide-y divide-gray-4">
+          <div className="max-h-[36dvh] overflow-y-auto overscroll-contain border-y border-gray-6 divide-y divide-gray-4">
             {item.files.items.map((file) => {
               const fit = photoFit(file.metadata, request.size.dimensions);
               const warnings = fit
@@ -146,7 +153,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
                 >
                   <input
                     type="checkbox"
-                    className="size-5 shrink-0"
+                    className="size-5 shrink-0 accent-blue-9"
                     checked={selected}
                     onChange={() =>
                       setPhotos(
@@ -163,7 +170,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
                       width={48}
                       height={48}
                       alt=""
-                      className="size-12 object-cover rounded-2"
+                      className="size-14 object-cover rounded-2"
                     />
                   )}
                   <Flex direction="column" className="min-w-0">
@@ -186,7 +193,12 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
               );
             })}
           </div>
-          <div aria-live="polite">
+          <div aria-live="polite" className="grid gap-3">
+            {photos.length > 0 && (
+              <Text size="2" weight="medium">
+                {t("selected", { count: photos.length })}
+              </Text>
+            )}
             {quote && !quote.ok && (
               <Text size="2" color="red" role="alert">
                 {quote.error === "changed" ? (
@@ -209,11 +221,16 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
               mt={quote && !quote.ok ? "3" : "0"}
             >
               <Dialog.Close>
-                <Button color="gray" variant="soft">
+                <Button size="3" color="gray" variant="soft">
                   {order("cancel")}
                 </Button>
               </Dialog.Close>
-              <Button onClick={submit} disabled={!quote?.ok} loading={saving}>
+              <Button
+                size="3"
+                onClick={submit}
+                disabled={!quote?.ok}
+                loading={saving}
+              >
                 {t("updateBag")}
                 {quote?.ok &&
                   quote.delta !== 0 &&

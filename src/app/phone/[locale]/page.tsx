@@ -1,6 +1,11 @@
 "use client";
 
 import { Button, Flex, Heading, Progress, Text } from "@radix-ui/themes";
+import {
+  CheckCircleIcon,
+  PlusIcon,
+  PhotoIcon,
+} from "@heroicons/react/24/outline";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -46,6 +51,29 @@ function transfer(
     };
     upload.send(file);
   });
+}
+
+function Thumbnail({ file }: { file: File }) {
+  const wrapper = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el || !file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    el.style.backgroundImage = `url("${url}")`;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <span
+      aria-hidden
+      className="grid relative shrink-0 size-12 place-items-center rounded-2 bg-gray-3 text-gray-10"
+    >
+      <PhotoIcon className="size-5" />
+      <span
+        ref={wrapper}
+        className="absolute inset-0 bg-center bg-cover rounded-2"
+      />
+    </span>
+  );
 }
 
 export default function PhoneUpload() {
@@ -154,8 +182,17 @@ export default function PhoneUpload() {
         unoptimized
         src="/brand/logo-light.svg"
         alt="Pixea"
-        width={108}
-        height={38}
+        width={96}
+        height={34}
+        className="mb-3 [.dark_&]:hidden"
+      />
+      <Image
+        unoptimized
+        src="/brand/logo-dark.svg"
+        alt="Pixea"
+        width={96}
+        height={34}
+        className="mb-3 hidden [.dark_&]:block"
       />
       <Heading as="h1" size="7">
         {t("title")}
@@ -163,6 +200,7 @@ export default function PhoneUpload() {
       {status === "ready" ? (
         <>
           <Button size="4" onClick={() => input.current?.click()}>
+            <PlusIcon aria-hidden className="size-5" />
             {t("choose")}
           </Button>
           <input
@@ -208,14 +246,25 @@ export default function PhoneUpload() {
       )}
       {!!photos.length && (
         <>
-          <Text weight="medium" role="status">
-            {t("count", { count, total: photos.length })}
-          </Text>
+          <Flex direction="column" gap="2" mt="2">
+            <Text weight="medium" role="status">
+              {t("count", { count, total: photos.length })}
+            </Text>
+            <Progress
+              value={count}
+              max={photos.length}
+              color={count === photos.length ? "green" : "blue"}
+              aria-label={t("count", { count, total: photos.length })}
+            />
+          </Flex>
           <ul className="divide-y divide-gray-5">
             {photos.map(({ id, file, state, progress }) => (
-              <li key={id} className="py-3">
-                <Flex gap="2" align="center" justify="between">
-                  <Text className="truncate">{file.name}</Text>
+              <li key={id} className="py-2">
+                <Flex gap="3" align="center">
+                  <Thumbnail file={file} />
+                  <Text size="2" className="truncate flex-1">
+                    {file.name}
+                  </Text>
                   {state === "failed" && status === "ready" ? (
                     <Button
                       variant="soft"
@@ -234,9 +283,15 @@ export default function PhoneUpload() {
                   ) : (
                     <Text
                       size="2"
-                      className="shrink-0"
+                      className="flex items-center gap-1 shrink-0 max-w-[42%]"
                       color={state === "sent" ? "green" : "gray"}
                     >
+                      {state === "sent" && (
+                        <CheckCircleIcon
+                          aria-hidden
+                          className="size-4 shrink-0"
+                        />
+                      )}
                       {status === "ended" && state !== "sent"
                         ? t("unsent")
                         : state === "sending"

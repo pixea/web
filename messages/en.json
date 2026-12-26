@@ -58,6 +58,7 @@
     "select": "Select"
   },
   "Phone": {
+    "remaining": "Time left",
     "title": "Upload from phone",
     "scan": "Scan with one phone. You have 10 minutes to add photos to this item.",
     "code": "QR code for adding photos",
@@ -138,6 +139,13 @@
     "undoAll": "Undo all changes"
   },
   "OrderItem": {
+    "choose": "Choose photos",
+    "addMore": "Add photos",
+    "drop": "or drop them here",
+    "settings": "Print settings",
+    "photos": "Photos",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "selected": "{count, plural, one {# photo selected} other {# photos selected}}",
     "mix": "Mix print sizes",
     "choosePhotos": "Select photos from your {size} prints.",
     "target": "New size",

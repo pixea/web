@@ -58,6 +58,7 @@
     "select": "Vybrať"
   },
   "Phone": {
+    "remaining": "Zostáva",
     "title": "Nahrať z telefónu",
     "scan": "Naskenujte kód jedným telefónom. Na pridanie fotiek k tejto položke máte 10 minút.",
     "code": "QR kód na pridanie fotiek",
@@ -138,6 +139,13 @@
     "undoAll": "Vrátiť všetky zmeny"
   },
   "OrderItem": {
+    "choose": "Vybrať fotky",
+    "addMore": "Pridať fotky",
+    "drop": "alebo ich sem presuňte",
+    "settings": "Nastavenia tlače",
+    "photos": "Fotky",
+    "photoCount": "{count, plural, one {# fotka} few {# fotky} other {# fotiek}}",
+    "selected": "{count, plural, one {Vybraná # fotka} few {Vybrané # fotky} other {Vybraných # fotiek}}",
     "mix": "Kombinovať rozmery",
     "choosePhotos": "Vyberte fotky s rozmerom {size}.",
     "target": "Nový rozmer",

@@ -1,3 +1,5 @@
+import "@fontsource-variable/raleway";
+import { ThemeProvider } from "next-themes";
 import { Theme } from "@radix-ui/themes";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
@@ -23,15 +25,17 @@ export default async function Layout({
   if (!locales.includes(locale as Locales)) notFound();
   const { Phone } = await getMessages({ locale });
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body>
-        <Theme {...theme}>
-          <NextIntlClientProvider locale={locale} messages={{ Phone }}>
-            <main className="mx-auto w-full max-w-md px-5 py-8">
-              {children}
-            </main>
-          </NextIntlClientProvider>
-        </Theme>
+        <ThemeProvider attribute="class">
+          <Theme {...theme}>
+            <NextIntlClientProvider locale={locale} messages={{ Phone }}>
+              <main className="mx-auto w-full max-w-md px-5 py-8">
+                {children}
+              </main>
+            </NextIntlClientProvider>
+          </Theme>
+        </ThemeProvider>
       </body>
     </html>
   );
