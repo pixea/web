@@ -10,6 +10,7 @@ import { useCopy } from "./state";
 const screens = [
   ["library", "/design"],
   ["home", "/design/home"],
+  ["product", "/design/product"],
   ["photos", "/design/photos"],
   ["order", "/design/order"],
 ] as const;

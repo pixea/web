@@ -57,7 +57,13 @@ export const coverage = [
   ["staff", ["users", "users/[id]"], [], "Access administration"],
   [
     "reviewer",
-    ["design", "design/home", "design/photos", "design/order"],
+    [
+      "design",
+      "design/home",
+      "design/product",
+      "design/photos",
+      "design/order",
+    ],
     [],
     "Design preview with example data, absent from production",
   ],

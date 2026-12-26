@@ -17,7 +17,7 @@ export default function HomeScreen() {
         name: t.products[id][0],
         description: t.products[id][1],
         price: `${t.from} ${money(prices[0])}`,
-        href: "/design/photos",
+        href: "/design/product",
         onClick: () => startProduct(id),
       }))}
     />

@@ -245,3 +245,103 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   await page.waitForTimeout(300);
   await bar("up");
 });
+
+test("a product turns by dragging, on touch and from the keyboard", async (t) => {
+  const { origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  for (const [touch, reducedMotion] of [
+    [false, "no-preference"],
+    [true, "no-preference"],
+    [false, "reduce"],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width: touch ? 390 : 1280, height: 800 },
+      hasTouch: touch,
+      isMobile: touch,
+      reducedMotion,
+    });
+    page.setDefaultTimeout(15000);
+    await page.goto(origin + "/en/product/photo-print");
+    await page.waitForLoadState("networkidle");
+    const angle = () =>
+      page
+        .locator(".turn-stage")
+        .evaluate((el) =>
+          parseFloat(getComputedStyle(el).getPropertyValue("--ry")),
+        );
+    const until = (low, high) =>
+      page.waitForFunction(
+        ([low, high]) => {
+          const now = parseFloat(
+            getComputedStyle(
+              document.querySelector(".turn-stage"),
+            ).getPropertyValue("--ry"),
+          );
+          return now >= low && now <= high;
+        },
+        [low, high],
+      );
+    assert.equal(await angle(), -26);
+    if (!touch) {
+      const order = page.getByRole("main").getByRole("link", {
+        name: "Upload photos",
+      });
+      const box = await order.first().boundingBox();
+      assert.ok(box.y + box.height < 800);
+    }
+    const stage = await page.locator(".turn-stage").boundingBox();
+    const x = stage.x + stage.width / 2;
+    const y = stage.y + stage.height / 2;
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page);
+      const swipe = async (dx, dy) => {
+        const top = await page.locator(".turn-stage").boundingBox();
+        const from = Math.min(top.y + top.height / 2, 700);
+        const send = (type, step) =>
+          cdp.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints:
+              step === undefined
+                ? []
+                : [{ x: x + dx * step, y: from + dy * step }],
+          });
+        await send("touchStart", 0);
+        for (let step = 0.1; step <= 1; step += 0.1)
+          await send("touchMove", step);
+        await send("touchEnd");
+      };
+      await swipe(120, 0);
+      await until(0, 30);
+      assert.equal(await page.evaluate(() => scrollY), 0);
+      await swipe(0, -300);
+      await page.waitForFunction(() => scrollY > 100);
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 150, y, { steps: 5 });
+      await page.mouse.up();
+      await until(20, 24);
+      // The back never shows, however far it is dragged.
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 600, y, { steps: 5 });
+      await page.mouse.up();
+      await until(65.5, 66);
+      const left = page.getByRole("button", { name: "Turn left" });
+      const right = page.getByRole("button", { name: "Turn right" });
+      assert.equal(await right.getAttribute("aria-disabled"), "true");
+      await left.focus();
+      for (const stop of [62, 26, 0, -26, -62]) {
+        await page.keyboard.press("Enter");
+        await until(stop - 0.1, stop + 0.1);
+      }
+      assert.equal(await left.getAttribute("aria-disabled"), "true");
+      assert.ok(await left.evaluate((el) => el === document.activeElement));
+    }
+    await page.close();
+  }
+});

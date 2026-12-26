@@ -123,8 +123,21 @@ test("the public catalog follows availability, language and product identity", a
       assert.match(detail, /10 × 15 cm/);
       assert.match(detail, locale === en ? /From €3\.14/ : /Od 3,14\s€/);
       assert.doesNotMatch(detail, /totalPieces/);
-      assert.equal(await main.locator("input,select,textarea").count(), 0);
-      const entry = main.locator('a[href*="?productId="]');
+      assert.equal(
+        await main
+          .locator("input,select,textarea")
+          .filter({ visible: true })
+          .count(),
+        0,
+      );
+      // The second one stays within reach while a phone scrolls.
+      const entries = main.locator('a[href*="?productId="]');
+      assert.equal(await entries.count(), 2);
+      assert.equal(
+        await entries.nth(0).getAttribute("href"),
+        await entries.nth(1).getAttribute("href"),
+      );
+      const entry = entries.first();
       assert.match(await entry.getAttribute("href"), /\?productId=one$/);
       await page.getByRole("link", { name: locale.language }).click();
       await page.waitForURL(other.product + other.slug);
@@ -133,6 +146,8 @@ test("the public catalog follows availability, language and product identity", a
       assert.equal(await main.locator('img[src*="missing"]').count(), 0);
       assert.match(await entry.getAttribute("href"), /\?productId=two$/);
       await entry.click();
+      // The product page has a file input of its own for trying a size.
+      await page.waitForURL(/\?productId=two$/);
       await main
         .locator('input[type="file"]')
         .first()
@@ -335,7 +350,7 @@ test("the starting price is attainable and never guesses a configurable quote", 
     const response = await page.goto("/en/product/photo-print");
     assert.equal(response.status(), 200);
     const text = await main.innerText();
-    assert.match(text, /Matte, Gloss/);
+    assert.match(text, /Matte\s+Gloss/);
     if (price) assert.ok(text.includes(price), text);
     else assert.doesNotMatch(text, /From|€/);
     assert.doesNotMatch(text, /configTotals|files\.count/);

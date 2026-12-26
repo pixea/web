@@ -104,6 +104,10 @@ export const routing = defineRouting({
       en: "/design/home",
       sk: "/design/home",
     },
+    "/design/product": {
+      en: "/design/product",
+      sk: "/design/product",
+    },
     "/design/photos": {
       en: "/design/photos",
       sk: "/design/photos",
