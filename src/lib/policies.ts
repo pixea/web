@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Locales } from "@/i18n/locales";
 import { approvedPage } from "@/lib/shop-content";
 import en from "../../content/en.json";
@@ -38,5 +39,17 @@ export function termsFile(locale: Locales) {
     filename: locale === "sk" ? "obchodne-podmienky.txt" : "terms.txt",
     // The mark tells older programs that the text has accents.
     content: Buffer.from("\ufeff" + text).toString("base64"),
+  };
+}
+
+/** The EU asks sellers to send the official notice with the order email. */
+export async function guaranteeFile(locale: Locales) {
+  const file = await getCloudflareContext().env.ASSETS.fetch(
+    `https://assets.local/legal/guarantee-${locale}.pdf`,
+  );
+  if (!file.ok) throw new Error("Missing guarantee notice");
+  return {
+    filename: locale === "sk" ? "zakonna-zaruka.pdf" : "legal-guarantee.pdf",
+    content: Buffer.from(await file.arrayBuffer()).toString("base64"),
   };
 }

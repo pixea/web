@@ -1,3 +1,4 @@
+import { MadeForYou } from "@/components/shop/guarantee";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { eq } from "drizzle-orm";
@@ -296,6 +297,7 @@ export default async function Receipt({
           total={[t.total, amount]}
         />
       </div>
+      <MadeForYou className="max-w-[40rem]" />
       <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
         <span>{t.help}</span>
         <span className="inline-flex flex-wrap gap-x-4">

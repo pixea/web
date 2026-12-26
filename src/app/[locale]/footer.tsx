@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
+import { GuaranteeNotice } from "@/components/shop/guarantee";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
@@ -66,6 +67,7 @@ export default async function Footer() {
             </Link>
             {about && <Link href="/about">{t("about")}</Link>}
             <PolicyLinks />
+            <GuaranteeNotice className="py-1 underline-offset-4 hover:underline [@media(pointer:coarse)]:py-2.5" />
           </div>
           <div className="flex flex-col items-start gap-1 [@media(pointer:coarse)]:gap-0">
             <Link className="font-semibold text-gray-12" href="/contact">

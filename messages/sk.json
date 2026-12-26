@@ -670,6 +670,10 @@
       "private": {
         "q": "Čo sa stane s mojimi fotkami?",
         "a": "Použijeme ich na výrobu vašej objednávky. Originály vymažeme po 30 dňoch a náhľady po 6 mesiacoch."
+      },
+      "returns": {
+        "q": "Môžem objednávku vrátiť?",
+        "a": "Výtlačky vyrábame na mieru z vašich fotiek, preto ich nemôžete vrátiť len preto, že ste si to rozmysleli. Ak prídu poškodené alebo majú vadu, ozvite sa nám a opravíme ich alebo vymeníme. Ak to nie je možné, dostanete zľavu alebo peniaze späť."
       }
     },
     "closing": {
@@ -815,5 +819,14 @@
       "canvas": "Tkané plátno s mäkkými hranami.",
       "panel": "Pevná doska s čistou a rovnou hranou."
     }
+  },
+  "Guarantee": {
+    "open": "Vaše práva zo zákonnej záruky",
+    "about": "Úradné oznámenie Európskej únie. Platí aj pre výtlačky vyrobené na mieru.",
+    "notice": "Úradné oznámenie",
+    "more": "Viac na stránke EÚ",
+    "file": "Otvoriť ako PDF",
+    "made": "Každý výtlačok vyrábame na mieru z vašich fotiek, preto ho nemôžete vrátiť len preto, že ste si to rozmysleli. Ak má vadu, môžete ho reklamovať najmenej dva roky.",
+    "text": "ZÁKONNÁ ZÁRUKA Minimálne dvojročná zákonná záruka na tovar predávaný v Európskej únii. Spotrebitelia si môžu uplatniť svoje práva na základe zákonnej záruky súladu, napríklad ak tovar: nezodpovedá opisu, nefunguje tak, ako má. Predajcovia sú zodpovední za akýkoľvek nesúlad, ktorý existoval v čase dodania tovaru a ktorý sa prejaví v zákonnej záručnej lehote. Predajcovia sú v takejto situácii povinní ponúknuť: bezplatnú opravu alebo bezplatnú výmenu, v niektorých prípadoch zníženú cenu alebo úplné vrátenie peňazí. Čo robiť, ak dostanete tovar, ktorý nie je v súlade so zmluvou: čo najskôr kontaktujte predajcu a nahláste chybu; poskytnite doklad o kúpe, ako napríklad potvrdenie o zaplatení, faktúru alebo výpis z bankového účtu. Niektoré krajiny majú dlhšiu zákonnú záručnú lehotu. Na použitý tovar sa môže uplatňovať kratšia lehota, nie však kratšia než jeden rok. Ak sa chcete dozvedieť viac o svojich právach v konkrétnej krajine, naskenujte kód QR uvedený nižšie alebo sa opýtajte predajcu. europa.eu/youreurope/záruky_sk Predajcovia a výrobcovia môžu ponúkať aj obchodné záruky, ktoré sa uplatňujú nezávisle od zákonnej záruky. Môžete si napríklad všimnúť toto označenie GARAN. Predstavuje obchodnú záruku životnosti, ktorú ponúka výrobca bez dodatočných nákladov a ktorá sa vzťahuje na celý tovar."
   }
 }

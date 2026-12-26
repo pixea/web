@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
+import { GuaranteeNotice } from "./guarantee";
 import { HomeHero } from "./home-hero";
 import { Photo } from "./photo";
 import type { Size } from "./print";
@@ -22,7 +23,7 @@ const carriers = [
 ] as const;
 const themed = ["dpd", "sps"];
 const promises = ["private", "experience", "sharp"] as const;
-const questions = ["account", "blurry", "sizes", "private"] as const;
+const questions = ["account", "blurry", "sizes", "returns", "private"] as const;
 const exampleSizes: Size[] = [
   { id: "10x15", short: 10, long: 15 },
   { id: "13x18", short: 13, long: 18 },
@@ -177,6 +178,9 @@ export function HomeView({
                 <details key={id} className="question">
                   <summary>{t(`questions.${id}.q`)}</summary>
                   <p>{t(`questions.${id}.a`)}</p>
+                  {id === "returns" && (
+                    <GuaranteeNotice className="text-link -mt-3 mb-3" />
+                  )}
                 </details>
               ))}
             </div>

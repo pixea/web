@@ -23,7 +23,8 @@ export const copy = {
     confirm: "Review order",
     edit: "Edit details",
     place: "Order with obligation to pay",
-    attached: "The terms you agreed to are attached.",
+    attached:
+      "The terms you agreed to and the notice of your legal guarantee are attached.",
     total: "Total",
     due: "Due on delivery",
     received: "Payment received",
@@ -88,7 +89,8 @@ export const copy = {
     confirm: "Skontrolovať objednávku",
     edit: "Upraviť údaje",
     place: "Objednať s povinnosťou platby",
-    attached: "Podmienky, s ktorými ste súhlasili, nájdete v prílohe.",
+    attached:
+      "V prílohe nájdete podmienky, s ktorými ste súhlasili, a oznámenie o zákonnej záruke.",
     total: "Spolu",
     due: "Pri prevzatí zaplatíte",
     received: "Platba prijatá",

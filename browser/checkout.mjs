@@ -346,7 +346,11 @@ for (const locale of ["en", "sk"]) {
       await eventually(() => mail.length === 1);
       assert.match(mail[0].text, new RegExp(accepted.reference));
       assert.ok(!JSON.stringify(mail[0]).includes("staff@"));
-      const [terms] = mail[0].attachments;
+      const [terms, guarantee] = mail[0].attachments;
+      assert.deepEqual(
+        Buffer.from(guarantee.content, "base64"),
+        readFileSync(`public/legal/guarantee-${guest ? "en" : "sk"}.pdf`),
+      );
       assert.equal(
         terms.filename,
         guest ? "terms.txt" : "obchodne-podmienky.txt",

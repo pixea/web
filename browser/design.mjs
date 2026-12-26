@@ -596,3 +596,58 @@ test("every material has its own moment on the product page", async (t) => {
     await page.close();
   }
 });
+
+test("the official guarantee notice opens in full wherever people decide", async (t) => {
+  const { origin, close } = await startShop({ preview: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(20000);
+  const check = async (area, sk) => {
+    await area
+      .getByRole("button", {
+        name: sk
+          ? "Vaše práva zo zákonnej záruky"
+          : "Your legal guarantee rights",
+      })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog");
+    const notice = dialog.getByRole("img", {
+      name: sk ? /ZÁKONNÁ ZÁRUKA/ : /LEGAL GUARANTEE/,
+    });
+    await notice.evaluate((image) => image.decode());
+    const size = await notice.evaluate((image) => ({
+      source: image.src,
+      shown: image.clientWidth,
+      ratio: image.clientHeight / image.clientWidth,
+    }));
+    assert.ok(size.source.endsWith(`/legal/guarantee-${sk ? "sk" : "en"}.svg`));
+    // The whole notice, unstretched and big enough to read on a phone.
+    assert.ok(size.shown >= 600, String(size.shown));
+    assert.ok(Math.abs(size.ratio - 841.89 / 595.28) < 0.01);
+    assert.equal(
+      await dialog.locator('a[href^="https://europa.eu/youreurope/"]').count(),
+      1,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    const box = await dialog.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  };
+  await page.goto(origin + "/sk/kontakt");
+  await check(page.locator("footer"), true);
+  await page.goto(origin + "/en/product/photo-print");
+  await check(page.locator("main"), false);
+  await page.goto(origin + "/sk");
+  await page.getByText("Môžem objednávku vrátiť?").click();
+  await check(page.locator("main"), true);
+});

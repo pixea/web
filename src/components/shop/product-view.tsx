@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { ComponentProps, CSSProperties } from "react";
 import { Link } from "@/i18n/navigation";
+import { MadeForYou } from "./guarantee";
 import { HowItWorks } from "./how-it-works";
 import { MaterialShow } from "./material-show";
 import { Photo } from "./photo";
@@ -114,6 +115,7 @@ export function ProductView({
               {sorted.map((size) => sizeLabel(size, locale) + " cm").join(", ")}
             </p>
           </div>
+          {order && <MadeForYou className="max-w-[26rem]" />}
         </div>
         <TurnPrint>
           <div

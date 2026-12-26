@@ -13,6 +13,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import RewardLine from "@/components/reward-line";
+import { GuaranteeNotice } from "@/components/shop/guarantee";
 import { EMAIL, PHONE } from "@/shop/contact";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { Field } from "./field";
@@ -500,7 +501,10 @@ function Fields({
         {review && (
           <div className="grid gap-3 text-sm">
             <p>{values.payment === "transfer" ? t.pay : t.next}</p>
-            <p>{labels("custom")}</p>
+            <div>
+              <p>{labels("custom")}</p>
+              <GuaranteeNotice className="text-link" />
+            </div>
             <div>
               <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
                 <input

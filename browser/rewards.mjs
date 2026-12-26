@@ -342,6 +342,7 @@ test("the normal Worker cannot expose, grant or spend rewards, including with pr
     .prepare("UPDATE feedback SET percent=10 WHERE orderId='normal'")
     .run();
   await customer.goto("/en/order?bag=1");
+  await customer.locator("main").getByText(/12\.50/).first().waitFor();
   const text = await customer.locator("main").innerText();
   assert.doesNotMatch(text, /Feedback discount/);
   assert.match(text, /12\.50/);

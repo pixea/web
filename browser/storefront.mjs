@@ -60,6 +60,8 @@ test("the public catalog follows availability, language and product identity", a
     await page.goto(locale.home);
     assert.equal(await page.locator(`a[href="${locale.order}"]`).count(), 0);
     await main.locator(`a[href="${locale.contact}"]`).click();
+    // The home page shows the same address, so wait for the page itself.
+    await page.waitForURL(locale.contact);
     await main.locator('a[href^="mailto:"]').waitFor();
     assert.equal(
       await main.locator('a[href^="mailto:"]').getAttribute("href"),

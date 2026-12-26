@@ -5,7 +5,7 @@ import getDb from "@/db";
 import { createOrderLink } from "@/db/order-access";
 import { outbox } from "@/db/schema";
 import { sizeLabel, toSize } from "@/components/shop/print";
-import { termsFile } from "@/lib/policies";
+import { guaranteeFile, termsFile } from "@/lib/policies";
 import { support, supportLinks } from "@/lib/support";
 import { getResend } from "@/emails";
 import { copy, money } from "./copy";
@@ -91,7 +91,10 @@ async function compose(order: AcceptedOrder, message: Message) {
     to,
     subject,
     html,
-    ...(first && snapshot.terms && { attachments: [termsFile(locale)] }),
+    ...(first &&
+      snapshot.terms && {
+        attachments: [termsFile(locale), await guaranteeFile(locale)],
+      }),
     text: [
       subject,
       ...details,
