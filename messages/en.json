@@ -593,7 +593,7 @@
     "title": "Touch your memories",
     "lead": "Turn the photos on your phone into prints you can hold. No account needed.",
     "start": "Choose your photos",
-    "photo": "A family photo printed on a board, next to the same photo on a phone",
+    "photo": "Example photos printed on canvas, on a board and on photo paper",
     "products": "What would you like to make?",
     "productsText": "Every picture here is a real print, photographed up close.",
     "stories": {
@@ -770,5 +770,21 @@
     "sizeText": "See it to scale with an ordinary A4 sheet. Try it with your own photo.",
     "options": "Make it yours",
     "optionsText": "You’ll choose these when you order."
+  },
+  "Range": {
+    "title": "Every size, every surface",
+    "text": "All to the same scale. Pick a surface and see how it changes.",
+    "looks": "Surface",
+    "glossy": "Glossy photo",
+    "matte": "Matte photo",
+    "canvas": "Canvas",
+    "panel": "Panel",
+    "sizes": "Sizes in centimetres",
+    "notes": {
+      "glossy": "Vivid colours and a mirror-like shine.",
+      "matte": "Soft and calm, with hardly any reflections.",
+      "canvas": "Woven fabric with soft, wrapped edges.",
+      "panel": "A solid board with a clean, straight edge."
+    }
   }
 }

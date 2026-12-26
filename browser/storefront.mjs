@@ -104,7 +104,9 @@ test("the public catalog follows availability, language and product identity", a
       await page.goto(locale.home);
       await checkWidth();
       assert.equal(
-        await main.locator(`a[href^="${locale.product}"]`).count(),
+        await main
+          .locator(`a[href^="${locale.product}"]`)
+          .evaluateAll((links) => new Set(links.map((a) => a.href)).size),
         2,
       );
       // The main button goes straight to choosing a product.

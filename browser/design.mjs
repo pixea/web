@@ -382,3 +382,56 @@ test("a product turns by dragging, on touch and from the keyboard", async (t) =>
     await page.close();
   }
 });
+
+test("the home page shows every size in each surface, then the three steps", async (t) => {
+  const { origin, close } = await startShop({ preview: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  for (const [path, looks, title, steps] of [
+    [
+      "/en",
+      ["Glossy photo", "Matte photo", "Canvas", "Panel"],
+      "Every size, every surface",
+      "Three steps and you’re done",
+    ],
+    [
+      "/sk",
+      ["Lesklá fotka", "Matná fotka", "Fotoplátno", "Panel"],
+      "Všetky rozmery aj povrchy",
+      "Tri kroky a hotovo",
+    ],
+  ]) {
+    const page = await browser.newPage();
+    await page.goto(origin + path + "/design/home");
+    await page.waitForLoadState("networkidle");
+    const range = page.locator(".range");
+    for (const [index, look] of looks.entries()) {
+      const button = range.getByRole("button", { name: look, exact: true });
+      await button.click();
+      assert.equal(await button.getAttribute("aria-pressed"), "true");
+      const prints = range.locator(
+        [
+          "[data-material=paper][data-finish=glossy]",
+          "[data-material=paper][data-finish=matte]",
+          "[data-material=canvas]",
+          "[data-material=panel]",
+        ][index],
+      );
+      assert.equal(await prints.count(), 4);
+      const [small, large] = [
+        await prints.first().evaluate((el) => el.offsetHeight),
+        await prints.last().evaluate((el) => el.offsetHeight),
+      ];
+      // 15 and 90 cm, at the same scale.
+      assert.ok(Math.abs(large / small - 6) < 0.3, `${large} / ${small}`);
+    }
+    const headings = await page
+      .getByRole("heading", { level: 2 })
+      .allInnerTexts();
+    assert.deepEqual(headings.slice(0, 2), [title, steps]);
+    await page.close();
+  }
+});

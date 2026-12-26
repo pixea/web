@@ -7,6 +7,7 @@ import { HomeHero } from "./home-hero";
 import { Photo } from "./photo";
 import type { Size } from "./print";
 import { HowItWorks } from "./how-it-works";
+import { ProductRange } from "./product-range";
 import { ProductStories } from "./product-stories";
 import type { Tile } from "./product-tiles";
 import { SizeTry } from "./size-try";
@@ -75,6 +76,15 @@ export function HomeView({
 
       {open && (
         <>
+          <ProductRange products={products} sizes={pickSizes(sizes)} />
+
+          <section className="reveal">
+            <header className="home-head">
+              <h2>{t("how")}</h2>
+            </header>
+            <HowItWorks />
+          </section>
+
           <section className="reveal">
             <header className="home-head">
               <h2>{t("products")}</h2>
@@ -89,13 +99,6 @@ export function HomeView({
               <p>{t("tryText")}</p>
             </header>
             <SizeTry sizes={pickSizes(sizes)} />
-          </section>
-
-          <section className="reveal">
-            <header className="home-head">
-              <h2>{t("how")}</h2>
-            </header>
-            <HowItWorks />
           </section>
         </>
       )}

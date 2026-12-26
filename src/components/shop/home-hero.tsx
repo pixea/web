@@ -7,7 +7,7 @@ import { Tilt } from "./tilt";
 const family = "/family.jpg";
 const butterfly = "/design/butterfly.jpg";
 
-/** Photos leave a phone and turn into real prints. */
+/** Real prints land on the wall and turn with the pointer. */
 export function HomeHero({ children }: { children: ReactNode }) {
   const t = useTranslations("Home");
   return (
@@ -23,30 +23,28 @@ export function HomeHero({ children }: { children: ReactNode }) {
       <div className="hero-text">{children}</div>
       <Tilt className="hero-scene">
         <div className="hero-stage">
-          <div className="hero-phone" aria-hidden>
-            <Photo
-              src={family}
-              alt=""
-              sizes="400px"
-              priority
-              className="size-full rounded-[inherit]"
-              imageClassName="object-[46%_50%]"
-            />
-          </div>
           <div className="hero-fly hero-canvas">
-            <Print3D src={butterfly} material="canvas" sizes="480px" />
-          </div>
-          <div className="hero-fly hero-paper">
-            <Print3D src={family} material="paper" sizes="400px" />
+            <Print3D
+              src={butterfly}
+              alt={t("photo")}
+              material="canvas"
+              sizes="(min-width: 1024px) 640px, 90vw"
+              priority
+            />
           </div>
           <div className="hero-fly hero-panel">
             <Print3D
               src={family}
-              alt={t("photo")}
               material="panel"
-              sizes="640px"
+              sizes="(min-width: 1024px) 480px, 70vw"
               priority
             />
+          </div>
+          <div className="hero-fly hero-paper">
+            <Print3D src={family} material="paper" sizes="240px" />
+          </div>
+          <div className="hero-fly hero-paper hero-paper-2">
+            <Print3D src={butterfly} material="paper" sizes="240px" />
           </div>
         </div>
       </Tilt>

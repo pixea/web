@@ -593,7 +593,7 @@
     "title": "Dotknite sa spomienok",
     "lead": "Premeňte fotky z mobilu na výtlačky, ktoré môžete chytiť do ruky. Účet nepotrebujete.",
     "start": "Vybrať fotky",
-    "photo": "Rodinná fotka vytlačená na doske, vedľa nej tá istá fotka v mobile",
+    "photo": "Ukážkové fotky vytlačené na plátne, doske a fotopapieri",
     "products": "Čo si chcete vyrobiť?",
     "productsText": "Na každom obrázku je skutočný výtlačok odfotený zblízka.",
     "stories": {
@@ -770,5 +770,21 @@
     "sizeText": "Pozrite si ho v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
     "options": "Upravte si ho podľa seba",
     "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
+  },
+  "Range": {
+    "title": "Všetky rozmery aj povrchy",
+    "text": "Všetko v rovnakej mierke. Vyberte povrch a pozrite si rozdiel.",
+    "looks": "Povrch",
+    "glossy": "Lesklá fotka",
+    "matte": "Matná fotka",
+    "canvas": "Fotoplátno",
+    "panel": "Panel",
+    "sizes": "Rozmery v centimetroch",
+    "notes": {
+      "glossy": "Živé farby a zrkadlový lesk.",
+      "matte": "Jemná a pokojná, takmer bez odleskov.",
+      "canvas": "Tkané plátno s mäkkými hranami.",
+      "panel": "Pevná doska s čistou a rovnou hranou."
+    }
   }
 }
