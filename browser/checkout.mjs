@@ -260,6 +260,56 @@ for (const locale of ["en", "sk"]) {
       );
       await eventually(() => mail.length === 2);
       assert.ok(JSON.stringify(mail[1].to).includes("staff@"));
+      if (guest) {
+        const secondReceipt = await page.context().newPage();
+        await secondReceipt.setViewportSize({ width: 390, height: 844 });
+        await secondReceipt.goto(origin + receipt);
+        await secondReceipt
+          .getByRole("button", { name: "Check payment" })
+          .click();
+        await secondReceipt.getByText(/don’t send another/).waitFor();
+        await secondReceipt.context().setOffline(true);
+        await staff
+          .locator("summary")
+          .filter({ hasText: "Record payment" })
+          .click();
+        await staff
+          .getByRole("button", { name: /Confirm bank receipt/ })
+          .click();
+        await eventually(
+          async () =>
+            (await db.prepare('SELECT paid FROM "order"').first("paid")) === 1,
+        );
+        await secondReceipt.context().setOffline(false);
+        for (const tab of [secondReceipt, page]) {
+          await tab
+            .getByText(/Payment received/)
+            .first()
+            .waitFor({ timeout: 26000 });
+          assert.equal(
+            await tab.locator('img[alt="PAY by square"]').count(),
+            0,
+          );
+          assert.equal(
+            await tab.getByRole("button", { name: "Check payment" }).count(),
+            0,
+          );
+        }
+        await capture("paid");
+        if (process.env.CHECKOUT_SHOTS)
+          await secondReceipt.screenshot({
+            path: process.env.CHECKOUT_SHOTS + "/paid-mobile.jpg",
+            quality: 88,
+            fullPage: true,
+          });
+      } else {
+        assert.equal(
+          await main
+            .getByRole("button", { name: "Skontrolovať platbu" })
+            .count(),
+          0,
+        );
+      }
       await staff.reload();
       await staff
         .locator("textarea[name=note]")
