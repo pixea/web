@@ -155,6 +155,13 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await owner.goto("/en/auth");
   await owner.getByRole("link", { name: /My galleries/ }).click();
   await owner.locator("main input[name=title]").fill("High Tatras");
+  assert.ok(await owner.getByRole("radio", { name: "90 days" }).isChecked());
+  await shot(owner, "create");
+  await owner.getByText("Custom", { exact: true }).click();
+  const custom = owner.getByRole("spinbutton");
+  await custom.fill("366");
+  assert.equal(await custom.evaluate((el) => el.checkValidity()), false);
+  await owner.getByText("90 days", { exact: true }).click();
   await button(owner, "Create gallery").click();
   await owner.waitForURL(/\/en\/gallery\/manage\/[^/]+$/);
   const path = new URL(owner.url()).pathname;
@@ -544,7 +551,16 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await other.getByText("Saved", { exact: true }).waitFor();
   await shot(other, "studio");
   await other.locator("main input[name=title]").fill("Mountain road");
+  await other.getByText("60 days", { exact: true }).click();
   await button(other, "Create gallery").click();
+  await other.waitForURL(/\/en\/gallery\/manage\/[^/]+$/);
+  assert.equal(
+    await db
+      .prepare("SELECT retentionDays FROM gallery WHERE id=?")
+      .bind(other.url().split("/").pop())
+      .first("retentionDays"),
+    60,
+  );
   await other
     .locator("main input[type=file][multiple]")
     .setInputFiles(files.slice(0, 2));

@@ -1,3 +1,4 @@
+import { getLocale } from "next-intl/server";
 import { cookies } from "next/headers";
 import { and, eq, isNull } from "drizzle-orm";
 import { openGrant, shareCookie, type Grant } from "./phone";
@@ -55,7 +56,7 @@ export async function startCart(): Promise<ActiveCart> {
   if (await hasSharedCart()) throw new CartExpired();
   const userId = (await auth())?.user?.id;
   // A reused guest cookie must never recreate a previous photo namespace.
-  const content = { id: crypto.randomUUID(), saved: new Date().toISOString() };
+  const content = { locale: await getLocale(), id: crypto.randomUUID(), saved: new Date().toISOString() };
   const db = getDb();
   if (userId) {
     await db
