@@ -532,8 +532,6 @@ test("the first photo can come from a phone, and the size shown is the size save
         )
         .first("content"),
     ).items[0].size?.dimensions;
-  // The shop marks this one as the most common.
-  await picked("10 × 15 cm").waitFor();
   const link = await pair(desktop, origin, "en");
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -548,6 +546,8 @@ test("the first photo can come from a phone, and the size shown is the size save
   await main.getByText("1 print", { exact: true }).waitFor();
   const next = main.getByRole("button", { name: "Continue", disabled: false });
   await next.waitFor();
+  // The shop marks this one as the most common.
+  await picked("10 × 15 cm").waitFor();
   assert.deepEqual(await saved(), [100, 150]);
   await main.getByRole("radio", { name: "20 × 30 cm" }).click();
   await picked("20 × 30 cm").waitFor();

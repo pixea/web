@@ -5,6 +5,7 @@ import { desc, eq } from "drizzle-orm";
 import getDb from "@/db";
 import { galleries } from "@/db/schema";
 import { Link } from "@/i18n/navigation";
+import Expiration from "./expiration";
 import Studio from "./studio";
 import { site, photographer } from "@/studios/server";
 import { createGallery } from "../actions";
@@ -24,7 +25,7 @@ export default async function GalleriesPage() {
         {sk ? "Moje galérie" : "My galleries"}
       </Heading>
       <form
-        className="mt-6 flex flex-wrap items-end gap-3"
+        className="mt-6 grid gap-5 rounded-xl border border-gray-6 p-5"
         action={createGallery}
       >
         <label className="grid min-w-0 grow gap-2 font-medium">
@@ -38,18 +39,8 @@ export default async function GalleriesPage() {
             required
           />
         </label>
-        <label className="grid gap-2">
-          {sk ? "Dni od zverejnenia" : "Days from publication"}
-          <TextField.Root
-            type="number"
-            min="1"
-            max="365"
-            name="days"
-            defaultValue="90"
-            required
-          />
-        </label>
-        <Button size="3" type="submit">
+        <Expiration sk={sk} />
+        <Button className="justify-self-start" size="3" type="submit">
           {sk ? "Vytvoriť" : "Create gallery"}
         </Button>
       </form>

@@ -3,7 +3,6 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  PhotoIcon,
   PlusIcon,
 } from "@heroicons/react/24/outline";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,6 +13,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { PrintPair } from "@/components/print-pair";
 import { cn } from "@/lib/utils";
 import { Alert } from "./alert";
 import { PhotoCard } from "./photo-card";
@@ -42,9 +42,9 @@ export type EditorPhoto = {
  *  render this, so they can't drift apart. */
 export function PrintEditor({
   title,
+  preparing,
   instructions,
   notes,
-  back,
   hint,
   photos,
   visible = photos,
@@ -66,16 +66,15 @@ export function PrintEditor({
   sizeExtra,
   options,
   copies,
-  account,
   count,
   price,
   priceError,
   action,
 }: {
   title: string;
+  preparing?: boolean;
   instructions?: ReactNode;
   notes?: ReactNode;
-  back?: ReactNode;
   hint: string;
   photos: EditorPhoto[];
   /** A filtered part of the photos. */
@@ -100,13 +99,13 @@ export function PrintEditor({
   sizeExtra?: ReactNode;
   options?: ReactNode;
   copies?: ReactNode;
-  account?: ReactNode;
   count: string;
   price?: string;
   priceError?: string;
   action: ReactNode;
 }) {
   const t = useTranslations("Print");
+  const orderItem = useTranslations("OrderItem");
   const locale = useLocale();
   const [selected, setSelected] = useState<string>();
   const [loaded, setLoaded] = useState<{
@@ -114,7 +113,9 @@ export function PrintEditor({
     image: HTMLImageElement;
   }>();
   const input = useRef<HTMLInputElement>(null);
-  const dragging = useFileDrop(onAdd);
+  const dragging = useFileDrop((files) => {
+    if (!preparing) onAdd(files);
+  });
   // Photos chosen on a slow connection, before the page could react to them.
   const early = useEffectEvent(onAdd);
   useEffect(() => {
@@ -138,15 +139,16 @@ export function PrintEditor({
     (photo?.width && photo.height
       ? quality({ width: photo.width, height: photo.height }, shown) === "soft"
       : false);
-  const started = photos.length > 0 || arriving.length > 0;
+  const empty = !photos.length && !arriving.length;
   const field = (
     <input
       ref={input}
       type="file"
       multiple
+      disabled={preparing}
       accept={accept}
       className="sr-only"
-      aria-label={t("add")}
+      aria-label={empty ? orderItem("choose") : t("add")}
       onChange={(event) => {
         const files = Array.from(event.target.files ?? []);
         event.target.value = "";
@@ -157,14 +159,59 @@ export function PrintEditor({
   const focus =
     "cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--link)]";
 
+  if (empty)
+    return (
+      <>
+        <Steps current={0} />
+        <h1 className="sr-only">{title}</h1>
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 md:mt-10">
+          <label
+            className={cn(
+              focus,
+              "flex w-full flex-col items-center rounded-[1.5rem] border-2 border-dashed px-5 py-10 text-center md:py-12",
+              dragging
+                ? "border-[var(--link)] bg-[var(--tint)]"
+                : "border-transparent bg-[var(--surface)]",
+              preparing && "cursor-progress",
+            )}
+          >
+            {field}
+            <span className="mb-8 w-52 max-w-full sm:w-64">
+              <PrintPair />
+            </span>
+            <span className="btn btn-main min-w-52" role="status">
+              {!preparing && <PlusIcon aria-hidden className="size-5" />}
+              {preparing
+                ? t("preparing")
+                : dragging
+                  ? t("drop")
+                  : orderItem("choose")}
+            </span>
+            <span
+              className={cn(
+                "mt-2 hidden text-[var(--muted)] md:block",
+                (dragging || preparing) && "invisible",
+              )}
+            >
+              {orderItem("drop")}
+            </span>
+            <span className="mt-5 max-w-sm text-sm text-[var(--muted)]">
+              {hint}
+            </span>
+          </label>
+          {problem && <Alert>{problem}</Alert>}
+          {addExtra}
+        </div>
+      </>
+    );
+
   if (instructions)
     return (
       <>
         <Steps current={0} />
         {instructions}
-        <div className="mx-auto mt-6 flex max-w-4xl flex-wrap items-center justify-between gap-4">
+        <div className="mx-auto mt-4 flex max-w-4xl justify-center md:justify-start">
           {addExtra}
-          {back}
         </div>
       </>
     );
@@ -172,14 +219,11 @@ export function PrintEditor({
   return (
     <>
       <Steps current={0} />
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="min-w-0 break-words">{title}</h1>
-        {back}
-      </div>
+      <h1 className="break-words">{title}</h1>
       <div className="mt-4 flex flex-col gap-6 md:grid md:items-start md:gap-x-10 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           {problem && <Alert>{problem}</Alert>}
-          {shownPhoto ? (
+          {shownPhoto && (
             <figure className="flex flex-col gap-1">
               <PrintRoom
                 src={shownPhoto.src}
@@ -204,91 +248,66 @@ export function PrintEditor({
                 {photo && image && photoAction?.(photo, image)}
               </figcaption>
             </figure>
-          ) : (
-            !started && (
-              <div
-                className={cn(
-                  "flex aspect-[5/4] flex-col items-center justify-center gap-4 rounded-[1.25rem] border-2 border-dashed p-6 text-center",
-                  dragging
-                    ? "border-[var(--link)] bg-[var(--tint)]"
-                    : "border-transparent bg-[var(--surface)]",
-                )}
-              >
-                <PhotoIcon
-                  aria-hidden
-                  className="size-10 text-[var(--muted)]"
-                />
-                <p>{dragging ? t("drop") : t("empty")}</p>
-                <label className={cn("btn btn-main", focus)}>
-                  {field}
-                  {t("add")}
-                </label>
-                {addExtra}
-                <p className="text-sm text-[var(--muted)]">{hint}</p>
-              </div>
-            )
           )}
 
-          {started && (
-            <section
-              id="photos"
-              tabIndex={-1}
-              className="flex scroll-mt-24 flex-col gap-3 outline-none"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <h2>
-                  {photos.length
-                    ? t("photoCount", { count: photos.length })
-                    : t("photos")}
-                </h2>
-                {photos.length > 0 && (
-                  <a
-                    href="#settings"
-                    className="text-link gap-1 text-sm md:hidden"
-                  >
-                    {t("settings")}
-                    <ArrowDownIcon aria-hidden className="size-4" />
-                  </a>
-                )}
-              </div>
-              {filters}
-              {visible.length > 0 && (
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5">
-                  {visible.map((item) => (
-                    <PhotoCard
-                      key={item.id}
-                      photo={item}
-                      selected={item.id === photo?.id}
-                      onSelect={() => setSelected(item.id)}
-                      onRemove={() => onRemove(item.id)}
-                      onCopies={
-                        onPhotoCopies &&
-                        ((value) => onPhotoCopies(item.id, value))
-                      }
-                    >
-                      {photoDetails?.(item.id)}
-                    </PhotoCard>
-                  ))}
-                </ul>
-              )}
-              {uploads}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <label
-                  className={cn(
-                    "flex min-h-[var(--control)] items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]",
-                    focus,
-                    dragging && "bg-[var(--tint)]",
-                  )}
+          <section
+            id="photos"
+            tabIndex={-1}
+            className="flex scroll-mt-24 flex-col gap-3 outline-none"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <h2>
+                {photos.length
+                  ? t("photoCount", { count: photos.length })
+                  : t("photos")}
+              </h2>
+              {photos.length > 0 && (
+                <a
+                  href="#settings"
+                  className="text-link gap-1 text-sm md:hidden"
                 >
-                  {field}
-                  <PlusIcon aria-hidden className="size-5" />
-                  {dragging ? t("drop") : t("add")}
-                </label>
-                {addExtra}
-              </div>
-              <p className="text-sm text-[var(--muted)]">{hint}</p>
-            </section>
-          )}
+                  {t("settings")}
+                  <ArrowDownIcon aria-hidden className="size-4" />
+                </a>
+              )}
+            </div>
+            {filters}
+            {visible.length > 0 && (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5">
+                {visible.map((item) => (
+                  <PhotoCard
+                    key={item.id}
+                    photo={item}
+                    selected={item.id === photo?.id}
+                    onSelect={() => setSelected(item.id)}
+                    onRemove={() => onRemove(item.id)}
+                    onCopies={
+                      onPhotoCopies &&
+                      ((value) => onPhotoCopies(item.id, value))
+                    }
+                  >
+                    {photoDetails?.(item.id)}
+                  </PhotoCard>
+                ))}
+              </ul>
+            )}
+            {uploads}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label
+                className={cn(
+                  "flex min-h-[var(--control)] items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]",
+                  focus,
+                  dragging && "bg-[var(--tint)]",
+                )}
+              >
+                {field}
+                <PlusIcon aria-hidden className="size-5" />
+                {dragging ? t("drop") : t("add")}
+              </label>
+              {addExtra}
+            </div>
+            <p className="text-sm text-[var(--muted)]">{hint}</p>
+          </section>
         </div>
 
         {/* On a phone this box dissolves, so the bar below can stay in view from
@@ -318,26 +337,23 @@ export function PrintEditor({
             {options}
             {copies}
           </div>
-          {started && (
-            <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-5">
-              <div aria-live="polite" className="min-w-0">
-                <p className="text-sm text-[var(--muted)]">{count}</p>
-                {priceError ? (
-                  <p className="text-sm font-medium text-[var(--danger)]">
-                    {priceError}
+          <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-5">
+            <div aria-live="polite" className="min-w-0">
+              <p className="text-sm text-[var(--muted)]">{count}</p>
+              {priceError ? (
+                <p className="text-sm font-medium text-[var(--danger)]">
+                  {priceError}
+                </p>
+              ) : (
+                price && (
+                  <p className="text-2xl font-bold leading-tight tabular-nums">
+                    {price}
                   </p>
-                ) : (
-                  price && (
-                    <p className="text-2xl font-bold leading-tight tabular-nums">
-                      {price}
-                    </p>
-                  )
-                )}
-              </div>
-              {action}
+                )
+              )}
             </div>
-          )}
-          {account}
+            {action}
+          </div>
         </div>
       </div>
     </>

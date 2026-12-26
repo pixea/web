@@ -23,6 +23,9 @@ export const copy = {
     confirm: "Review order",
     edit: "Edit details",
     place: "Order with obligation to pay",
+    cancelled: "Order cancelled",
+    cancelledText:
+      "We’ve cancelled your order and won’t make it. You don’t need to pay anything. If you’ve already sent the payment, reply to this email and we’ll return it.",
     attached:
       "The terms you agreed to and the notice of your legal guarantee are attached.",
     total: "Total",
@@ -89,6 +92,9 @@ export const copy = {
     confirm: "Skontrolovať objednávku",
     edit: "Upraviť údaje",
     place: "Objednať s povinnosťou platby",
+    cancelled: "Objednávka zrušená",
+    cancelledText:
+      "Vašu objednávku sme zrušili a nebudeme ju vyrábať. Nemusíte nič platiť. Ak ste už platbu odoslali, odpovedzte na tento e-mail a peniaze vám vrátime.",
     attached:
       "V prílohe nájdete podmienky, s ktorými ste súhlasili, a oznámenie o zákonnej záruke.",
     total: "Spolu",

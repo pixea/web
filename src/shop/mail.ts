@@ -13,6 +13,9 @@ import { findOrder, type AcceptedOrder } from "./orders";
 
 type Message = typeof outbox.$inferSelect;
 
+/** One per order, so cancelling can never send two emails. */
+export const cancellationId = (orderId: string) => "cancelled-" + orderId;
+
 async function compose(order: AcceptedOrder, message: Message) {
   const origin = process.env.PIXEA_MAIL_ORIGIN;
   const to = message.staff ? process.env.PIXEA_STAFF_EMAIL : order.email;
@@ -28,31 +31,36 @@ async function compose(order: AcceptedOrder, message: Message) {
       ? "/sk/objednavky/" + order.id
       : await createOrderLink(order.id, locale));
   const correction = message.id.startsWith("correction-");
-  const title = correction
-    ? message.staff
-      ? "Zákazník odoslal úpravy objednávky"
-      : locale === "sk"
-        ? "Skontrolujte objednávku"
-        : "Please check your order"
-    : message.staff
-      ? "Nová objednávka"
-      : message.revision === 0
-        ? t.order
-        : t.status[status];
+  const cancelled = message.id === cancellationId(order.id);
+  const title = cancelled
+    ? t.cancelled
+    : correction
+      ? message.staff
+        ? "Zákazník odoslal úpravy objednávky"
+        : locale === "sk"
+          ? "Skontrolujte objednávku"
+          : "Please check your order"
+      : message.staff
+        ? "Nová objednávka"
+        : message.revision === 0
+          ? t.order
+          : t.status[status];
   const subject = "Pixea · " + title + " " + reference;
 
   const payment = snapshot.checkout.payment;
-  const amount = correction
-    ? undefined
-    : (order.paid
-        ? t.received
-        : payment === "collection"
-          ? t.due
-          : t.transfer) +
-      " · " +
-      money(order.total, locale);
+  const amount =
+    correction || cancelled
+      ? undefined
+      : (order.paid
+          ? t.received
+          : payment === "collection"
+            ? t.due
+            : t.transfer) +
+        " · " +
+        money(order.total, locale);
   // The first email confirms the contract, so it says what was ordered.
-  const first = !message.staff && !correction && message.revision === 0;
+  const first =
+    !message.staff && !correction && !cancelled && message.revision === 0;
   const ordered = first
     ? [
         ...snapshot.lines.map(
@@ -66,26 +74,28 @@ async function compose(order: AcceptedOrder, message: Message) {
           : []),
       ].join("\n")
     : "";
-  const details = correction
-    ? [
-        message.staff
-          ? "Porovnajte navrhnuté úpravy s pôvodnou objednávkou."
-          : locale === "sk"
-            ? "Otvorte objednávku a skontrolujte označené položky."
-            : "Open your order to review the marked items.",
-      ]
-    : [
-        message.revision === 0 ? t.status[status] : "",
-        message.note,
-        !message.staff &&
-          (message.revision === 0 ? t.next : t.progress[status]),
-        ordered,
-        first && snapshot.terms && t.attached,
-      ].filter((line): line is string => !!line);
+  const details = cancelled
+    ? [message.note ?? "", t.cancelledText].filter(Boolean)
+    : correction
+      ? [
+          message.staff
+            ? "Porovnajte navrhnuté úpravy s pôvodnou objednávkou."
+            : locale === "sk"
+              ? "Otvorte objednávku a skontrolujte označené položky."
+              : "Open your order to review the marked items.",
+        ]
+      : [
+          message.revision === 0 ? t.status[status] : "",
+          message.note,
+          !message.staff &&
+            (message.revision === 0 ? t.next : t.progress[status]),
+          ordered,
+          first && snapshot.terms && t.attached,
+        ].filter((line): line is string => !!line);
   if (
     !message.staff &&
     !correction &&
-    (message.revision === 0 || status === "delivered")
+    (message.revision === 0 || status === "delivered" || cancelled)
   ) {
     details.push(
       order.photoExpires
@@ -124,13 +134,15 @@ async function compose(order: AcceptedOrder, message: Message) {
 async function deliver(order: AcceptedOrder, staff: boolean) {
   const db = getDb();
   const sql = db.$client;
+  // After a cancellation, older unsent messages would only confuse.
+  const only = order.cancelledAt ? cancellationId(order.id) : null;
   while (true) {
     const lease = crypto.randomUUID();
     const now = new Date();
     const claim = await sql
       .prepare(
         `UPDATE outbox SET lease=?,tried=? WHERE id=(
-      SELECT id FROM outbox WHERE orderId=? AND staff=? AND sent IS NULL ORDER BY revision LIMIT 1
+      SELECT id FROM outbox WHERE orderId=? AND staff=? AND sent IS NULL AND (? IS NULL OR id=?) ORDER BY revision LIMIT 1
     ) AND (lease IS NULL OR tried<?) RETURNING id`,
       )
       .bind(
@@ -138,6 +150,8 @@ async function deliver(order: AcceptedOrder, staff: boolean) {
         now.toISOString(),
         order.id,
         Number(staff),
+        only,
+        only,
         new Date(now.getTime() - 120000).toISOString(),
       )
       .first<string>("id");
@@ -178,6 +192,5 @@ async function deliver(order: AcceptedOrder, staff: boolean) {
 export async function flush(id: string) {
   if (process.env.PIXEA_ENVIRONMENT === "preview") return;
   const order = await findOrder(id);
-  if (order && !order.cancelledAt)
-    await Promise.all([deliver(order, false), deliver(order, true)]);
+  if (order) await Promise.all([deliver(order, false), deliver(order, true)]);
 }

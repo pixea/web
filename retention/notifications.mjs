@@ -1,5 +1,40 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { day } from "./storage.mjs";
+
+function signature(secret, id, email) {
+  return createHmac("sha256", secret)
+    .update(JSON.stringify(["stop-bag-mail", id, email]))
+    .digest("hex");
+}
+
+// Only an email client's one-click POST can change the preference.
+// Link previews and GET requests cannot unsubscribe a customer.
+export async function unsubscribe(request, env) {
+  if (request.method !== "POST")
+    return new Response(null, { status: 405, headers: { Allow: "POST" } });
+  const params = new URL(request.url).searchParams;
+  const id = params.get("id"),
+    token = params.get("token");
+  if (!id || !token || !/^[a-f0-9]{64}$/.test(token))
+    return new Response(null, { status: 400 });
+  const account = await env.DB.prepare("SELECT email FROM user WHERE id=?")
+    .bind(id)
+    .first();
+  if (
+    !account?.email ||
+    !timingSafeEqual(
+      Buffer.from(token),
+      Buffer.from(signature(env.AUTH_SECRET, id, account.email)),
+    )
+  )
+    return new Response(null, { status: 403 });
+  await env.DB.prepare(
+    "UPDATE user SET reminderLocale=NULL WHERE id=? AND email=?",
+  )
+    .bind(id, account.email)
+    .run();
+  return new Response(null, { status: 204 });
+}
 
 export function bagStage(saved, now) {
   const age = now - Date.parse(saved);
@@ -24,7 +59,7 @@ export async function notify(env, now, send, failures, daily = true) {
     env.PIXEA_ENVIRONMENT === "preview"
       ? "https://dev.pixea.sk"
       : "https://pixea.sk";
-  async function once(id, email, subject, text, eligible) {
+  async function once(id, email, subject, text, eligible, headers) {
     if (!email) return;
     const key =
       "mail:" + createHash("sha256").update(JSON.stringify(id)).digest("hex");
@@ -37,7 +72,7 @@ export async function notify(env, now, send, failures, daily = true) {
       return;
     if (!(await eligible())) return;
     try {
-      await send(key, email, subject, text);
+      await send(key, email, subject, text, headers);
     } catch {
       console.error("Pixea notice delivery failed", key);
       return;
@@ -93,14 +128,25 @@ export async function notify(env, now, send, failures, daily = true) {
   }
   const bags = await db
     .prepare(
-      "SELECT id,email,cart,reminderLocale FROM user WHERE emailVerified IS NOT NULL AND reminderLocale IN ('sk','en') AND cart IS NOT NULL",
+      "SELECT id,email,cart,reminderLocale FROM user WHERE emailVerified IS NOT NULL AND reminderLocale IN ('sk','en','auto') AND cart IS NOT NULL",
     )
     .all();
-  for (const { id, email, cart, reminderLocale: locale } of bags.results) {
+  for (const { id, email, cart, reminderLocale } of bags.results) {
     const bag = JSON.parse(cart);
     const stage = bagStage(bag.saved, now);
     const files = bag.items?.flatMap((i) => i.files?.items ?? []);
     if (!stage || !files?.length) continue;
+    if (!email) continue;
+    const locale =
+      reminderLocale === "auto"
+        ? bag.locale === "en"
+          ? "en"
+          : "sk"
+        : reminderLocale;
+    const stop =
+      origin +
+      "/api/unsubscribe-bag?" +
+      new URLSearchParams({ id, token: signature(env.AUTH_SECRET, id, email) });
     const sk = locale === "sk";
     const link =
       origin +
@@ -113,10 +159,13 @@ export async function notify(env, now, send, failures, daily = true) {
       email,
       sk ? "Vaše fotografie sú uložené" : "Your photos are saved",
       (sk
-        ? "Pokračujte v objednávke alebo vypnite pripomienky po prihlásení"
-        : "Sign in to continue your order or stop reminders") +
+        ? "Po prihlásení môžete pokračovať v objednávke."
+        : "Sign in to continue your order.") +
         "\n" +
-        link,
+        link +
+        (sk
+          ? "\n\nAk si neželáte ďalšie pripomienky, napíšte na info@pixea.sk."
+          : "\n\nTo stop bag reminders, email info@pixea.sk."),
       async () => {
         for (const f of files)
           if ((await env.PHOTOS.head("original/" + f.s3Key))?.size !== f.size)
@@ -125,8 +174,12 @@ export async function notify(env, now, send, failures, daily = true) {
           .prepare(
             "SELECT 1 FROM user WHERE id=? AND email=? AND cart=? AND reminderLocale=? AND emailVerified IS NOT NULL",
           )
-          .bind(id, email, cart, locale)
+          .bind(id, email, cart, reminderLocale)
           .first();
+      },
+      {
+        "List-Unsubscribe": "<" + stop + ">",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     );
   }

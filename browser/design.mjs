@@ -218,7 +218,12 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   release();
   await page.waitForURL(/order\/item/);
   await bar("up");
-  // A plain link that loads the whole page.
+  await page
+    .locator("main input[type=file]")
+    .setInputFiles("public/family.jpg");
+  await page
+    .getByRole("button", { name: "Continue", disabled: false })
+    .waitFor();
   await page.waitForLoadState("networkidle");
   await hold(/bag=1/);
   // Playwright's own waiting stops while a whole page loads, so the page
@@ -231,10 +236,10 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
     new MutationObserver(() =>
       console.log("loading bar " + bar.dataset.state),
     ).observe(bar, { attributes: true });
-    const link = [...document.querySelectorAll("a")].find(
-      (a) => a.textContent.trim() === "View bag",
+    const review = [...document.querySelectorAll("main button")].find(
+      (button) => button.textContent.trim() === "Continue",
     );
-    setTimeout(() => link.click());
+    setTimeout(() => review.click());
   });
   await reported;
   release();

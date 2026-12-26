@@ -54,9 +54,9 @@ export const SUPPORTED_THUMBNAIL_TYPES = [
 export const UNSUPPORTED_PREVIEW_EXTENSIONS = ["tif", "tiff", "heic", "heif"];
 
 export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return "0 B"; // Handle 0 bytes case
+  if (bytes === 0) return "0 B";
   const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024)); // Calculate size index
-  const size = bytes / Math.pow(1024, i); // Divide by the appropriate unit
-  return `${size.toFixed(1)} ${sizes[i]}`; // Format to 2 decimal places
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  const size = bytes / 1024 ** i;
+  return `${Number(size.toFixed(1))} ${sizes[i]}`;
 }

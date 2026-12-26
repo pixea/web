@@ -36,7 +36,9 @@ async function landscape(page, sunset) {
 }
 
 test("private print queue, original downloads and independent payment records", async (t) => {
-  const { db, mf, origin, close, mail } = await startShop();
+  const { db, mf, origin, close, mail } = await startShop({
+    checkout: true,
+  });
   t.after(close);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -340,7 +342,11 @@ test("private print queue, original downloads and independent payment records", 
   await page.getByText("Record cancellation").click();
   await capture("cancel-390");
   await page.getByRole("checkbox", { name: /I confirm cancellation/ }).check();
-  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page
+    .getByLabel("Message to customer (optional)")
+    .last()
+    .fill("Sorry, this paper is sold out.");
+  await page.getByRole("button", { name: "Cancel and email customer" }).click();
   await page.getByText("Cancelled", { exact: true }).waitFor();
   const cancelled = await db
     .prepare(`SELECT cancelledAt,photoExpires FROM "order" WHERE id='C'`)
@@ -350,7 +356,17 @@ test("private print queue, original downloads and independent payment records", 
     14,
   );
   assert.ok(cancelled.cancelledAt);
-  assert.deepEqual(mail, []);
+  assert.equal(mail.length, 1);
+  const [notice] = mail;
+  assert.equal(notice.to, "customer@example.invalid");
+  assert.match(notice.subject, /cancelled|zrušená/);
+  assert.match(notice.text, /this paper is sold out/);
+  assert.match(notice.text, /reply to this email|odpovedzte na tento e-mail/);
+  assert.match(notice.text, /Photos available until|Fotografie do/);
+  // The page is out of date now, so a second press changes nothing.
+  await page.reload();
+  assert.equal(await page.getByText("Record cancellation").count(), 0);
+  assert.equal(await page.getByLabel("Order status").count(), 0);
   await photos.delete("original/" + files[1].s3Key);
   assert.equal((await admin.request.get(url + "?archive=1")).status(), 409);
   await page.goto("/en/orders/A");

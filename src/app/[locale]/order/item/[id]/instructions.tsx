@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { ArrowRightIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowRightIcon,
+  PencilSquareIcon,
+  InformationCircleIcon,
+  GiftIcon,
+  PhotoIcon,
+} from "@heroicons/react/24/outline";
+import { ColorStrip } from "@/components/shop/color-strip";
 import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
@@ -51,6 +58,7 @@ export function Instructions({
   const ids = item.uploadOrder ?? files.items.map((f) => f.id);
   const key = requestKey(item);
   const [message, setMessage] = useState("");
+  const [example, setExample] = useState<{ draft: string; text: string }>();
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<Answer>();
   const [reason, setReason] = useState<
@@ -216,21 +224,43 @@ export function Instructions({
   }
   const original = files.items[0]?.metadata;
   const sizes = product.size.options;
-  const width = Number(original?.width),
-    height = Number(original?.height);
-  const examples =
-    ids.length > 1
-      ? [t("one"), t("two")]
+  const size = sizeLabel(
+    toSize((sizes.find((s) => s.common) ?? sizes[0]).dimensions),
+    locale,
+  );
+  const wall =
+    ids.length === 1 &&
+    Number(original?.width) >= 2400 &&
+    Number(original?.width) > Number(original?.height);
+  const draft = example?.draft ?? message;
+  const examples: { label: string; text: string; icon?: typeof PhotoIcon }[] = [
+    ...(ids.length > 1
+      ? [t("one"), t("two")].map((text) => ({ label: text, text }))
       : [
-          t("oneSize", {
-            size: sizeLabel(toSize(sizes[0].dimensions), locale),
-          }),
-          ...(width > height && width >= 2400
-            ? [t("wall")]
-            : height > width
-              ? [t("gift")]
-              : []),
-        ];
+          {
+            label: size + " cm",
+            text: draft.trim() ? size + " cm" : t("oneSize", { size }),
+          },
+          { label: t("copies"), text: t("copies") },
+        ]),
+    wall
+      ? { label: t("wall"), text: t("wallRequest"), icon: PhotoIcon }
+      : { label: t("gift"), text: t("giftRequest"), icon: GiftIcon },
+  ];
+  function choose(text: string) {
+    if (text === example?.text) {
+      setMessage(draft);
+      setExample(undefined);
+    } else {
+      const value =
+        draft && !/\s$/.test(draft) ? draft + " " + text : draft + text;
+      if (value.length > 1000) return;
+      setMessage(value);
+      setExample({ draft, text });
+    }
+    setReason(undefined);
+    field.current?.focus();
+  }
   const idea = answer?.decision.kind === "idea";
   return (
     <section className="mx-auto mt-5 grid w-full max-w-4xl items-start gap-5 md:mt-12 md:grid-cols-[4fr_5fr] md:gap-12">
@@ -267,6 +297,10 @@ export function Instructions({
         </div>
         {pendingUploads.length > 0 && (
           <progress
+            aria-label={t("upload", {
+              done: files.items.length,
+              total: ids.length,
+            })}
             className="h-1 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[var(--line)] [&::-webkit-progress-value]:bg-[var(--link)] [&::-moz-progress-bar]:bg-[var(--link)]"
             value={files.items.length}
             max={ids.length}
@@ -282,7 +316,7 @@ export function Instructions({
           </button>
         )}
       </div>
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 gap-2">
         {!answer ? (
           <form
             className="grid gap-3"
@@ -292,55 +326,75 @@ export function Instructions({
             }}
           >
             <h1 className="text-2xl md:text-3xl">{t("title")}</h1>
-            <textarea
-              ref={field}
-              className="input min-h-24 w-full resize-y text-base"
-              aria-label={t("request")}
-              enterKeyHint="send"
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  void submit();
-                }
-              }}
-              maxLength={1000}
-              value={message}
-              readOnly={pending}
-              placeholder={t("example")}
-              onChange={(event) => {
-                setMessage(event.target.value);
-                setReason(undefined);
-              }}
-            />
+            <div className="relative overflow-hidden rounded-[1.25rem] border border-[var(--edge)] bg-[var(--page)] shadow-sm focus-within:border-[var(--link)] focus-within:ring-2 focus-within:ring-[var(--link)]">
+              <ColorStrip className="absolute right-6 top-0 w-20" />
+              <textarea
+                ref={field}
+                rows={3}
+                aria-describedby="order-privacy"
+                className="block max-h-60 min-h-24 w-full resize-none bg-transparent px-4 pt-4 text-lg leading-snug outline-none [field-sizing:content] placeholder:text-[var(--muted)]"
+                aria-label={t("request")}
+                enterKeyHint="send"
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }}
+                maxLength={1000}
+                value={message}
+                readOnly={pending}
+                placeholder={t("example")}
+                onChange={(event) => {
+                  setMessage(event.target.value);
+                  setExample(undefined);
+                  setReason(undefined);
+                }}
+              />
+              <div className="flex flex-wrap gap-1 p-2 min-[375px]:gap-1.5 min-[375px]:p-2.5">
+                {examples.map(({ label, text, icon: Icon }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--surface)] px-2 text-[0.875rem] font-semibold text-[var(--link)] hover:bg-[var(--tint)] aria-pressed:bg-[var(--action)] aria-pressed:text-[var(--on-action)] min-[375px]:px-2.5 min-[375px]:text-[0.9375rem] sm:px-3"
+                    aria-pressed={text === example?.text}
+                    disabled={pending}
+                    onClick={() => choose(text)}
+                  >
+                    {Icon && (
+                      <Icon
+                        aria-hidden
+                        className="hidden size-4 min-[375px]:block"
+                      />
+                    )}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {reason && (
               <p role="alert" className="font-medium">
                 {t(reason)}
               </p>
             )}
-            {!message && (
-              <div className="flex flex-wrap gap-2">
-                {examples.map((text) => (
-                  <button
-                    type="button"
-                    key={text}
-                    className="btn btn-quiet text-sm"
-                    onClick={() => {
-                      setMessage(text);
-                      field.current?.focus();
-                    }}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-            )}
-            <p className="text-sm text-[var(--muted)]">{t("privacy")}</p>
+            <details className="text-sm text-[var(--muted)]">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+                <InformationCircleIcon
+                  aria-hidden
+                  className="size-5 shrink-0"
+                />
+                <span className="text-balance" id="order-privacy">
+                  {t("privacy")}
+                </span>
+              </summary>
+              <p className="pl-7 pt-1">{t("processing")}</p>
+            </details>
             <button
-              className="btn btn-main w-full"
+              className="btn btn-main w-full !transition-transform"
               disabled={pending || !message.trim()}
             >
               {t(pending ? "wait" : "send")}

@@ -1,6 +1,5 @@
 "use client";
 
-import { ShoppingBagIcon } from "@heroicons/react/24/outline";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   useEffect,
@@ -314,6 +313,7 @@ export default function Form({
       />
       <PrintEditor
         title={order("title")}
+        preparing={!hasSelection && saving}
         instructions={
           open && (
             <Instructions
@@ -362,15 +362,6 @@ export default function Form({
             </>
           )
         }
-        back={
-          <a
-            href={saving || waiting ? undefined : bag}
-            className="text-link shrink-0 justify-end gap-1.5"
-          >
-            <ShoppingBagIcon aria-hidden className="size-5" />
-            {t("bag")}
-          </a>
-        }
         hint={print("limits", { size: formatFileSize(maxSize) })}
         photos={photos.map(({ photo }) => photo)}
         visible={visible.map(({ photo }) => photo)}
@@ -380,6 +371,10 @@ export default function Form({
         }))}
         accept={SUPPORTED_FILE_TYPES.join(",")}
         onAdd={(selected) => {
+          if (!hasSelection && assisted && !item.comment) {
+            setGuided(true);
+            setFallback(false);
+          }
           timing.select(originals + selected.length);
           void add(selected);
         }}
@@ -587,18 +582,6 @@ export default function Form({
                   value={productId}
                   disabled={busy}
                   onChange={async ({ target: { value } }) => {
-                    // Nothing is in the bag yet, so simply open the other product.
-                    if (!known)
-                      return leaveTo(
-                        getPathname({
-                          locale,
-                          href: {
-                            pathname: "/order/item/[id]",
-                            params: { id },
-                            query: { productId: value },
-                          },
-                        }),
-                      );
                     if (
                       await save(
                         switchProductAction(id, productId, value, view.cartId),
@@ -632,8 +615,7 @@ export default function Form({
             (entry) => toSize(entry.dimensions).id === next,
           );
           if (!option) return;
-          if (known) void pickSize(option.dimensions);
-          else setEarly(option.dimensions);
+          void pickSize(option.dimensions);
         }}
         sizeExtra={
           perPhoto &&
@@ -649,23 +631,21 @@ export default function Form({
           )
         }
         options={
-          files.items.length > 0 && (
-            <Options
-              key={productId}
-              options={product.configuration}
-              values={item.configuration}
-              onChange={(value) =>
-                void save(
-                  saveCartItemConfigurationAction(
-                    id,
-                    productId,
-                    value,
-                    view.cartId,
-                  ),
-                )
-              }
-            />
-          )
+          <Options
+            key={productId}
+            options={product.configuration}
+            values={item.configuration}
+            onChange={(value) =>
+              void save(
+                saveCartItemConfigurationAction(
+                  id,
+                  productId,
+                  value,
+                  view.cartId,
+                ),
+              )
+            }
+          />
         }
         copies={
           perPhoto

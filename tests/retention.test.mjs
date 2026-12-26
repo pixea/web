@@ -42,6 +42,7 @@ function fixture(t) {
   );
   const env = {
     DB: db,
+    AUTH_SECRET: "test",
     PHOTOS: {
       head: (k) => objects.get(k),
       list: () => ({ objects: [...objects.values()] }),
