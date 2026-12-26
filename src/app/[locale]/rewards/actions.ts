@@ -5,10 +5,11 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { feedbackPolicy } from "@/db/schema";
-import { parsePolicy } from "@/shop/rewards";
+import { parsePolicy, rewardTestsEnabled } from "@/shop/rewards";
 
 export async function saveFeedbackPolicy(revision: number, input: unknown) {
-  if ((await auth())?.user.role !== "admin") return "forbidden";
+  if (!rewardTestsEnabled() || (await auth())?.user.role !== "admin")
+    return "forbidden";
   const values = parsePolicy(input);
   if (!values || !Number.isSafeInteger(revision) || revision < 0)
     return "invalid";

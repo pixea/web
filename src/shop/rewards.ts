@@ -1,5 +1,8 @@
 import type { Line, Saving } from "./model";
 
+export const rewardTestsEnabled = () =>
+  process.env.PIXEA_ENVIRONMENT === "test";
+
 export type Reward = { orderId: string; percent: number };
 
 export function parsePolicy(input: unknown) {
@@ -39,7 +42,7 @@ export async function saveResponse(
       `
     INSERT INTO feedback(orderId,response,userId,percent)
     SELECT o.id, ?, u.id,
-      CASE WHEN o.total>=p.minimum AND json_array_length(p.rates)>0
+      CASE WHEN ?=1 AND o.total>=p.minimum AND json_array_length(p.rates)>0
       THEN json_extract(p.rates, '$['||cast(?*json_array_length(p.rates) AS integer)||']') END
     FROM "order" o
     JOIN "user" u ON u.id=? AND u.emailVerified IS NOT NULL
@@ -49,7 +52,7 @@ export async function saveResponse(
     ON CONFLICT(orderId) DO NOTHING
   `,
     )
-    .bind(response.trim(), draw, userId, orderId)
+    .bind(response.trim(), Number(rewardTestsEnabled()), draw, userId, orderId)
     .run();
   return result.meta.changes === 1;
 }

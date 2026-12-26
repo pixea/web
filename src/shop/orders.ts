@@ -6,7 +6,12 @@ import { guestCartId, type ActiveCart } from "@/db/cart";
 import { orders, products, type Order, type Product } from "@/db/schema";
 import { quoteItem } from "@/utils/pricing";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
-import { applyReward, bestReward, type Reward } from "./rewards";
+import {
+  applyReward,
+  bestReward,
+  rewardTestsEnabled,
+  type Reward,
+} from "./rewards";
 import type { Line, Snapshot } from "./model";
 
 export function digest(value: unknown) {
@@ -93,7 +98,7 @@ export async function quoteCart(cart: ActiveCart) {
     });
   }
   const award =
-    cart.source === "user"
+    rewardTestsEnabled() && cart.source === "user"
       ? await getDb()
           .$client.prepare(bestReward)
           .bind(cart.userId)

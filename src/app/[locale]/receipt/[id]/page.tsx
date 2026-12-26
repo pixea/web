@@ -15,7 +15,7 @@ import Transfer from "./transfer";
 import { payCode } from "@/shop/payment";
 import { PrintPair } from "@/components/print-pair";
 import RewardLine from "@/components/reward-line";
-import { saveResponse } from "@/shop/rewards";
+import { rewardTestsEnabled, saveResponse } from "@/shop/rewards";
 import { SupportLinks } from "@/components/shop-info";
 
 async function checkPayment(id: string) {
@@ -100,13 +100,15 @@ export default async function Receipt({
         (answered ? (
           <div role="status" className="space-y-2">
             <p>{t.thanks}</p>
-            {answered.percent && answered.userId === viewer?.id && (
-              <p className="font-medium text-green-11">
-                {rewards(answered.redeemedBy ? "redeemed" : "earned", {
-                  percent: answered.percent,
-                })}
-              </p>
-            )}
+            {rewardTestsEnabled() &&
+              answered.percent &&
+              answered.userId === viewer?.id && (
+                <p className="font-medium text-green-11">
+                  {rewards(answered.redeemedBy ? "redeemed" : "earned", {
+                    percent: answered.percent,
+                  })}
+                </p>
+              )}
           </div>
         ) : verified ? (
           <form className="grid gap-3" action={respond.bind(null, id)}>

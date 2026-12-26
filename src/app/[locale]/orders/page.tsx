@@ -8,6 +8,7 @@ import { orders } from "@/db/schema";
 import { getPathname, Link } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import type { Payment } from "@/shop/model";
+import { rewardTestsEnabled } from "@/shop/rewards";
 import { staff } from "./labels";
 import OrdersTable from "./table";
 
@@ -83,9 +84,12 @@ export default async function OrdersPage({
           <Link prefetch={false} href="/orders/attention" className="py-2 text-blue-11 hover:underline">
             {locale === "sk" ? "Na riešenie" : "Needs attention"} →
           </Link>
-          <Link prefetch={false} href="/rewards" className="hover:underline">
-            {rewards("title")}
-          </Link>
+          {rewardTestsEnabled() && (
+            <Link prefetch={false} href="/rewards" className="hover:underline">
+              {rewards("title")}
+            </Link>
+          )}
+
         </div>
       </div>
       <nav className="mt-5 flex gap-6 border-b border-gray-6">

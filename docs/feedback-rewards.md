@@ -1,6 +1,6 @@
 # Feedback rewards
 
-New rewards are off by default. Keep them off until the shop approves the policy. There are no seeded offers or backfilled discounts.
+The settings page, earning and redemption run only in the disposable Worker tests with `PIXEA_ENVIRONMENT=test`. Preview and production cannot issue or apply offers, even if an old configuration exists. The shop must approve a policy before rollout.
 
 ## Decisions for the shop
 

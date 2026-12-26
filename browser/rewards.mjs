@@ -3,10 +3,32 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { purchase } from "./purchase.mjs";
 
+async function attempt(origin, page, version, policy) {
+  const manifest = JSON.parse(
+    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+  );
+  const [action] = Object.entries(manifest.node).find(
+    ([, v]) => v.exportedName === "saveFeedbackPolicy",
+  );
+
+  const response = await page.request.post("/en/rewards", {
+    headers: {
+      "next-action": action,
+      "content-type": "text/plain;charset=UTF-8",
+      accept: "text/x-component",
+      origin,
+    },
+    data: JSON.stringify([version, policy]),
+  });
+  assert.equal(response.status(), 200);
+  return response.text();
+}
+
 test("verified feedback and reward checkout survive changed offers and lost responses", async (t) => {
   const { db, origin, mf, admin, customer, errors, shot } = await purchase(
     t,
     process.env.REWARD_SHOTS,
+    { pricingTests: true },
   );
   const staff = admin.locator("main");
   const shop = customer.locator("main");
@@ -27,28 +49,12 @@ test("verified feedback and reward checkout survive changed offers and lost resp
       (await customer.request.get(path, { maxRedirects: 0 })).status(),
       307,
     );
-  const manifest = JSON.parse(
-    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
-  );
-  const [action] = Object.entries(manifest.node).find(
-    ([, v]) => v.exportedName === "saveFeedbackPolicy",
-  );
-  const attempt = async (page, version, policy) => {
-    const response = await page.request.post("/en/rewards", {
-      headers: {
-        "next-action": action,
-        "content-type": "text/plain;charset=UTF-8",
-        accept: "text/x-component",
-        origin,
-      },
-      data: JSON.stringify([version, policy]),
-    });
-    assert.equal(response.status(), 200);
-    return response.text();
-  };
   const policy = { mode: "fixed", rates: "10", minimum: "12.50" };
-  assert.match(await attempt(customer, 0, policy), /forbidden/);
-  assert.match(await attempt(admin, 0, { ...policy, rates: "101" }), /invalid/);
+  assert.match(await attempt(origin, customer, 0, policy), /forbidden/);
+  assert.match(
+    await attempt(origin, admin, 0, { ...policy, rates: "101" }),
+    /invalid/,
+  );
   assert.equal(await settings(), null);
   await mode.selectOption("random");
   await staff.locator("input[name=rates]").fill("5, 5");
@@ -58,7 +64,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   await staff.locator("input[name=minimum]").fill("12.50");
   await save();
   assert.deepEqual(JSON.parse((await settings()).rates), [5, 10]);
-  assert.match(await attempt(admin, 0, policy), /stale/);
+  assert.match(await attempt(origin, admin, 0, policy), /stale/);
   await admin.goto("/sk/objednavky");
   await shot(admin, "queue-sk", 390);
   await staff.getByRole("link", { name: "Odmeny za hodnotenie" }).click();
@@ -237,4 +243,88 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   await staff.getByText(/Feedback discount · 15%/).waitFor();
   await shot(admin, "staff");
   assert.deepEqual(errors, []);
+});
+
+test("the normal Worker cannot expose, grant or spend rewards, including with previously stored settings", async (t) => {
+  const { db, origin, admin, customer } = await purchase(t);
+  await admin.goto("/en/orders");
+  assert.equal(await admin.locator('main a[href="/en/rewards"]').count(), 0);
+  assert.equal((await admin.request.get("/en/rewards")).status(), 404);
+  assert.match(
+    await attempt(origin, admin, 0, {
+      mode: "fixed",
+      rates: "10",
+      minimum: "0",
+    }),
+    /forbidden/,
+  );
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM feedbackPolicy").first("n"),
+    0,
+  );
+  await db
+    .prepare(
+      "INSERT INTO feedbackPolicy(id,revision,rates,minimum) VALUES (1,1,'[10]',0)",
+    )
+    .run();
+  const item = {
+    id: "ordinary",
+    productId: "sample",
+    files: {
+      pieces: 1,
+      items: [
+        {
+          id: "file",
+          s3Key: "test/ordinary",
+          pieces: 5,
+          size: 4,
+          name: "Tree.jpg",
+          hasThumbnail: false,
+        },
+      ],
+    },
+  };
+  await db
+    .prepare("UPDATE user SET cart=? WHERE id='customer'")
+    .bind(
+      JSON.stringify({
+        id: crypto.randomUUID(),
+        saved: new Date().toISOString(),
+        items: [item],
+      }),
+    )
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO "order" (id,reference,email,status,userId,total,snapshot,paid)
+    VALUES ('normal','1345678901','customer@example.invalid','delivered','customer',1250,?,1)`,
+    )
+    .bind(
+      JSON.stringify({
+        lines: [],
+        locale: "en",
+        deliveryFee: 250,
+        paymentFee: 0,
+        destination: "Test",
+        checkout: { payment: "transfer", delivery: "zbox" },
+      }),
+    )
+    .run();
+  await customer.goto("/en/receipt/normal");
+  await customer.locator("textarea[name=response]").fill("Feedback");
+  await customer.getByRole("button", { name: "Share feedback" }).click();
+  await customer.getByText("Thank you for your feedback.").waitFor();
+  assert.equal(
+    await db
+      .prepare("SELECT percent FROM feedback WHERE orderId='normal'")
+      .first("percent"),
+    null,
+  );
+  await db
+    .prepare("UPDATE feedback SET percent=10 WHERE orderId='normal'")
+    .run();
+  await customer.goto("/en/order?bag=1");
+  const text = await customer.locator("main").innerText();
+  assert.doesNotMatch(text, /Feedback discount/);
+  assert.match(text, /12\.50/);
 });

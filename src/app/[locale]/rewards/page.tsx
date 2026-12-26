@@ -1,14 +1,16 @@
 import { Container, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { Link, getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { staff } from "../orders/labels";
+import { rewardTestsEnabled } from "@/shop/rewards";
 import PolicyForm from "./form";
 
 export default async function RewardsPage() {
+  if (!rewardTestsEnabled()) notFound();
   const locale = (await getLocale()) as Locales;
   if ((await auth())?.user.role !== "admin") {
     const path = getPathname({ locale, href: "/rewards" });

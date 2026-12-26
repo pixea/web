@@ -1,7 +1,7 @@
 import { estimateMaterials } from "./materials.ts";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
-import { bestReward, type Reward } from "./rewards.ts";
+import { bestReward, rewardTestsEnabled, type Reward } from "./rewards.ts";
 import type { Snapshot } from "./model";
 
 export async function commitOrder(
@@ -23,6 +23,7 @@ export async function commitOrder(
     crypto.getRandomValues(new Uint32Array(1))[0],
   ).padStart(10, "0");
   const user = cart.source === "user";
+  if (award && !rewardTestsEnabled()) return null;
   if (snapshot.reward && (!user || award?.percent !== snapshot.reward.percent))
     return null;
   const { email, phone, delivery, address } = snapshot.checkout;
@@ -62,7 +63,7 @@ export async function commitOrder(
       JSON.stringify(estimates),
       account,
       JSON.stringify(cart.content),
-      user ? account : null,
+      user && rewardTestsEnabled() ? account : null,
       award ? JSON.stringify([award.orderId, award.percent]) : null,
       JSON.stringify(
         products.map(

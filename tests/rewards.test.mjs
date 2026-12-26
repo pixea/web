@@ -9,6 +9,8 @@ import {
 } from "../src/shop/rewards.ts";
 import { commitOrder } from "../src/shop/submit.ts";
 
+process.env.PIXEA_ENVIRONMENT = "test";
+
 test("reject malformed percentages, modes and thresholds", () => {
   const fixed = { mode: "fixed", rates: "5", minimum: "25.95" };
   const random = { mode: "random", rates: "5, 10", minimum: "25,95" };
