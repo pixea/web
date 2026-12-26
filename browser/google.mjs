@@ -53,6 +53,7 @@ async function fixture(t) {
   async function visit(locale = "sk", target, blocked = false) {
     const page = await browser.newPage({
       baseURL: shop.origin,
+      hasTouch: locale === "sk",
       viewport:
         locale === "sk"
           ? { width: 390, height: 844 }
@@ -73,6 +74,9 @@ async function fixture(t) {
             button.textContent="Google";
             button.lang=options.locale;
             button.style.width=options.width+"px";
+            button.style.height="40px";
+            button.dataset.theme=options.theme;
+            button.dataset.logo=options.logo_alignment;
             button.onclick=async()=>{
               const credential=await window.issue(this.options.nonce,this.options.client_id);
               if (credential) this.options.callback({credential});
@@ -183,7 +187,12 @@ for (const locale of ["sk", "en"]) {
       const google = await button.boundingBox();
       assert.ok(send.y + send.height <= divider.y);
       assert.ok(divider.y + divider.height <= google.y);
-      assert.equal(google.width, send.width);
+      assert.ok(Math.abs(google.width - send.width) <= 1);
+      assert.equal(Math.round(google.height), send.height);
+      assert.ok(
+        Math.abs(google.x + google.width / 2 - (send.x + send.width / 2)) < 1,
+      );
+      assert.equal(await button.getAttribute("data-logo"), "center");
       assert.equal(
         await page.locator("main a[href]").first().getAttribute("href"),
         path,
@@ -221,6 +230,72 @@ for (const locale of ["sk", "en"]) {
     },
   );
 }
+
+test("Google follows device and saved themes without losing the sign-in challenge", async (t) => {
+  const shop = await fixture(t);
+  const { page, context, button, attempt, session } = await shop.visit(
+    "en",
+    "/en/auth?tab=orders",
+  );
+  const check = async (theme) => {
+    await page.locator(`main button[data-theme="${theme}"]`).waitFor();
+    assert.equal(await button.count(), 1);
+  };
+  await check("outline");
+  const challenge = async () =>
+    (await context.cookies()).find((c) => c.name === "pixea-google")?.value;
+  const before = await challenge();
+  assert.ok(before);
+  const emailField = page.locator("main input[type=email]");
+  await emailField.fill(email);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await check("outline_dark");
+  await page.getByRole("radio", { name: "Light", exact: true }).press("Space");
+  await check("outline");
+  await page.getByRole("radio", { name: "Dark", exact: true }).press("Space");
+  await check("outline_dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.waitForFunction(
+    () =>
+      document.querySelector("main [data-theme]")?.getBoundingClientRect()
+        .width <= 289,
+  );
+  await check("outline_dark");
+  assert.equal(await emailField.inputValue(), email);
+  assert.equal(await challenge(), before);
+  await attempt();
+  await page.waitForURL(shop.origin + "/en/auth?tab=orders");
+  assert.ok((await session()).verified);
+});
+
+test("keyboard focus follows the embedded Google control", async (t) => {
+  const shop = await fixture(t);
+  const { page, button } = await shop.visit("sk", "/sk/auth?tab=orders");
+  await button.evaluate((control) => {
+    const iframe = document.createElement("iframe");
+    iframe.srcdoc = "<button>Google</button>";
+    control.replaceWith(iframe);
+  });
+  const google = page.frameLocator("main iframe").getByRole("button");
+  await google.waitFor();
+  await page.locator("main form button").focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await google.evaluate((el) => el === document.activeElement));
+  const frame = page.locator("main [aria-busy]:has(iframe)");
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("main [aria-busy]:has(iframe)"))
+        .outlineStyle === "solid",
+  );
+  await page.keyboard.press("Shift+Tab");
+  await page.locator("main form button:focus").waitFor();
+  await page.locator("main [data-focused]").waitFor({ state: "detached" });
+  assert.equal(
+    await frame.evaluate((el) => getComputedStyle(el).outlineStyle),
+    "none",
+  );
+});
 
 test("existing email accounts require their own code once, then use Google on a second device", async (t) => {
   const shop = await fixture(t);

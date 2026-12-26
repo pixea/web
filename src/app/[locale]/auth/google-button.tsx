@@ -2,9 +2,13 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import Script from "next/script";
+import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { startLoading } from "@/lib/loading";
 import { startGoogle, finishGoogle } from "./google-actions";
+import styles from "./google-button.module.css";
+
+const googleButtonHeight = 40;
 
 type GoogleIdentity = {
   initialize(options: {
@@ -17,7 +21,9 @@ type GoogleIdentity = {
     options: {
       locale: string;
       text: "continue_with";
-      shape: "pill";
+      shape: "rectangular";
+      logo_alignment: "center";
+      theme: "outline" | "outline_dark";
       width: number;
       size: "large";
     },
@@ -33,42 +39,25 @@ export default function GoogleButton({
 }) {
   const locale = useLocale();
   const t = useTranslations("Auth");
+  const { resolvedTheme } = useTheme();
   const button = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<"loading" | "ready" | "blocked">(
-    "loading",
-  );
+  const [status, setStatus] = useState<
+    "loading" | "blocked" | { id: GoogleIdentity }
+  >("loading");
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const element = button.current;
     const google = (
       window as Window & { google?: { accounts: { id: GoogleIdentity } } }
     ).google;
-    if (!loaded || !google || !element) return;
+    if (!loaded || !google) return;
     let active = true;
     const id = google.accounts.id;
-    let width = 0;
-    const resize = new ResizeObserver(draw);
-    function draw() {
-      if (!element || !active) return;
-      const current = Math.min(400, element.clientWidth);
-      if (!current || current === width) return;
-      width = current;
-      element.replaceChildren();
-      id.renderButton(element, {
-        locale,
-        text: "continue_with",
-        shape: "pill",
-        size: "large",
-        width,
-      });
-    }
-
     async function prepare() {
       const nonce = await startGoogle();
-      if (!element || !active) return;
+      if (!active) return;
       if (!nonce) return setStatus("blocked");
       id.initialize({
         client_id: client,
@@ -92,19 +81,62 @@ export default function GoogleButton({
           await prepare().catch(() => setStatus("blocked"));
         },
       });
-      width = 0;
-      draw();
-      resize.observe(element);
-      setStatus(element.hasChildNodes() ? "ready" : "blocked");
+      setStatus({ id });
     }
 
     void prepare().catch(() => setStatus("blocked"));
     return () => {
       active = false;
+    };
+  }, [client, loaded, path]);
+
+  useEffect(() => {
+    const element = button.current;
+    const frame = element?.parentElement;
+    if (typeof status === "string" || !element || !frame) return;
+    const { id } = status;
+    const resize = new ResizeObserver(() => {
+      if (!frame.clientWidth || !frame.clientHeight) return;
+      const scale = frame.clientHeight / googleButtonHeight;
+      const width = Math.min(400, Math.round(frame.clientWidth / scale));
+      element.style.width = `${width}px`;
+      element.style.transform = `scale(${scale})`;
+      frame.removeAttribute("data-focused");
+      element.replaceChildren();
+      try {
+        id.renderButton(element, {
+          locale,
+          text: "continue_with",
+          shape: "rectangular",
+          logo_alignment: "center",
+          theme: resolvedTheme === "dark" ? "outline_dark" : "outline",
+          size: "large",
+          width,
+        });
+        if (!element.hasChildNodes()) setStatus("blocked");
+      } catch {
+        setStatus("blocked");
+      }
+    });
+    const syncFocus = () => {
+      requestAnimationFrame(() =>
+        frame.toggleAttribute(
+          "data-focused",
+          frame.contains(document.activeElement),
+        ),
+      );
+    };
+    window.addEventListener("blur", syncFocus);
+    window.addEventListener("focus", syncFocus);
+    resize.observe(frame);
+    return () => {
+      window.removeEventListener("blur", syncFocus);
+      window.removeEventListener("focus", syncFocus);
+      frame.removeAttribute("data-focused");
       resize.disconnect();
       element.replaceChildren();
     };
-  }, [client, loaded, locale, path]);
+  }, [locale, resolvedTheme, status]);
 
   return (
     <>
@@ -126,12 +158,9 @@ export default function GoogleButton({
         <span className="flex items-center gap-3 text-sm text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">
           {t("or")}
         </span>
-        <div
-          ref={button}
-          className="min-h-10 min-w-0"
-          aria-busy={busy}
-          inert={busy}
-        />
+        <div className={styles.frame} aria-busy={busy} inert={busy}>
+          <div ref={button} style={{ height: googleButtonHeight }} />
+        </div>
         {failed && (
           <p role="alert" className="text-sm text-[var(--danger)]">
             {t("googleError")}
