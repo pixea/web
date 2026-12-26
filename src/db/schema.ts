@@ -1,3 +1,4 @@
+import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
 import type { Snapshot } from "@/shop/model";
 import { Locales } from "@/i18n/locales";
@@ -326,3 +327,18 @@ export const bankMovements = sqliteTable(
     index("movement_by_order").on(t.orderId),
   ],
 );
+
+export const orderCorrections = sqliteTable("orderCorrection", {
+  id: id(),
+  orderId: text().notNull().references(() => orders.id),
+  version: integer().notNull(),
+  requestedBy: text().references(() => users.id, { onDelete: "set null" }),
+  requestedAt: text().notNull().default(now),
+  flags: json().$type<RequestItem[]>().notNull(),
+  uploads: json().$type<OrderItemFilePayload[]>().notNull().default([]),
+  response: json().$type<Reply>(),
+  submittedAt: text(),
+}, (table) => [
+  uniqueIndex("correction_history").on(table.orderId, table.version),
+  uniqueIndex("pending_correction").on(table.orderId).where(sql`${table.submittedAt} IS NULL`),
+]);

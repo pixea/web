@@ -1,0 +1,105 @@
+import type { Snapshot } from "@/shop/model";
+import type { Locales } from "@/i18n/locales";
+
+export type RequestItem = { line?: string; photo?: string; note: string };
+export type Reply = { answers: string[]; snapshot: Snapshot };
+
+type Field =
+  | "product"
+  | "size"
+  | "options"
+  | "added"
+  | "removed"
+  | "replaced"
+  | "copies"
+  | "sets"
+  | "prints"
+  | "lineTotal"
+  | "phone"
+  | "email"
+  | "delivery"
+  | "payment"
+  | "destination"
+  | "deliveryFee"
+  | "paymentFee";
+
+export type Change = {
+  field: Field;
+  before: string | number;
+  after: string | number;
+  line?: string;
+  photo?: string;
+  label?: string;
+};
+
+export function changes(before: Snapshot, after: Snapshot, locale: Locales) {
+  const result: Change[] = [];
+  function compare(
+    field: Field,
+    oldValue: Change["before"],
+    newValue: Change["after"],
+    location: Partial<Pick<Change, "line" | "photo" | "label">> = {},
+  ) {
+    if (oldValue !== newValue)
+      result.push({ field, before: oldValue, after: newValue, ...location });
+  }
+  for (const key of ["email", "phone", "delivery", "payment"] as const)
+    compare(key, before.checkout[key], after.checkout[key]);
+  for (const key of ["destination", "deliveryFee", "paymentFee"] as const)
+    compare(key, before[key], after[key]);
+
+  const prior = new Map(before.lines.map((line) => [line.item.id, line]));
+  const next = new Map(after.lines.map((line) => [line.item.id, line]));
+  for (const id of new Set([...prior.keys(), ...next.keys()])) {
+    const a = prior.get(id),
+      b = next.get(id);
+    const group = { line: id, label: (a ?? b)!.name[locale] };
+    if (a?.item.productId !== b?.item.productId)
+      compare("product", a?.name[locale] ?? "", b?.name[locale] ?? "", group);
+    const size = (n: number[] | undefined) => (n ? n.join(" × ") + " mm" : "");
+    compare(
+      "size",
+      size(a?.item.size.dimensions),
+      size(b?.item.size.dimensions),
+      group,
+    );
+    compare(
+      "options",
+      a?.options[locale].join(", ") ?? "",
+      b?.options[locale].join(", ") ?? "",
+      group,
+    );
+    const originals = new Map(
+      a?.item.files.items.map((file) => [file.id, file]),
+    );
+    const edited = new Map(b?.item.files.items.map((file) => [file.id, file]));
+    for (const photo of new Set([...originals.keys(), ...edited.keys()])) {
+      const old = originals.get(photo),
+        current = edited.get(photo);
+      const target = { line: id, photo, label: (old ?? current)!.name };
+      if (!old) compare("added", "", current!.name, target);
+      else if (!current) compare("removed", old.name, "", target);
+      else if (old.s3Key !== current.s3Key)
+        result.push({
+          ...target,
+          field: "replaced",
+          before: old.name,
+          after: current.name,
+        });
+      if (a?.perPhoto || b?.perPhoto)
+        compare("copies", old?.pieces ?? 0, current?.pieces ?? 0, target);
+    }
+    compare(
+      (b ?? a)!.perPhoto ? "prints" : "sets",
+      a?.quantity ?? 0,
+      b?.quantity ?? 0,
+      group,
+    );
+    compare("lineTotal", a?.cents ?? 0, b?.cents ?? 0, group);
+  }
+  return result;
+}
+
+export function adjustment(original: number, revised: number, paid: number) {
+  return { difference: revised - original, balance: revised - paid };
+}

@@ -1,0 +1,109 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { changes, adjustment } from "../src/shop/corrections/compare.ts";
+
+const original = {
+  checkout: {
+    phone: "+421900000000",
+    email: "example@example.invalid",
+    payment: "transfer",
+    delivery: "courier",
+  },
+  deliveryFee: 0,
+  paymentFee: 0,
+  destination: "Bratislava",
+  total: 3000,
+  lines: [
+    {
+      item: {
+        id: "prints",
+        productId: "sample",
+        size: { dimensions: [100, 150] },
+        files: {
+          items: Array.from({ length: 100 }, (_, index) => ({
+            id: String(index),
+            name: "photo-" + (index + 1) + ".jpg",
+            s3Key: "original/" + index,
+            pieces: 1,
+          })),
+        },
+      },
+      perPhoto: true,
+      name: { en: "Print", sk: "Fotka" },
+      options: { en: ["Glossy"], sk: ["Lesklý"] },
+      quantity: 100,
+      cents: 3000,
+    },
+  ],
+};
+
+test("a replacement, approval and unrequested quantity change among 100 photos stay distinct", () => {
+  const edited = structuredClone(original);
+  const line = edited.lines[0];
+  const files = line.item.files.items;
+  files[1].s3Key = "replacement";
+  files[49].pieces = 2;
+  line.cents = edited.total = 3030;
+  line.quantity++;
+  const delta = changes(original, edited, "en");
+  assert.deepEqual(
+    delta.map((entry) => [entry.field, entry.photo]),
+    [
+      ["replaced", "1"],
+      ["copies", "49"],
+      ["prints", undefined],
+      ["lineTotal", undefined],
+    ],
+  );
+  assert.equal(delta[0].before, delta[0].after);
+  assert.deepEqual(changes(original, original, "sk"), []);
+  assert.deepEqual(adjustment(3000, 3500, 3000), {
+    difference: 500,
+    balance: 500,
+  });
+  assert.deepEqual(adjustment(3000, 2600, 3000), {
+    difference: -400,
+    balance: -400,
+  });
+});
+
+test("photo additions, deletions, options and automatic consequences stay visible", () => {
+  const edited = structuredClone(original);
+  edited.checkout = {
+    ...edited.checkout,
+    email: "new@example.invalid",
+    phone: "+421 911 000 000",
+    payment: "collection",
+    delivery: "zbox",
+  };
+  edited.destination = "Z001";
+  edited.deliveryFee = 250;
+  edited.paymentFee = 120;
+  const line = edited.lines[0];
+  line.options.sk = ["Matný"];
+  line.item.size.dimensions = [150, 200];
+  line.item.files.items.splice(2, 1, {
+    id: "new",
+    name: "new.jpg",
+    s3Key: "replacement",
+    pieces: 1,
+  });
+  assert.deepEqual(
+    changes(original, edited, "sk").map((change) => change.field),
+    [
+      "email",
+      "phone",
+      "delivery",
+      "payment",
+      "destination",
+      "deliveryFee",
+      "paymentFee",
+      "size",
+      "options",
+      "removed",
+      "copies",
+      "added",
+      "copies",
+    ],
+  );
+});
