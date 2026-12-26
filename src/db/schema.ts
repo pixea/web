@@ -1,3 +1,4 @@
+import type { Snapshot } from "@/shop/model";
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
 import {
@@ -183,6 +184,15 @@ export const orders = sqliteTable(
 
     items: json().notNull().default([]).$type<OrderItemPayload[]>(),
     itemsSummary: text(),
+    reference: text().unique(),
+    checkoutKey: text().unique(),
+    owner: text(),
+    total: integer(),
+    snapshot: json().$type<Snapshot>(),
+    revision: integer().notNull().default(0),
+    settledBy: text(),
+    settledAt: text(),
+    settledCents: integer(),
 
     userId: text().references(() => users.id, { onDelete: "set null" }),
     email: text().notNull(),
@@ -203,9 +213,32 @@ export const orders = sqliteTable(
       sql`${table.status} in ('new','processed','prepared','delivery','delivered')`
     ),
     index("orders_by_user").on(table.userId),
+    index("orders_by_email").on(table.email, table.created),
+    index("orders_by_status").on(table.status, table.created, table.id),
   ]
 );
 
 export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;
 export type Order = InferSelectModel<typeof orders>;
+
+export const outbox = sqliteTable("outbox", {
+  id: id(),
+  orderId: text().notNull().references(() => orders.id),
+  staff: integer({ mode: "boolean" }).notNull(),
+  revision: integer().notNull(),
+  status: text({ enum: orderStatuses }).notNull(),
+  note: text(),
+  payload: text(),
+  lease: text(),
+  tried: text(),
+  sent: text(),
+}, (table) => [
+  index("mail_queue").on(table.orderId, table.staff, table.sent, table.revision),
+]);
+
+export const feedback = sqliteTable("feedback", {
+  orderId: text().primaryKey().references(() => orders.id),
+  response: text().notNull(),
+  created: text().notNull().default(now),
+});
