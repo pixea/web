@@ -56,6 +56,14 @@
     "select": "Vybrať"
   },
   "OrderItem": {
+    "mix": "Kombinovať rozmery",
+    "choosePhotos": "Vyberte fotky s rozmerom {size}.",
+    "target": "Nový rozmer",
+    "move": "Zmeniť rozmer všetkých kópií",
+    "extra": "Pridať jednu kópiu každej fotky",
+    "trim": "Možný orez",
+    "updateBag": "Upraviť košík",
+    "changed": "Pred ďalším pokusom si skontrolujte košík.",
     "bag": "Košík",
     "upload": "Vyberte fotky alebo ich sem presuňte",
     "maxFileSize": "Maximálna veľkosť súboru",

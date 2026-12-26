@@ -56,6 +56,14 @@
     "select": "Select"
   },
   "OrderItem": {
+    "mix": "Mix print sizes",
+    "choosePhotos": "Select photos from your {size} prints.",
+    "target": "New size",
+    "move": "Change the size of all selected copies",
+    "extra": "Keep this size and add one copy of each",
+    "trim": "May crop edges",
+    "updateBag": "Update bag",
+    "changed": "Check your bag before trying again.",
     "bag": "View bag",
     "upload": "Choose photos or drop them here",
     "maxFileSize": "Maximum per file",

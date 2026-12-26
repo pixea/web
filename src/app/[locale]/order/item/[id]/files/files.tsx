@@ -26,6 +26,7 @@ import Quantity from "../quantity";
 import { photoFit } from "@/utils/photo-fit";
 
 interface Props {
+  children?: React.ReactNode;
   item: EditorView["item"];
   perPhoto: boolean;
   limit?: number;
@@ -37,6 +38,7 @@ interface Props {
 type Failure = "format" | "size" | "limit" | "transfer" | "attach";
 
 export default function Files({
+  children,
   item,
   perPhoto,
   limit,
@@ -263,8 +265,9 @@ export default function Files({
           </Flex>
         );
       })}
-      {(soft.length > 0 || cropped.length > 0) && (
+      {(children || soft.length > 0 || cropped.length > 0) && (
         <Flex gap="2" align="center" wrap="wrap">
+          {children}
           {soft.length > 0 && (
             <Button
               size="2"
