@@ -7,6 +7,7 @@ import getDb from "@/db";
 import { readCart } from "@/db/cart";
 import { orders } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
+import { termsVersion } from "@/lib/policies";
 import { buyer, digest, originalsPresent, quoteCart } from "@/shop/orders";
 import { merchant, shipping, shippingQuote } from "@/shop/delivery";
 import { commitOrder } from "@/shop/submit";
@@ -17,6 +18,7 @@ export async function placeOrder(
   details: Details,
   revision: string,
   reviewedShipping: string,
+  agreedTerms: string,
 ) {
   if (typeof revision !== "string" || typeof reviewedShipping !== "string")
     return { error: "changed" } as const;
@@ -42,6 +44,10 @@ export async function placeOrder(
     const config = shipping();
     if (!config || digest([config, merchant()]) !== reviewedShipping)
       return { error: "changed" } as const;
+    const locale = (await getLocale()) as Locales;
+    const version = termsVersion(locale);
+    if (!version || agreedTerms !== version)
+      return { error: "changed" } as const;
     const fees = shippingQuote(config, details);
     if (
       !fees ||
@@ -60,14 +66,20 @@ export async function placeOrder(
       return { error: "invalid" } as const;
     if (!(await originalsPresent(cart, quote.lines)))
       return { error: "missing" } as const;
-    const locale = (await getLocale()) as Locales;
     const id = await commitOrder(
       db.$client,
       cart,
       account,
       owner,
       checkoutKey,
-      { ...fees, lines: quote.lines, reward: quote.reward, locale, total },
+      {
+        ...fees,
+        lines: quote.lines,
+        reward: quote.reward,
+        locale,
+        total,
+        terms: { version, accepted: new Date().toISOString() },
+      },
       quote.catalog,
       quote.award,
     );

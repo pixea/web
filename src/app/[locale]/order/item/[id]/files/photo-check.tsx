@@ -1,7 +1,7 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/24/solid";
 import { Dialog } from "@radix-ui/themes";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { OrderItemFilePayload } from "@/db/validation";
 import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
@@ -23,6 +23,7 @@ export default function PhotoCheck({
 }) {
   const t = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
+  const format = useFormatter();
   const [broken, setBroken] = useState(false);
   const [preview, setPreview] = useState(fit);
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
@@ -64,8 +65,6 @@ export default function PhotoCheck({
           </Dialog.Title>
           <Dialog.Description className="text-sm text-[var(--muted)]">
             {formatFileSize(file.size)}
-            {preview &&
-              ` · ${preview.width} × ${preview.height} px · ${preview.ppi} PPI`}
           </Dialog.Description>
           {canOpen ? (
             <div className="relative max-w-full self-center overflow-hidden">
@@ -102,7 +101,13 @@ export default function PhotoCheck({
             <p className="text-[var(--muted)]">{check("noPreview")}</p>
           )}
           {!!trim && preview && (
-            <p>{check(preview.trimX ? "sides" : "ends", { pixels: trim })}</p>
+            <p>
+              {check(preview.trimX ? "sides" : "ends", {
+                size: format.number((trim / preview.ppi) * 2.54, {
+                  maximumFractionDigits: 1,
+                }),
+              })}
+            </p>
           )}
           {fit?.soft && (
             <div className="flex flex-col items-start gap-2">
@@ -112,7 +117,11 @@ export default function PhotoCheck({
                   : check("replace")}
               </p>
               <Dialog.Close>
-                <button type="button" className="btn btn-quiet" onClick={onKeep}>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={onKeep}
+                >
                   {check("keep")}
                 </button>
               </Dialog.Close>

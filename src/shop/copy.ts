@@ -22,10 +22,12 @@ export const copy = {
     collection: "Pay on delivery",
     confirm: "Review order",
     edit: "Edit details",
-    place: "Place order",
+    place: "Order with obligation to pay",
+    attached: "The terms you agreed to are attached.",
     total: "Total",
     due: "Due on delivery",
     received: "Payment received",
+    pay: "Once you send the order, we’ll show you a QR code and the bank details.",
     next: "We’ll check your photos and order details, then email you the next steps.",
     invalid: "Check your email, phone number and delivery details.",
     missing:
@@ -39,7 +41,9 @@ export const copy = {
     order: "Order",
     reference: "Variable symbol",
     payee: "Beneficiary",
-    instructions: "Scan with your banking app or use these details to pay.",
+    instructions:
+      "Scan the code with your banking app. If you’re on your phone, copy the details below.",
+    saveCode: "Save QR code",
     status: {
       new: "Awaiting review",
       processed: "In production",
@@ -84,9 +88,11 @@ export const copy = {
     confirm: "Skontrolovať objednávku",
     edit: "Upraviť údaje",
     place: "Objednať s povinnosťou platby",
+    attached: "Podmienky, s ktorými ste súhlasili, nájdete v prílohe.",
     total: "Spolu",
     due: "Pri prevzatí zaplatíte",
     received: "Platba prijatá",
+    pay: "Po odoslaní objednávky vám ukážeme QR kód a údaje na platbu.",
     next: "Skontrolujeme fotografie a údaje v objednávke. O ďalšom postupe vám napíšeme e-mail.",
     invalid: "Skontrolujte e-mail, telefón a údaje o doručení.",
     missing: "Chýba originál fotografie. Nahrajte ju znova v úprave položky.",
@@ -100,7 +106,8 @@ export const copy = {
     reference: "Variabilný symbol",
     payee: "Príjemca",
     instructions:
-      "Naskenujte kód v bankovej aplikácii alebo zadajte platobné údaje.",
+      "Naskenujte kód v bankovej aplikácii. Ak ste na telefóne, skopírujte si údaje nižšie.",
+    saveCode: "Uložiť QR kód",
     status: {
       new: "Čaká na kontrolu",
       processed: "Vo výrobe",

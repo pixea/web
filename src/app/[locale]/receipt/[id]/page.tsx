@@ -152,14 +152,23 @@ export default async function Receipt({
           <h2>{t.transfer}</h2>
           <p className="mt-1">{t.instructions}</p>
           <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
-            <Image
-              unoptimized
-              width={192}
-              height={192}
-              src={qr}
-              alt="PAY by square"
-              className="justify-self-center rounded-lg md:col-start-2 md:row-start-1"
-            />
+            <div className="grid justify-items-center gap-1 md:col-start-2 md:row-start-1">
+              <Image
+                unoptimized
+                width={192}
+                height={192}
+                src={qr}
+                alt="PAY by square"
+                className="rounded-lg"
+              />
+              <a
+                href={qr}
+                download={`pixea-${reference}.png`}
+                className="text-link"
+              >
+                {t.saveCode}
+              </a>
+            </div>
             <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
               <dt className="text-sm">{t.payee}</dt>
               <dd className="mb-2 select-all font-medium [overflow-wrap:anywhere] sm:mb-0">
@@ -182,10 +191,7 @@ export default async function Receipt({
           <Transfer locale={locale} check={checkPayment.bind(null, id)} />
         </section>
       ) : (
-        <h2
-          role="status"
-          className="panel flex items-center gap-2"
-        >
+        <h2 role="status" className="panel flex items-center gap-2">
           {paid && (
             <CheckCircleIcon className="size-6 shrink-0 text-green-11" />
           )}

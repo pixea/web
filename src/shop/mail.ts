@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import getDb from "@/db";
 import { createOrderLink } from "@/db/order-access";
 import { outbox } from "@/db/schema";
+import { sizeLabel, toSize } from "@/components/shop/print";
+import { termsFile } from "@/lib/policies";
 import { support, supportLinks } from "@/lib/support";
 import { getResend } from "@/emails";
 import { copy, money } from "./copy";
@@ -49,6 +51,21 @@ async function compose(order: AcceptedOrder, message: Message) {
           : t.transfer) +
       " · " +
       money(order.total, locale);
+  // The first email confirms the contract, so it says what was ordered.
+  const first = !message.staff && !correction && message.revision === 0;
+  const ordered = first
+    ? [
+        ...snapshot.lines.map(
+          (line) =>
+            `${line.name[locale]} · ${sizeLabel(toSize(line.item.size.dimensions), locale)} cm · ${line.quantity} ${line.perPhoto ? t.pieces : t.sets} · ${money(line.cents, locale)}`,
+        ),
+        `${t[snapshot.checkout.delivery]} · ${money(snapshot.deliveryFee, locale)}`,
+        snapshot.destination,
+        ...(snapshot.paymentFee
+          ? [`${t.collection} · ${money(snapshot.paymentFee, locale)}`]
+          : []),
+      ].join("\n")
+    : "";
   const details = correction
     ? [
         message.staff
@@ -62,6 +79,8 @@ async function compose(order: AcceptedOrder, message: Message) {
         message.note,
         !message.staff &&
           (message.revision === 0 ? t.next : t.progress[status]),
+        ordered,
+        first && snapshot.terms && t.attached,
       ].filter((line): line is string => !!line);
   const html = await render(
     OrderEmail({ locale, title, reference, href, details, payment: amount }),
@@ -72,6 +91,7 @@ async function compose(order: AcceptedOrder, message: Message) {
     to,
     subject,
     html,
+    ...(first && snapshot.terms && { attachments: [termsFile(locale)] }),
     text: [
       subject,
       ...details,

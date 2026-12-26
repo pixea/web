@@ -41,3 +41,20 @@ test("omit absent or invalid contact methods independently", () => {
     },
   );
 });
+
+test("the terms and privacy texts are complete in both languages", async () => {
+  const { default: en } = await import("../content/en.json", {
+    with: { type: "json" },
+  });
+  const { default: sk } = await import("../content/sk.json", {
+    with: { type: "json" },
+  });
+  for (const page of ["terms", "privacy"]) {
+    const count = [en, sk].map(({ [page]: { markdown } }) => {
+      assert.ok(approvedPage({ approved: true, markdown }), page);
+      assert.match(markdown, /D\.MEDIA, s\.r\.o\.[^]*36487708/);
+      return markdown.match(/^## /gm).length;
+    });
+    assert.equal(count[0], count[1], page);
+  }
+});

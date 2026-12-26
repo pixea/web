@@ -76,7 +76,7 @@ for (const locale of ["en", "sk"]) {
       const field = (name) =>
         main.getByRole("textbox", { name: new RegExp(name) });
       const ready = main.getByRole("button", {
-        name: en ? "Review order" : "Skontrolovať",
+        name: en ? "Continue" : "Pokračovať",
         disabled: false,
       });
       await ready.waitFor();
@@ -159,21 +159,23 @@ test("retry interrupted bytes and lost acknowledgements without a duplicate", as
   assert.equal(puts, 3);
   assert.equal(acknowledgements, 3);
   assert.equal((await read()).files.items.length, 1);
-  assert.equal((await read()).pendingUploads.length, 1);
+  assert.equal((await read()).pendingUploads?.length ?? 0, 0);
   assert.equal(
     (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
       .objects.length,
     1,
   );
-  assert.ok(
-    await main.getByRole("button", { name: "Review order" }).isDisabled(),
-  );
+  // A file we can't print is explained, but the good photo can go ahead.
+  await main.getByText("bad.txt").waitFor();
+  const proceed = main.getByRole("button", {
+    name: "Continue",
+    disabled: false,
+  });
+  await proceed.waitFor();
+  await main.getByRole("button", { name: "Close", exact: true }).click();
+  assert.equal(await main.getByText("bad.txt").count(), 0);
   await page.reload();
-  await main.getByText("Upload interrupted.", { exact: false }).waitFor();
-  await main.getByRole("button", { name: "Remove", exact: true }).click();
-  await main
-    .getByRole("button", { name: "Review order", disabled: false })
-    .waitFor();
+  await proceed.waitFor();
   assert.equal((await read()).price, 2);
 });
 
@@ -234,7 +236,7 @@ for (const locale of ["en", "sk"]) {
         .click();
       const dialog = page.getByRole("dialog");
       await dialog
-        .getByText(en ? /top and bottom/ : /zhora aj zdola/)
+        .getByText(en ? /top and bottom/ : /Zhora aj zdola/)
         .waitFor();
       const frame = dialog.locator("img + [aria-hidden=true]");
       await dialog.locator("img").evaluate((image) => image.decode());
@@ -267,7 +269,6 @@ for (const locale of ["en", "sk"]) {
           name: en ? "Open portrait.jpg" : "Otvoriť portrait.jpg",
         })
         .click();
-      await dialog.getByText(/127 PPI/).waitFor();
       await dialog.getByText(/10 × 15 cm/).waitFor();
       await dialog
         .getByRole("button", {
@@ -354,7 +355,7 @@ async function mixedSizes(t, locale) {
   const main = page.locator("main");
   const dialog = page.getByRole("dialog");
   const mix = main.getByRole("button", {
-    name: en ? "Mix print sizes" : "Kombinovať rozmery",
+    name: en ? "Another size for some photos" : "Iný rozmer pre niektoré fotky",
     disabled: false,
   });
   const update = dialog.getByRole("button", {
@@ -427,8 +428,7 @@ test("ten originals give eight small prints and three large prints through sign-
   );
   await edit.last().click();
   await main.getByRole("button", { name: "Open portrait.jpg" }).click();
-  await dialog.getByText(/127 PPI/).waitFor();
-  await dialog.getByText(/250 px/).waitFor();
+  await dialog.getByText(/About 5 cm will be cut off/).waitFor();
   await dialog.getByRole("button", { name: "Close" }).click();
   await main.getByRole("link", { name: "Sign in to save this order" }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
@@ -446,7 +446,8 @@ test("ten originals give eight small prints and three large prints through sign-
   );
   await submit.click();
   await main.getByText("3 prints", { exact: true }).waitFor();
-  await main.getByRole("button", { name: "Review order" }).click();
+  await main.getByRole("button", { name: "Continue" }).click();
+  await main.getByText("3 photos may look blurry").waitFor();
   await small.waitFor();
   await large.waitFor();
   const form = main
@@ -456,7 +457,10 @@ test("ten originals give eight small prints and three large prints through sign-
   await form.locator("input[value=zbox]").check();
   await form.locator("select[name=point]").selectOption("Z001");
   await main.getByRole("button", { name: "Review order" }).click();
-  await main.getByRole("button", { name: "Place order" }).click();
+  await main.getByRole("checkbox").check();
+  await main
+    .getByRole("button", { name: "Order with obligation to pay" })
+    .click();
   await page.waitForURL(/\/en\/receipt\//);
   await page.reload();
   assert.equal(await main.getByText("portrait.jpg × 1").count(), 2);
@@ -537,7 +541,8 @@ test("Slovak size changes retain existing copies, combine duplicates, and reject
   await main.getByText("20 × 20 cm · 5 výtlačkov").waitFor();
   assert.equal(await edit.count(), 1);
   assert.equal(await main.getByText("first.jpg", { exact: true }).count(), 1);
-  await main.getByText("5 kópií").waitFor();
+  // Phones show the photo list again on the last step.
+  await main.getByText("5 kópií").waitFor({ state: "attached" });
 });
 
 test("size groups keep finishes separate and a lost acknowledgement cannot duplicate the extra print", async (t) => {
@@ -567,7 +572,6 @@ test("size groups keep finishes separate and a lost acknowledgement cannot dupli
   await choose(["one.jpg"]);
   await update.click();
   await edit.first().click();
-  await main.getByText("More options").click();
   await main.getByRole("radio", { name: "Gloss" }).click();
   await choose(["two.jpg"], true);
   let interrupted = false;

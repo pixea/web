@@ -17,8 +17,12 @@ export default function Options({
 }) {
   const t = useTranslations("OrderItem");
   const locale = useLocale() as Locales;
-  const needed = options.filter(({ required, ...o }) => required && !o.default);
-  const extra = options.filter((option) => !needed.includes(option));
+  // Choices such as glossy or matte stay in sight. Only notes are tucked away.
+  const extra = options.filter(
+    (option) =>
+      option.type === "textarea" && !(option.required && !option.default),
+  );
+  const shown = options.filter((option) => !extra.includes(option));
 
   const render = (option: Option) => {
     const { id } = option;
@@ -73,7 +77,7 @@ export default function Options({
 
   return (
     <>
-      {needed.map(render)}
+      {shown.map(render)}
       {extra.length > 0 && (
         <details>
           <summary className="text-link !list-item cursor-pointer py-2.5">

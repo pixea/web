@@ -155,7 +155,7 @@ test("the public shop carries only the current studio identity through ordering"
       })
       .click();
     const review = page.getByRole("button", {
-      name: sk ? "Skontrolovať" : "Review order",
+      name: sk ? "Pokračovať" : "Continue",
       disabled: false,
       exact: true,
     });

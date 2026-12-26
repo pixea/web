@@ -52,4 +52,6 @@ export type Snapshot = {
   paymentFee: number;
   total: number;
   bank?: Bank;
+  /** Which terms and privacy texts the customer agreed to, and when. */
+  terms?: { version: string; accepted: string };
 };

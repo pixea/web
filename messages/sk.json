@@ -33,7 +33,7 @@
   },
   "Order": {
     "title": "Objednávka",
-    "empty": "Začnite objednávku pridaním položky.",
+    "empty": "V košíku zatiaľ nič nemáte.",
     "add": "Pridať",
     "item": "položku",
     "dimensions": "Rozmer",
@@ -44,7 +44,7 @@
     "remove": "Odstrániť",
     "download": "Stiahnuť",
     "close": "Zavrieť",
-    "addItem": "Pridať položku",
+    "addItem": "Pridať ďalší produkt",
     "cancel": "Zrušiť",
     "removeConfirm": "Odstrániť z košíka túto položku {count, plural, one {aj s fotografiou} few {aj s # fotografiami} other {aj s # fotografiami}}?",
     "removed": "Položka bola odstránená.",
@@ -52,7 +52,8 @@
     "removeFailed": "Položku sa nepodarilo odstrániť. Skúste to znova.",
     "contact": "Kontaktujte nás",
     "choose": "Vybrať fotky",
-    "checkout": "Platba a doručenie online ešte nie sú dostupné. Ozvite sa nám ohľadom objednávky."
+    "checkout": "Platba a doručenie online ešte nie sú dostupné. Ozvite sa nám ohľadom objednávky.",
+    "invalidEmail": "Zadajte e-mail v tvare meno@priklad.sk."
   },
   "OrderItemSelection": {
     "title": "Výber produktu",
@@ -66,7 +67,7 @@
     "code": "QR kód na pridanie fotiek",
     "connected": "Telefón je pripojený",
     "waiting": "Čaká sa na telefón",
-    "stop": "Ukončiť pripojenie",
+    "stop": "Hotovo",
     "failed": "Nahrávanie zlyhalo",
     "choose": "Vybrať fotky",
     "max": "Najviac {size} MB na fotku. Počas nahrávania nechajte stránku otvorenú.",
@@ -79,7 +80,8 @@
     "sent": "Nahraná",
     "unsent": "Nenahraná",
     "invalid": "Overte typ a veľkosť",
-    "limit": "Dosiahnutý limit fotiek"
+    "limit": "Dosiahnutý limit fotiek",
+    "close": "Zavrieť"
   },
   "Correction": {
     "request": "Požiadať o úpravy",
@@ -147,7 +149,7 @@
     "photos": "Fotky",
     "photoCount": "{count, plural, one {# fotka} few {# fotky} other {# fotiek}}",
     "selected": "{count, plural, one {Vybraná # fotka} few {Vybrané # fotky} other {Vybraných # fotiek}}",
-    "mix": "Kombinovať rozmery",
+    "mix": "Iný rozmer pre niektoré fotky",
     "choosePhotos": "Vyberte fotky s rozmerom {size}.",
     "target": "Nový rozmer",
     "move": "Zmeniť rozmer všetkých kópií",
@@ -160,7 +162,7 @@
     "size": "Rozmer tlače",
     "product": "Produkt",
     "save": "Prihlásiť sa a uložiť objednávku",
-    "continue": "Skontrolovať",
+    "continue": "Pokračovať",
     "reload": "Načítať znova",
     "saveFailed": "Zmeny sa nepodarilo uložiť. Skontrolujte produkt a skúste to znova.",
     "contact": "Kontaktujte nás",
@@ -199,21 +201,23 @@
       "interrupted": "Nahrávanie bolo prerušené. Odstráňte súbor a vyberte ho znova."
     },
     "back": "Späť",
-    "failed": "Zmeny sa nepodarilo uložiť. Skúste to znova."
+    "failed": "Zmeny sa nepodarilo uložiť. Skúste to znova.",
+    "refused": "Tieto súbory sa nepodarilo pridať:"
   },
   "PhotoCheck": {
     "soft": "Môže byť neostrá",
-    "crop": "Náhľad orezu",
+    "crop": "Čo sa odreže",
     "softCount": "Nižšia ostrosť · {count} z {total}",
     "cropCount": "Orez · {count} z {total}",
     "all": "Zobraziť všetky",
     "noPreview": "Náhľad nie je k dispozícii.",
     "unknown": "Kvalitu fotky sa nepodarilo overiť.",
-    "sides": "Pri oreze na stred sa zľava aj sprava odstráni približne {pixels} px.",
-    "ends": "Pri oreze na stred sa zhora aj zdola odstráni približne {pixels} px.",
+    "sides": "Zľava aj sprava sa odreže približne {size} cm.",
+    "ends": "Zhora aj zdola sa odreže približne {size} cm.",
     "smaller": "Pre ostrejšiu tlač vyberte rozmer {size} pre celú sadu alebo nahrajte väčší originál.",
     "replace": "Fotka môže byť neostrá. Pre ostrejšiu tlač nahrajte väčší originál.",
-    "keep": "Ponechať rozmer"
+    "keep": "Ponechať rozmer",
+    "softPhotos": "{count, plural, one {# fotka môže byť neostrá} few {# fotky môžu byť neostré} other {# fotiek môže byť neostrých}}"
   },
   "Records": {
     "search": "Hľadať",
@@ -411,7 +415,10 @@
     "copied": "Skopírované",
     "manual": "Označený údaj skopírujte ručne.",
     "point": "Vyberte miesto",
-    "address": "Doručenie a platba"
+    "address": "Doručenie a platba",
+    "agree": "Súhlasím s <terms>obchodnými podmienkami</terms>, oboznámil(a) som sa s <privacy>ochranou osobných údajov</privacy> a potvrdzujem, že objednávka je spojená s povinnosťou platby.",
+    "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
+    "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať."
   },
   "404": {
     "title": "Stránka nebola nájdená",
@@ -466,7 +473,8 @@
     "notForSale": "Tento produkt si momentálne nemôžete objednať.",
     "frame": "Jedna do rámika.",
     "gift": "Jedna pre mamu.",
-    "from": "Od {price}"
+    "from": "Od {price}",
+    "draft": "Návrh. Obchod tento text zatiaľ neschválil, preto ho zákazníci nevidia."
   },
   "Settings": {
     "settings": "Nastavenia",

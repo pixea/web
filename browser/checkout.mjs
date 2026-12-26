@@ -97,7 +97,7 @@ for (const locale of ["en", "sk"]) {
         })),
       );
       const proceed = main.getByRole("button", {
-        name: guest ? "Review order" : "Skontrolovať",
+        name: guest ? "Continue" : "Pokračovať",
         disabled: false,
       });
       await proceed.waitFor();
@@ -164,11 +164,57 @@ for (const locale of ["en", "sk"]) {
         await form.locator("input[name=phone]").inputValue(),
         "+421 900 000 000",
       );
+      if (guest) {
+        // Mistakes show up at the field, before anything is sent.
+        const email = form.locator("input[name=email]");
+        await email.fill("jana@gmail");
+        await review.click();
+        await main.getByText(/name@example\.com/).waitFor();
+        assert.equal(await email.getAttribute("aria-invalid"), "true");
+        assert.ok(await email.evaluate((el) => el === document.activeElement));
+        await email.fill("guest@example.invalid");
+        await form.locator("input[name=phone]").fill("0900/123 456");
+      }
       await review.click();
       const place = main.getByRole("button", {
-        name: guest ? "Place order" : "Objednať s povinnosťou platby",
+        name: guest
+          ? "Order with obligation to pay"
+          : "Objednať s povinnosťou platby",
       });
       await place.waitFor();
+      if (guest) {
+        await page.goBack();
+        await review.waitFor();
+        assert.equal(
+          await form.locator("input[name=phone]").inputValue(),
+          "0900/123 456",
+        );
+        await form.locator("input[name=phone]").fill("+421 900 000 000");
+        await review.click();
+        await place.waitFor();
+      }
+      // Nothing is sent until the customer agrees.
+      const agree = main.getByRole("checkbox");
+      assert.equal(await agree.isChecked(), false);
+      await place.click();
+      await main
+        .getByText(guest ? /Please tick this box/ : /označte toto políčko/)
+        .waitFor();
+      assert.equal(
+        await db.prepare('SELECT count(*) n FROM "order"').first("n"),
+        0,
+      );
+      for (const path of guest
+        ? ["/en/terms", "/en/privacy"]
+        : ["/sk/obchodne-podmienky", "/sk/ochrana-osobnych-udajov"])
+        assert.equal(
+          await main
+            .locator("label:has(input[name=terms])")
+            .locator(`a[target=_blank][href="${path}"]`)
+            .count(),
+          1,
+        );
+      await agree.check();
       const edit = main.getByRole("button", {
         name: guest ? "Edit details" : "Upraviť údaje",
       });
@@ -195,6 +241,7 @@ for (const locale of ["en", "sk"]) {
           "Z001",
         );
         await review.click();
+        await agree.check();
       }
       assert.ok(
         await page.evaluate(
@@ -224,6 +271,10 @@ for (const locale of ["en", "sk"]) {
       assert.equal(accepted.total, guest ? 2350 : 1870);
       assert.equal(accepted.paid, 0);
       const snapshot = JSON.parse(accepted.snapshot);
+      assert.match(snapshot.terms.version, /^[a-f0-9]{64}$/);
+      assert.ok(
+        Math.abs(Date.now() - Date.parse(snapshot.terms.accepted)) < 60000,
+      );
       assert.equal(snapshot.lines[0].quantity, 7);
       assert.equal(
         snapshot.checkout.payment,
@@ -295,6 +346,16 @@ for (const locale of ["en", "sk"]) {
       await eventually(() => mail.length === 1);
       assert.match(mail[0].text, new RegExp(accepted.reference));
       assert.ok(!JSON.stringify(mail[0]).includes("staff@"));
+      const [terms] = mail[0].attachments;
+      assert.equal(
+        terms.filename,
+        guest ? "terms.txt" : "obchodne-podmienky.txt",
+      );
+      assert.match(
+        Buffer.from(terms.content, "base64").toString(),
+        /D\.MEDIA, s\.r\.o\.[^]*108\/2024/,
+      );
+      assert.match(mail[0].text, /10 × 15 cm · 7/);
       const viaMail = await client();
       const link = new URL(
         mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
@@ -355,6 +416,7 @@ for (const locale of ["en", "sk"]) {
       );
       await eventually(() => mail.length === 2);
       assert.ok(JSON.stringify(mail[1].to).includes("staff@"));
+      assert.equal(mail[1].attachments, undefined);
       if (guest) {
         const secondReceipt = await page.context().newPage();
         await secondReceipt.setViewportSize({ width: 390, height: 844 });
@@ -476,3 +538,33 @@ for (const locale of ["en", "sk"]) {
     },
   );
 }
+
+test("the live shop hides unapproved terms and takes no orders without them", async (t) => {
+  const { origin, close } = await startShop({ checkout: true, drafts: false });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(20000);
+  for (const path of ["/en/terms", "/en/privacy", "/sk/obchodne-podmienky"]) {
+    await page.goto(origin + path);
+    await page.locator("main h1").waitFor();
+    assert.ok(!(await page.locator("main").innerText()).includes("36487708"));
+  }
+  await page.goto(origin + "/en/order");
+  const main = page.locator("main");
+  await main
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: "photo.jpg",
+      mimeType: "image/jpeg",
+      buffer: readFileSync("public/family.jpg"),
+    });
+  await main.getByRole("button", { name: "Continue", disabled: false }).click();
+  await main.getByRole("link", { name: "Edit item" }).waitFor();
+  assert.equal(await main.locator("input[name=email]").count(), 0);
+  assert.equal(await main.getByRole("checkbox").count(), 0);
+});

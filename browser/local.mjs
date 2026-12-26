@@ -5,6 +5,7 @@ import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
 export async function startShop({
   catalog = true,
   checkout = false,
+  drafts = checkout,
   pricingTests = false,
   preview = false,
   corrections = false,
@@ -49,6 +50,7 @@ export async function startShop({
         ...(attentionHours && {
           PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),
         }),
+        ...(drafts && { PIXEA_POLICY_DRAFTS: "1" }),
         ...(checkout && {
           PIXEA_SHIPPING: JSON.stringify({
             courier: { fee: 350, collection: 120 },

@@ -156,8 +156,9 @@ export function PrintEditor({
         <h1 className="min-w-0 break-words">{title}</h1>
         {back}
       </div>
-      <div className="mt-4 grid items-start gap-x-10 gap-y-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="mt-4 flex flex-col gap-6 md:grid md:items-start md:gap-x-10 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
+          {problem && <Alert>{problem}</Alert>}
           {shownPhoto ? (
             <figure className="flex flex-col gap-1">
               <PrintRoom
@@ -275,31 +276,34 @@ export function PrintEditor({
               <p className="text-sm text-[var(--muted)]">{hint}</p>
             </section>
           )}
-          {problem && <Alert>{problem}</Alert>}
         </div>
 
-        <div
-          id="settings"
-          tabIndex={-1}
-          className="flex min-w-0 scroll-mt-24 flex-col gap-6 outline-none"
-        >
-          {photos.length > 0 && (
-            <a
-              href="#photos"
-              className="text-link -mb-4 gap-1 self-end text-sm md:hidden"
-            >
-              {t("photos")}
-              <ArrowUpIcon aria-hidden className="size-4" />
-            </a>
-          )}
-          {product}
-          <section className="flex flex-col gap-2.5">
-            <h2>{t("size")}</h2>
-            <SizePicker value={size} onChange={onSize} options={sizes} />
-            {sizeExtra}
-          </section>
-          {options}
-          {copies}
+        {/* On a phone this box dissolves, so the bar below can stay in view from
+            the first photo on. */}
+        <div className="contents min-w-0 md:flex md:flex-col md:gap-6">
+          <div
+            id="settings"
+            tabIndex={-1}
+            className="flex min-w-0 scroll-mt-24 flex-col gap-6 outline-none"
+          >
+            {photos.length > 0 && (
+              <a
+                href="#photos"
+                className="text-link -mb-4 gap-1 self-end text-sm md:hidden"
+              >
+                {t("photos")}
+                <ArrowUpIcon aria-hidden className="size-4" />
+              </a>
+            )}
+            {product}
+            <section className="flex flex-col gap-2.5">
+              <h2>{t("size")}</h2>
+              <SizePicker value={size} onChange={onSize} options={sizes} />
+              {sizeExtra}
+            </section>
+            {options}
+            {copies}
+          </div>
           {started && (
             <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-5">
               <div aria-live="polite" className="min-w-0">

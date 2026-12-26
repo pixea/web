@@ -33,13 +33,11 @@ test("the optional frame uses one local file and never gates a print", async (t)
     const main = page.locator("main");
     const sk = locale === "sk";
     await page.goto(sk ? "/sk/objednavka" : "/en/order");
-    await main
-      .locator('input[type="file"]')
-      .setInputFiles({
-        name: "family.jpg",
-        mimeType: "image/jpeg",
-        buffer: readFileSync("public/family.jpg"),
-      });
+    await main.locator('input[type="file"]').setInputFiles({
+      name: "family.jpg",
+      mimeType: "image/jpeg",
+      buffer: readFileSync("public/family.jpg"),
+    });
     const button = main.getByRole("button", {
       name: sk ? "Ukážka v ráme" : "See it framed",
     });
@@ -82,7 +80,7 @@ test("the optional frame uses one local file and never gates a print", async (t)
     assert.deepEqual(external, []);
     watch = false;
     await main
-      .getByRole("button", { name: sk ? "Skontrolovať" : "Review order" })
+      .getByRole("button", { name: sk ? "Pokračovať" : "Continue" })
       .click();
     await page.waitForURL(/bag=1/);
     const bucket = await mf.getR2Bucket("PHOTOS");

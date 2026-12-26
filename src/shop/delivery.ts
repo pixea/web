@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EMAIL, PHONE, whole } from "./contact.ts";
 import type { Details, Shipping } from "./model";
 
 const text = z.string().trim().min(1).max(160);
@@ -20,13 +21,11 @@ const settings = z.object({
   suggestions: z.array(address).default([]),
 });
 const contact = z.object({
-  email: z.email().max(254).toLowerCase(),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[\d ()-]+$/)
-    .max(32)
-    .refine((value) => /^\d{7,15}$/.test(value.replace(/\D/g, ""))),
+  email: z
+    .email({ pattern: whole(EMAIL) })
+    .max(254)
+    .toLowerCase(),
+  phone: z.string().trim().max(32).regex(whole(PHONE)),
   payment: z.enum(["transfer", "collection"]),
 });
 const input = z.discriminatedUnion("delivery", [

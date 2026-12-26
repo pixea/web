@@ -26,6 +26,8 @@ function TimeLeft({ expires }: { expires: number }) {
   return (
     <span
       role="timer"
+      // The server's clock is a moment behind.
+      suppressHydrationWarning
       className="text-sm text-gray-11 tabular-nums"
       aria-label={t("remaining")}
     >
@@ -151,7 +153,7 @@ export default function Phone({ view, sync }: Props) {
                     {t("remaining")} <TimeLeft expires={phone.expires} />
                   </Text>
                   <Button size="3" variant="soft" onClick={stop} loading={busy}>
-                    {t("stop")}
+                    {t("close")}
                   </Button>
                 </Flex>
               </Dialog.Content>

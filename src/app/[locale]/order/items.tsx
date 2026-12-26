@@ -7,6 +7,7 @@ import type { Quote } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { options } from "@/shop/orders";
+import { photoFit } from "@/utils/photo-fit";
 import Remove from "./remove";
 
 type Line = {
@@ -18,6 +19,7 @@ type Line = {
 export default async function OrderItems({ lines }: { lines: Line[] }) {
   const t = await getTranslations("OrderItem");
   const locale = (await getLocale()) as Locales;
+  const check = await getTranslations("PhotoCheck");
   const format = await getFormatter();
 
   return lines.map(({ item, product, quote }) => {
@@ -26,6 +28,11 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
     const dimensions = quote.ok
       ? quote.item.size.dimensions
       : item.size?.dimensions;
+    const soft =
+      perPhoto && dimensions
+        ? photos.filter((photo) => photoFit(photo.metadata, dimensions)?.soft)
+            .length
+        : 0;
     const summary = [
       dimensions && sizeLabel(toSize(dimensions), locale) + " cm",
       quote.ok &&
@@ -39,11 +46,10 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
         name={product?.name[locale] ?? t("errors.product")}
         details={[
           summary.join(" · "),
-          ...(product && quote.ok
-            ? options(product, quote.item, locale)
-            : []),
+          ...(product && quote.ok ? options(product, quote.item, locale) : []),
         ].filter(Boolean)}
         error={product && !quote.ok ? t(`errors.${quote.error}`) : undefined}
+        note={soft ? check("softPhotos", { count: soft }) : undefined}
         photos={photos.map((photo) => ({
           id: photo.id,
           name: photo.name,

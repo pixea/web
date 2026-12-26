@@ -33,7 +33,7 @@
   },
   "Order": {
     "title": "Order",
-    "empty": "Start your order by adding an item.",
+    "empty": "Your bag is empty.",
     "add": "Add",
     "item": "item",
     "dimensions": "Dimensions",
@@ -44,7 +44,7 @@
     "remove": "Remove",
     "download": "Download",
     "close": "Close",
-    "addItem": "Add item",
+    "addItem": "Add another product",
     "cancel": "Cancel",
     "removeConfirm": "Remove this item and {count, plural, one {its photo} other {its # photos}} from your bag?",
     "removed": "Item removed.",
@@ -52,7 +52,8 @@
     "removeFailed": "Could not remove this item. Try again.",
     "contact": "Contact the shop",
     "choose": "Choose photos",
-    "checkout": "Online payment and delivery are not available yet. Get in touch about your order."
+    "checkout": "Online payment and delivery are not available yet. Get in touch about your order.",
+    "invalidEmail": "Enter your email like this: name@example.com."
   },
   "OrderItemSelection": {
     "title": "Product selection",
@@ -66,7 +67,7 @@
     "code": "QR code for adding photos",
     "connected": "Phone connected",
     "waiting": "Waiting for phone",
-    "stop": "End session",
+    "stop": "Done",
     "failed": "Upload failed",
     "choose": "Choose photos",
     "max": "Up to {size} MB each. Keep this page open while uploading.",
@@ -79,7 +80,8 @@
     "sent": "Uploaded",
     "unsent": "Not uploaded",
     "invalid": "Check type or size",
-    "limit": "Photo limit reached"
+    "limit": "Photo limit reached",
+    "close": "Close"
   },
   "Correction": {
     "request": "Request corrections",
@@ -147,7 +149,7 @@
     "photos": "Photos",
     "photoCount": "{count, plural, one {# photo} other {# photos}}",
     "selected": "{count, plural, one {# photo selected} other {# photos selected}}",
-    "mix": "Mix print sizes",
+    "mix": "Another size for some photos",
     "choosePhotos": "Select photos from your {size} prints.",
     "target": "New size",
     "move": "Change the size of all selected copies",
@@ -160,7 +162,7 @@
     "size": "Print size",
     "product": "Product",
     "save": "Sign in to save this order",
-    "continue": "Review order",
+    "continue": "Continue",
     "reload": "Reload item",
     "saveFailed": "Could not save your changes. Check the product and try again.",
     "contact": "Contact the shop",
@@ -199,21 +201,23 @@
       "interrupted": "Upload interrupted. Remove this file and select it again."
     },
     "back": "Back",
-    "failed": "Your changes could not be saved. Please try again."
+    "failed": "Your changes could not be saved. Please try again.",
+    "refused": "We couldn’t add these files:"
   },
   "PhotoCheck": {
     "soft": "May look blurry",
-    "crop": "Check crop",
+    "crop": "See what gets cut off",
     "softCount": "May look blurry · {count} of {total}",
     "cropCount": "Cropped · {count} of {total}",
     "all": "Show all",
     "noPreview": "No preview available.",
     "unknown": "Image quality could not be checked.",
-    "sides": "Estimated center crop, {pixels} px off the left and right edges.",
-    "ends": "Estimated center crop, {pixels} px off the top and bottom.",
+    "sides": "About {size} cm will be cut off the left and right edges.",
+    "ends": "About {size} cm will be cut off the top and bottom.",
     "smaller": "For a sharper print, choose {size} for this batch or upload a larger original.",
     "replace": "This photo may look blurry. A larger original will print more clearly.",
-    "keep": "Keep this size"
+    "keep": "Keep this size",
+    "softPhotos": "{count, plural, one {# photo may look blurry} other {# photos may look blurry}}"
   },
   "Records": {
     "search": "Search",
@@ -411,7 +415,10 @@
     "copied": "Copied",
     "manual": "Copy the selected value manually.",
     "point": "Select a location",
-    "address": "Delivery and payment"
+    "address": "Delivery and payment",
+    "agree": "I agree to the <terms>terms and conditions</terms>, I have read the <privacy>privacy policy</privacy>, and I confirm that my order comes with an obligation to pay.",
+    "agreeFirst": "Please tick this box to send your order.",
+    "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect."
   },
   "404": {
     "title": "Page not found",
@@ -466,7 +473,8 @@
     "notForSale": "This product is currently unavailable.",
     "frame": "One for the frame.",
     "gift": "One for Mum.",
-    "from": "From {price}"
+    "from": "From {price}",
+    "draft": "Draft. The shop hasn’t approved this text yet, so customers can’t see it."
   },
   "Settings": {
     "settings": "Settings",

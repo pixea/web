@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shipping, shippingQuote } from "../src/shop/delivery.ts";
+import { EMAIL, PHONE, whole } from "../src/shop/contact.ts";
 import { payCode } from "../src/shop/payment.ts";
 import { decode } from "bysquare/pay";
 
@@ -58,4 +59,29 @@ test("delivery and collection depend on the enabled method, including a zero fee
   assert.equal(payment.currencyCode, "EUR");
   assert.equal(payment.beneficiary.name, "Test Print");
   assert.equal(payment.bankAccounts[0].iban, process.env.PIXEA_IBAN);
+});
+
+test("emails and phone numbers are checked the same way in the form and on the server", () => {
+  const email = whole(EMAIL);
+  for (const value of ["jana@example.sk", "a.b+c@mail.example.com"])
+    assert.ok(email.test(value), value);
+  for (const value of [
+    "jana@gmail",
+    "jana",
+    "a..b@example.sk",
+    ".a@example.sk",
+  ])
+    assert.ok(!email.test(value), value);
+  const phone = whole(PHONE);
+  for (const value of [
+    "0900/123 456",
+    "0900.123.456",
+    "+421 900 123 456",
+    "(02) 123-45-67",
+  ])
+    assert.ok(phone.test(value), value);
+  for (const value of ["123456", "0900 abc 456", "1234567890123456"])
+    assert.ok(!phone.test(value), value);
+  // Browsers read the pattern attribute with stricter rules.
+  for (const pattern of [EMAIL, PHONE]) new RegExp(pattern, "v");
 });

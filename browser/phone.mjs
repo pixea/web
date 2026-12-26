@@ -242,16 +242,17 @@ for (const locale of ["en", "sk"]) {
           .objects.length;
       assert.equal(await originals(), 12);
       if (guest) {
-        await main.getByRole("button", { name: "End session" }).click();
+        await main.getByRole("button", { name: "Done" }).click();
         await main.getByRole("button", { name: "Upload from phone" }).waitFor();
       } else {
-        await main.getByRole("button", { name: "Skontrolovať" }).click();
+        await main.getByRole("button", { name: "Pokračovať" }).click();
         await main.locator("input[name=phone]").fill("+421 900 000 000");
         await main.locator("input[value=zbox]").check();
         await main.locator("select[name=point]").selectOption("Z001");
         await main
           .getByRole("button", { name: "Skontrolovať objednávku" })
           .click();
+        await main.getByRole("checkbox").check();
         await main
           .getByRole("button", { name: "Objednať s povinnosťou platby" })
           .click();
@@ -355,4 +356,52 @@ test("dismissing the QR, expiry and changing the product each invalidate the old
       .objects.length,
     1,
   );
+});
+
+test("the first photo can come from a phone, and the size shown is the size saved", async (t) => {
+  const { db, origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  await db
+    .prepare(
+      `UPDATE product SET size='{"options":[{"dimensions":[90,130]},{"dimensions":[100,150],"common":true},{"dimensions":[200,300]}]}'`,
+    )
+    .run();
+  const desktop = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  desktop.setDefaultTimeout(20000);
+  await desktop.goto(origin + "/en/order");
+  const main = desktop.locator("main");
+  const picked = (name) => main.getByRole("radio", { name, checked: true });
+  const saved = async () =>
+    JSON.parse(
+      await db
+        .prepare(
+          `select content from "guest-cart" where json_array_length(content,'$.items')>0`,
+        )
+        .first("content"),
+    ).items[0].size?.dimensions;
+  // The shop marks this one as the most common.
+  await picked("10 × 15 cm").waitFor();
+  const link = await pair(desktop, origin, "en");
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await phone.goto(link);
+  await phone
+    .locator('input[type="file"]')
+    .setInputFiles(photos([desktopPhotos[0]]));
+  await main.getByText("1 print", { exact: true }).waitFor();
+  const next = main.getByRole("button", { name: "Continue", disabled: false });
+  await next.waitFor();
+  assert.deepEqual(await saved(), [100, 150]);
+  await main.getByRole("radio", { name: "20 × 30 cm" }).click();
+  await picked("20 × 30 cm").waitFor();
+  await next.waitFor();
+  assert.deepEqual(await saved(), [200, 300]);
+  await main.getByText("20 × 30 cm next to").waitFor();
 });

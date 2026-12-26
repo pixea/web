@@ -534,7 +534,7 @@ for (const [bag, remove] of [
         await verify(shop, context)
       )();
       await page.reload();
-      await page.getByText("saved.jpg").waitFor();
+      await page.getByText("saved.jpg").waitFor({ state: "attached" });
       await page.locator("main input[name=email]:enabled").waitFor();
       assert.equal(await field("email").inputValue(), customer);
       assert.equal(await field("additional").inputValue(), "2B");
@@ -591,7 +591,10 @@ for (const [bag, remove] of [
       );
       assert.equal(await field("additional").inputValue(), "2B");
       await field("phone").fill("+421 900 000 111");
-      assert.equal(await page.locator("main input[name=phone][aria-invalid=true]").count(), 0);
+      assert.equal(
+        await page.locator("main input[name=phone][aria-invalid=true]").count(),
+        0,
+      );
 
       await page.evaluate(() => {
         const draft = JSON.parse(sessionStorage.getItem("pixea.checkout"));

@@ -3,16 +3,13 @@ import { cache } from "react";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { getCatalog } from "@/lib/catalog";
-import { approvedPage, policies } from "@/lib/shop-content";
-import en from "../../content/en.json";
-import sk from "../../content/sk.json";
+import { policyPage, type PageName } from "@/lib/policies";
+import { policies } from "@/lib/shop-content";
 import { supportLinks } from "@/lib/support";
 
-const pages = { en, sk };
-
-export const readPage = cache(async (page: keyof typeof en) => {
+export const readPage = cache(async (page: PageName) => {
   const locale = (await getLocale()) as Locales;
-  return approvedPage(pages[locale][page]);
+  return policyPage(page, locale);
 });
 
 export async function SupportLinks({ orderId }: { orderId?: string }) {
@@ -41,13 +38,14 @@ export async function PolicyLinks() {
   );
 }
 
-export async function ShopInfo({ page }: { page: keyof typeof en }) {
+export async function ShopInfo({ page }: { page: PageName }) {
   const t = await getTranslations("Shop");
-  const content = await readPage(page);
+  const { content, draft } = (await readPage(page)) ?? {};
   const canOrder = page === "about" && (await getCatalog()).length > 0;
   return (
     <article className="my-8 w-full max-w-2xl break-words md:my-16">
       <h1>{t(page)}</h1>
+      {draft && <p className="panel mt-4 font-medium">{t("draft")}</p>}
       {content ? (
         <div className="mt-6 space-y-4 leading-relaxed [&_a]:text-[var(--link)] [&_a]:underline [&_h2]:pt-3 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
           {content}
