@@ -36,6 +36,7 @@ const ProductEditPage = async ({
     product
       ? {
           ...product,
+          materialRules: undefined,
           image: product.image ?? undefined,
           id: undefined,
           created: undefined,
@@ -72,6 +73,7 @@ const ProductEditPage = async ({
           id={id}
           key={id}
           value={value}
+          rules={product?.materialRules ?? []}
           updated={product?.updated}
           schema={JSON.parse(JSON.stringify(productSchema.toJSONSchema()))}
         />

@@ -17,6 +17,7 @@ import { google } from "@ai-sdk/google";
 import { and, eq } from "drizzle-orm";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
+import { rulesSchema, validRules } from "@/shop/materials";
 import { parseProduct } from "./validation";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
@@ -38,6 +39,16 @@ export const saveProductAction = async (
     return error("invalid");
   const result = parseProduct(values);
   if (!result.ok) return error(result.issue);
+  let input: unknown;
+  try {
+    input = JSON.parse(String(formData.get("materialRules")));
+  } catch {
+    return error("invalidMaterial");
+  }
+  const parsed = rulesSchema.safeParse(input);
+  if (!parsed.success || !validRules(result.product, parsed.data))
+    return error("invalidMaterial");
+  const materialRules = parsed.data.length ? parsed.data : null;
 
   try {
     const db = getDb();
@@ -50,7 +61,7 @@ export const saveProductAction = async (
           : result.product;
       const saved = await db
         .update(products)
-        .set(changes)
+        .set({ ...changes, materialRules })
         .where(and(eq(products.id, id), eq(products.updated, updated)))
         .returning({ updated: products.updated });
       if (!saved.length) return error("stale");
