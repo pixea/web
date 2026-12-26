@@ -254,6 +254,7 @@ export type OrderPayload = z.infer<typeof orderSchema>;
 
 export type ShoppingCartItem = Partial<OrderItemPayload> & {
   pendingUploads?: { id: string; name: string }[];
+  uploadOrder?: string[];
 };
 export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
   id: string;

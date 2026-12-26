@@ -85,7 +85,13 @@ for (const locale of ["en", "sk"]) {
       await field("one.jpg").fill("4");
       await main.getByText(en ? "7 prints" : "7 výtlačkov").waitFor();
       await ready.waitFor();
-      assert.equal((await read()).price, 14);
+      const line = await read();
+      assert.equal(line.price, 14);
+      assert.deepEqual(
+        line.files.items.map((file) => file.name),
+        ["one.jpg", "two.jpg"],
+      );
+      assert.equal(line.uploadOrder, undefined);
       await page.reload();
       await ready.waitFor();
       assert.equal(await field("one.jpg").inputValue(), "4");
@@ -288,3 +294,39 @@ for (const locale of ["en", "sk"]) {
     },
   );
 }
+
+test("apply batch counts explicitly, keep overrides on new uploads and recover an unavailable product", async (t) => {
+  const { page, origin, read, db } = await setup(t);
+  await page.goto(origin + "/en/order");
+  const main = page.locator("main");
+  await upload(page, ["a.jpg", "b.jpg"]);
+  await main.getByText("2 prints", { exact: true }).waitFor();
+  await main.getByRole("textbox", { name: "Copies per photo" }).fill("2");
+  assert.equal((await read()).price, 4);
+  await main.getByRole("button", { name: "Apply to all" }).click();
+  await main.getByText("4 prints", { exact: true }).waitFor();
+  await main.getByRole("textbox", { name: "Copies of b.jpg" }).fill("3");
+  await main.getByText("5 prints", { exact: true }).waitFor();
+  await upload(page, ["c.jpg"]);
+  await main.getByText("6 prints", { exact: true }).waitFor();
+  await main.getByRole("button", { name: "Remove a.jpg", exact: true }).click();
+  await main.getByText("4 prints", { exact: true }).waitFor();
+  const line = await read();
+  assert.deepEqual(
+    line.files.items.map(({ name, pieces }) => [name, pieces]),
+    [
+      ["b.jpg", 3],
+      ["c.jpg", 1],
+    ],
+  );
+  await db.prepare("UPDATE product SET status='draft' WHERE id='sample'").run();
+  await page.reload();
+  await main.getByText("Ordering is currently unavailable.").waitFor();
+  assert.equal(await main.locator('input[type="file"]').count(), 0);
+  await db
+    .prepare("UPDATE product SET status='active' WHERE id='sample'")
+    .run();
+  await page.reload();
+  await main.getByText("4 prints", { exact: true }).waitFor();
+  assert.deepEqual(await read(), line);
+});

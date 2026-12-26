@@ -56,6 +56,7 @@ async function changeItem(
       throw new Error("Product changed");
     }
     mutate(item, product);
+    if (!item.pendingUploads?.length) delete item.uploadOrder;
     delete item.pricing;
     delete item.price;
     Object.assign(item, resolveOptions(product, item));
@@ -78,12 +79,14 @@ export async function stageUploadsAction(
   return changeItem(id, productId, (item) => {
     const pending = (item.pendingUploads ??= []);
     const known = new Set(
-      [...pending, ...(item.files?.items ?? [])].map((file) => file.id),
+      item.uploadOrder ??
+        [...(item.files?.items ?? []), ...pending].map((file) => file.id),
     );
     for (const file of selected) {
       if (!known.has(file.id)) pending.push(file);
       known.add(file.id);
     }
+    item.uploadOrder = Array.from(known);
   });
 }
 
@@ -146,7 +149,14 @@ export async function addFileToCartItemAction(
           throw new Error("Upload was removed");
         if (files.items.length >= (product.files.max ?? Infinity))
           throw new Error("Too many photos");
-        files.items.push(file);
+        const order = item.uploadOrder;
+        if (order) {
+          const index = new Map(order.map((key, i) => [key, i]));
+          const next = files.items.findIndex(
+            (entry) => index.get(entry.id)! > index.get(file.id)!,
+          );
+          files.items.splice(next < 0 ? files.items.length : next, 0, file);
+        } else files.items.push(file);
       }
       item.pendingUploads = item.pendingUploads?.filter(
         (entry) => entry.id !== id,
@@ -164,6 +174,7 @@ export async function removeFileFromCartItemAction(
   return changeItem(cartItemId, productId, (item) => {
     if (item.files)
       item.files.items = item.files.items.filter((file) => file.id !== fileId);
+    item.uploadOrder = item.uploadOrder?.filter((id) => id !== fileId);
     item.pendingUploads = item.pendingUploads?.filter(
       (file) => file.id !== fileId,
     );
