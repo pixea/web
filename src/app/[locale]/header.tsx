@@ -2,6 +2,7 @@ import { Container } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
+import { readPage } from "@/components/shop-info";
 import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
 import { getCurrentCartItemCountAction } from "@/hooks/useCart/actions";
@@ -10,15 +11,17 @@ import { getCatalog, hasListing } from "@/lib/catalog";
 
 export type NavigationProps = {
   products: { name: string; slug: string; translatedSlug?: string }[];
+  hasAbout: boolean;
   session: Session | null;
   cartItemCount: number;
 };
 
 export default async function Header() {
-  const [session, cartItemCount, catalog, locale] = await Promise.all([
+  const [session, cartItemCount, catalog, about, locale] = await Promise.all([
     auth(),
     getCurrentCartItemCountAction(),
     getCatalog(),
+    readPage("about"),
     getLocale() as Promise<Locales>,
   ]);
   const other = locale === "en" ? "sk" : "en";
@@ -30,9 +33,10 @@ export default async function Header() {
         ? slug[other]
         : undefined,
     })),
+    hasAbout: !!about,
     session: session && {
       expires: session.expires,
-      user: { name: session.user.name, role: session.user.role },
+      user: { name: session.user.name, role: session.user.role, verified: session.user.verified },
     },
     cartItemCount,
   };

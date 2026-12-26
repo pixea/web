@@ -1,3 +1,6 @@
+import type { Reply, RequestItem } from "@/shop/corrections/compare";
+import type { MaterialRule, MaterialRecord } from "@/shop/materials";
+import type { Snapshot } from "@/shop/model";
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
 import {
@@ -5,12 +8,14 @@ import {
   text,
   integer,
   primaryKey,
+  uniqueIndex,
   check,
   index,
 } from "drizzle-orm/sqlite-core";
 import { AdapterAccountType } from "next-auth/adapters";
 import { Address, InvoiceAddress } from "./address";
 import {
+  OrderItemFilePayload,
   OrderItemPayload,
   OrderPayload,
   ProductPayload,
@@ -163,6 +168,7 @@ export const products = sqliteTable(
       .default([])
       .$type<ProductPayload["configuration"]>(),
 
+    materialRules: json().$type<MaterialRule[]>(),
     pricing: json().notNull().default({}).$type<ProductPayload["pricing"]>(),
 
     ...timestamps(),
@@ -183,6 +189,17 @@ export const orders = sqliteTable(
 
     items: json().notNull().default([]).$type<OrderItemPayload[]>(),
     itemsSummary: text(),
+    reference: text().unique(),
+    checkoutKey: text().unique(),
+    owner: text(),
+    total: integer(),
+    materialEstimates: json().$type<MaterialRecord[]>(),
+    materialActuals: json().$type<MaterialRecord[]>(),
+    snapshot: json().$type<Snapshot>(),
+    revision: integer().notNull().default(0),
+    settledBy: text(),
+    settledAt: text(),
+    settledCents: integer(),
 
     userId: text().references(() => users.id, { onDelete: "set null" }),
     email: text().notNull(),
@@ -202,10 +219,127 @@ export const orders = sqliteTable(
       "valid_order_status",
       sql`${table.status} in ('new','processed','prepared','delivery','delivered')`
     ),
+    index("orders_by_created").on(table.created, table.id),
     index("orders_by_user").on(table.userId),
+    index("orders_by_email").on(table.email, table.created),
+    index("orders_by_status").on(table.status, table.created, table.id),
   ]
 );
 
 export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;
 export type Order = InferSelectModel<typeof orders>;
+
+export const outbox = sqliteTable("outbox", {
+  id: id(),
+  orderId: text().notNull().references(() => orders.id),
+  staff: integer({ mode: "boolean" }).notNull(),
+  revision: integer().notNull(),
+  status: text({ enum: orderStatuses }).notNull(),
+  note: text(),
+  payload: text(),
+  lease: text(),
+  tried: text(),
+  sent: text(),
+}, (table) => [
+  index("mail_queue").on(table.orderId, table.staff, table.sent, table.revision),
+]);
+
+export const feedback = sqliteTable("feedback", {
+  orderId: text().primaryKey().references(() => orders.id),
+  response: text().notNull(),
+  created: text().notNull().default(now),
+  userId: text().references(() => users.id, { onDelete: "set null" }),
+  percent: integer(),
+  redeemedBy: text().references(() => orders.id),
+}, (table) => [
+  index("available_rewards").on(table.userId, table.redeemedBy, table.percent),
+  uniqueIndex("reward_redemption").on(table.redeemedBy),
+]);
+
+export const feedbackPolicy = sqliteTable("feedbackPolicy", {
+  id: integer().primaryKey(),
+  revision: integer().notNull(),
+  rates: json().$type<number[]>().notNull().default([]),
+  minimum: integer().notNull().default(0),
+}, (table) => [check("single_policy", sql`${table.id} = 1`)]);
+
+export const photographers = sqliteTable("photographer", {
+  userId: text().primaryKey().references(() => users.id),
+  enabled: integer({ mode: "boolean" }).notNull().default(false),
+  slug: text().unique(),
+  name: text(),
+  accent: text(),
+  logo: text(),
+});
+
+export const galleries = sqliteTable(
+  "gallery",
+  {
+    id: id(),
+    photographerId: text().notNull().references(() => photographers.userId),
+    title: text().notNull(),
+    created: text().notNull().default(now),
+    revision: integer().notNull().default(0),
+    coverId: text(),
+    share: text(),
+    host: text(),
+  },
+  (table) => [index("gallery_by_owner").on(table.photographerId, table.created)]
+);
+
+export const galleryPhotos = sqliteTable(
+  "galleryPhoto",
+  {
+    id: id(),
+    galleryId: text().notNull().references(() => galleries.id),
+    name: text().notNull(),
+    size: integer().notNull(),
+    created: text().notNull().default(now),
+    ready: integer({ mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [index("photo_by_gallery").on(table.galleryId, table.created)]
+);
+
+export const bankSync = sqliteTable("bankSync", {
+  source: text().primaryKey(),
+  cursor: text().notNull(),
+  lastSync: text().notNull(),
+});
+
+export const bankMovements = sqliteTable(
+  "bankMovement",
+  {
+    id: text().primaryKey(),
+    source: text().notNull(),
+    booked: text().notNull(),
+    reference: text(),
+    cents: integer().notNull(),
+    currency: text().notNull(),
+    orderId: text().references(() => orders.id),
+    reason: text().notNull(),
+    invoiceEvent: text().unique(),
+    reviewed: text(),
+    reviewer: text(),
+    decision: text(),
+  },
+  (t) => [
+    index("unreviewed_transfers").on(t.reviewed, t.booked),
+    index("movement_by_order").on(t.orderId),
+  ],
+);
+
+export const orderCorrections = sqliteTable("orderCorrection", {
+  id: id(),
+  orderId: text().notNull().references(() => orders.id),
+  version: integer().notNull(),
+  requestedBy: text().references(() => users.id, { onDelete: "set null" }),
+  requestedAt: text().notNull().default(now),
+  flags: json().$type<RequestItem[]>().notNull(),
+  uploads: json().$type<OrderItemFilePayload[]>().notNull().default([]),
+  response: json().$type<Reply>(),
+  submittedAt: text(),
+}, (table) => [
+  uniqueIndex("correction_history").on(table.orderId, table.version),
+  uniqueIndex("pending_correction").on(table.orderId).where(sql`${table.submittedAt} IS NULL`),
+]);

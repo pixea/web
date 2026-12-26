@@ -5,6 +5,7 @@
 @import "./_themes/blue.css";
 @import "./_themes/pink.css";
 @import "./_themes/yellow.css";
+@import "../components/shop/shop.css";
 
 @tailwind components;
 @tailwind utilities;
@@ -15,6 +16,51 @@ html {
 
 .radix-themes {
   --heading-font-family: "Raleway Variable", var(--default-font-family);
+}
+
+/* Sits above the page, out of reach of normal scrolling, until the page is
+   pulled past its top. Only transform moves, so the page is never laid out
+   again. Trackpads and mice use our own pull instead of the browser's bounce.
+   Touch keeps the browser's, with its pull to refresh. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
+.pull-gradient {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 60vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pull-gradient::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: linear-gradient(
+    100deg,
+    #3269ff,
+    #f43072 16.67%,
+    #ffc640 33.33%,
+    #14161c 50%,
+    #3269ff 66.67%,
+    #f43072 83.33%,
+    #ffc640
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pull-gradient::before {
+    animation: pull-gradient 12s ease-in-out infinite alternate;
+  }
+}
+@keyframes pull-gradient {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 :where(h1, h2) {

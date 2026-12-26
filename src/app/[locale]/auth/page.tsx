@@ -1,60 +1,69 @@
 import { cookies } from "next/headers";
-import { Card, Container, Flex, Heading, Text, Badge } from "@radix-ui/themes";
+import { Badge } from "@radix-ui/themes";
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
+import { photographer } from "@/studios/server";
+import { Link } from "@/i18n/routing";
 import LogIn from "./login";
 import Profile from "./account";
-import { cn } from "@/lib/utils";
+import History from "./history";
+import OrderLink from "./order-link";
+import { uuidV4 } from "@/utils/uuid";
+import Access from "./access";
 
-const AuthPage = async () => {
+const AuthPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; order?: string }>;
+}) => {
+  const { tab, order } = await searchParams;
   const t = await getTranslations("Auth");
 
   const cookieStore = await cookies();
 
   const session = await auth();
 
-  const name = session?.user?.name;
-  const role = session?.user?.role;
+  if (typeof order === "string" && uuidV4.test(order))
+    return <OrderLink id={order} signedIn={!!session} />;
+
+  if (!session)
+    return (
+      <Access>
+        <LogIn email={cookieStore.get("email")?.value} />
+      </Access>
+    );
+
+  const { name, email, role } = session.user;
 
   return (
-    <Container
-      size={session ? undefined : "1"}
-      className={cn("w-full", session ? "mt-7" : "justify-center")}
-    >
-      {session ? (
-        <Flex direction="column">
-          <Text
-            size="3"
-            color="gray"
-            className="flex items-center gap-1.5 uppercase"
-          >
-            {t("my")} Pixea{" "}
-            {role === "admin" ? (
-              <Badge variant="solid" size="1" color="yellow" radius="full">
-                ADMIN
+    <section className="my-5 w-full max-w-3xl sm:my-10">
+      <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1>
+            {name || t("my") + " Pixea"}
+            {role === "admin" && (
+              <Badge color="yellow" className="ml-3 align-middle">
+                Admin
               </Badge>
-            ) : undefined}
-          </Text>
-          <Heading size="7">{name}</Heading>
-        </Flex>
-      ) : undefined}
-
-      <Card className="w-full mt-10" style={{ contain: "none" }}>
-        <Flex
-          direction="column"
-          gap="4"
-          className={session ? "pb-3.5 px-3" : "p-6 px-2.5 xs:px-4 sm:px-6"}
-        >
-          {session ? (
-            <Profile session={session} />
-          ) : (
-            <LogIn email={cookieStore.get("email")?.value} />
-          )}
-        </Flex>
-      </Card>
-    </Container>
+            )}
+          </h1>
+          <p className="mt-1 text-[var(--muted)]">{email}</p>
+        </div>
+        {(await photographer()) && (
+          <Link
+            href="/gallery/manage"
+            className="text-link"
+          >
+            {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
+          </Link>
+        )}
+      </header>
+      <Profile session={session}>
+        {tab === "orders" && <History user={session.user} />}
+      </Profile>
+    </section>
   );
 };
 

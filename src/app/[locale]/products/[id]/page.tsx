@@ -1,10 +1,9 @@
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import { Button, Container, Flex, Heading } from "@radix-ui/themes";
+import StaffHeading from "../../orders/heading";
+import { Badge, Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { Link } from "@/i18n/routing";
 import getDb from "@/db";
 import { products } from "@/db/schema";
 import { productSchema } from "@/db/validation";
@@ -30,49 +29,58 @@ const ProductEditPage = async ({
       ? null
       : await getDb().query.products.findFirst({ where: eq(products.id, id) });
 
+  if (id !== "new" && !product) notFound();
+
   const value = JSON.stringify(
     product
       ? {
           ...product,
+          materialRules: undefined,
+          image: product.image ?? undefined,
           id: undefined,
           created: undefined,
           updated: undefined,
         }
-      : {},
+      : {
+          status: "draft",
+          name: { sk: "", en: "" },
+          slug: { sk: "", en: "" },
+          description: { sk: "", en: "" },
+          files: { piecePerFile: true },
+          size: { options: [{ dimensions: [0, 0] }] },
+          configuration: [],
+          pricing: { formula: "" },
+        },
     null,
     2,
   );
 
-  console.log(product);
-
   return (
-    <Container className="w-full" mt="4">
-      <Flex direction="column" gap="4" mt="4">
-        <Flex
-          direction="row"
-          justify="between"
-          align="center"
-          gap="4"
-          wrap="wrap"
-        >
-          <Heading size="7">
-            {t("title")} {product?.name?.[locale as Locales]}
-          </Heading>
+    <Container className="w-full max-w-3xl" mt="5">
+      <StaffHeading
+        title={product?.name?.[locale as Locales] || t("new")}
+        back={{ href: "/products", label: t("title") }}
+      >
+        {product && (
+          <Badge
+            highContrast
+            size="2"
+            color={product.status === "active" ? "green" : "gray"}
+          >
+            {t(product.status)}
+          </Badge>
+        )}
+      </StaffHeading>
 
-          <Button asChild color="gray" variant="ghost" size="2">
-            <Link href="/products" className="flex items-center gap-1.5">
-              <ArrowUturnLeftIcon className="size-4" />
-              {t("back")}
-            </Link>
-          </Button>
-        </Flex>
-
-        <ProductForm
-          id={id}
-          value={value}
-          schema={JSON.parse(JSON.stringify(productSchema.toJSONSchema()))}
-        />
-      </Flex>
+      <ProductForm
+        enableDrafts={Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)}
+        id={id}
+        key={id}
+        value={value}
+        rules={product?.materialRules ?? []}
+        updated={product?.updated}
+        schema={JSON.parse(JSON.stringify(productSchema.toJSONSchema()))}
+      />
     </Container>
   );
 };

@@ -1,68 +1,70 @@
 "use client";
 
-import { Button, Heading, Text, TextField } from "@radix-ui/themes";
-
-import { socialLoginProviders } from "./social";
+import { Field } from "@/components/shop/field";
 import { sendCodeAction } from "./actions";
 import ErrorAlert from "./error-alert";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
+import { destination } from "./destination";
 import { ActionState } from "@/lib/utils";
 
 const LogIn = ({ email }: { email?: string }) => {
   const t = useTranslations("Auth");
   const [state, formAction, pending] = useActionState(
     sendCodeAction,
-    {} as ActionState
+    {} as ActionState,
   );
   const params = useSearchParams();
-  const redirectUrl = params.get("redirect");
+  const redirectUrl = destination(params.get("redirect"), useLocale());
+  const editing = /^\/(en\/order|sk\/objednavka)([/?]|$)/.test(redirectUrl);
+  const receipt = /^\/(en\/receipt|sk\/potvrdenie)\//.test(redirectUrl);
 
   return (
     <>
-      <Heading size="7">{t("title")}</Heading>
+      <h1>{t("title")}</h1>
 
-      <Text>{t("description")}</Text>
+      <p>{t(editing ? "savePrint" : receipt ? "view" : "description")}</p>
 
-      <ErrorAlert code={state.result === "error" ? "Default" : undefined} />
+      <ErrorAlert
+        code={
+          state.result === "error"
+            ? state.message === "invalidEmail"
+              ? "InvalidEmail"
+              : "Default"
+            : undefined
+        }
+      />
 
       <form action={formAction}>
         <input type="hidden" name="lastPath" value={redirectUrl || ""} />
 
-        <TextField.Root
-          size="3"
+        <Field
+          label={t("email")}
           type="email"
           name="email"
           defaultValue={email}
+          autoComplete="email"
           required
-          placeholder={t("enterEmail")}
         />
 
-        <Button
-          size="3"
+        <button
           type="submit"
-          variant="solid"
-          className="w-full mt-4"
-          loading={pending}
+          className="btn btn-main mt-4 w-full"
+          disabled={pending}
+          aria-busy={pending}
         >
           {t("continue")}
-        </Button>
+        </button>
       </form>
-
-      <Text align="center">{t("or")}</Text>
-
-      {socialLoginProviders.map(({ name, icon }) => (
-        <Button
-          key={name}
-          variant="soft"
-          color="gray"
-          size="3"
-          className="gap-2"
+      {editing && (
+        <a
+          className="text-link justify-self-center"
+          href={redirectUrl}
         >
-          {icon} {t(name)}
-        </Button>
-      ))}
+          {t("guest")}
+        </a>
+      )}
     </>
   );
 };

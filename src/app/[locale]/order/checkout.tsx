@@ -1,14 +1,67 @@
-import { Flex, Text } from "@radix-ui/themes";
-// import { useTranslations } from "next-intl";
+import { getLocale } from "next-intl/server";
+import { auth } from "@/auth";
+import { readCart } from "@/db/cart";
+import { PolicyLinks, SupportLinks } from "@/components/shop-info";
+import { digest, quoteCart } from "@/shop/orders";
+import { shipping, merchant } from "@/shop/delivery";
+import { copy } from "@/shop/copy";
+import type { Locales } from "@/i18n/locales";
+import CheckoutForm from "@/components/shop/checkout-form";
+import { Steps } from "@/components/shop/steps";
+import { placeOrder } from "./actions";
 
-const Checkout = () => {
-  //   const t = useTranslations("Order");
-
-  return (
-    <Flex direction="column" gap="5" mb="2" className="w-full">
-      <Text>Checkout</Text>
-    </Flex>
+export default async function Checkout({
+  header,
+  children,
+}: {
+  header: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const cart = await readCart();
+  const waiting = (note?: React.ReactNode) => (
+    <>
+      <Steps current={0} />
+      {header}
+      <div className="grid gap-6">
+        {children}
+        {note}
+      </div>
+    </>
   );
-};
-
-export default Checkout;
+  if (!cart?.content.items?.length) return waiting();
+  const locale = (await getLocale()) as Locales;
+  const t = copy[locale];
+  const config = shipping();
+  if (!config)
+    return waiting(
+      <p className="panel flex flex-wrap gap-x-3 gap-y-1">
+        {t.paused} <SupportLinks />
+      </p>,
+    );
+  const quote = await quoteCart(cart);
+  if (!quote) return waiting(<p role="status">{t.fix}</p>);
+  const user = (await auth())?.user;
+  return (
+    <CheckoutForm
+      header={header}
+      place={placeOrder}
+      items={children}
+      locale={locale}
+      config={config}
+      bankRevision={digest([config, merchant()])}
+      subtotal={quote.subtotal}
+      reward={quote.reward}
+      revision={quote.revision}
+      cartKey={digest([cart.source, cart.content.id])}
+      firstItem={digest([
+        quote.lines[0].item.id,
+        quote.lines[0].item.files.items[0]?.s3Key,
+      ])}
+      email={user?.email ?? ""}
+      phone={user?.phone ?? ""}
+      saved={user?.address}
+    >
+      <PolicyLinks />
+    </CheckoutForm>
+  );
+}

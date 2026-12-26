@@ -1,0 +1,495 @@
+"use client";
+
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/routing";
+import type { Locales } from "@/i18n/locales";
+import { copy, money } from "@/shop/copy";
+import RewardLine from "@/components/reward-line";
+import type { Address, Details, Shipping, Saving } from "@/shop/model";
+import { Field } from "./field";
+import { OrderSummary, SummaryRow } from "./order-summary";
+import { Steps } from "./steps";
+
+const limits = {
+  email: 254,
+  phone: 32,
+  additional: 100,
+  street: 160,
+  zip: 6,
+  city: 160,
+};
+
+type Props = {
+  config: Shipping;
+  locale: Locales;
+  subtotal: number;
+  reward?: Saving;
+  cartKey: string;
+  firstItem: string;
+  revision: string;
+  bankRevision: string;
+  email: string;
+  phone: string;
+  saved?: Partial<Address>;
+  items: ReactNode;
+  children: ReactNode;
+  /** The title and anything above the items. */
+  header: ReactNode;
+  place: (
+    values: Details,
+    revision: string,
+    bankRevision: string,
+  ) => Promise<{
+    id?: string;
+    error?: "changed" | "invalid" | "missing" | "retry";
+  }>;
+  /** The design preview keeps its own draft and shows its own ending. */
+  storageKey?: string;
+  onPlaced?: () => void;
+};
+
+export default function CheckoutForm(props: Props) {
+  return (
+    <Fields
+      {...props}
+      key={props.cartKey + props.revision + props.bankRevision}
+    />
+  );
+}
+
+function Fields({
+  locale,
+  config,
+  subtotal,
+  reward,
+  cartKey,
+  firstItem,
+  revision,
+  bankRevision,
+  email,
+  phone,
+  saved,
+  items,
+  children,
+  header,
+  place,
+  storageKey = "pixea.checkout",
+  onPlaced,
+}: Props) {
+  const router = useRouter();
+  const order = useTranslations("Order");
+  const [phoneError, setPhoneError] = useState(false);
+  const t = copy[locale];
+  const labels = useTranslations("Checkout");
+  const [values, setValues] = useState<Details>({
+    email,
+    phone,
+    delivery: config.zbox ? "zbox" : "courier",
+    payment: config.transfer ? "transfer" : "collection",
+    point: "",
+    address: {
+      street: saved?.street ?? "",
+      additional: saved?.additional ?? "",
+      city: saved?.city ?? "",
+      zip: saved?.zip ?? "",
+    },
+  });
+  const [ready, setReady] = useState(false);
+  const [review, setReview] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [error, setError] = useState<
+    "changed" | "invalid" | "missing" | "retry"
+  >();
+  const [pending, start] = useTransition();
+  const details = useRef<HTMLFieldSetElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    details.current?.querySelector("legend")?.focus({ preventScroll: true });
+    details.current?.scrollIntoView({ block: "nearest" });
+  }, [review]);
+  const rate = config[values.delivery]!;
+  const paymentFee =
+    values.payment === "collection" ? (rate.collection ?? 0) : 0;
+  const total = subtotal + rate.fee + paymentFee;
+  const address = values.address;
+  const courier = values.delivery === "courier";
+  const point = config.points.find((p) => p.id === values.point);
+  const currency = (n: number) => money(n, locale);
+
+  function persist(next: Details) {
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        owner: email,
+        cartKey,
+        firstItem,
+        values: next,
+        revision,
+        bankRevision,
+      }),
+    );
+  }
+
+  const [restore] = useState(() => (element: HTMLFormElement | null) => {
+    if (!element) return;
+    setReady(true);
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      if (!draft) return;
+      const claimed =
+        draft.owner === "" && !!email && draft.firstItem === firstItem;
+      if (!claimed && (draft.cartKey !== cartKey || draft.owner !== email))
+        return;
+      setChanged(
+        draft.revision !== revision || draft.bankRevision !== bankRevision,
+      );
+      const data: Details = draft.values;
+      if (!data?.address) return;
+      const delivery =
+        (data.delivery === "zbox" || data.delivery === "courier") &&
+        config[data.delivery]
+          ? data.delivery
+          : values.delivery;
+      const collection = config[delivery]?.collection !== undefined;
+      const restored: Details = {
+        ...data,
+        delivery,
+        payment:
+          collection && (data.payment === "collection" || !config.transfer)
+            ? "collection"
+            : "transfer",
+        point:
+          delivery === "zbox" &&
+          data.delivery === delivery &&
+          config.points.some((p) => p.id === data.point)
+            ? data.point
+            : "",
+        email: email || data.email,
+        phone: data.phone || phone,
+      };
+      setValues(restored);
+      if (claimed) persist(restored);
+    } catch {
+      return;
+    }
+  });
+  function update(patch: Partial<Details>) {
+    const next = { ...values, ...patch };
+    setValues(next);
+    setError(undefined);
+    try {
+      persist(next);
+    } catch {
+      return;
+    }
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!review) {
+      setChanged(false);
+      moveFocus.current = true;
+      setReview(true);
+      return;
+    }
+    setError(undefined);
+    start(async () => {
+      try {
+        const result = await place(values, revision, bankRevision);
+        if ("id" in result && result.id) {
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch {}
+          if (onPlaced) return onPlaced();
+          router.replace({
+            pathname: "/receipt/[id]",
+            params: { id: result.id },
+          });
+          return;
+        }
+        const reason = result.error ?? "retry";
+        setError(reason);
+        if (reason === "invalid") {
+          moveFocus.current = true;
+          setReview(false);
+        }
+        if (reason === "changed") router.refresh();
+      } catch {
+        setError("retry");
+      }
+    });
+  }
+  function field(key: keyof Address | "email" | "phone", autoComplete: string) {
+    const contact = key === "email" || key === "phone";
+    const value = contact ? values[key] : address[key];
+    const invalid = key === "phone" && phoneError;
+    return (
+      <Field
+        label={t[key]}
+        error={invalid ? order("invalidPhone") : undefined}
+        name={key}
+        type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
+        required={key !== "additional"}
+        inputMode={key === "zip" ? "numeric" : undefined}
+        autoComplete={autoComplete}
+        value={value}
+        readOnly={key === "email" && !!email}
+        maxLength={limits[key]}
+        list={key === "street" ? "streets" : undefined}
+        pattern={
+          key === "zip"
+            ? "[0-9]{3} ?[0-9]{2}"
+            : key === "phone"
+              ? String.raw`\+?(?:[ \(\)\-]*[0-9]){7,15}[ \(\)\-]*`
+              : undefined
+        }
+        onInvalid={(event) => {
+          if (key !== "phone") return;
+          // Our own message replaces the browser's, so we also move the focus.
+          event.preventDefault();
+          setPhoneError(true);
+          const input = event.currentTarget;
+          if (input.form?.querySelector(":is(input, select):invalid") === input)
+            input.focus();
+        }}
+        onChange={(event) => {
+          if (key === "phone") setPhoneError(false);
+          const next = event.target.value;
+          const match =
+            key === "street" &&
+            config.suggestions.find((s) => s.street === next);
+          if (contact) update({ [key]: next });
+          else
+            update({
+              address: {
+                ...address,
+                ...(match ? { zip: match.zip, city: match.city } : {}),
+                [key]: next,
+              },
+            });
+        }}
+      />
+    );
+  }
+
+  function choice(
+    name: "payment" | "delivery",
+    method: Details["payment"] | Details["delivery"],
+    fee: number,
+    onChange: () => void,
+  ) {
+    return (
+      <label
+        key={method}
+        className="choice flex min-h-[3.25rem] cursor-pointer items-center gap-3 font-semibold"
+      >
+        <input
+          type="radio"
+          className="size-5 shrink-0 cursor-pointer accent-[var(--link)]"
+          name={name}
+          value={method}
+          checked={values[name] === method}
+          onChange={onChange}
+        />
+        {t[method]}
+        <span className="ml-auto whitespace-nowrap tabular-nums">
+          {currency(fee)}
+        </span>
+      </label>
+    );
+  }
+  const options = "grid gap-2";
+  const heading = "mb-3 text-xl font-bold leading-snug";
+  return (
+    <form
+      ref={restore}
+      onSubmit={submit}
+      className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
+    >
+      <div className="-mb-7 md:col-span-2">
+        <Steps current={review ? 2 : 1} />
+        {header}
+      </div>
+      <div className="grid min-w-0 gap-8">
+        {items}
+        <fieldset
+          ref={details}
+          disabled={!ready || pending}
+          className="min-w-0 scroll-mt-24"
+        >
+          <legend tabIndex={-1} className={heading}>
+            {review ? labels("address") : labels("contact")}
+          </legend>
+          {review ? (
+            <div className="grid justify-items-start gap-4 [overflow-wrap:anywhere]">
+              <div>
+                <p>{values.email}</p>
+                <p>{values.phone}</p>
+              </div>
+              <div>
+                <p className="font-semibold">{t[values.delivery]}</p>
+                <p className="text-[var(--muted)]">
+                  {courier
+                    ? [
+                        address.street,
+                        address.additional,
+                        address.zip + " " + address.city,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")
+                    : point?.label}
+                </p>
+              </div>
+              <p>{t[values.payment]}</p>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => {
+                  moveFocus.current = true;
+                  setReview(false);
+                  setError(undefined);
+                }}
+              >
+                {t.edit}
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-7">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                {field("email", "email")}
+                {field("phone", "tel")}
+              </div>
+              <fieldset className="min-w-0">
+                <legend className={heading}>{t.delivery}</legend>
+                <div className={options}>
+                  {(["zbox", "courier"] as const).map((method) => {
+                    const shipping = config[method];
+                    return (
+                      shipping &&
+                      choice("delivery", method, shipping.fee, () =>
+                        update({
+                          delivery: method,
+                          point: "",
+                          payment:
+                            shipping.collection === undefined
+                              ? "transfer"
+                              : values.payment,
+                        }),
+                      )
+                    );
+                  })}
+                </div>
+                {courier ? (
+                  <div className="mt-4 grid gap-4">
+                    {field("street", "address-line1")}
+                    <datalist id="streets">
+                      {config.suggestions.map((s) => (
+                        <option key={s.street + s.zip} value={s.street}>
+                          {s.city}
+                        </option>
+                      ))}
+                    </datalist>
+                    {field("additional", "address-line2")}
+                    <div className="grid grid-cols-[7rem_1fr] gap-3">
+                      {field("zip", "postal-code")}
+                      {field("city", "address-level2")}
+                    </div>
+                  </div>
+                ) : (
+                  <label className="mt-4 grid gap-1.5 text-sm font-semibold">
+                    {t.point}
+                    <select
+                      className="input min-w-0 font-normal"
+                      name="point"
+                      required
+                      value={values.point}
+                      onChange={(e) => update({ point: e.target.value })}
+                    >
+                      <option value="">{labels("point")}</option>
+                      {config.points.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </fieldset>
+              <fieldset className="min-w-0">
+                <legend className={heading}>{t.payment}</legend>
+                <div className={options}>
+                  {config.transfer &&
+                    choice("payment", "transfer", 0, () =>
+                      update({ payment: "transfer" }),
+                    )}
+                  {rate.collection !== undefined &&
+                    choice("payment", "collection", rate.collection, () =>
+                      update({ payment: "collection" }),
+                    )}
+                </div>
+              </fieldset>
+            </div>
+          )}
+        </fieldset>
+      </div>
+      <OrderSummary
+        live
+        title={labels("summary")}
+        rows={
+          <>
+            <SummaryRow
+              label={t.products}
+              price={currency(subtotal + (reward?.cents ?? 0))}
+            />
+            {reward && <RewardLine reward={reward} locale={locale} />}
+            <SummaryRow
+              label={t[values.delivery]}
+              price={currency(rate.fee)}
+            />
+            {values.payment === "collection" && (
+              <SummaryRow label={t.collection} price={currency(paymentFee)} />
+            )}
+          </>
+        }
+        total={[
+          values.payment === "collection" ? t.due : t.total,
+          currency(total),
+        ]}
+      >
+        {review && (
+          <div className="grid gap-1 text-sm">
+            <p>{t.next}</p>
+            <div className="flex flex-wrap gap-x-4 underline underline-offset-2 empty:hidden">
+              {children}
+            </div>
+          </div>
+        )}
+        {changed && !error && <p role="status">{t.changed}</p>}
+        {error && (
+          <p role="alert" className="font-medium text-[var(--danger)]">
+            {t[error]}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="btn btn-main mt-1"
+          aria-busy={pending}
+          disabled={
+            !ready || pending || error === "changed" || error === "missing"
+          }
+        >
+          {review ? t.place : t.confirm}
+        </button>
+      </OrderSummary>
+    </form>
+  );
+}

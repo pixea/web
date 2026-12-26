@@ -9,8 +9,10 @@ type Products = Awaited<ReturnType<typeof getCatalog>>;
 
 export default async function ProductList({
   products,
+  select = false,
 }: {
   products: Products;
+  select?: boolean;
 }) {
   const locale = (await getLocale()) as Locales;
   const single = products.length === 1;
@@ -20,13 +22,20 @@ export default async function ProductList({
         single ? "" : "grid gap-x-6 gap-y-8 xs:grid-cols-2 sm:grid-cols-3"
       }
     >
-      {products.map(({ id, slug, name, image }) => {
+      {products.map(({ id, slug, name, image, description }) => {
         const src = productImage(image);
+        const href = select
+          ? {
+              pathname: "/order/item/[id]" as const,
+              params: { id: crypto.randomUUID() },
+              query: { productId: id },
+            }
+          : productLink(slug[locale]);
         return (
           <li key={id} className="min-w-0">
             <Link
               prefetch={false}
-              href={productLink(slug[locale])}
+              href={href}
               className={
                 single && src
                   ? "group grid items-center gap-3 sm:grid-cols-2 sm:gap-10"
@@ -59,6 +68,11 @@ export default async function ProductList({
                     className="size-5 shrink-0 text-blue-11 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
                   />
                 </span>
+                {select && description[locale]?.trim() && (
+                  <span className="mt-1 block break-words text-gray-11">
+                    {description[locale]}
+                  </span>
+                )}
               </span>
             </Link>
           </li>

@@ -9,7 +9,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { notFound } from "next/navigation";
 import { getMessages } from "next-intl/server";
+import { PullGradient } from "@/components/pull-gradient";
 import Header from "./header";
+import Studio from "./studio";
 import Footer from "./footer";
 import themeConfig from "../_themes/config";
 import { Locales } from "@/i18n/locales";
@@ -43,9 +45,10 @@ export default async function RootLayout({
         <meta name="apple-mobile-web-app-title" content="Pixea" />
       </Head>
 
-      <body className="antialiased bg-panel-solid">
+      <body className="bg-[var(--page)] antialiased">
+        <PullGradient />
         <ThemeProvider attribute="class">
-          <Theme {...themeConfig} className="flex flex-col">
+          <Theme {...themeConfig} className="shop flex flex-col">
             <NextIntlClientProvider messages={messages}>
               <a
                 href="#main"
@@ -54,6 +57,7 @@ export default async function RootLayout({
                 {messages.Header.skip}
               </a>
               <Header />
+              <Studio locale={locale} />
 
               <Flex
                 direction="column"

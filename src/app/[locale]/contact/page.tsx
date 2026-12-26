@@ -1,6 +1,6 @@
 import { EnvelopeIcon, PhoneIcon } from "@heroicons/react/24/outline";
 import { getLocale, getTranslations } from "next-intl/server";
-import Image from "next/image";
+import { Photo } from "@/components/shop/photo";
 import { PrintPair } from "@/components/print-pair";
 import type { Locales } from "@/i18n/locales";
 import { support, supportLinks } from "@/lib/support";
@@ -16,13 +16,13 @@ export default async function ContactPage() {
     <article className={styles.card}>
       <div className={styles.stamp} aria-hidden>
         <div>
-          <Image
-            alt=""
+          <Photo
             src="/products/photo.jpg"
-            width={70}
-            height={86}
+            alt=""
             sizes="70px"
             loading="eager"
+            className="size-full"
+            imageClassName="object-[72%_center]"
           />
         </div>
         <svg
@@ -35,8 +35,8 @@ export default async function ContactPage() {
         </svg>
       </div>
       <div className={styles.details}>
-        <h1>
-          {t("title")} <span className="block text-blue-11">{t("help")}</span>
+        <h1 className="display">
+          {t("title")} <span className="block text-[var(--link)]">{t("help")}</span>
         </h1>
         {links.map(({ label, href }) => {
           const Icon = href.startsWith("tel:") ? PhoneIcon : EnvelopeIcon;
@@ -46,7 +46,7 @@ export default async function ContactPage() {
               href={href}
               className="flex items-center gap-3 min-h-11 w-fit text-lg md:text-xl hover:underline underline-offset-4"
             >
-              <Icon className="size-6 shrink-0 text-blue-11" aria-hidden />
+              <Icon className="size-6 shrink-0 text-[var(--link)]" aria-hidden />
               {label}
             </a>
           );

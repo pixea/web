@@ -1,80 +1,46 @@
 "use server";
 
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
-// import { OrderPayload } from "@/db/validation";
-import { error, noChanges, success } from "@/lib/utils";
-import { eq } from "drizzle-orm";
-import { getLocale } from "next-intl/server";
-import { revalidatePath } from "next/cache";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
-import { redirect } from "next/navigation";
+import type { Payment } from "@/shop/model";
 
-export const saveOrderAction = async (
-  _prevState: unknown,
-  formData: FormData
-) => {
-  const session = await auth();
-  const locale = await getLocale();
+export async function settleOrder(id: string, method: Payment, cents: number) {
+  const user = (await auth())?.user;
+  if (
+    !user?.id ||
+    user.role !== "admin" ||
+    typeof id !== "string" ||
+    !["transfer", "collection"].includes(method) ||
+    !Number.isSafeInteger(cents) ||
+    cents <= 0
+  )
+    return false;
 
-  if (session?.user.role !== "admin") {
-    redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/orders`)}`);
-  }
-
-  // const id = formData.get("id") as string;
-  const valuesString = formData.get("values") as string;
-
-  if (!valuesString) {
-    return noChanges();
-  }
-
-  // const values = {
-  //   ...(JSON.parse(valuesString) as OrderPayload),
-  //   // Would wreak havoc
-  //   emailVerified: undefined,
-  // };
-
-  try {
-    // if (id) {
-    //   await getDb().update(orders).set(values).where(eq(orders.id, id));
-    // } else {
-    //   const order = await getDb()
-    //     .insert(orders)
-    //     .values(values)
-    //     .returning({ id: orders.id });
-    //   redirect(`/${locale}/orders/${order[0].id}`);
-    // }
-  } catch (e) {
-    if (isRedirectError(e)) {
-      throw e;
-    }
-
-    return error("error", e);
-  }
-
-  return success();
-};
-
-export const deleteOrderAction = async (
-  _prevState: unknown,
-  formData: FormData
-) => {
-  const locale = await getLocale();
-  const session = await auth();
-  if (session?.user.role !== "admin") {
-    redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/orders`)}`);
-  }
-
-  const id = formData.get("id") as string;
-
-  try {
-    await getDb().delete(orders).where(eq(orders.id, id));
-  } catch (e) {
-    return error("error", e);
-  }
-
-  revalidatePath(`/${locale}/orders/${id}`);
-
-  return success();
-};
+  const settled = await getDb()
+    .update(orders)
+    .set({
+      paid: true,
+      settledBy: user.id,
+      settledAt: new Date().toISOString(),
+      settledCents: cents,
+    })
+    .where(
+      and(
+        eq(orders.id, id),
+        eq(orders.total, cents),
+        eq(orders.paid, false),
+        isNull(orders.settledAt),
+        isNull(orders.settledBy),
+        isNull(orders.settledCents),
+        sql`json_extract(${orders.snapshot}, '$.checkout.payment') = ${method}`,
+        sql`json_extract(${orders.snapshot}, '$.total') = ${cents}`
+      )
+    )
+    .run();
+  revalidatePath("/[locale]/orders", "layout");
+  revalidatePath("/[locale]/receipt/[id]", "page");
+  return settled.meta.changes === 1;
+}

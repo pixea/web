@@ -2,6 +2,8 @@ import type { Config } from "tailwindcss";
 import tailwindCssAnimate from "tailwindcss-animate";
 
 export default {
+  // Match the theme chosen in the footer, not only the device setting.
+  darkMode: "selector",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",

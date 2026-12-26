@@ -5,9 +5,9 @@
   padding: 50px 0;
   display: grid;
   grid-template-columns: 47% 53%;
-  border: 1px solid var(--gray-6);
-  border-radius: 8px;
-  background: var(--color-panel-solid);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--page);
   box-shadow:
     0 12px 38px #1a2e5110,
     0 2px 6px #15203906;
@@ -25,21 +25,13 @@
   min-height: 475px;
 }
 .message {
-  border-left: 1px solid var(--gray-6);
-}
-.card h1,
-.card h2 {
-  font-weight: 710;
-  letter-spacing: -0.043em;
-  line-height: 1.08;
+  border-left: 1px solid var(--line);
 }
 .card h1 {
-  font-size: clamp(36px, 3.55vw, 51px);
   margin: 10px 0 25px;
 }
 .card h2 {
-  font-size: clamp(24px, 2.1vw, 30px);
-  margin: 12px 0 38px;
+  margin: 12px 0 28px;
   padding-right: 96px;
 }
 .photos {
@@ -47,17 +39,17 @@
   width: 100%;
   margin-top: auto;
 }
-.card .photos img {
+.card .photos span {
   aspect-ratio: 3/2;
   width: 65%;
   height: auto;
 }
-.photos img:first-child {
+.photos span:first-child {
   top: 15%;
   right: 0;
   transform: rotate(8deg);
 }
-.photos img:last-child {
+.photos span:last-child {
   bottom: 2%;
   left: 0;
   transform: rotate(-8deg);
@@ -93,39 +85,15 @@
   right: 40px;
   width: 86px;
   height: 44px;
-  color: var(--gray-12);
+  color: var(--ink);
   opacity: 0.72;
   transform: rotate(-18deg);
 }
 .card label {
   display: block;
-  font-weight: 550;
+  font-weight: 600;
   font-size: 15px;
   margin-bottom: 6px;
-}
-.card input,
-.card textarea {
-  display: block;
-  border-radius: 7px;
-  border: 1px solid var(--gray-9);
-  width: 100%;
-  padding: 10px 12px;
-  min-height: 46px;
-  background: var(--color-background);
-  font-size: 16px;
-}
-.card textarea {
-  resize: vertical;
-  min-height: 116px;
-}
-.card input:focus,
-.card textarea:focus {
-  border-color: var(--blue-9);
-  outline: 2px solid var(--blue-9);
-  outline-offset: 0;
-}
-.card [aria-invalid="true"] {
-  border-color: var(--red-11);
 }
 @media (max-width: 860px) {
   .card {
@@ -145,20 +113,15 @@
   .message {
     margin-top: 18px;
     border-left: 0;
-    border-top: 1px solid var(--gray-6);
+    border-top: 1px solid var(--line);
   }
   .card h1 {
-    font-size: clamp(30px, 8.5vw, 40px);
     margin: 0 0 14px;
     padding-right: 94px;
   }
   .card h2 {
-    font-size: 25px;
     margin: 23px 0 18px;
     padding: 0;
-  }
-  .card textarea {
-    min-height: 106px;
   }
   .photos {
     display: none;

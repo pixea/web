@@ -34,6 +34,11 @@ export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
       case "/":
       case "/about":
       case "/contact":
+      case "/terms":
+      case "/privacy":
+      case "/delivery":
+      case "/auth":
+      case "/auth/verify":
       case "/order/selection":
         return pathname;
       default:
@@ -48,7 +53,7 @@ export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
         locale={locale}
         lang={locale}
         aria-label={locale === "en" ? "EN · English" : "SK · Slovenčina"}
-        className="inline-flex min-h-10 min-w-9 items-center justify-center text-sm font-semibold text-gray-11 hover:underline"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-gray-11 hover:underline"
       >
         {locale.toUpperCase()}
       </Link>

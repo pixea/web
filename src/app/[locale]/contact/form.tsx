@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowRightIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
-import { Button } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Link } from "@/i18n/routing";
@@ -70,12 +69,12 @@ export default function ContactForm({ preview }: { preview: boolean }) {
         role="status"
         className="flex flex-col items-start gap-4 py-6 min-[861px]:justify-center min-[861px]:h-full"
       >
-        <CheckCircleIcon className="size-10 text-green-11" aria-hidden />
+        <CheckCircleIcon className="size-10 text-[var(--ok)]" aria-hidden />
         <h2>{t("sent")}</h2>
         <p>{t("reply")}</p>
-        <Button size="3" variant="soft" asChild>
-          <Link href="/">{t("home")}</Link>
-        </Button>
+        <Link href="/" className="btn btn-quiet">
+          {t("home")}
+        </Link>
       </div>
     );
 
@@ -83,6 +82,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
     return {
       name,
       id: name,
+      className: "input",
       required: name !== "order",
       readOnly: pending,
       "aria-invalid": errors.includes(name) || undefined,
@@ -165,7 +165,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
             {errors.includes(name) && (
               <p
                 role="alert"
-                className="mt-1 text-sm text-red-11"
+                className="mt-1 text-sm font-medium text-[var(--danger)]"
                 id={name + "-error"}
               >
                 {t("errors." + name)}
@@ -176,14 +176,13 @@ export default function ContactForm({ preview }: { preview: boolean }) {
         {result && (
           <p
             role="alert"
-            className={result === "preview" ? "text-gray-11" : "text-red-11"}
+            className={result === "preview" ? "text-gray-11" : "text-[var(--danger)]"}
           >
             {t(result)}
           </p>
         )}
-        <Button
-          size="4"
-          className="self-start font-medium"
+        <button
+          className="btn btn-main self-start"
           type="submit"
           disabled={pending}
         >
@@ -193,7 +192,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
               ? t("retry")
               : t("send")}
           <ArrowRightIcon className="size-5" aria-hidden />
-        </Button>
+        </button>
         {preview && !result && (
           <p className="text-sm text-gray-11">{t("preview")}</p>
         )}

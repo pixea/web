@@ -1,0 +1,69 @@
+/* The design preview has its own header, so the shop's never look mixed up. */
+.radix-themes:has(.design-preview) > :is(header, footer) {
+  display: none;
+}
+.radix-themes:has(.design-preview) {
+  --tool: #14161c;
+  --tool-text: #ffffff;
+  --tool-muted: #c9ced8;
+}
+.dark .radix-themes:has(.design-preview) {
+  --tool: #2a2e38;
+}
+.design-preview {
+  align-self: stretch;
+  margin: -1rem;
+}
+.design-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  background: var(--tool);
+  color: var(--tool-text);
+}
+.design-header a:focus-visible {
+  outline-color: var(--tool-text);
+  outline-offset: -3px;
+}
+.design-tab {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: none;
+  align-items: center;
+  padding-inline: 0.875rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+  color: var(--tool-muted);
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+.design-tab:hover {
+  color: var(--tool-text);
+}
+.design-tab[aria-current] {
+  background: var(--page);
+  color: var(--ink);
+}
+.mockup {
+  position: relative;
+  min-width: 0;
+  padding: 1.75rem 0.875rem 1.25rem;
+  border: 2px dotted var(--edge);
+  border-radius: 1.75rem;
+}
+.mockup-label {
+  position: absolute;
+  top: 0;
+  left: 1.25rem;
+  padding-inline: 0.5rem;
+  transform: translateY(-50%);
+  background: var(--page);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+@media (min-width: 768px) {
+  .mockup {
+    padding: 2rem;
+  }
+}

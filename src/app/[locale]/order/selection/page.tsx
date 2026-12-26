@@ -1,59 +1,42 @@
-import { Link } from "@/i18n/routing";
-import { Button, Flex, Heading, Grid, Container } from "@radix-ui/themes";
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import ProductPreview from "./product";
+import { Container } from "@radix-ui/themes";
 import { getTranslations } from "next-intl/server";
-import { getCatalog, productImage } from "@/lib/catalog";
+import { Link } from "@/i18n/routing";
+import { getTiles } from "@/lib/tiles";
+import ProductChoice from "./product";
 
-const OrderItemSelectionPage = async () => {
-  const t = await getTranslations("OrderItemSelection");
-
-  const products = await getCatalog();
-  const help = await getTranslations("OrderItem");
+export default async function OrderItemSelectionPage() {
+  const [t, help, products] = await Promise.all([
+    getTranslations("OrderItemSelection"),
+    getTranslations("OrderItem"),
+    getTiles(),
+  ]);
 
   return (
     <Container className="w-full" mt="4">
-      <Flex direction="row" justify="between" align="center" gap="4">
-        <Heading as="h1" size="7">
-          {t("title")}
-        </Heading>
-
-        <Button asChild color="gray" variant="ghost">
-          <Link href="/order" className="flex items-center">
-            <ArrowUturnLeftIcon className="size-4" />
-            {t("back")}
-          </Link>
-        </Button>
-      </Flex>
-
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <h1>{t("title")}</h1>
+        <Link
+          href={{ pathname: "/order", query: { bag: 1 } }}
+          className="text-link justify-end"
+        >
+          {t("back")}
+        </Link>
+      </div>
       {!products.length && (
-        <p className="mt-4">
+        <p>
           {help("unavailable")}{" "}
-          <Link href="/contact" className="underline">
+          <Link href="/contact" className="text-link">
             {help("contact")}
           </Link>
         </p>
       )}
-      <Grid
-        columns={{
-          initial: "1",
-          xs: "2",
-          sm: "3",
-          md: "4",
-        }}
-        gap="4"
-        width="full"
-        mt="4"
-      >
-        {products.map(({ id, name, description, image }) => (
-          <ProductPreview
-            key={id}
-            product={{ id, name, description, image: productImage(image) }}
-          />
+      <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 md:grid-cols-3">
+        {products.map(({ id, name, description, image, price }) => (
+          <li key={id} className="min-w-0">
+            <ProductChoice id={id} tile={{ name, description, image, price }} />
+          </li>
         ))}
-      </Grid>
+      </ul>
     </Container>
   );
-};
-
-export default OrderItemSelectionPage;
+}

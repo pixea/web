@@ -11,7 +11,7 @@ const BottomBar = ({ children, className, ...props }: FlexProps) => {
       bottom="2"
       p="4"
       my="4"
-      className={cn("bg-blue-2 rounded-3 border border-blue-5", className)}
+      className={cn("z-[1] rounded-[1.25rem] border border-[var(--line)] bg-[var(--page)] shadow-lg", className)}
       {...props}
     >
       {children}

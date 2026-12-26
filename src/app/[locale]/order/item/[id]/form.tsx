@@ -1,236 +1,500 @@
 "use client";
 
+import { ShoppingBagIcon } from "@heroicons/react/24/outline";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { Alert } from "@/components/shop/alert";
+import { Copies } from "@/components/shop/copies";
+import { sizeLabel, toSize } from "@/components/shop/print";
+import { PrintEditor, type EditorPhoto } from "@/components/shop/print-editor";
+import type { OrderItemFilePayload } from "@/db/validation";
 import {
-  Box,
-  Button,
-  Flex,
-  Heading,
-  IconButton,
-  Text,
-  TextField,
-} from "@radix-ui/themes";
-import BottomBar from "@/components/bottomBar";
-import { useFormatter, useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
-import { Session } from "next-auth";
-import { ShoppingCart } from "@/db/validation";
+  saveCartItemConfigurationAction,
+  saveCartItemSizeAction,
+  savePiecesAction,
+  switchProductAction,
+} from "@/hooks/useCart/actions";
+import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
 import useCart from "@/hooks/useCart/useCart";
-import FilesSkeleton from "./files/skeleton";
+import type { Locales } from "@/i18n/locales";
+import { getPathname, Link } from "@/i18n/routing";
 import {
-  AdjustmentsHorizontalIcon,
-  CloudArrowUpIcon,
-  RectangleStackIcon,
-} from "@heroicons/react/24/outline";
-import Configuration from "./configuration";
-import { Product } from "@/db/schema";
-import { MinusIcon, PlusIcon } from "@heroicons/react/24/solid";
-import { useMemo, useState } from "react";
-import { debounce } from "radash";
-import { calculateItemPrice } from "@/utils/pricing";
+  formatFileSize,
+  MAX_FILE_SIZE,
+  MAX_UNAUTHENTICATED_FILE_SIZE,
+  SUPPORTED_FILE_TYPES,
+  UNSUPPORTED_PREVIEW_EXTENSIONS,
+} from "@/utils/file";
+import { photoFit } from "@/utils/photo-fit";
+import Example from "./files/example";
+import Phone from "./files/phone";
+import PhotoCheck from "./files/photo-check";
+import { useUploads } from "./files/use-uploads";
+import MixSizes from "./mixSizes";
+import Options from "./options";
 
-const Files = dynamic(() => import("./files/files"), {
-  ssr: false,
-  loading: () => <FilesSkeleton />,
-});
+/** Bigger originals would be slow to open just for a preview. */
+const PREVIEW_LIMIT = 8 * 1024 * 1024;
+const SAVE_DELAY = 350;
+const noSubscription = () => () => {};
 
-interface Props {
-  session?: Session | null;
-  initialCart: ShoppingCart;
-  itemId: string;
-  product: Product;
+function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
+  const type = file.name.includes(".") ? file.name.split(".").pop()! : "";
+  const thumb = file.hasThumbnail
+    ? "/api/s3/thumbnail/" + file.s3Key
+    : undefined;
+  const sharp =
+    thumb &&
+    file.size <= PREVIEW_LIMIT &&
+    !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(type.toLowerCase());
+  return {
+    id: file.id,
+    name: file.name,
+    type: type.toUpperCase(),
+    thumb,
+    src:
+      localUrl ??
+      (sharp
+        ? "/api/s3/download?key=" + encodeURIComponent(file.s3Key)
+        : thumb),
+    width: file.metadata?.width as number | undefined,
+    height: file.metadata?.height as number | undefined,
+  };
 }
 
-const Form = ({ session, initialCart, itemId, product }: Props) => {
+export default function Form({
+  authenticated,
+  initial,
+  products,
+}: {
+  authenticated: boolean;
+  initial: EditorView;
+  products: PrintOptions[];
+}) {
   const t = useTranslations("OrderItem");
+  const print = useTranslations("Print");
+  const order = useTranslations("Order");
+  const check = useTranslations("PhotoCheck");
+  const locale = useLocale() as Locales;
   const format = useFormatter();
+  const money = (cents: number) =>
+    format.number(cents / 100, { style: "currency", currency: "EUR" });
 
-  const {
-    cart,
-    addFileToCartItem,
-    removeFileFromCartItem,
-    saveCartItemConfiguration,
-    saveCartItemSize,
-    savePieces,
-    isPending,
-  } = useCart(initialCart, { product });
+  const { view, save, sync, saving, failed } = useCart(initial);
+  const { item, cents, error, each } = view;
+  const { id, productId, files, pendingUploads } = item;
+  const product = products.find((entry) => entry.id === productId)!;
+  const perPhoto = product.files.piecePerFile !== false;
+  const sizes = product.size.options;
+  const known = files.items.length > 0 || pendingUploads.length > 0;
 
-  const item = cart?.items?.find((item) => item.id === itemId);
-
-  const [quantity, setQuantity] = useState(item?.files?.pieces || 1);
-  const [selectedSize, setSelectedSize] = useState(item?.size);
-  const [selectedConfiguration, setSelectedConfiguration] = useState(
-    item?.configuration || [],
+  // The bag gets the item with its first photo. Until then the size waits here.
+  const [early, setEarly] = useState(() =>
+    known || initial.item.size ? undefined : sizes[0].dimensions,
   );
+  const dimensions = early ?? item.size?.dimensions;
+  const pickSize = async (next: number[]) =>
+    save(
+      saveCartItemSizeAction(id, productId, {
+        dimensions: [next[0], next[1]],
+      }),
+    );
 
-  const debouncedSavePieces = useMemo(
-    () => debounce({ delay: 1000 }, savePieces),
-    [savePieces],
-  );
-  const changeQuantity = (value: number) => {
-    if (value === item?.files?.pieces) return;
-    setQuantity(value);
-    debouncedSavePieces(itemId, value);
-  };
-
-  const uploadedFilesCount = item?.files?.items.length || 0;
-
-  const previewItem = {
-    ...(item || {}),
-    size: selectedSize,
-    configuration: selectedConfiguration,
-    files: {
-      ...(item?.files || { items: [], pieces: 1 }),
-      pieces: quantity,
+  const maxSize = authenticated ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE;
+  const { uploads, local, urls, add, remove, again } = useUploads({
+    view,
+    save,
+    maxSize,
+    limit: product.files.max,
+    onStaged: async () => {
+      if (early && (await pickSize(early))) setEarly(undefined);
     },
+  });
+
+  // Clicks count at once and are saved together after a short pause.
+  const [drafts, setDrafts] = useState<Record<string, number | undefined>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const changeCopies = (key: string, value: number, fileId?: string) => {
+    setDrafts((all) => ({ ...all, [key]: value }));
+    clearTimeout(timers.current[key]);
+    timers.current[key] = setTimeout(async () => {
+      await save(savePiecesAction(id, productId, value, fileId));
+      setDrafts((all) =>
+        all[key] === value ? { ...all, [key]: undefined } : all,
+      );
+    }, SAVE_DELAY);
   };
-  const computedPrice = calculateItemPrice(product, previewItem);
+  const waiting = Object.values(drafts).some((value) => value !== undefined);
+  const busy = saving || waiting || pendingUploads.length > 0;
+
+  const [batch, setBatch] = useState(files.pieces ?? 1);
+  const [switched, setSwitched] = useState(false);
+  const [filter, setFilter] = useState<"soft" | "crop">();
+  const preference = `print-size:${id}`;
+  const [keptHere, setKeptHere] = useState<string[]>([]);
+  // Remembered for this visit. The server can't know it, so it starts empty.
+  const remembered = useSyncExternalStore(
+    noSubscription,
+    () => {
+      try {
+        return sessionStorage.getItem(preference) ?? "";
+      } catch {
+        return "";
+      }
+    },
+    () => "",
+  );
+  const kept = [...remembered.split("|"), ...keptHere];
+  function keepSize(key: string) {
+    try {
+      sessionStorage.setItem(preference, [...kept, key].join("|"));
+    } catch {}
+    setKeptHere((all) => [...all, key]);
+  }
+
+  const printSize = perPhoto ? dimensions : undefined;
+  const photos = files.items.map((file) => {
+    const key = [file.id, productId, printSize].join("-");
+    const fit = printSize && photoFit(file.metadata, printSize);
+    return {
+      file,
+      key,
+      fit: fit && kept.includes(key) ? { ...fit, soft: false } : fit,
+      photo: {
+        ...toPhoto(file, urls[file.id]),
+        copies: drafts[file.id] ?? file.pieces ?? files.pieces ?? 1,
+      },
+    };
+  });
+  const soft = photos.filter(({ fit }) => fit?.soft);
+  const cropped = photos.filter(({ fit }) => fit?.trimX || fit?.trimY);
+  const visible =
+    filter === "soft" && soft.length
+      ? soft
+      : filter === "crop" && cropped.length
+        ? cropped
+        : photos;
+  const example = photos.find(({ file }) => local[file.id]);
+
+  const count = perPhoto
+    ? files.items.reduce(
+        (sum, file) => sum + (file.pieces ?? files.pieces ?? 1),
+        0,
+      )
+    : (files.pieces ?? 1);
+  const bag = getPathname({
+    locale,
+    href: { pathname: "/order", query: { bag: 1 } },
+  });
+  const redirect = getPathname({
+    locale,
+    href: {
+      pathname: "/order/item/[id]",
+      params: { id },
+      query: { productId },
+    },
+  });
+  const others = sizes.filter(
+    (option) => option.dimensions.join() !== item.size?.dimensions.join(),
+  );
+  const chip = (kind: "soft" | "crop", list: typeof photos) =>
+    list.length > 0 && (
+      <button
+        type="button"
+        aria-pressed={visible === list}
+        onClick={() => setFilter(visible === list ? undefined : kind)}
+        className="btn btn-quiet text-sm aria-pressed:bg-[var(--tint)] aria-pressed:shadow-[inset_0_0_0_2px_var(--link)]"
+      >
+        {check(kind === "soft" ? "softCount" : "cropCount", {
+          count: list.length,
+          total: photos.length,
+        })}
+      </button>
+    );
 
   return (
-    <>
-      <Flex direction={{ initial: "column", md: "row" }} gap="8">
-        <Flex direction="column" gap="4" mt="5" className="w-full">
-          <Flex direction="column">
-            <Heading as="h2" size="5" className="flex items-center gap-2">
-              <CloudArrowUpIcon className="size-6" /> {t("files")}
-            </Heading>
-          </Flex>
-
-          <Files
-            cartId={cart.id}
-            itemId={itemId}
-            files={item?.files}
-            isAuthenticated={!!session?.user}
-            addFileToCartItem={addFileToCartItem}
-            removeFileFromCartItem={removeFileFromCartItem}
+    <PrintEditor
+      title={order("title")}
+      back={
+        <a
+          href={saving || waiting ? undefined : bag}
+          className="text-link shrink-0 justify-end gap-1.5"
+        >
+          <ShoppingBagIcon aria-hidden className="size-5" />
+          {t("bag")}
+        </a>
+      }
+      hint={print("limits", { size: formatFileSize(maxSize) })}
+      photos={photos.map(({ photo }) => photo)}
+      visible={visible.map(({ photo }) => photo)}
+      arriving={pendingUploads.map((pending) => ({
+        ...pending,
+        src: uploads[pending.id]?.error ? undefined : urls[pending.id],
+      }))}
+      accept={SUPPORTED_FILE_TYPES.join(",")}
+      onAdd={(selected) => void add(selected)}
+      onRemove={(fileId) => void remove(fileId)}
+      onPhotoCopies={
+        perPhoto
+          ? (fileId, value) => changeCopies(fileId, value, fileId)
+          : undefined
+      }
+      photoDetails={(fileId) => {
+        const entry = photos.find(({ file }) => file.id === fileId);
+        if (!entry) return null;
+        const { file, fit, key } = entry;
+        const smaller =
+          fit?.soft &&
+          sizes.find(
+            (option) =>
+              photoFit(file.metadata, option.dimensions)?.soft === false,
+          );
+        return (
+          <PhotoCheck
+            key={key}
+            file={file}
+            fit={fit}
+            dimensions={printSize}
+            smaller={
+              smaller
+                ? sizeLabel(toSize(smaller.dimensions), locale) + " cm"
+                : undefined
+            }
+            onKeep={() => keepSize(key)}
           />
-        </Flex>
-
-        <Flex direction="column" gap="9" mt="5" className="w-full md:w-2/3">
-          <Flex direction="column" gap="4">
-            <Heading as="h2" size="5" className="flex items-center gap-2">
-              <RectangleStackIcon className="size-6" /> {t("quantity")}
-            </Heading>
-
-            <Flex direction="row" align="center" wrap="wrap" gap="3">
-              <Box className="max-w-48">
-                <TextField.Root
-                  placeholder="0"
-                  value={quantity}
-                  onChange={(event) =>
-                    changeQuantity(Number(event.target.value || 1))
-                  }
-                  type="number"
-                  min="1"
-                  minLength={1}
-                  max="999"
-                  maxLength={3}
-                  size="3"
-                  className="text-center w-[9.25rem]"
+        );
+      }}
+      photoAction={
+        printSize &&
+        example && (
+          <Example photo={local[example.file.id]} dimensions={printSize} />
+        )
+      }
+      addExtra={<Phone view={view} sync={sync} />}
+      filters={
+        (soft.length > 0 || cropped.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {chip("soft", soft)}
+            {chip("crop", cropped)}
+            {visible !== photos && (
+              <button
+                type="button"
+                className="text-link mx-2 text-sm"
+                onClick={() => setFilter(undefined)}
+              >
+                {check("all")}
+              </button>
+            )}
+          </div>
+        )
+      }
+      uploads={pendingUploads.map(({ id: fileId, name }) => {
+        const upload = uploads[fileId];
+        const reason = upload ? upload.error : "interrupted";
+        if (!reason)
+          return (
+            <div key={fileId} className="flex flex-col gap-1.5">
+              <p className="truncate text-sm font-medium">{name}</p>
+              <span
+                role="progressbar"
+                aria-label={name}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={upload!.progress}
+                className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]"
+              >
+                <span
+                  className="block h-full origin-left bg-[var(--link)] transition-transform"
+                  style={{ transform: `scaleX(${upload!.progress / 100})` }}
+                />
+              </span>
+            </div>
+          );
+        return (
+          <div key={fileId}>
+            <Alert>
+              <strong className="break-all">{name}</strong>
+              <p>{t(`uploadErrors.${reason}`)}</p>
+            </Alert>
+            <div className="flex gap-5 px-4">
+              {(reason === "transfer" || reason === "attach") && (
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => again(fileId)}
                 >
-                  <TextField.Slot pl="1">
-                    <IconButton
-                      color="gray"
-                      size="2"
-                      variant="soft"
-                      onClick={() =>
-                        quantity > 1 && changeQuantity(quantity - 1)
-                      }
-                    >
-                      <MinusIcon height="16" width="16" />
-                    </IconButton>
-                  </TextField.Slot>
-
-                  <TextField.Slot className="pl-0">
-                    <Text color="gray" size="3">
-                      {t("pieces", { value: quantity })}
-                    </Text>
-                  </TextField.Slot>
-
-                  <TextField.Slot pl="0" pr="1">
-                    <IconButton
-                      color="gray"
-                      size="2"
-                      variant="soft"
-                      onClick={() => changeQuantity(quantity + 1)}
-                    >
-                      <PlusIcon height="16" width="16" />
-                    </IconButton>
-                  </TextField.Slot>
-                </TextField.Root>
-              </Box>
-
-              <Text color="gray" size="2">
-                {t("quantityExplanation", {
-                  count: uploadedFilesCount,
-                })}{" "}
-                <Text weight="medium">
-                  (
-                  {t("quantityExplanationTotal", {
-                    total: uploadedFilesCount * quantity,
-                  })}
-                  )
-                </Text>
-              </Text>
-            </Flex>
-          </Flex>
-
-          <Flex direction="column" gap="4">
-            <Heading as="h2" size="5" className="flex items-center gap-2">
-              <AdjustmentsHorizontalIcon className="size-6" />{" "}
-              {t("configuration")}
-            </Heading>
-
-            <Configuration
-              product={product}
-              values={selectedConfiguration}
-              onChange={(change) => {
-                const nextConfiguration = [...selectedConfiguration];
-                const index = nextConfiguration.findIndex(
-                  (c) => c.id === change.id,
-                );
-                if (index >= 0) {
-                  nextConfiguration[index] = change;
-                } else {
-                  nextConfiguration.push(change);
-                }
-                setSelectedConfiguration(nextConfiguration);
-                saveCartItemConfiguration(itemId, change);
-              }}
-              size={selectedSize}
-              onSizeChange={(size) => {
-                setSelectedSize(size);
-                saveCartItemSize(itemId, size);
-              }}
-            />
-          </Flex>
-        </Flex>
-      </Flex>
-
-      <BottomBar>
-        <Text weight="medium">
-          {t("total")}:{" "}
-          <Text as="span" size="4" className="flex flex-col font-bold">
-            {format.number(computedPrice, {
-              style: "currency",
-              currency: "EUR",
-            })}
-          </Text>
-        </Text>
-
-        <Flex direction="row" gap="2">
-          <Button
-            type="submit"
-            variant="solid"
-            size="3"
-            className="font-semibold"
-            disabled={isPending}
+                  {t("retry")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="text-link !text-[var(--muted)]"
+                onClick={() => void remove(fileId)}
+              >
+                {order("remove")}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      problem={
+        failed && (
+          <p>
+            {t("saveFailed")}{" "}
+            <a className="font-semibold underline" href={redirect}>
+              {t("reload")}
+            </a>
+          </p>
+        )
+      }
+      product={
+        products.length > 1 && (
+          <div className="flex flex-col gap-2.5">
+            <label className="flex flex-col gap-2.5">
+              <span className="text-xl font-bold leading-snug">
+                {t("product")}
+              </span>
+              <select
+                className="input"
+                value={productId}
+                disabled={busy}
+                onChange={async ({ target: { value } }) => {
+                  // Nothing is in the bag yet, so simply open the other product.
+                  if (!known)
+                    return window.location.assign(
+                      getPathname({
+                        locale,
+                        href: {
+                          pathname: "/order/item/[id]",
+                          params: { id },
+                          query: { productId: value },
+                        },
+                      }),
+                    );
+                  if (await save(switchProductAction(id, productId, value)))
+                    setSwitched(true);
+                }}
+              >
+                {products.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name[locale]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {switched && <p role="status">{t("checkOptions")}</p>}
+          </div>
+        )
+      }
+      sizes={sizes.map((option) => {
+        const size = toSize(option.dimensions);
+        const price = each[size.id];
+        return {
+          ...size,
+          detail: price ? print("each", { price: money(price) }) : undefined,
+        };
+      })}
+      size={dimensions ? toSize(dimensions).id : ""}
+      onSize={(next) => {
+        const option = sizes.find((entry) => toSize(entry.dimensions).id === next);
+        if (!option) return;
+        if (known) void pickSize(option.dimensions);
+        else setEarly(option.dimensions);
+      }}
+      sizeExtra={
+        perPhoto &&
+        files.items.length > 0 &&
+        item.size &&
+        others.length > 0 && (
+          <MixSizes
+            view={view}
+            sizes={others}
+            bag={bag}
+            disabled={busy || !!error || failed}
+          />
+        )
+      }
+      options={
+        files.items.length > 0 && (
+          <Options
+            key={productId}
+            options={product.configuration}
+            values={item.configuration}
+            onChange={(value) =>
+              void save(saveCartItemConfigurationAction(id, productId, value))
+            }
+          />
+        )
+      }
+      copies={
+        perPhoto
+          ? files.items.length > 1 && (
+              <section className="flex flex-col gap-2.5">
+                <h2>{t("batch")}</h2>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Copies label={t("batch")} value={batch} onChange={setBatch} />
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    disabled={
+                      busy ||
+                      files.items.every(
+                        (file) => (file.pieces ?? files.pieces) === batch,
+                      )
+                    }
+                    onClick={() =>
+                      void save(savePiecesAction(id, productId, batch))
+                    }
+                  >
+                    {t("applyAll")}
+                  </button>
+                </div>
+              </section>
+            )
+          : files.items.length > 0 && (
+              <section className="flex flex-col items-start gap-2.5">
+                <h2>{t("sets")}</h2>
+                <Copies
+                  label={t("sets")}
+                  value={drafts.sets ?? files.pieces ?? 1}
+                  onChange={(value) => changeCopies("sets", value)}
+                />
+              </section>
+            )
+      }
+      account={
+        !authenticated &&
+        !busy &&
+        files.items.length > 0 && (
+          <Link
+            className="text-link self-start"
+            href={{ pathname: "/auth", query: { redirect } }}
           >
-            {t("continue")}
-          </Button>
-        </Flex>
-      </BottomBar>
-    </>
+            {t("save")}
+          </Link>
+        )
+      }
+      count={t(perPhoto ? "printCount" : "setCount", { count })}
+      price={cents === null ? undefined : money(cents)}
+      priceError={
+        !error || !files.items.length
+          ? undefined
+          : error === "photos"
+            ? files.items.length < (product.files.min ?? 1)
+              ? t("minPhotos", { count: product.files.min ?? 1 })
+              : t("maxPhotos", { count: product.files.max ?? 0 })
+            : t(`errors.${error}`)
+      }
+      action={
+        <button
+          type="button"
+          className="btn btn-main shrink-0"
+          disabled={busy || !!error || failed}
+          onClick={() => window.location.assign(bag)}
+        >
+          {t("continue")}
+        </button>
+      }
+    />
   );
-};
-
-export default Form;
+}

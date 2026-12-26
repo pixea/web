@@ -1,21 +1,18 @@
 import type { Locales } from "@/i18n/locales";
 import contact from "../../content/contact.json";
+import { contactDetails } from "./shop-content";
 
-export const support = {
-  email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email)
-    ? contact.email
-    : null,
-  phone: /^\+[1-9]\d{6,14}$/.test(contact.phone.replaceAll(" ", ""))
-    ? contact.phone
-    : null,
-};
+export const support = contactDetails(contact);
 
-export function supportLinks(locale: Locales) {
+export function supportLinks(locale: Locales, order?: string) {
   const links = [];
   if (support.email) {
+    const subject = order
+      ? "?subject=" + encodeURIComponent("Pixea " + order)
+      : "";
     links.push({
       label: support.email,
-      href: "mailto:" + support.email,
+      href: "mailto:" + support.email + subject,
     });
   }
   if (support.phone) {

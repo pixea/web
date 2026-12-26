@@ -1,0 +1,446 @@
+/* The one place Pixea's look is defined. Every page, menu and dialog reads
+   these tokens. Text pairs reach 7:1 and control edges 3:1 in both themes.
+   tests/contrast.test.mjs checks them. */
+:root {
+  --ink: #14161c;
+  --muted: #454a55;
+  --page: #ffffff;
+  --surface: #eff2f8;
+  --tint: #e6edff;
+  --line: #d9dee7;
+  --edge: #727988;
+  --action: #1c47c7;
+  --action-hover: #163aa8;
+  --on-action: #ffffff;
+  --link: #173ba8;
+  --danger: #98121d;
+  --danger-tint: #fdecee;
+  --ok: #0a5c36;
+  --wall: #e3e7ee;
+  --wall-light: #f6f8fb;
+  --glow: 0.42;
+  --bone: #d5dae4;
+  --bone-light: #eaedf3;
+}
+.dark {
+  --ink: #f3f4f7;
+  --muted: #bcc2cd;
+  --page: #111111;
+  --surface: #1c1e24;
+  --tint: #1a2744;
+  --line: #32363f;
+  --edge: #858c9b;
+  --action: #a9c6ff;
+  --action-hover: #c6d9ff;
+  --on-action: #0a1533;
+  --link: #a9c6ff;
+  --danger: #ffabb0;
+  --danger-tint: #3a1518;
+  --ok: #86dfac;
+  --wall: #1d2027;
+  --wall-light: #2b2f39;
+  --glow: 0.5;
+  --bone: #2b2f39;
+  --bone-light: #3a3f4b;
+}
+/* Radix parts read these, so they follow the same tokens. */
+:root,
+.radix-themes {
+  --blue-9: var(--action);
+  --blue-10: var(--action-hover);
+  --blue-11: var(--link);
+  --blue-a11: var(--link);
+  --blue-contrast: var(--on-action);
+  --red-11: var(--danger);
+  --red-a11: var(--danger);
+  --green-11: var(--ok);
+  --green-a11: var(--ok);
+  --yellow-a11: var(--ink);
+  --gray-1: var(--page);
+  --gray-2: var(--surface);
+  --gray-3: var(--surface);
+  --gray-5: var(--line);
+  --gray-6: var(--line);
+  --gray-a6: var(--line);
+  --gray-7: var(--edge);
+  --gray-a7: var(--edge);
+  --gray-8: var(--edge);
+  --gray-a8: var(--edge);
+  --gray-11: var(--muted);
+  --gray-a11: var(--muted);
+  --gray-12: var(--ink);
+  --control: 2.75rem;
+}
+.radix-themes {
+  --color-background: var(--page);
+  --color-panel-solid: var(--page);
+}
+@media (pointer: coarse) {
+  :root,
+  .radix-themes {
+    --control: 3rem;
+  }
+}
+/* Radix controls in the same size and shape as .btn and .input. */
+.radix-themes .rt-BaseButton:not(.rt-variant-ghost) {
+  --base-button-height: var(--control);
+  border-radius: 0.875rem;
+}
+.radix-themes .rt-BaseButton[data-radius="full"] {
+  border-radius: 999px;
+}
+.radix-themes .rt-Button {
+  font-weight: 600;
+}
+.radix-themes .rt-Badge {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.radix-themes .rt-TabsTrigger {
+  height: var(--control);
+  font-size: 1rem;
+}
+.radix-themes .rt-SelectTrigger[data-placeholder] .rt-SelectTriggerInner {
+  color: var(--muted);
+}
+.radix-themes :is(.rt-TextFieldRoot, .rt-SelectTrigger) {
+  --text-field-height: var(--control);
+  --select-trigger-height: var(--control);
+  border-radius: 0.75rem;
+}
+
+/* Sizes: 15 supporting, 16 text, 18 lead, 20 heading, 24 price.
+   Controls are 44px, or 48px for fingers. */
+.shop {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.shop .text-sm {
+  font-size: 0.9375rem;
+}
+.shop h1 {
+  font-size: clamp(1.75rem, 1.55rem + 0.9vw, 2.25rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+.shop h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.shop .section {
+  margin-bottom: 1.25rem;
+  font-size: clamp(1.5rem, 1.4rem + 0.4vw, 1.75rem);
+  letter-spacing: -0.03em;
+}
+.shop .display {
+  font-size: clamp(2.25rem, 1.65rem + 2.5vw, 3.5rem);
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.btn {
+  display: inline-flex;
+  min-height: var(--control);
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  transition:
+    background-color 0.15s,
+    transform 0.15s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.btn-main {
+  background: var(--action);
+  color: var(--on-action);
+}
+.btn-main:hover {
+  background: var(--action-hover);
+}
+.btn-quiet {
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.btn-quiet:hover {
+  background: var(--surface);
+}
+/* Unavailable still has to be readable. */
+.btn:disabled {
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.text-link {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--link);
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+.text-link:hover {
+  text-decoration-thickness: 2px;
+}
+.panel {
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+
+.input {
+  width: 100%;
+  height: var(--control);
+  padding-inline: 0.875rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 1rem;
+}
+textarea.input {
+  height: auto;
+  min-height: 7rem;
+  padding-block: 0.625rem;
+  resize: vertical;
+}
+.input:is(input, textarea):read-only {
+  background: var(--surface);
+  color: var(--muted);
+}
+.input:focus {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+/* Snaps in at once, eases back, so even a quick tap is felt. */
+.shop :is(.press, .choice) {
+  transition:
+    transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+    background-color 0.15s;
+}
+.shop .press:active:not(:disabled) {
+  transform: scale(0.86);
+  background: var(--tint);
+  transition-duration: 0s;
+}
+.shop .choice:active {
+  transform: scale(0.98);
+  transition-duration: 0s;
+}
+/* Radix RadioCards supplies the behaviour, this is the look. */
+.shop .choice {
+  justify-content: flex-start;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--page);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  transition: background-color 0.15s;
+}
+.shop .choice::before,
+.shop .choice::after {
+  display: none;
+}
+.shop .choice:hover {
+  background: var(--surface);
+}
+.shop .choice:is([data-state="checked"], :has(> :checked)) {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 2px var(--link);
+}
+.shop .choice:is(:focus-visible, :has(> :focus-visible)) {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* Photos keep their place with a skeleton and fade in once loaded. */
+.photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.photo img {
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+}
+.photo[data-state="ready"] img {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo .tile-image {
+    transition:
+      opacity 0.4s ease-out,
+      transform 0.7s ease-out;
+  }
+  .group:hover .tile-image {
+    transform: scale(1.04);
+  }
+}
+.skeleton {
+  display: block;
+  background-color: var(--bone);
+}
+.skeleton:not(.photo),
+.photo.skeleton[data-state="loading"] {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--bone-light) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+.photo-missing {
+  position: absolute;
+  inset: 0;
+  width: min(2.5rem, 50%);
+  margin: auto;
+  color: var(--muted);
+}
+@keyframes shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -25% 0;
+  }
+}
+
+/* The room. --span is how many centimetres of wall fit across, so animating
+   it moves the camera while everything stays to scale. */
+@property --span {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 100;
+}
+@property --w {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 15;
+}
+@property --h {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 10;
+}
+.room {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 90% at 22% 0%, var(--wall-light), transparent 75%),
+    var(--wall);
+  isolation: isolate;
+}
+.room-view {
+  position: absolute;
+  inset: 0;
+  --cm: calc(100cqw / (var(--span) * var(--zoom, 1)));
+  transition:
+    --span 0.9s cubic-bezier(0.22, 0.8, 0.24, 1),
+    --w 0.9s cubic-bezier(0.22, 0.8, 0.24, 1),
+    --h 0.9s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.room-view .room-glow {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: calc(var(--cm) * (var(--w) + 34));
+  height: calc(var(--cm) * (var(--h) + 34));
+  transform: translate(-50%, -50%);
+  filter: blur(48px) saturate(1.5);
+  opacity: var(--glow);
+}
+.room-hang {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--cm) * 5);
+  transform: translate(-50%, -50%);
+}
+.room-print {
+  position: relative;
+  flex: none;
+  width: calc(var(--cm) * var(--w));
+  height: calc(var(--cm) * var(--h));
+  box-shadow:
+    0 1px 2px #0b102033,
+    0 8px 14px -4px #0b102047,
+    0 26px 40px -14px #0b10205c;
+}
+.room-print[data-product="canvas"]::after,
+.room-print[data-product="panel"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 1px 1px 0 #ffffff66,
+    inset -3px -3px 5px -2px #0b102066;
+}
+.room-print[data-product="panel"] {
+  box-shadow:
+    0 2px 3px #0b102040,
+    0 18px 24px -6px #0b102061,
+    0 40px 56px -18px #0b10206b;
+}
+/* A quiet reference, so the photo stays the star. */
+.room-a4 {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--cm) * 21);
+  height: calc(var(--cm) * 29.7);
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  background: color-mix(in srgb, var(--page) 62%, transparent);
+  color: var(--ink);
+  font-size: clamp(0.8125rem, var(--cm) * 2.2, 1rem);
+  line-height: 1.1;
+  text-align: center;
+}
+.room-a4 span {
+  font-size: clamp(1.25rem, var(--cm) * 7, 3.25rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pile .photo {
+    animation: drop 0.55s calc(var(--i) * 90ms) cubic-bezier(0.22, 0.8, 0.24, 1)
+      backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-view {
+    transition: none;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: 0 -1.75rem;
+    rotate: 8deg;
+  }
+}

@@ -1,0 +1,121 @@
+import { PhotoIcon } from "@heroicons/react/24/outline";
+import { Button, Dialog } from "@radix-ui/themes";
+import { useLocale } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { sizeLabel, toSize } from "@/components/shop/print";
+import styles from "./example.module.css";
+
+function FramedPhoto({
+  photo,
+  dimensions,
+}: {
+  photo: File;
+  dimensions: number[];
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [result, setResult] = useState<"ready" | "failed">();
+  const sk = useLocale() === "sk";
+  const [width, height] = dimensions;
+
+  useEffect(() => {
+    let active = true;
+    async function paint() {
+      try {
+        const image = await createImageBitmap(photo, {
+          resizeWidth: 900,
+          resizeQuality: "high",
+        });
+        try {
+          const el = canvas.current;
+          if (!active || !el) return;
+          const ctx = el.getContext("2d");
+          if (!ctx) throw Error();
+          const ratio = Math.max(width, height) / Math.min(width, height);
+          const landscape = image.width >= image.height;
+          el.width = landscape ? 900 : Math.round(900 / ratio);
+          el.height = landscape ? Math.round(900 / ratio) : 900;
+          const scale = Math.max(
+            el.width / image.width,
+            el.height / image.height,
+          );
+          const w = scale * image.width,
+            h = scale * image.height;
+          ctx.drawImage(image, (el.width - w) / 2, (el.height - h) / 2, w, h);
+          setResult("ready");
+        } finally {
+          image.close();
+        }
+      } catch {
+        if (active) setResult("failed");
+      }
+    }
+    void paint();
+    return () => {
+      active = false;
+    };
+  }, [photo, width, height]);
+
+  return (
+    <>
+      <div className={styles.wall}>
+        {result !== "ready" && (
+          <p role="status">
+            {result === "failed"
+              ? sk
+                ? "Ukážku sa nepodarilo zobraziť. V objednávke môžete pokračovať."
+                : "Example unavailable. You can still order this photo."
+              : sk
+                ? "Pripravujeme ukážku…"
+                : "Preparing example…"}
+          </p>
+        )}
+        <canvas
+          ref={canvas}
+          hidden={result !== "ready"}
+          aria-label={photo.name}
+          role="img"
+        />
+      </div>
+      <Dialog.Description color="gray" size="2">
+        {sk
+          ? "Ilustračná ukážka. Výtlačok sa môže líšiť. Rám nie je súčasťou objednávky."
+          : "Illustration only. Your print may look different. Frame not included."}
+      </Dialog.Description>
+    </>
+  );
+}
+
+export default function Example({
+  photo,
+  dimensions,
+}: {
+  photo: File;
+  dimensions: number[];
+}) {
+  const sk = useLocale() === "sk";
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger>
+        <button type="button" className="text-link gap-1.5">
+          <PhotoIcon className="size-5" aria-hidden />
+          {sk ? "Ukážka v ráme" : "See it framed"}
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Content maxWidth="580px">
+        <Dialog.Title mb="1">
+          {sk ? "Ukážka fotografie" : "Print example"}
+        </Dialog.Title>
+        <p className="text-sm text-gray-11 break-all mb-4">
+          {photo.name} ·{" "}
+          {sizeLabel(toSize(dimensions), sk ? "sk" : "en")} cm
+        </p>
+        <FramedPhoto photo={photo} dimensions={dimensions} />
+        <Dialog.Close>
+          <Button type="button" size="3" className="mt-4 float-right">
+            {sk ? "Späť k objednávke" : "Back to order"}
+          </Button>
+        </Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Root>
+  );
+}
