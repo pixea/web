@@ -435,3 +435,164 @@ test("the home page shows every size in each surface, then the three steps", asy
     await page.close();
   }
 });
+
+test("every material has its own moment on the product page", async (t) => {
+  const { origin, close } = await startShop({ preview: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  for (const [touch, reducedMotion] of [
+    [false, "no-preference"],
+    [true, "no-preference"],
+    [false, "reduce"],
+  ]) {
+    const still = reducedMotion === "reduce";
+    const page = await browser.newPage({
+      viewport: { width: touch ? 390 : 1280, height: 800 },
+      hasTouch: touch,
+      isMobile: touch,
+      reducedMotion,
+    });
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(origin + "/en/design/product");
+    await page.waitForLoadState("networkidle");
+    const show = (name) =>
+      page.locator(".design-switch").getByRole("button", { name }).click();
+    const centre = () =>
+      page
+        .locator(".show-stage")
+        .evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+    // Paper: one slider from matte to glossy.
+    const slider = page.getByRole("slider", {
+      name: "Compare glossy and matte",
+    });
+    const share = async () => Number(await slider.inputValue());
+    const shows = (value) =>
+      page.waitForFunction(
+        (value) =>
+          Math.abs(
+            document
+              .querySelector(".finish-print")
+              .style.getPropertyValue("--w") *
+              100 -
+              value,
+          ) < 0.6,
+        value,
+      );
+    await centre();
+    // It sways once by itself, then rests in the middle again.
+    if (!still) await page.waitForTimeout(2600);
+    await shows(50);
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await shows(55);
+    assert.match(await slider.getAttribute("aria-valuetext"), /^55%/);
+    await page.keyboard.press("Home");
+    await shows(0);
+    await page.getByRole("button", { name: "Glossy", exact: true }).click();
+    await shows(100);
+    await page.getByRole("button", { name: "Matte", exact: true }).click();
+    await shows(0);
+    await centre();
+    const print = await page.locator(".finish-print").boundingBox();
+    const y = print.y + print.height * 0.6;
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page);
+      const swipe = async (from, dx, dy) => {
+        const send = (type, step) =>
+          cdp.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints:
+              step === undefined
+                ? []
+                : [{ x: from + dx * step, y: y + dy * step }],
+          });
+        await send("touchStart", 0);
+        for (let step = 0.1; step <= 1.01; step += 0.1)
+          await send("touchMove", step);
+        await send("touchEnd");
+      };
+      await swipe(print.x + 2, print.width * 0.7, 0);
+      assert.ok(Math.abs((await share()) - 70) < 4, String(await share()));
+      // Dragging up on the photo still scrolls the page.
+      const before = await page.evaluate(() => scrollY);
+      await swipe(print.x + print.width / 2, 0, -250);
+      await page.waitForFunction((y) => scrollY > y + 100, before);
+    } else {
+      await page.mouse.move(print.x + 2, y);
+      await page.mouse.down();
+      await page.mouse.move(print.x + print.width * 0.7, y, { steps: 5 });
+      await page.mouse.up();
+      assert.ok(Math.abs((await share()) - 70) < 2, String(await share()));
+      // The line is where the pointer let go.
+      await page.waitForFunction(
+        (x) => {
+          const knob = document
+            .querySelector(".finish-knob")
+            .getBoundingClientRect();
+          return Math.abs(knob.x + knob.width / 2 - x) < 8;
+        },
+        print.x + print.width * 0.7,
+      );
+    }
+
+    // Canvas: the camera flies down to the threads, once.
+    await show("Canvas");
+    await centre();
+    const spot = (id) =>
+      page.locator(`.zoom[data-spot=${id}]`).waitFor({ state: "attached" });
+    if (still) {
+      await page.waitForTimeout(900);
+      await spot("whole");
+    } else await spot("weave");
+    const corner = page.getByRole("button", { name: "Corner", exact: true });
+    await corner.focus();
+    await page.keyboard.press("Enter");
+    await spot("corner");
+    assert.equal(await corner.getAttribute("aria-pressed"), "true");
+    await page.getByText("the corner stays soft").waitFor();
+    await page.waitForTimeout(still ? 50 : 1700);
+    const scale = await page
+      .locator(".zoom-in")
+      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+    assert.ok(scale > 2.5);
+
+    // Panel: turns with the page and ends with its edge towards the visitor.
+    await show("Panels");
+    const edge = () =>
+      page
+        .locator(".board-turn")
+        .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m13);
+    const place = (part) =>
+      page.locator(".show-stage").evaluate((el, part) => {
+        const box = el.getBoundingClientRect();
+        window.scrollBy(0, box.top + box.height / 2 - innerHeight * part);
+      }, part);
+    await place(0.9);
+    await page.waitForTimeout(300);
+    const start = await edge();
+    await place(0.3);
+    await page.waitForTimeout(300);
+    const end = await edge();
+    assert.ok(end > 0.7, String(end));
+    assert.ok(still ? start === end : start < 0, String(start));
+
+    // No picture: nothing is said about the material.
+    await show("Without a picture");
+    await page.locator(".show[data-show=other]").waitFor();
+    assert.equal(await page.locator(".show-stage.appear img").count(), 2);
+    await page.getByRole("heading", { name: "It starts with" }).waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});

@@ -3,7 +3,8 @@ import type { Locales } from "@/i18n/locales";
 // Copy that only the preview needs. Everything the shop shows too is in messages/*.json.
 const en = {
   bar: "Nothing is saved, uploaded or ordered.",
-  frame: { title: "Design preview", mockup: "Mockup", leave: "Back to shop" },
+  frame: { title: "Design preview", mockup: "Mockup", leave: "Back to shop", show: "Show" },
+  other: "Without a picture",
   screens: {
     library: "Library",
     home: "Home",
@@ -73,7 +74,8 @@ type Copy = typeof en;
 
 const sk: Copy = {
   bar: "Nič sa neukladá, nenahráva ani neobjednáva.",
-  frame: { title: "Ukážka dizajnu", mockup: "Mockup", leave: "Späť do obchodu" },
+  frame: { title: "Ukážka dizajnu", mockup: "Mockup", leave: "Späť do obchodu", show: "Zobraziť" },
+  other: "Bez obrázka",
   screens: {
     library: "Knižnica",
     home: "Úvod",

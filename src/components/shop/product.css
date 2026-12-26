@@ -154,54 +154,6 @@
   }
 }
 
-/* The real thing, large, with its story laid over a corner. */
-.close-up {
-  position: relative;
-}
-.close-up-photo {
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  border-radius: 1.5rem;
-}
-.close-up-text {
-  position: relative;
-  max-width: 27rem;
-  margin: -2.5rem 0 0;
-  padding: 1.5rem 1.5rem 0 0;
-  border-radius: 0 1.5rem 0 0;
-  background: var(--page);
-}
-.shop .close-up-text h2 {
-  font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.5rem);
-  font-weight: 750;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-}
-.close-up-text p {
-  margin-top: 0.75rem;
-  color: var(--muted);
-  font-size: 1.125rem;
-  text-wrap: pretty;
-}
-@media (min-width: 768px) {
-  .close-up-photo {
-    aspect-ratio: 2 / 1;
-  }
-  .close-up-text {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    padding: 2rem 2.5rem 0 0;
-  }
-  /* These photos have their quiet corner on the other side. */
-  .close-up[data-material="panel"] .close-up-text {
-    right: 0;
-    left: auto;
-    padding: 2rem 0 0 2.5rem;
-    border-radius: 1.5rem 0 0;
-  }
-}
-
 .product-options {
   display: grid;
   gap: 2rem;

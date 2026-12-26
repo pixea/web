@@ -751,18 +751,39 @@
     "turnLeft": "Turn left",
     "turnRight": "Turn right",
     "drag": "Drag to turn",
-    "story": {
+    "show": {
       "paper": {
-        "title": "A photo you can hold",
-        "text": "No screen, no swiping. This is a real print, photographed up close, with colours that catch the light."
+        "title": "Glossy or matte?",
+        "text": "The same photo in the same light. Move the line and see what each surface does with it.",
+        "slider": "Compare glossy and matte",
+        "value": "{share}% glossy",
+        "glossy": "Glossy",
+        "matte": "Matte",
+        "glossyText": "Mirrors the light. Colours look deep and vivid.",
+        "matteText": "Scatters the light. Calm, with hardly any reflections."
       },
       "canvas": {
-        "title": "The photo doesn’t stop at the edge",
-        "text": "It wraps around the sides, folded neatly at the corners. Up close you can see the weave of the canvas."
+        "title": "Come closer",
+        "text": "A real canvas, photographed up close. The picture wraps around the sides and is folded neatly at the corners.",
+        "look": "Look closer",
+        "alt": "The corners of three finished canvases lying on top of each other",
+        "whole": "Whole view",
+        "weave": "Weave",
+        "corner": "Corner",
+        "side": "Side",
+        "wholeText": "Three finished canvases. Choose what you want to see up close.",
+        "weaveText": "The photo is printed right on the fabric. Up close you can see the threads.",
+        "cornerText": "The canvas is folded over the frame, so the corner stays soft.",
+        "sideText": "The picture doesn’t stop at the front. It carries on around the side."
       },
       "panel": {
         "title": "Thick enough to stand out",
-        "text": "Your photo sits on a solid board. Look at it from the side and you’ll see its clean, straight edge."
+        "text": "Your photo sits on a solid board. From the side you’ll see its clean, straight edge.",
+        "alt": "The corners of four finished panels showing how thick their boards are"
+      },
+      "other": {
+        "title": "It starts with your photo",
+        "text": "A holiday, a family, an ordinary Tuesday. Pick a photo you love and let it out of your files."
       }
     },
     "sizes": "Find the right size",

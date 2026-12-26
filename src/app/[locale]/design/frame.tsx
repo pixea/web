@@ -5,7 +5,8 @@ import { useLocale } from "next-intl";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { usePathname } from "@/i18n/routing";
-import { useCopy } from "./state";
+import { products } from "./sample";
+import { useCopy, useDesign } from "./state";
 
 const screens = [
   ["library", "/design"],
@@ -87,12 +88,41 @@ export function Mockup({ name, children }: { name?: string; children: ReactNode 
   );
 }
 
+/** Changes which example product the mockup below shows. */
+function ProductSwitch() {
+  const { t } = useCopy();
+  const { draft, other, startProduct, showOther } = useDesign();
+  const choice = (name: string, on: boolean, show: () => void) => (
+    <button
+      key={name}
+      type="button"
+      aria-pressed={on}
+      onClick={show}
+      className="design-choice"
+    >
+      {name}
+    </button>
+  );
+  return (
+    <div role="group" aria-label={t.frame.show} className="design-switch">
+      <span aria-hidden>{t.frame.show}</span>
+      {products.map(({ id }) =>
+        choice(t.products[id][0], !other && id === draft.product, () =>
+          startProduct(id),
+        ),
+      )}
+      {choice(t.other, other, showOther)}
+    </div>
+  );
+}
+
 export function Screen({ children }: { children: ReactNode }) {
   const { t } = useCopy();
   const [id] = useScreen();
   return (
     <Container px={{ initial: "3", sm: "4" }} py="7">
       <p className="mb-5 px-1 text-sm text-[var(--muted)] sm:hidden">{t.bar}</p>
+      {id === "product" && <ProductSwitch />}
       {id === "library" ? (
         children
       ) : (

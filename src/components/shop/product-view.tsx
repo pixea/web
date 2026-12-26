@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ComponentProps, CSSProperties } from "react";
 import { Link } from "@/i18n/navigation";
 import { HowItWorks } from "./how-it-works";
+import { MaterialShow } from "./material-show";
 import { Photo } from "./photo";
 import { sizeLabel, type Size } from "./print";
 import { materialOf, Print3D } from "./print-3d";
@@ -46,7 +47,7 @@ export function ProductView({
   const home = useTranslations("Home");
   const locale = useLocale();
   const material = materialOf(image);
-  // Only these pictures show a material up close, so only they get its story.
+  // Only these pictures show a material up close, so only they get its show.
   const closeUp = closeUps.some((file) => image?.endsWith(`/${file}.jpg`));
   const custom = !!image && !closeUp;
   const sorted = [...sizes].sort((a, b) => a.short * a.long - b.short * b.long);
@@ -136,21 +137,7 @@ export function ProductView({
       </article>
 
       <div className="product-body">
-        {closeUp && (
-          <section className="reveal close-up" data-material={material}>
-            <Photo
-              src={image!}
-              alt=""
-              sizes="(min-width: 1168px) 1136px, 100vw"
-              className="close-up-photo"
-              imageClassName="story-image"
-            />
-            <div className="close-up-text">
-              <h2>{t(`story.${material}.title`)}</h2>
-              <p>{t(`story.${material}.text`)}</p>
-            </div>
-          </section>
-        )}
+        <MaterialShow material={closeUp ? material : undefined} image={image} />
 
         {sorted.length > 0 && (
           <section className="reveal">

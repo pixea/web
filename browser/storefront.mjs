@@ -127,7 +127,8 @@ test("the public catalog follows availability, language and product identity", a
       assert.doesNotMatch(detail, /totalPieces/);
       assert.equal(
         await main
-          .locator("input,select,textarea")
+          // A slider only changes a picture, it orders nothing.
+          .locator("input:not([type=range]),select,textarea")
           .filter({ visible: true })
           .count(),
         0,

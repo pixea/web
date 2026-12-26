@@ -751,18 +751,39 @@
     "turnLeft": "Otočiť doľava",
     "turnRight": "Otočiť doprava",
     "drag": "Potiahnutím otočíte",
-    "story": {
+    "show": {
       "paper": {
-        "title": "Fotka, ktorú chytíte do ruky",
-        "text": "Žiadna obrazovka ani posúvanie prstom. Toto je skutočný výtlačok odfotený zblízka, s farbami, ktoré zachytávajú svetlo."
+        "title": "Lesk alebo mat?",
+        "text": "Tá istá fotka v tom istom svetle. Posuňte čiaru a pozrite sa, čo s ním urobí každý povrch.",
+        "slider": "Porovnať lesklý a matný povrch",
+        "value": "{share} % lesklá",
+        "glossy": "Lesklá",
+        "matte": "Matná",
+        "glossyText": "Odráža svetlo. Farby sú sýte a živé.",
+        "matteText": "Svetlo rozptýli. Pôsobí pokojne, takmer bez odleskov."
       },
       "canvas": {
-        "title": "Fotka nekončí na okraji",
-        "text": "Pokračuje aj po bokoch a v rohoch je úhľadne zložená. Zblízka vidíte štruktúru plátna."
+        "title": "Poďte bližšie",
+        "text": "Skutočné fotoplátno odfotené zblízka. Obraz pokračuje aj po bokoch a v rohoch je úhľadne zložený.",
+        "look": "Pozrieť zblízka",
+        "alt": "Rohy troch hotových fotoplátien položených na sebe",
+        "whole": "Celý pohľad",
+        "weave": "Štruktúra",
+        "corner": "Roh",
+        "side": "Bok",
+        "wholeText": "Tri hotové fotoplátna. Vyberte, čo chcete vidieť zblízka.",
+        "weaveText": "Fotka je vytlačená priamo na tkanine. Zblízka vidno jej vlákna.",
+        "cornerText": "Plátno je preložené cez rám, preto roh zostáva mäkký.",
+        "sideText": "Obraz sa nekončí vpredu. Pokračuje aj na boku."
       },
       "panel": {
         "title": "Hrúbka, ktorá vynikne",
-        "text": "Vaša fotka je na pevnej doske. Pri pohľade zboku uvidíte jej čistú a rovnú hranu."
+        "text": "Vaša fotka je na pevnej doske. Pri pohľade zboku uvidíte jej čistú a rovnú hranu.",
+        "alt": "Rohy štyroch hotových panelov, na ktorých vidno hrúbku dosky"
+      },
+      "other": {
+        "title": "Všetko sa začína vašou fotkou",
+        "text": "Dovolenka, rodina alebo obyčajný utorok. Vyberte fotku, ktorú máte radi, a vytiahnite ju zo súborov na svetlo."
       }
     },
     "sizes": "Nájdite správny rozmer",
