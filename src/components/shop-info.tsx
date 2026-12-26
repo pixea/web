@@ -1,4 +1,3 @@
-import { Button } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import type { Locales } from "@/i18n/locales";
@@ -21,7 +20,7 @@ export async function SupportLinks({ orderId }: { orderId?: string }) {
   return supportLinks(locale, orderId).map(({ label, href }) => (
     <a
       key={href}
-      className="whitespace-nowrap underline underline-offset-4"
+      className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4"
       href={href}
     >
       {label}
@@ -48,21 +47,19 @@ export async function ShopInfo({ page }: { page: keyof typeof en }) {
   const canOrder = page === "about" && (await getCatalog()).length > 0;
   return (
     <article className="my-8 w-full max-w-2xl break-words md:my-16">
-      <h1 className="text-4xl font-semibold tracking-tight">{t(page)}</h1>
+      <h1>{t(page)}</h1>
       {content ? (
-        <div className="mt-6 space-y-4 text-lg leading-relaxed [&_a]:text-blue-11 [&_a]:underline [&_h2]:pt-3 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
+        <div className="mt-6 space-y-4 leading-relaxed [&_a]:text-[var(--link)] [&_a]:underline [&_h2]:pt-3 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
           {content}
         </div>
       ) : (
-        <p className="mt-4 text-lg text-gray-11">{t("unpublished")}</p>
+        <p className="mt-4 text-[var(--muted)]">{t("unpublished")}</p>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-lg">
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
         {canOrder && (
-          <Button size="3" asChild>
-            <Link href="/order" prefetch={false}>
-              {t("start")}
-            </Link>
-          </Button>
+          <Link href="/order" prefetch={false} className="btn btn-main">
+            {t("start")}
+          </Link>
         )}
         <SupportLinks />
       </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { Button, Text } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Access from "./access";
@@ -69,28 +68,33 @@ export default function OrderLink({
     <Access>
       {failed ? (
         <>
-          <Text role="alert">{t(signedIn ? "account" : "failed")}</Text>
-          <Link className="underline text-blue-11" href="/auth">
+          <p role="alert">{t(signedIn ? "account" : "failed")}</p>
+          <Link className="text-link" href="/auth">
             {t("profile")}
           </Link>
         </>
       ) : email ? (
         <>
-          <Text size="5" className="[overflow-wrap:anywhere]">
+          <p className="text-lg [overflow-wrap:anywhere]">
             {t("merge", { email })}
-          </Text>
-          <Button size="3" onClick={() => open(true)} loading={busy}>
+          </p>
+          <button
+            type="button"
+            className="btn btn-main"
+            onClick={() => open(true)}
+            disabled={busy}
+          >
             {t("continue")}
-          </Button>
+          </button>
           <Link
             href={{ pathname: "/order", query: { bag: "1" } }}
-            className="text-center underline"
+            className="text-link justify-self-center"
           >
             {t("cancel")}
           </Link>
         </>
       ) : (
-        <Text role="status">{t("opening")}</Text>
+        <p role="status">{t("opening")}</p>
       )}
     </Access>
   );

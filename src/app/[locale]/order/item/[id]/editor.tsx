@@ -1,4 +1,4 @@
-import { Button, Container, Flex, Heading, Text } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { editorView, printOptions } from "@/hooks/useCart/editor";
@@ -22,40 +22,39 @@ export default async function OrderEditor({
     const order = await getTranslations("Order");
     return (
       <Container className="w-full" mt="4">
-        <Flex direction="column" gap="4">
-          <Heading as="h1" size="7">
-            {order("title")}
-          </Heading>
-          <Text>
-            {products.length ? t("errors.product") : t("unavailable")}
-          </Text>
-          <Flex gap="3" wrap="wrap">
-            {products.length > 0 && (
-              <Button asChild>
-                <Link href="/order/selection">{order("addItem")}</Link>
-              </Button>
-            )}
-            {cart.content.items?.length ? (
-              <Button asChild variant="soft">
-                <Link href={{ pathname: "/order", query: { bag: 1 } }}>
-                  {t("bag")}
-                </Link>
-              </Button>
-            ) : null}
-            <Button asChild color="gray" variant="soft">
-              <Link href="/contact">{t("contact")}</Link>
-            </Button>
-          </Flex>
-        </Flex>
+        <h1>{order("title")}</h1>
+        <p className="mb-5 mt-3">
+          {products.length ? t("errors.product") : t("unavailable")}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {products.length > 0 && (
+            <Link href="/order/selection" className="btn btn-main">
+              {order("addItem")}
+            </Link>
+          )}
+          {cart.content.items?.length ? (
+            <Link
+              href={{ pathname: "/order", query: { bag: 1 } }}
+              className="btn btn-quiet"
+            >
+              {t("bag")}
+            </Link>
+          ) : null}
+          <Link href="/contact" className="text-link">
+            {t("contact")}
+          </Link>
+        </div>
       </Container>
     );
   }
   return (
-    <Form
-      key={item.id}
-      authenticated={cart.source === "user"}
-      initial={editorView(cart.content.saved, product, item)}
-      products={products.map(printOptions)}
-    />
+    <Container className="w-full" mt="4">
+      <Form
+        key={item.id}
+        authenticated={cart.source === "user"}
+        initial={editorView(cart.content.saved, product, item)}
+        products={products.map(printOptions)}
+      />
+    </Container>
   );
 }

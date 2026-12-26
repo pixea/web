@@ -2,7 +2,6 @@ import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import type { Session } from "next-auth";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
-import { Button } from "@radix-ui/themes";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
 import { Link } from "@/i18n/routing";
@@ -41,24 +40,24 @@ export default async function History({ user }: { user: Session["user"] }) {
     return (
       <div className="flex flex-col items-center gap-5 py-12">
         <p>{t("empty")}</p>
-        <Button asChild size="3">
-          <Link href="/order">{t("start")}</Link>
-        </Button>
+        <Link href="/order" className="btn btn-main">
+          {t("start")}
+        </Link>
       </div>
     );
 
   return (
-    <ul className="divide-y divide-gray-5">
+    <ul className="divide-y divide-[var(--line)]">
       {purchases.map(({ id, reference, total, status, created }) => (
         <li key={id}>
           <Link
             href={{ pathname: "/receipt/[id]", params: { id } }}
-            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 py-5 hover:text-blue-11 sm:gap-x-5"
+            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 py-5 hover:text-[var(--link)] sm:gap-x-5"
           >
             <span className="font-semibold [overflow-wrap:anywhere]">
               {t("number", { reference: reference! })}
             </span>
-            <span className="col-start-1 row-start-2 text-sm text-gray-11">
+            <span className="col-start-1 row-start-2 text-sm text-[var(--muted)]">
               <time dateTime={created}>
                 {format.dateTime(new Date(created), {
                   dateStyle: "medium",
@@ -74,7 +73,7 @@ export default async function History({ user }: { user: Session["user"] }) {
                 currency: "EUR",
               })}
             </span>
-            <ChevronRightIcon className="row-start-1 col-start-3 row-span-2 size-4 text-gray-11" />
+            <ChevronRightIcon className="row-start-1 col-start-3 row-span-2 size-4 text-[var(--muted)]" />
           </Link>
         </li>
       ))}

@@ -88,7 +88,9 @@ export default async function OrdersPage({
   return (
     <Container className="w-full" size="3" mt="5">
       <StaffHeading title={t.title}>
-        <nav className="flex flex-wrap items-center gap-x-5 text-sm font-medium text-blue-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:py-2 hover:[&_a]:underline">
+        <nav
+          aria-label="Admin"
+          className="flex flex-wrap items-center gap-x-5 text-sm font-medium text-blue-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:py-2 hover:[&_a]:underline">
           <Link prefetch={false} href="/orders/attention">
             <ExclamationCircleIcon className="size-5" />
             {locale === "sk" ? "Na riešenie" : "Needs attention"}
@@ -105,7 +107,7 @@ export default async function OrdersPage({
           )}
         </nav>
       </StaffHeading>
-      <nav className="mt-4 flex gap-7 border-b border-gray-6">
+      <nav aria-label={t.title} className="mt-4 flex gap-7 border-b border-gray-6">
         {[false, true].map((value) => (
           <Link
             key={String(value)}
@@ -123,7 +125,9 @@ export default async function OrdersPage({
       ) : (
         <p className="py-8">{history ? t.noHistory : t.empty}</p>
       )}
-      <nav className="mt-4 flex justify-between text-blue-11">
+      <nav
+        aria-label={`${t.previous} / ${t.next}`}
+        className="mt-4 flex justify-between text-blue-11">
         {page > 1 && <Link href={pageLink(page - 1)}>{t.previous}</Link>}
         {rows.length > pageSize && (
           <Link className="ml-auto" prefetch={false} href={pageLink(page + 1)}>

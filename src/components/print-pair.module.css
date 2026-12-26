@@ -1,12 +1,10 @@
-.pair,
-.small {
+.pair {
   position: relative;
   aspect-ratio: 1.36;
   width: 100%;
   isolation: isolate;
 }
-.pair > span,
-.small > span {
+.pair > span {
   position: absolute;
   border: 5px solid white;
   box-shadow:
@@ -14,25 +12,18 @@
     0 6px 12px #5039141c,
     0 16px 27px -8px #50391438;
 }
-/* The receipt has no layout of its own for these. */
-.small {
-  width: 7rem;
-  flex-shrink: 0;
-}
-.small > span {
-  width: 56%;
-  aspect-ratio: 1.2;
-  right: 0;
+/* The usual arrangement. A page can place the two prints itself. */
+:where(.pair) > :where(span:first-child) {
   top: 0;
-  border-width: 3px;
+  right: 4%;
+  width: 52%;
+  aspect-ratio: 1.2;
   rotate: 7deg;
 }
-.small > span:last-child {
+:where(.pair) > :where(span:last-child) {
+  bottom: 4%;
+  left: 2%;
   width: 66%;
   aspect-ratio: 1.5;
-  right: auto;
-  left: 0;
-  top: auto;
-  bottom: 0;
-  rotate: -6deg;
+  rotate: -5deg;
 }

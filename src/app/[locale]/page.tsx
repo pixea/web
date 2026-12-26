@@ -13,7 +13,7 @@ export default async function Home() {
         sizes={catalog.flatMap(({ size }) =>
           size.options.map(({ dimensions }) => toSize(dimensions)),
         )}
-        start={products.length === 1 ? products[0].href : "/order/selection"}
+        start="/order"
       />
     </Container>
   );

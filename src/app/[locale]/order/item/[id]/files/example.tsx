@@ -2,6 +2,7 @@ import { PhotoIcon } from "@heroicons/react/24/outline";
 import { Button, Dialog } from "@radix-ui/themes";
 import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { sizeLabel, toSize } from "@/components/shop/print";
 import styles from "./example.module.css";
 
 function FramedPhoto({
@@ -95,17 +96,18 @@ export default function Example({
   return (
     <Dialog.Root>
       <Dialog.Trigger>
-        <Button variant="soft" type="button" size="2">
-          <PhotoIcon className="size-4" aria-hidden />
+        <button type="button" className="text-link gap-1.5">
+          <PhotoIcon className="size-5" aria-hidden />
           {sk ? "Ukážka v ráme" : "See it framed"}
-        </Button>
+        </button>
       </Dialog.Trigger>
       <Dialog.Content maxWidth="580px">
         <Dialog.Title mb="1">
           {sk ? "Ukážka fotografie" : "Print example"}
         </Dialog.Title>
         <p className="text-sm text-gray-11 break-all mb-4">
-          {photo.name} · {dimensions.join(" × ")} mm
+          {photo.name} ·{" "}
+          {sizeLabel(toSize(dimensions), sk ? "sk" : "en")} cm
         </p>
         <FramedPhoto photo={photo} dimensions={dimensions} />
         <Dialog.Close>

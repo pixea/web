@@ -1,4 +1,5 @@
 // Example data for the design preview only. The live shop reads its catalogue.
+import type { Shipping } from "@/shop/model";
 import type { Size } from "@/components/shop/print";
 
 export type ProductId = "prints" | "canvas" | "panel";
@@ -8,13 +9,13 @@ export type Photo = {
   src: string;
   width: number;
   height: number;
+  copies?: number;
 };
 export type Line = {
   id: string;
   product: ProductId;
   photos: Photo[];
   size: string;
-  copies: number;
 };
 
 export const products: { id: ProductId; image: string; prices: number[] }[] = [
@@ -40,7 +41,6 @@ export const sampleLine: Line = {
   product: "prints",
   photos: samplePhotos,
   size: "10x15",
-  copies: 2,
 };
 
 export const getSize = (id: string) => sizes.find((s) => s.id === id) ?? sizes[0];
@@ -50,8 +50,20 @@ export function unitPrice(product: ProductId, size: string) {
   return products.find((p) => p.id === product)?.prices[index] ?? 0;
 }
 
-export const printCount = (line: Pick<Line, "photos" | "copies">) =>
-  line.photos.length * line.copies;
+export const printCount = (line: Pick<Line, "photos">) =>
+  line.photos.reduce((sum, photo) => sum + (photo.copies ?? 1), 0);
 
 export const linePrice = (line: Omit<Line, "id">) =>
   unitPrice(line.product, line.size) * printCount(line);
+
+// Prices are made up. The live shop reads the real ones from its settings.
+export const delivery: Shipping = {
+  zbox: { fee: 250 },
+  courier: { fee: 390, collection: 150 },
+  points: [
+    { id: "1", label: "Z-BOX Giraltovce, Dukelská" },
+    { id: "2", label: "Z-BOX Prešov, Hlavná" },
+  ],
+  suggestions: [],
+  transfer: true,
+};

@@ -6,44 +6,22 @@ import type { Locales } from "@/i18n/locales";
 import { copy } from "./copy";
 import { samplePhotos, sampleLine, type Line, type ProductId } from "./sample";
 
-export type Method = "point" | "courier" | "shop";
-export type Details = {
-  method: Method;
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  complete: boolean;
-};
 type Draft = Omit<Line, "id"> & { id?: string };
 
 const newDraft = (product: ProductId): Draft => ({
   product,
   photos: samplePhotos,
   size: "10x15",
-  copies: 1,
 });
-const noDetails: Details = {
-  method: "point",
-  name: "",
-  email: "",
-  phone: "",
-  address: "",
-  complete: false,
-};
 
 function useDesignState() {
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState<Draft>(() => newDraft("prints"));
-  const [details, setDetails] = useState(noDetails);
   return {
     lines,
     draft,
-    details,
     setDraft: (change: Partial<Draft>) =>
       setDraft((current) => ({ ...current, ...change })),
-    setDetails: (change: Partial<Details>) =>
-      setDetails((current) => ({ ...current, ...change })),
     startProduct: (product: ProductId) => setDraft(newDraft(product)),
     editLine: (line: Line) => setDraft(line),
     removeLine: (id: string) =>
@@ -61,7 +39,6 @@ function useDesignState() {
     reset: () => {
       setLines([]);
       setDraft(newDraft("prints"));
-      setDetails(noDetails);
     },
   };
 }

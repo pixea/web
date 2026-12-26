@@ -217,7 +217,7 @@ textarea.input {
   padding-block: 0.625rem;
   resize: vertical;
 }
-.input:read-only {
+.input:is(input, textarea):read-only {
   background: var(--surface);
   color: var(--muted);
 }
@@ -263,11 +263,11 @@ textarea.input {
 .shop .choice:hover {
   background: var(--surface);
 }
-.shop .choice[data-state="checked"] {
+.shop .choice:is([data-state="checked"], :has(> :checked)) {
   background: var(--tint);
   box-shadow: inset 0 0 0 2px var(--link);
 }
-.shop .choice:focus-visible {
+.shop .choice:is(:focus-visible, :has(> :focus-visible)) {
   outline: 2px solid var(--link);
   outline-offset: 2px;
 }

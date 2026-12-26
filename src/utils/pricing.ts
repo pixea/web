@@ -342,6 +342,41 @@ export function quoteItem(
   }
 }
 
+/** Price of a single print in cents, when every print really costs the same. */
+export function pricePerPrint(
+  product: Product,
+  dimensions: number[],
+  configuration: OrderItemPayload["configuration"],
+) {
+  if (product.files.piecePerFile === false) return null;
+  const price = (count: number, pieces: number) => {
+    const quote = quoteItem(
+      { ...product, files: { ...product.files, min: 1, max: undefined } },
+      {
+        id: "price",
+        productId: product.id,
+        size: { dimensions: [dimensions[0], dimensions[1]] },
+        configuration,
+        files: {
+          pieces,
+          items: Array.from({ length: count }, (_, index) => ({
+            id: String(index),
+            name: "",
+            size: 1,
+            s3Key: "",
+            hasThumbnail: false,
+          })),
+        },
+      },
+    );
+    return quote.ok ? quote.cents : null;
+  };
+  const one = price(1, 1);
+  return one && price(1, 20) === one * 20 && price(20, 1) === one * 20
+    ? one
+    : null;
+}
+
 export function startingPrice(
   product: Pick<Product, "files" | "size" | "pricing">,
 ) {

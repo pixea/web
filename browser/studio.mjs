@@ -95,9 +95,13 @@ test("the public shop carries only the current studio identity through ordering"
       await page.evaluate(async () => {
         await document.fonts.ready;
         await Promise.all(
-          [...document.querySelectorAll("main img,aside img")].map((image) =>
-            image.decode(),
-          ),
+          // A logo for the other theme is hidden, so it never loads.
+          [...document.querySelectorAll("main img,aside img")]
+            .filter((image) => image.offsetWidth)
+            .map((image) => {
+              image.loading = "eager";
+              return image.decode();
+            }),
         );
         window.scrollTo(0, 0);
       });

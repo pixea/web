@@ -29,6 +29,7 @@ export function Field({
       {(error || hint) && (
         <p
           id={id + "-note"}
+          role={error ? "alert" : undefined}
           className={
             "text-sm " +
             (error ? "font-medium text-[var(--danger)]" : "text-[var(--muted)]")

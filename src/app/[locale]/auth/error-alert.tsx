@@ -1,7 +1,6 @@
 "use client";
 
-import { ExclamationCircleIcon } from "@heroicons/react/24/solid";
-import { Callout } from "@radix-ui/themes";
+import { Alert } from "@/components/shop/alert";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 
@@ -13,16 +12,9 @@ const ErrorAlert = ({ code }: { code?: string }) => {
   if (!errorCode) return null;
 
   return (
-    <Callout.Root variant="surface" color="red" role="alert">
-      <Callout.Icon>
-        <ExclamationCircleIcon className="size-4" />
-      </Callout.Icon>
-      <Callout.Text>
-        {t(
-          t.has(`error.${errorCode}`) ? `error.${errorCode}` : "error.Default"
-        )}
-      </Callout.Text>
-    </Callout.Root>
+    <Alert>
+      {t(t.has(`error.${errorCode}`) ? `error.${errorCode}` : "error.Default")}
+    </Alert>
   );
 };
 

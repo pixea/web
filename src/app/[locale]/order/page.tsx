@@ -1,11 +1,11 @@
 import { Link } from "@/i18n/routing";
-import { Button, Flex, Heading, Text } from "@radix-ui/themes";
-import { PlusIcon } from "@heroicons/react/24/solid";
+import { Container } from "@radix-ui/themes";
 import { getTranslations, getLocale } from "next-intl/server";
 import { readCart, startCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
 import { activeProducts } from "@/hooks/useCart/editor";
 import { quoteItem } from "@/utils/pricing";
+import { Steps } from "@/components/shop/steps";
 import OrderEditor from "./item/[id]/editor";
 import OrderItems from "./items";
 import { RemovalNotice } from "./remove";
@@ -39,45 +39,37 @@ export default async function OrderPage({
     const product = products.find((entry) => entry.id === item.productId);
     return { item, product, quote: quoteItem(product, item) };
   });
+  const header = (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4">
+      <h1>{t("title")}</h1>
+      {products.length > 0 && (
+        <Link href="/order/selection" className="text-link font-semibold">
+          {t("addItem")}
+        </Link>
+      )}
+    </div>
+  );
   const list = <OrderItems lines={lines} />;
   return (
-    <section className="my-4 w-full max-w-5xl sm:my-8">
-      <Flex justify="between" align="center" gap="2" wrap="wrap">
-        <Heading
-          as="h1"
-          size={{ initial: "7", sm: "8" }}
-          className="tracking-tight"
-        >
-          {t("title")}
-        </Heading>
-        {products.length > 0 && (
-          <Button
-            asChild
-            variant="soft"
-            size={{ initial: "2", sm: "3" }}
-            className="min-h-10"
-          >
-            <Link href="/order/selection">
-              <PlusIcon className="size-4" />
-              {t("addItem")}
-            </Link>
-          </Button>
-        )}
-      </Flex>
-      <Flex direction="column" gap="6" mt="7">
-        {!lines.length && <Text>{t("empty")}</Text>}
-        {!products.length && (
-          <Link className="underline" href="/contact">
-            {t("contact")}
-          </Link>
-        )}
-        <RemovalNotice count={lines.length} />
-        {lines.length > 0 && lines.every(({ quote }) => quote.ok) ? (
-          <Checkout>{list}</Checkout>
-        ) : (
-          list
-        )}
-      </Flex>
-    </section>
+    <Container className="w-full" mt="4">
+      <RemovalNotice count={lines.length} />
+      {lines.length > 0 && lines.every(({ quote }) => quote.ok) ? (
+        <Checkout header={header}>{list}</Checkout>
+      ) : (
+        <>
+          <Steps current={0} />
+          {header}
+          <div className="grid max-w-3xl gap-7">
+            {!lines.length && <p>{t("empty")}</p>}
+            {!products.length && (
+              <Link className="text-link justify-self-start" href="/contact">
+                {t("contact")}
+              </Link>
+            )}
+            {list}
+          </div>
+        </>
+      )}
+    </Container>
   );
 }

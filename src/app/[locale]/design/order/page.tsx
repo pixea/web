@@ -1,79 +1,123 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import CheckoutForm from "@/components/shop/checkout-form";
+import { ColorStrip } from "@/components/shop/color-strip";
 import { OrderLine } from "@/components/shop/order-line";
-import { OrderSummary } from "@/components/shop/order-summary";
+import { sizeLabel } from "@/components/shop/print";
+import { PrintPile } from "@/components/shop/print-pile";
 import { Steps } from "@/components/shop/steps";
+import type { Locales } from "@/i18n/locales";
 import { Link, useRouter } from "@/i18n/routing";
 import { EmptyOrder } from "../parts";
-import { getSize, linePrice, printCount } from "../sample";
+import { delivery, getSize, linePrice, printCount } from "../sample";
 import { useCopy, useDesign } from "../state";
 
 export default function OrderScreen() {
-  const { t } = useCopy();
-  const print = useTranslations("Print");
+  const { t, money } = useCopy();
+  const locale = useLocale() as Locales;
   const order = useTranslations("Order");
-  const { lines, editLine, removeLine } = useDesign();
+  const item = useTranslations("OrderItem");
+  const { lines, editLine, removeLine, reset } = useDesign();
   const router = useRouter();
+  const [sent, setSent] = useState(false);
 
-  return (
-    <>
-      <Steps current={0} />
-      <h1 className="mb-2">{order("title")}</h1>
-      {!lines.length ? (
-        <EmptyOrder />
-      ) : (
-        <div className="grid items-start gap-x-14 gap-y-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div>
-            <ul>
-              {lines.map((line) => (
-                <OrderLine
-                  key={line.id}
-                  name={t.products[line.product][0]}
-                  size={getSize(line.size)}
-                  photos={line.photos}
-                  copies={line.copies}
-                  price={linePrice(line)}
-                  actions={
-                    <>
-                      <button
-                        type="button"
-                        className="text-link"
-                        onClick={() => {
-                          editLine(line);
-                          router.push("/design/photos");
-                        }}
-                      >
-                        {print("edit")}
-                      </button>
-                      <button
-                        type="button"
-                        className="text-link !text-[var(--muted)]"
-                        onClick={() => removeLine(line.id)}
-                      >
-                        {print("remove")}
-                      </button>
-                    </>
-                  }
-                />
-              ))}
-            </ul>
-            <Link href="/design/home" className="text-link mt-3 font-semibold">
-              {print("another")}
-            </Link>
-          </div>
-          <OrderSummary
-            delivery
-            prints={lines.reduce((sum, line) => sum + printCount(line), 0)}
-            total={lines.reduce((sum, line) => sum + linePrice(line), 0)}
+  if (sent)
+    return (
+      <div className="overflow-hidden rounded-[1.25rem] bg-[var(--surface)]">
+        <ColorStrip />
+        <div className="flex flex-col items-start gap-3 p-6 xs:p-9" role="status">
+          <PrintPile photos={lines.flatMap((line) => line.photos)} />
+          <h1>{t.done.title}</h1>
+          <p>{t.done.text}</p>
+          <button
+            type="button"
+            className="btn btn-main"
+            onClick={() => {
+              reset();
+              router.push("/design/home");
+            }}
           >
-            <Link href="/design/delivery" className="btn btn-main">
-              {t.order.toDelivery}
-            </Link>
-            <p className="text-sm text-[var(--muted)]">{t.order.guest}</p>
-          </OrderSummary>
+            {t.done.again}
+          </button>
         </div>
-      )}
-    </>
+      </div>
+    );
+
+  const header = (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4">
+      <h1>{order("title")}</h1>
+      <Link href="/design/photos" className="text-link font-semibold">
+        {order("addItem")}
+      </Link>
+    </div>
+  );
+  if (!lines.length)
+    return (
+      <>
+        <Steps current={0} />
+        {header}
+        <EmptyOrder />
+      </>
+    );
+
+  const total = lines.reduce((sum, line) => sum + linePrice(line), 0);
+  return (
+    <CheckoutForm
+      header={header}
+      locale={locale}
+      config={delivery}
+      subtotal={total * 100}
+      storageKey="pixea.design"
+      cartKey="design"
+      firstItem=""
+      revision={String(total)}
+      bankRevision=""
+      email=""
+      phone=""
+      place={async () => ({ id: "design" })}
+      onPlaced={() => {
+        setSent(true);
+        window.scrollTo(0, 0);
+      }}
+      items={lines.map((line) => (
+        <OrderLine
+          key={line.id}
+          name={t.products[line.product][0]}
+          details={[
+            `${sizeLabel(getSize(line.size), locale)} cm · ${item("printCount", { count: printCount(line) })}`,
+          ]}
+          photos={line.photos.map((photo) => ({
+            ...photo,
+            copies: photo.copies ?? 1,
+          }))}
+          price={money(linePrice(line))}
+          actions={
+            <>
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => {
+                  editLine(line);
+                  router.push("/design/photos");
+                }}
+              >
+                {item("edit")}
+              </button>
+              <button
+                type="button"
+                className="text-link !text-[var(--muted)]"
+                onClick={() => removeLine(line.id)}
+              >
+                {order("removeItem")}
+              </button>
+            </>
+          }
+        />
+      ))}
+    >
+      {null}
+    </CheckoutForm>
   );
 }

@@ -26,5 +26,5 @@ export function quality(photo: Pixels, size: Size) {
       Math.max(photo.width, photo.height) / size.long,
       Math.min(photo.width, photo.height) / size.short,
     ) * 2.54;
-  return dpi >= 200 ? "sharp" : dpi >= 100 ? "good" : "soft";
+  return dpi >= 200 ? "sharp" : "soft";
 }

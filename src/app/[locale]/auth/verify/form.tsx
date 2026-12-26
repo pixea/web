@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, TextField } from "@radix-ui/themes";
+import { Field } from "@/components/shop/field";
 import { useTranslations } from "next-intl";
 import { resendCodeAction } from "../actions";
 import type { ActionState } from "@/lib/utils";
@@ -66,15 +66,8 @@ const VerifyForm = ({
           setSubmitted(false);
         }}
       >
-        <label
-          htmlFor="verification-code"
-          className="mb-1.5 block text-sm font-medium"
-        >
-          {t("enterCode")}
-        </label>
-        <TextField.Root
-          id="verification-code"
-          size="3"
+        <Field
+          label={t("enterCode")}
           type="text"
           name="token"
           onChange={() => setError(undefined)}
@@ -84,23 +77,21 @@ const VerifyForm = ({
           spellCheck={false}
           aria-invalid={!!error}
           placeholder="XXXX-XXXX"
-          className="[&_input]:tracking-[0.16em] [&_input]:uppercase [&_input]:font-medium [&_input]:placeholder:font-normal"
+          className="font-semibold uppercase tracking-[0.16em] placeholder:font-normal placeholder:text-[var(--muted)]"
         />
         {error && (
           <div className="mt-3">
             <ErrorAlert code={error} />
           </div>
         )}
-        <Button
-          size="3"
+        <button
           type="submit"
-          variant="solid"
-          className="w-full mt-4 min-h-11"
-          loading={submitted}
-          disabled={pending}
+          className="btn btn-main mt-4 w-full"
+          aria-busy={submitted}
+          disabled={submitted || pending}
         >
           {t("continue")}
-        </Button>
+        </button>
       </form>
       <form
         className="grid grid-cols-[auto_auto] items-center justify-between gap-x-3 gap-y-2"
@@ -110,22 +101,21 @@ const VerifyForm = ({
         <input type="hidden" name="lastPath" value={lastPath} />
         <input type="hidden" name="email" value={email} />
         <Link
-          className="flex items-center gap-1.5 py-2 text-gray-11 hover:underline"
+          className="text-link gap-1.5 !text-[var(--muted)]"
           href={{ pathname: "/auth", query: { redirect: lastPath } }}
         >
           <ArrowLeftIcon className="size-4" /> {t("back")}
         </Link>
-        <Button
-          variant="ghost"
+        <button
           type="submit"
-          size="3"
-          loading={pending}
-          disabled={submitted}
+          className="text-link justify-end"
+          aria-busy={pending}
+          disabled={pending || submitted}
         >
           {t("resend")}
-        </Button>
+        </button>
         {!pending && !error && resend.result === "success" && (
-          <p className="col-span-2 text-green-11" role="status">
+          <p className="col-span-2 text-[var(--ok)]" role="status">
             {t("sent")}
           </p>
         )}

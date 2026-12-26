@@ -12,8 +12,10 @@ import { changes, draft, type RequestItem } from "@/shop/corrections/compare";
 import { reviewCorrection } from "@/shop/corrections/actions";
 import { MAX_UNAUTHENTICATED_FILE_SIZE } from "@/utils/file";
 import { retry } from "@/utils/retry";
-import Configuration from "@/app/[locale]/order/item/[id]/configuration";
-import Quantity from "@/app/[locale]/order/item/[id]/quantity";
+import Options from "@/app/[locale]/order/item/[id]/options";
+import { Copies } from "@/components/shop/copies";
+import { toSize } from "@/components/shop/print";
+import { SizePicker } from "@/components/shop/size-picker";
 import Preview from "./preview";
 import Contact from "./details";
 import Review, { source } from "./review";
@@ -203,7 +205,7 @@ export default function Editor({
         />
         <div className="flex gap-3 items-center flex-wrap">
           {perPhoto && (
-            <Quantity
+            <Copies
               label={order("copies", { name: file.name })}
               value={file.pieces ?? 1}
               onChange={(pieces) =>
@@ -353,7 +355,7 @@ export default function Editor({
             <div className="mt-3 grid gap-4">
               <input
                 type="search"
-                className="border rounded-2 p-2 bg-panel-solid"
+                className="input"
                 aria-label={t("search")}
                 placeholder={t("search")}
                 value={query}
@@ -373,7 +375,7 @@ export default function Editor({
                     <label>
                       {index + 1}. {t("product")}
                       <select
-                        className="w-full border rounded-2 p-2 bg-panel-solid"
+                        className="input"
                         value={item.productId}
                         onChange={(e) => {
                           const product = catalog.find(
@@ -395,14 +397,25 @@ export default function Editor({
                       </select>
                     </label>
                     {product && (
-                      <Configuration
+                      <SizePicker
+                        options={product.size.options.map(({ dimensions }) =>
+                          toSize(dimensions),
+                        )}
+                        value={toSize(item.size.dimensions).id}
+                        onChange={(id) => {
+                          const [width, height] = id.split("x").map(Number);
+                          update(
+                            (row) =>
+                              (row.size = { dimensions: [width, height] }),
+                          );
+                        }}
+                      />
+                    )}
+                    {product && (
+                      <Options
                         key={product.id}
-                        product={product}
-                        size={item.size}
+                        options={product.configuration}
                         values={item.configuration}
-                        onSizeChange={(size) =>
-                          update((row) => (row.size = size))
-                        }
                         onChange={(value) =>
                           update(
                             (row) =>
@@ -415,7 +428,7 @@ export default function Editor({
                       />
                     )}
                     {product?.files.piecePerFile === false && (
-                      <Quantity
+                      <Copies
                         label={t("sets")}
                         value={item.files.pieces ?? 1}
                         onChange={(pieces) =>

@@ -4,7 +4,16 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PrintEditor } from "@/components/shop/print-editor";
 import { useRouter } from "@/i18n/routing";
-import { linePrice, samplePhotos, sizes, unitPrice, type Photo } from "../sample";
+import {
+  linePrice,
+  printCount,
+  products,
+  samplePhotos,
+  sizes,
+  unitPrice,
+  type Photo,
+  type ProductId,
+} from "../sample";
 import { useCopy, useDesign } from "../state";
 
 async function readPhoto(file: File): Promise<Photo> {
@@ -30,6 +39,8 @@ async function readPhoto(file: File): Promise<Photo> {
 export default function PhotosScreen() {
   const { t, money } = useCopy();
   const print = useTranslations("Print");
+  const order = useTranslations("Order");
+  const item = useTranslations("OrderItem");
   const { draft, setDraft, saveDraft } = useDesign();
   const router = useRouter();
   const [failed, setFailed] = useState<string[]>([]);
@@ -49,12 +60,20 @@ export default function PhotosScreen() {
     if (added.length) setDraft({ photos: [...draft.photos, ...added] });
   };
 
+  const count = printCount(draft);
+
   return (
     <PrintEditor
-      title={t.products[draft.product][0]}
+      title={order("title")}
       hint={t.photos.hint}
-      photos={draft.photos.map((photo) => ({ ...photo, thumb: photo.src }))}
-      opening={opening}
+      photos={draft.photos.map((photo) => ({
+        ...photo,
+        thumb: photo.src,
+        copies: photo.copies ?? 1,
+      }))}
+      uploads={Array.from({ length: opening }, (_, index) => (
+        <span key={index} className="skeleton h-14 rounded-[0.875rem]" />
+      ))}
       accept="image/*"
       problem={
         failed.length > 0 && (
@@ -67,16 +86,43 @@ export default function PhotosScreen() {
       onRemove={(id) =>
         setDraft({ photos: draft.photos.filter((photo) => photo.id !== id) })
       }
-      photoExtra={
+      onPhotoCopies={(id, copies) =>
+        setDraft({
+          photos: draft.photos.map((photo) =>
+            photo.id === id ? { ...photo, copies } : photo,
+          ),
+        })
+      }
+      addExtra={
         !draft.photos.length && (
           <button
             type="button"
-            className="btn btn-quiet self-start"
+            className="btn btn-quiet"
             onClick={() => setDraft({ photos: samplePhotos })}
           >
             {t.photos.sample}
           </button>
         )
+      }
+      product={
+        <label className="flex flex-col gap-2.5">
+          <span className="text-xl font-bold leading-snug">
+            {item("product")}
+          </span>
+          <select
+            className="input"
+            value={draft.product}
+            onChange={({ target }) =>
+              setDraft({ product: target.value as ProductId })
+            }
+          >
+            {products.map(({ id }) => (
+              <option key={id} value={id}>
+                {t.products[id][0]}
+              </option>
+            ))}
+          </select>
+        </label>
       }
       sizes={sizes.map((size) => ({
         ...size,
@@ -84,20 +130,19 @@ export default function PhotosScreen() {
       }))}
       size={draft.size}
       onSize={(size) => setDraft({ size })}
-      copies={draft.copies}
-      onCopies={(copies) => setDraft({ copies })}
-      total={linePrice(draft)}
+      count={item("printCount", { count })}
+      price={money(linePrice(draft))}
       action={
         <button
           type="button"
-          className="btn btn-main"
-          disabled={!draft.photos.length}
+          className="btn btn-main shrink-0"
+          disabled={!count}
           onClick={() => {
             saveDraft();
             router.push("/design/order");
           }}
         >
-          {draft.id ? t.photos.update : t.photos.save}
+          {item("continue")}
         </button>
       }
     />

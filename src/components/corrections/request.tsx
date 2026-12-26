@@ -79,7 +79,7 @@ export default function Request({
                   {file && <Thumbnail orderId={orderId} file={file} />}
                   <select
                     aria-label={t("flag") + " " + (index + 1)}
-                    className="min-w-0 flex-1 border border-gray-7 rounded-2 bg-panel-solid p-2.5"
+                    className="input"
                     value={id}
                     onChange={(e) =>
                       setTargets(

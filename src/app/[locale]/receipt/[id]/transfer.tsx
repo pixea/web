@@ -61,7 +61,7 @@ export default function Transfer({
   }, [router, check]);
   const sk = locale === "sk";
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-3 border-t border-blue-5 pt-2 text-sm">
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 border-t border-[var(--edge)] pt-1 text-sm">
       <span role="status">
         {delayed
           ? sk
@@ -73,7 +73,7 @@ export default function Transfer({
       </span>{" "}
       <button
         type="button"
-        className="min-h-10 text-blue-11 font-medium hover:underline underline-offset-2"
+        className="text-link"
         disabled={checking}
         aria-busy={checking}
         onClick={() => poll.current()}
@@ -130,7 +130,7 @@ export function BankValue({
       <button
         type="button"
         onClick={copy}
-        className="grid size-10 shrink-0 place-items-center rounded-lg text-blue-11 hover:bg-blue-4"
+        className="press grid size-11 shrink-0 place-items-center rounded-xl text-[var(--link)]"
         aria-label={t("copy", { field: label })}
         title={t("copy", { field: label })}
       >

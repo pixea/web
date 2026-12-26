@@ -4,7 +4,6 @@ import { eq } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import Image from "next/image";
-import { Button, TextArea } from "@radix-ui/themes";
 import QRCode from "qrcode";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -16,7 +15,9 @@ import { personalOrder } from "@/shop/orders";
 import Transfer, { BankValue } from "./transfer";
 import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { payCode } from "@/shop/payment";
-import { PrintPair } from "@/components/print-pair";
+import { ColorStrip } from "@/components/shop/color-strip";
+import { OrderSummary, SummaryRow } from "@/components/shop/order-summary";
+import { sizeLabel, toSize } from "@/components/shop/print";
 import RewardLine from "@/components/reward-line";
 import { rewardTestsEnabled, saveResponse } from "@/shop/rewards";
 import { SupportLinks } from "@/components/shop-info";
@@ -65,7 +66,7 @@ export default async function Receipt({
   if (!order)
     return (
       <p className="my-12 max-w-lg">
-        <Link className="text-blue-11 underline" href={login}>
+        <Link className="text-link" href={login}>
           {t.wrong}
         </Link>
       </p>
@@ -92,25 +93,21 @@ export default async function Receipt({
       where: eq(feedback.orderId, id),
     }));
   return (
-    <article className="my-5 w-full max-w-3xl space-y-7 sm:my-10">
+    <article className="my-4 w-full max-w-4xl space-y-7 sm:my-8">
       {pending ? (
-        <h1 className="text-xl font-semibold">
+        <h1>
           {t.order} {reference}
         </h1>
       ) : (
-        <header className="flex items-center gap-3 justify-between">
-          <div>
-            <p className="text-sm text-gray-11 tabular-nums">
+        <header className="overflow-hidden rounded-[1.25rem] bg-[var(--surface)]">
+          <ColorStrip />
+          <div className="p-5 sm:p-7">
+            <p className="text-sm tabular-nums text-[var(--muted)]">
               {t.order} {reference}
             </p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-              {t.status[status]}
-            </h1>
-            {!complete && (
-              <p className="mt-2 text-gray-11">{t.progress[status]}</p>
-            )}
+            <h1 className="mt-1">{t.status[status]}</h1>
+            {!complete && <p className="mt-2">{t.progress[status]}</p>}
           </div>
-          {status === "new" && <PrintPair small />}
         </header>
       )}
       <CorrectionPanel order={order} records={corrections} />
@@ -130,29 +127,29 @@ export default async function Receipt({
           </div>
         ) : verified ? (
           <form className="grid gap-3" action={respond.bind(null, id)}>
-            <label className="grid gap-2 font-medium">
+            <label className="grid gap-2 font-semibold">
               {t.progress.delivered}
-              <TextArea
-                size="3"
+              <textarea
+                className="input font-normal"
                 name="response"
                 rows={3}
                 required
                 maxLength={2000}
               />
             </label>
-            <Button size="3" className="justify-self-start" type="submit">
+            <button className="btn btn-main justify-self-start" type="submit">
               {t.feedback}
-            </Button>
+            </button>
           </form>
         ) : (
-          <Link className="text-blue-11 underline" href={login}>
+          <Link className="text-link" href={login}>
             {t.signIn}
           </Link>
         ))}
       {qr && bank ? (
-        <section className="rounded-2xl bg-blue-2 p-4 sm:p-6">
-          <h2 className="text-xl font-semibold tracking-tight">{t.transfer}</h2>
-          <p className="mt-1 text-gray-11">{t.instructions}</p>
+        <section className="panel !bg-[var(--tint)]">
+          <h2>{t.transfer}</h2>
+          <p className="mt-1">{t.instructions}</p>
           <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
             <Image
               unoptimized
@@ -163,19 +160,19 @@ export default async function Receipt({
               className="justify-self-center rounded-lg md:col-start-2 md:row-start-1"
             />
             <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
-              <dt className="text-sm text-gray-11">{t.payee}</dt>
+              <dt className="text-sm">{t.payee}</dt>
               <dd className="mb-2 select-all font-medium [overflow-wrap:anywhere] sm:mb-0">
                 {bank.name}
               </dd>
-              <dt className="text-sm text-gray-11">IBAN</dt>
+              <dt className="text-sm">IBAN</dt>
               <dd>
                 <BankValue label="IBAN" value={bank.iban} iban />
               </dd>
-              <dt className="text-sm text-gray-11">{t.reference}</dt>
+              <dt className="text-sm">{t.reference}</dt>
               <dd>
                 <BankValue label={t.reference} value={reference} />
               </dd>
-              <dt className="text-sm text-gray-11">{t.amount}</dt>
+              <dt className="text-sm">{t.amount}</dt>
               <dd className="select-all text-xl font-semibold tabular-nums">
                 {amount}
               </dd>
@@ -186,7 +183,7 @@ export default async function Receipt({
       ) : (
         <h2
           role="status"
-          className="flex items-center gap-2 rounded-xl bg-gray-2 px-4 py-4 text-lg font-semibold sm:px-5"
+          className="panel flex items-center gap-2"
         >
           {paid && (
             <CheckCircleIcon className="size-6 shrink-0 text-green-11" />
@@ -201,83 +198,100 @@ export default async function Receipt({
           </span>
         </h2>
       )}
-      <div className="grid gap-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)] md:gap-12">
-        <section>
-          <h2 className="mb-3 text-xl font-semibold tracking-tight">
-            {t.delivery}
-          </h2>
-          <p className="font-medium">{t[checkout.delivery]}</p>
-          <p className="mt-1 text-gray-11 [overflow-wrap:anywhere]">
-            {snapshot.destination}
-          </p>
-        </section>
-        <section className="min-w-0 space-y-3 tabular-nums">
-          <h2 className="text-xl font-semibold tracking-tight">
-            {labels("summary")}
-          </h2>
-          {lines.map(
-            ({
-              item,
-              name,
-              options,
-              quantity,
-              perPhoto,
-              cents,
-              beforeReward,
-            }) => {
-              const files = item.files.items.map((file) => (
-                <li className="[overflow-wrap:anywhere]" key={file.id}>
-                  {file.name}
-                  {perPhoto && " × " + file.pieces}
-                </li>
-              ));
-              return (
-                <div key={item.id}>
-                  <p className="flex justify-between gap-4 font-medium">
-                    <span className="[overflow-wrap:anywhere]">
-                      {name[locale]} · {quantity} {perPhoto ? t.pieces : t.sets}
-                    </span>
-                    <span className="shrink-0">
-                      {money(beforeReward ?? cents, locale)}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-sm text-gray-11 [overflow-wrap:anywhere]">
-                    {item.size.dimensions.join(" × ")} mm{" "}
-                    {options[locale].join(" · ")}
-                  </p>
-                  <ul className="text-sm text-gray-11">{files.slice(0, 4)}</ul>
-                  {files.length > 4 && (
-                    <details>
-                      <summary className="cursor-pointer py-2 text-sm text-blue-11">
-                        {itemText("showMore", { count: files.length - 4 })}
-                      </summary>
-                      <ul className="text-sm text-gray-11">{files.slice(4)}</ul>
-                    </details>
-                  )}
-                </div>
-              );
-            },
-          )}
-          {snapshot.reward && (
-            <RewardLine reward={snapshot.reward} locale={locale} />
-          )}
-          <p className="flex justify-between gap-3">
-            {t.delivery}
-            <span>{money(snapshot.deliveryFee, locale)}</span>
-          </p>
-          <p className="flex justify-between gap-3">
-            {t[checkout.payment]}
-            <span>{money(snapshot.paymentFee, locale)}</span>
-          </p>
-          <p className="flex justify-between border-t border-gray-6 pt-3 text-lg font-semibold">
-            {t.total}
-            <span>{amount}</span>
-          </p>
-        </section>
+      <div className="grid items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-7">
+          <section>
+            {lines.map(
+              ({
+                item,
+                name,
+                options,
+                quantity,
+                perPhoto,
+                cents,
+                beforeReward,
+              }) => {
+                const files = item.files.items.map((file) => (
+                  <li className="[overflow-wrap:anywhere]" key={file.id}>
+                    {file.name}
+                    {perPhoto && " × " + file.pieces}
+                  </li>
+                ));
+                return (
+                  <div
+                    key={item.id}
+                    className="border-b border-[var(--line)] py-4 first:pt-0"
+                  >
+                    <div className="flex justify-between gap-4">
+                      <h2 className="[overflow-wrap:anywhere]">
+                        {name[locale]} · {quantity}{" "}
+                        {perPhoto ? t.pieces : t.sets}
+                      </h2>
+                      <strong className="shrink-0 text-lg tabular-nums">
+                        {money(beforeReward ?? cents, locale)}
+                      </strong>
+                    </div>
+                    <p className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
+                      {[
+                        sizeLabel(toSize(item.size.dimensions), locale) + " cm",
+                        ...options[locale],
+                      ].join(" · ")}
+                    </p>
+                    <ul className="mt-1.5 text-sm">{files.slice(0, 4)}</ul>
+                    {files.length > 4 && (
+                      <details>
+                        <summary className="text-link !list-item cursor-pointer py-2.5 text-sm">
+                          {itemText("showMore", { count: files.length - 4 })}
+                        </summary>
+                        <ul className="text-sm">{files.slice(4)}</ul>
+                      </details>
+                    )}
+                  </div>
+                );
+              },
+            )}
+          </section>
+          <section>
+            <h2>{t.delivery}</h2>
+            <p>{t[checkout.delivery]}</p>
+            <p className="text-[var(--muted)] [overflow-wrap:anywhere]">
+              {snapshot.destination}
+            </p>
+          </section>
+        </div>
+        <OrderSummary
+          title={labels("summary")}
+          rows={
+            <>
+              <SummaryRow
+                label={t.products}
+                price={money(
+                  lines.reduce(
+                    (sum, line) => sum + (line.beforeReward ?? line.cents),
+                    0,
+                  ),
+                  locale,
+                )}
+              />
+              {snapshot.reward && (
+                <RewardLine reward={snapshot.reward} locale={locale} />
+              )}
+              <SummaryRow
+                label={t.delivery}
+                price={money(snapshot.deliveryFee, locale)}
+              />
+              <SummaryRow
+                label={t[checkout.payment]}
+                price={money(snapshot.paymentFee, locale)}
+              />
+            </>
+          }
+          total={[t.total, amount]}
+        />
       </div>
-      <p className="flex flex-wrap gap-x-2 gap-y-1 border-t border-gray-5 pt-5 text-sm text-gray-11">
+      <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
         <span>{t.help}</span>
-        <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+        <span className="inline-flex flex-wrap gap-x-4">
           <SupportLinks orderId={reference} />
         </span>
       </p>

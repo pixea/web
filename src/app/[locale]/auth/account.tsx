@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, TextField, Tabs, Switch } from "@radix-ui/themes";
+import { Tabs, Switch } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -9,6 +9,7 @@ import {
   UserIcon,
 } from "@heroicons/react/24/outline";
 import { useActionState, useState } from "react";
+import { Field } from "@/components/shop/field";
 import { Link, useRouter } from "@/i18n/routing";
 import { useSearchParams } from "next/navigation";
 import type { ActionState } from "@/lib/utils";
@@ -85,17 +86,14 @@ const Account = ({
     autoComplete?: string,
   ) {
     return (
-      <label className="grid gap-1.5 text-sm font-medium">
-        {label}
-        <TextField.Root
-          size="3"
-          name={name}
-          type={name === "phone" ? "tel" : "text"}
-          required={name === "name"}
-          autoComplete={autoComplete}
-          defaultValue={value ?? ""}
-        />
-      </label>
+      <Field
+        label={label}
+        name={name}
+        type={name === "phone" ? "tel" : "text"}
+        required={name === "name"}
+        autoComplete={autoComplete}
+        defaultValue={value ?? ""}
+      />
     );
   }
 
@@ -113,7 +111,7 @@ const Account = ({
         {user.role === "admin" && (
           <Link
             href="/orders"
-            className="mt-3 inline-block py-2 text-blue-11 hover:underline"
+            className="text-link mt-3"
           >
             {t("orders.manage")} →
           </Link>
@@ -128,7 +126,7 @@ const Account = ({
           className="grid gap-8 py-7"
         >
           <fieldset>
-            <legend className="mb-4 text-xl font-semibold">
+            <legend className="mb-3 text-xl font-bold">
               {t("contact")}
             </legend>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -137,7 +135,7 @@ const Account = ({
             </div>
           </fieldset>
           <fieldset>
-            <legend className="mb-4 text-xl font-semibold">
+            <legend className="mb-3 text-xl font-bold">
               {t("address.title")}
             </legend>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -162,10 +160,10 @@ const Account = ({
                   "address-level2",
                 )}
               </div>
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid content-start gap-1.5 text-sm font-semibold">
                 {t("address.country.title")}
                 <select
-                  className="h-10 w-full rounded-lg border border-gray-7 bg-panel-solid px-2 text-base font-normal"
+                  className="input font-normal"
                   name="country"
                   autoComplete="country"
                   defaultValue={savedCountry || "none"}
@@ -211,30 +209,31 @@ const Account = ({
             </fieldset>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Button
-              size="3"
+            <button
               type="submit"
-              className="w-full sm:w-auto sm:px-8"
-              loading={pending}
+              className="btn btn-main w-full sm:w-auto sm:px-8"
+              disabled={pending}
+              aria-busy={pending}
             >
               {t("save")}
-            </Button>
+            </button>
             {!pending && !edited && state.result === "success" && (
-              <p role="status" className="text-green-11">
+              <p role="status" className="text-[var(--ok)]">
                 {t("saved")}
               </p>
             )}
             {!pending && !edited && state.result === "error" && (
-              <p role="alert" className="text-red-11">
+              <p role="alert" className="text-[var(--danger)]">
                 {t("saveFailed")}
               </p>
             )}
           </div>
         </form>
-        <form action={logoutAction} className="border-t border-gray-5 pt-4">
-          <Button size="3" type="submit" variant="ghost" color="gray">
-            <ArrowLeftEndOnRectangleIcon className="size-4" /> {t("logout")}
-          </Button>
+        <form action={logoutAction} className="border-t border-[var(--line)] pt-4">
+          <button type="submit" className="text-link gap-1.5 !text-[var(--muted)]">
+            <ArrowLeftEndOnRectangleIcon aria-hidden className="size-4" />
+            {t("logout")}
+          </button>
         </form>
       </Tabs.Content>
     </Tabs.Root>

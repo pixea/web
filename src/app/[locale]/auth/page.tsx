@@ -41,7 +41,7 @@ const AuthPage = async ({
     <section className="my-5 w-full max-w-3xl sm:my-10">
       <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1>
             {name || t("my") + " Pixea"}
             {role === "admin" && (
               <Badge color="yellow" className="ml-3 align-middle">
@@ -49,12 +49,12 @@ const AuthPage = async ({
               </Badge>
             )}
           </h1>
-          <p className="mt-1 text-gray-11">{email}</p>
+          <p className="mt-1 text-[var(--muted)]">{email}</p>
         </div>
         {(await photographer()) && (
           <Link
             href="/gallery/manage"
-            className="py-2 text-blue-11 hover:underline"
+            className="text-link"
           >
             {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
           </Link>

@@ -34,7 +34,7 @@ test("print entry, code resend and a keyboard return with images unavailable", a
     async function shot(key) {
       await page.evaluate(() => document.fonts.ready);
       if (key !== "short") {
-        await main.locator("img[data-ready]").nth(1).waitFor();
+        await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
         await main
           .locator("img")
           .evaluateAll((images) =>

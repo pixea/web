@@ -4,7 +4,7 @@ import { hasListing } from "@/lib/catalog";
 import { products, type Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
-import { quoteItem, resolveOptions } from "@/utils/pricing";
+import { pricePerPrint, quoteItem, resolveOptions } from "@/utils/pricing";
 
 export async function activeProducts(locale: Locales) {
   const rows = await getDb()
@@ -80,6 +80,12 @@ export function editorView(
     item: draft,
     cents: quote.ok ? quote.cents : null,
     error: quote.ok ? null : quote.error,
+    each: Object.fromEntries(
+      product.size.options.map(({ dimensions }) => [
+        dimensions.join("x"),
+        pricePerPrint(product, dimensions, configuration),
+      ]),
+    ),
   };
 }
 

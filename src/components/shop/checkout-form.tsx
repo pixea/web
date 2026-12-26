@@ -8,17 +8,16 @@ import {
   type ReactNode,
   type FormEvent,
 } from "react";
-import { ArrowRightIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
-import { Button, TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import RewardLine from "@/components/reward-line";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
-import { placeOrder } from "./actions";
+import { Field } from "./field";
+import { OrderSummary, SummaryRow } from "./order-summary";
+import { Steps } from "./steps";
 
-const storageKey = "pixea.checkout";
 const limits = {
   email: 254,
   phone: 32,
@@ -42,6 +41,19 @@ type Props = {
   saved?: Partial<Address>;
   items: ReactNode;
   children: ReactNode;
+  /** The title and anything above the items. */
+  header: ReactNode;
+  place: (
+    values: Details,
+    revision: string,
+    bankRevision: string,
+  ) => Promise<{
+    id?: string;
+    error?: "changed" | "invalid" | "missing" | "retry";
+  }>;
+  /** The design preview keeps its own draft and shows its own ending. */
+  storageKey?: string;
+  onPlaced?: () => void;
 };
 
 export default function CheckoutForm(props: Props) {
@@ -67,6 +79,10 @@ function Fields({
   saved,
   items,
   children,
+  header,
+  place,
+  storageKey = "pixea.checkout",
+  onPlaced,
 }: Props) {
   const router = useRouter();
   const order = useTranslations("Order");
@@ -188,11 +204,12 @@ function Fields({
     setError(undefined);
     start(async () => {
       try {
-        const result = await placeOrder(values, revision, bankRevision);
+        const result = await place(values, revision, bankRevision);
         if ("id" in result && result.id) {
           try {
             sessionStorage.removeItem(storageKey);
           } catch {}
+          if (onPlaced) return onPlaced();
           router.replace({
             pathname: "/receipt/[id]",
             params: { id: result.id },
@@ -216,56 +233,51 @@ function Fields({
     const value = contact ? values[key] : address[key];
     const invalid = key === "phone" && phoneError;
     return (
-      <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-        {t[key]}
-        <TextField.Root
-          size="3"
-          name={key}
-          type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
-          required={key !== "additional"}
-          inputMode={key === "zip" ? "numeric" : undefined}
-          variant={key === "email" && email ? "soft" : "surface"}
-          color={key === "email" && email ? "gray" : undefined}
-          autoComplete={autoComplete}
-          value={value}
-          readOnly={key === "email" && !!email}
-          maxLength={limits[key]}
-          list={key === "street" ? "streets" : undefined}
-          pattern={
-            key === "zip"
-              ? "[0-9]{3} ?[0-9]{2}"
-              : key === "phone"
-                ? String.raw`\+?(?:[ \(\)\-]*[0-9]){7,15}[ \(\)\-]*`
-                : undefined
-          }
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? "phone-error" : undefined}
-          onInvalid={() => {
-            if (key === "phone") setPhoneError(true);
-          }}
-          onChange={(event) => {
-            if (key === "phone") setPhoneError(false);
-            const next = event.target.value;
-            const match =
-              key === "street" &&
-              config.suggestions.find((s) => s.street === next);
-            if (contact) update({ [key]: next });
-            else
-              update({
-                address: {
-                  ...address,
-                  ...(match ? { zip: match.zip, city: match.city } : {}),
-                  [key]: next,
-                },
-              });
-          }}
-        />
-        {invalid && (
-          <span id="phone-error" role="alert" className="text-red-11">
-            {order("invalidPhone")}
-          </span>
-        )}
-      </label>
+      <Field
+        label={t[key]}
+        error={invalid ? order("invalidPhone") : undefined}
+        name={key}
+        type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
+        required={key !== "additional"}
+        inputMode={key === "zip" ? "numeric" : undefined}
+        autoComplete={autoComplete}
+        value={value}
+        readOnly={key === "email" && !!email}
+        maxLength={limits[key]}
+        list={key === "street" ? "streets" : undefined}
+        pattern={
+          key === "zip"
+            ? "[0-9]{3} ?[0-9]{2}"
+            : key === "phone"
+              ? String.raw`\+?(?:[ \(\)\-]*[0-9]){7,15}[ \(\)\-]*`
+              : undefined
+        }
+        onInvalid={(event) => {
+          if (key !== "phone") return;
+          // Our own message replaces the browser's, so we also move the focus.
+          event.preventDefault();
+          setPhoneError(true);
+          const input = event.currentTarget;
+          if (input.form?.querySelector(":is(input, select):invalid") === input)
+            input.focus();
+        }}
+        onChange={(event) => {
+          if (key === "phone") setPhoneError(false);
+          const next = event.target.value;
+          const match =
+            key === "street" &&
+            config.suggestions.find((s) => s.street === next);
+          if (contact) update({ [key]: next });
+          else
+            update({
+              address: {
+                ...address,
+                ...(match ? { zip: match.zip, city: match.city } : {}),
+                [key]: next,
+              },
+            });
+        }}
+      />
     );
   }
 
@@ -278,33 +290,36 @@ function Fields({
     return (
       <label
         key={method}
-        className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-3 hover:bg-gray-2 has-[:checked]:bg-blue-2"
+        className="choice flex min-h-[3.25rem] cursor-pointer items-center gap-3 font-semibold"
       >
         <input
           type="radio"
-          className="size-4 shrink-0 cursor-pointer accent-blue-9"
+          className="size-5 shrink-0 cursor-pointer accent-[var(--link)]"
           name={name}
           value={method}
           checked={values[name] === method}
           onChange={onChange}
         />
         {t[method]}
-        <span className="ml-auto whitespace-nowrap font-medium tabular-nums">
+        <span className="ml-auto whitespace-nowrap tabular-nums">
           {currency(fee)}
         </span>
       </label>
     );
   }
-  const options =
-    "divide-y divide-gray-5 overflow-hidden rounded-xl border border-gray-6";
-  const heading = "mb-4 text-xl font-semibold tracking-tight";
+  const options = "grid gap-2";
+  const heading = "mb-3 text-xl font-bold leading-snug";
   return (
     <form
       ref={restore}
       onSubmit={submit}
-      className="grid min-w-0 items-start gap-7 md:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] md:gap-10 lg:gap-16"
+      className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
-      <div className="grid min-w-0 gap-7">
+      <div className="-mb-7 md:col-span-2">
+        <Steps current={review ? 2 : 1} />
+        {header}
+      </div>
+      <div className="grid min-w-0 gap-8">
         {items}
         <fieldset
           ref={details}
@@ -321,8 +336,8 @@ function Fields({
                 <p>{values.phone}</p>
               </div>
               <div>
-                <p className="font-medium">{t[values.delivery]}</p>
-                <p className="text-gray-11">
+                <p className="font-semibold">{t[values.delivery]}</p>
+                <p className="text-[var(--muted)]">
                   {courier
                     ? [
                         address.street,
@@ -335,19 +350,17 @@ function Fields({
                 </p>
               </div>
               <p>{t[values.payment]}</p>
-              <Button
+              <button
                 type="button"
-                variant="soft"
-                className="min-h-10"
+                className="btn btn-quiet"
                 onClick={() => {
                   moveFocus.current = true;
                   setReview(false);
                   setError(undefined);
                 }}
               >
-                <PencilSquareIcon className="size-4" />
                 {t.edit}
-              </Button>
+              </button>
             </div>
           ) : (
             <div className="grid gap-7">
@@ -392,10 +405,10 @@ function Fields({
                     </div>
                   </div>
                 ) : (
-                  <label className="mt-4 grid gap-1.5 text-sm font-medium">
+                  <label className="mt-4 grid gap-1.5 text-sm font-semibold">
                     {t.point}
                     <select
-                      className="h-11 min-w-0 w-full rounded-lg border border-gray-7 px-2 bg-panel-solid text-base font-normal"
+                      className="input min-w-0 font-normal"
                       name="point"
                       required
                       value={values.point}
@@ -428,66 +441,55 @@ function Fields({
           )}
         </fieldset>
       </div>
-      <section className="grid min-w-0 gap-3 rounded-2xl bg-gray-2 p-5 tabular-nums sm:p-6 md:sticky md:top-24">
-        <h2 className="mb-1 text-xl font-semibold tracking-tight">
-          {labels("summary")}
-        </h2>
-        <p className="flex justify-between gap-2">
-          {t.products}
-          <span>{currency(subtotal + (reward?.cents ?? 0))}</span>
-        </p>
-        {reward && <RewardLine reward={reward} locale={locale} />}
-        <p className="flex justify-between gap-2">
-          {t[values.delivery]}
-          <span>{currency(rate.fee)}</span>
-        </p>
-        {values.payment === "collection" && (
-          <p className="flex justify-between gap-2">
-            {t.collection}
-            <span>{currency(paymentFee)}</span>
-          </p>
-        )}
-        <p
-          className="mt-1 flex justify-between gap-2 border-t border-gray-6 pt-4 text-lg font-semibold"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {values.payment === "collection" ? t.due : t.total}
-          <span className="whitespace-nowrap">{currency(total)}</span>
-        </p>
+      <OrderSummary
+        live
+        title={labels("summary")}
+        rows={
+          <>
+            <SummaryRow
+              label={t.products}
+              price={currency(subtotal + (reward?.cents ?? 0))}
+            />
+            {reward && <RewardLine reward={reward} locale={locale} />}
+            <SummaryRow
+              label={t[values.delivery]}
+              price={currency(rate.fee)}
+            />
+            {values.payment === "collection" && (
+              <SummaryRow label={t.collection} price={currency(paymentFee)} />
+            )}
+          </>
+        }
+        total={[
+          values.payment === "collection" ? t.due : t.total,
+          currency(total),
+        ]}
+      >
         {review && (
-          <div className="grid gap-2 text-sm text-gray-11">
+          <div className="grid gap-1 text-sm">
             <p>{t.next}</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-2 underline underline-offset-2 empty:hidden">
+            <div className="flex flex-wrap gap-x-4 underline underline-offset-2 empty:hidden">
               {children}
             </div>
           </div>
         )}
         {changed && !error && <p role="status">{t.changed}</p>}
         {error && (
-          <p role="alert" className="text-red-11">
+          <p role="alert" className="font-medium text-[var(--danger)]">
             {t[error]}
           </p>
         )}
-        <Button
+        <button
           type="submit"
-          className="mt-2 min-h-11 h-auto whitespace-normal py-2"
-          size="3"
+          className="btn btn-main mt-1"
+          aria-busy={pending}
           disabled={
             !ready || pending || error === "changed" || error === "missing"
           }
-          loading={pending}
         >
-          {review ? (
-            t.place
-          ) : (
-            <>
-              {t.confirm}
-              <ArrowRightIcon className="size-4 shrink-0" />
-            </>
-          )}
-        </Button>
-      </section>
+          {review ? t.place : t.confirm}
+        </button>
+      </OrderSummary>
     </form>
   );
 }

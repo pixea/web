@@ -1,12 +1,22 @@
 "use client";
 
-import { PhotoIcon, PlusIcon } from "@heroicons/react/24/outline";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PhotoIcon,
+  PlusIcon,
+} from "@heroicons/react/24/outline";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { cn } from "@/lib/utils";
 import { Alert } from "./alert";
-import { Copies } from "./copies";
-import { PhotoThumb } from "./photo-thumb";
+import { PhotoCard } from "./photo-card";
 import { printed, quality, sizeLabel } from "./print";
 import { PrintRoom } from "./print-room";
 import { SizePicker, type SizeOption } from "./size-picker";
@@ -23,8 +33,7 @@ export type EditorPhoto = {
   /** Real pixels, once known. */
   width?: number;
   height?: number;
-  /** 0 to 100 while uploading. */
-  progress?: number;
+  copies?: number;
 };
 
 /** Choosing photos, size and copies. The shop and the design preview both
@@ -34,64 +43,111 @@ export function PrintEditor({
   back,
   hint,
   photos,
-  opening = 0,
+  visible = photos,
+  arriving = [],
+  uploads,
+  filters,
   accept,
   problem,
   onAdd,
   onRemove,
+  onPhotoCopies,
+  photoDetails,
   photoAction,
-  photoExtra,
+  addExtra,
+  product,
   sizes,
   size,
   onSize,
+  sizeExtra,
   options,
   copies,
-  onCopies,
-  total,
+  account,
+  count,
+  price,
+  priceError,
   action,
 }: {
   title: string;
   back?: ReactNode;
   hint: string;
   photos: EditorPhoto[];
-  opening?: number;
+  /** A filtered part of the photos. */
+  visible?: EditorPhoto[];
+  /** Still uploading. The first can already be previewed. */
+  arriving?: EditorPhoto[];
+  uploads?: ReactNode;
+  filters?: ReactNode;
   accept: string;
   problem?: ReactNode;
   onAdd: (files: File[]) => void;
   onRemove: (id: string) => void;
-  /** Extra control for the photo being shown. */
-  photoAction?: (id: string) => ReactNode;
-  photoExtra?: ReactNode;
+  /** Leave out for products such as calendars, where all photos make one. */
+  onPhotoCopies?: (id: string, copies: number) => void;
+  photoDetails?: (id: string) => ReactNode;
+  photoAction?: ReactNode;
+  addExtra?: ReactNode;
+  product?: ReactNode;
   sizes: SizeOption[];
   size: string;
   onSize: (id: string) => void;
+  sizeExtra?: ReactNode;
   options?: ReactNode;
-  copies: number;
-  onCopies: (copies: number) => void;
-  total: number;
+  copies?: ReactNode;
+  account?: ReactNode;
+  count: string;
+  price?: string;
+  priceError?: string;
   action: ReactNode;
 }) {
   const t = useTranslations("Print");
   const locale = useLocale();
-  const format = useFormatter();
-  const input = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string>();
   const [natural, setNatural] = useState<{
     src: string;
     width: number;
     height: number;
   }>();
+  const input = useRef<HTMLInputElement>(null);
   const dragging = useFileDrop(onAdd);
+  // Photos chosen on a slow connection, before the page could react to them.
+  const early = useEffectEvent(onAdd);
+  useEffect(() => {
+    const field = input.current;
+    const files = Array.from(field?.files ?? []);
+    if (!field || !files.length) return;
+    field.value = "";
+    early(files);
+  }, []);
 
   const photo = photos.find(({ id }) => id === selected) ?? photos.at(-1);
+  const shownPhoto = photo ?? arriving.find(({ src }) => src);
   const shown = sizes.find(({ id }) => id === size) ?? sizes[0];
   // The picture itself knows its orientation best, camera files may be turned.
   const shape =
-    natural && natural.src === photo?.src ? natural : (photo ?? {});
+    natural && natural.src === shownPhoto?.src ? natural : (shownPhoto ?? {});
   const rating =
     photo?.width && photo.height
       ? quality({ width: photo.width, height: photo.height }, shown)
       : undefined;
+  const started = photos.length > 0 || arriving.length > 0;
+  const field = (
+    <input
+      ref={input}
+      type="file"
+      multiple
+      accept={accept}
+      className="sr-only"
+      aria-label={t("add")}
+      onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        if (files.length) onAdd(files);
+      }}
+    />
+  );
+  const focus =
+    "cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--link)]";
 
   return (
     <>
@@ -102,133 +158,168 @@ export function PrintEditor({
       </div>
       <div className="mt-4 grid items-start gap-x-10 gap-y-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
-          {photo ? (
+          {shownPhoto ? (
             <figure className="flex flex-col gap-1">
               <PrintRoom
-                src={photo.src}
-                alt={photo.name}
-                type={photo.type}
+                src={shownPhoto.src}
+                alt={shownPhoto.name}
+                type={shownPhoto.type}
                 onReady={(pixels) =>
-                  photo.src && setNatural({ src: photo.src, ...pixels })
+                  shownPhoto.src &&
+                  setNatural({ src: shownPhoto.src, ...pixels })
                 }
                 {...printed(shape, shown)}
                 className="mb-1.5 aspect-[5/4] rounded-[1.25rem]"
               />
-              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+              <figcaption className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
                 <span>
                   <strong>{sizeLabel(shown, locale)} cm</strong> {t("a4")}
                 </span>
-                <span
-                  role="status"
-                  className={cn(
-                    "font-semibold",
-                    rating === "soft"
-                      ? "text-[var(--danger)]"
-                      : "text-[var(--ok)]",
-                  )}
-                >
-                  {rating && t(`quality.${rating}`)}
-                </span>
-              </figcaption>
-              {photoAction?.(photo.id)}
-            </figure>
-          ) : (
-            <button
-              type="button"
-              onClick={() => input.current?.click()}
-              className={cn(
-                "flex aspect-[5/4] flex-col items-center justify-center gap-4 rounded-[1.25rem] border-2 border-dashed p-6 text-center",
-                dragging
-                  ? "border-[var(--link)] bg-[var(--tint)]"
-                  : "border-transparent bg-[var(--surface)] hover:border-[var(--edge)]",
-              )}
-            >
-              <PhotoIcon aria-hidden className="size-10 text-[var(--muted)]" />
-              <span>{dragging ? t("drop") : t("empty")}</span>
-              <span className="btn btn-main">{t("add")}</span>
-            </button>
-          )}
-
-          <section className="flex flex-col gap-3">
-            <div>
-              <h2>{t("photos")}</h2>
-              <p className="text-sm text-[var(--muted)]">{hint}</p>
-            </div>
-            <ul className="flex flex-wrap gap-2.5">
-              {photos.map((item) => (
-                <PhotoThumb
-                  key={item.id}
-                  photo={item}
-                  selected={item.id === photo?.id}
-                  onSelect={() => setSelected(item.id)}
-                  onRemove={() => onRemove(item.id)}
-                />
-              ))}
-              {Array.from({ length: opening }, (_, index) => (
-                <li
-                  key={"opening" + index}
-                  className="skeleton size-[5.25rem] rounded-[0.875rem]"
-                />
-              ))}
-              {(photos.length > 0 || opening > 0) && (
-                <li className="h-[5.25rem]">
-                  <button
-                    type="button"
-                    disabled={opening > 0}
-                    onClick={() => input.current?.click()}
+                {rating && (
+                  <span
                     className={cn(
-                      "flex h-full items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]",
-                      dragging && "bg-[var(--tint)]",
+                      "font-semibold",
+                      rating === "soft"
+                        ? "text-[var(--danger)]"
+                        : "text-[var(--ok)]",
                     )}
                   >
-                    <PlusIcon aria-hidden className="size-5" />
-                    {dragging ? t("drop") : t("add")}
-                  </button>
-                </li>
+                    {t(`quality.${rating}`)}
+                  </span>
+                )}
+                {photoAction}
+              </figcaption>
+            </figure>
+          ) : (
+            !started && (
+              <div
+                className={cn(
+                  "flex aspect-[5/4] flex-col items-center justify-center gap-4 rounded-[1.25rem] border-2 border-dashed p-6 text-center",
+                  dragging
+                    ? "border-[var(--link)] bg-[var(--tint)]"
+                    : "border-transparent bg-[var(--surface)]",
+                )}
+              >
+                <PhotoIcon
+                  aria-hidden
+                  className="size-10 text-[var(--muted)]"
+                />
+                <p>{dragging ? t("drop") : t("empty")}</p>
+                <label className={cn("btn btn-main", focus)}>
+                  {field}
+                  {t("add")}
+                </label>
+                {addExtra}
+                <p className="text-sm text-[var(--muted)]">{hint}</p>
+              </div>
+            )
+          )}
+
+          {started && (
+            <section
+              id="photos"
+              tabIndex={-1}
+              className="flex scroll-mt-24 flex-col gap-3 outline-none"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <h2>
+                  {photos.length
+                    ? t("photoCount", { count: photos.length })
+                    : t("photos")}
+                </h2>
+                {photos.length > 0 && (
+                  <a
+                    href="#settings"
+                    className="text-link gap-1 text-sm md:hidden"
+                  >
+                    {t("settings")}
+                    <ArrowDownIcon aria-hidden className="size-4" />
+                  </a>
+                )}
+              </div>
+              {filters}
+              {visible.length > 0 && (
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5">
+                  {visible.map((item) => (
+                    <PhotoCard
+                      key={item.id}
+                      photo={item}
+                      selected={item.id === photo?.id}
+                      onSelect={() => setSelected(item.id)}
+                      onRemove={() => onRemove(item.id)}
+                      onCopies={
+                        onPhotoCopies &&
+                        ((value) => onPhotoCopies(item.id, value))
+                      }
+                    >
+                      {photoDetails?.(item.id)}
+                    </PhotoCard>
+                  ))}
+                </ul>
               )}
-            </ul>
-            <input
-              ref={input}
-              type="file"
-              multiple
-              accept={accept}
-              hidden
-              aria-label={t("add")}
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = "";
-                if (files.length) onAdd(files);
-              }}
-            />
-            {photoExtra}
-            {problem && <Alert>{problem}</Alert>}
-          </section>
+              {uploads}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label
+                  className={cn(
+                    "flex min-h-[var(--control)] items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]",
+                    focus,
+                    dragging && "bg-[var(--tint)]",
+                  )}
+                >
+                  {field}
+                  <PlusIcon aria-hidden className="size-5" />
+                  {dragging ? t("drop") : t("add")}
+                </label>
+                {addExtra}
+              </div>
+              <p className="text-sm text-[var(--muted)]">{hint}</p>
+            </section>
+          )}
+          {problem && <Alert>{problem}</Alert>}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <section>
-            <h2 className="mb-2.5">{t("size")}</h2>
-            <SizePicker value={shown.id} onChange={onSize} options={sizes} />
+        <div
+          id="settings"
+          tabIndex={-1}
+          className="flex min-w-0 scroll-mt-24 flex-col gap-6 outline-none"
+        >
+          {photos.length > 0 && (
+            <a
+              href="#photos"
+              className="text-link -mb-4 gap-1 self-end text-sm md:hidden"
+            >
+              {t("photos")}
+              <ArrowUpIcon aria-hidden className="size-4" />
+            </a>
+          )}
+          {product}
+          <section className="flex flex-col gap-2.5">
+            <h2>{t("size")}</h2>
+            <SizePicker value={size} onChange={onSize} options={sizes} />
+            {sizeExtra}
           </section>
           {options}
-          <section>
-            <h2 className="mb-2.5">{t("copies")}</h2>
-            <div className="flex flex-wrap items-center gap-3">
-              <Copies value={copies} onChange={onCopies} />
-              <span className="text-[var(--muted)]">{t("ofEach")}</span>
+          {copies}
+          {started && (
+            <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-5">
+              <div aria-live="polite" className="min-w-0">
+                <p className="text-sm text-[var(--muted)]">{count}</p>
+                {priceError ? (
+                  <p className="text-sm font-medium text-[var(--danger)]">
+                    {priceError}
+                  </p>
+                ) : (
+                  price && (
+                    <p className="text-2xl font-bold leading-tight tabular-nums">
+                      {price}
+                    </p>
+                  )
+                )}
+              </div>
+              {action}
             </div>
-          </section>
-          <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-5">
-            <p aria-live="polite">
-              <span className="block text-sm text-[var(--muted)]">
-                {t("printCount", { count: photos.length * copies })}
-              </span>
-              <strong className="text-2xl leading-tight tabular-nums">
-                {format.number(total, { style: "currency", currency: "EUR" })}
-              </strong>
-            </p>
-            {action}
-          </div>
+          )}
+          {account}
         </div>
       </div>
     </>
@@ -238,10 +329,7 @@ export function PrintEditor({
 /** Lets people drop files anywhere on the page. */
 function useFileDrop(onFiles: (files: File[]) => void) {
   const [dragging, setDragging] = useState(false);
-  const latest = useRef(onFiles);
-  useEffect(() => {
-    latest.current = onFiles;
-  });
+  const drop = useEffectEvent(onFiles);
   useEffect(() => {
     let depth = 0;
     const enter = (event: DragEvent) => {
@@ -254,22 +342,22 @@ function useFileDrop(onFiles: (files: File[]) => void) {
       if (!depth) setDragging(false);
     };
     const over = (event: DragEvent) => event.preventDefault();
-    const drop = (event: DragEvent) => {
+    const release = (event: DragEvent) => {
       event.preventDefault();
       depth = 0;
       setDragging(false);
       const files = Array.from(event.dataTransfer?.files ?? []);
-      if (files.length) latest.current(files);
+      if (files.length) drop(files);
     };
     document.addEventListener("dragenter", enter);
     document.addEventListener("dragleave", leave);
     document.addEventListener("dragover", over);
-    document.addEventListener("drop", drop);
+    document.addEventListener("drop", release);
     return () => {
       document.removeEventListener("dragenter", enter);
       document.removeEventListener("dragleave", leave);
       document.removeEventListener("dragover", over);
-      document.removeEventListener("drop", drop);
+      document.removeEventListener("drop", release);
     };
   }, []);
   return dragging;

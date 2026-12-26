@@ -11,8 +11,6 @@ const screens = [
   ["home", "/design/home"],
   ["photos", "/design/photos"],
   ["order", "/design/order"],
-  ["delivery", "/design/delivery"],
-  ["check", "/design/check"],
 ] as const;
 
 const useScreen = () => {

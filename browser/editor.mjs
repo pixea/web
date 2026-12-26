@@ -279,6 +279,12 @@ for (const locale of ["en", "sk"]) {
           name: en ? "May look blurry · 2 of 3" : "Nižšia ostrosť · 2 z 3",
         })
         .waitFor();
+      await page.reload();
+      await main
+        .getByRole("button", {
+          name: en ? "May look blurry · 2 of 3" : "Nižšia ostrosť · 2 z 3",
+        })
+        .waitFor();
       await main.getByRole("radio", { name: "10 × 15 cm" }).click();
       await soft.waitFor();
       const item = await read();

@@ -583,7 +583,7 @@ for (const [bag, remove] of [
       await page
         .locator("main form:has(input[name=phone]) button[type=submit]")
         .click();
-      await page.locator("#phone-error").waitFor();
+      await page.locator("main input[name=phone][aria-invalid=true]").waitFor();
       assert.ok(
         await field("phone").evaluate(
           (input) => input === document.activeElement,
@@ -591,7 +591,7 @@ for (const [bag, remove] of [
       );
       assert.equal(await field("additional").inputValue(), "2B");
       await field("phone").fill("+421 900 000 111");
-      assert.equal(await page.locator("#phone-error").count(), 0);
+      assert.equal(await page.locator("main input[name=phone][aria-invalid=true]").count(), 0);
 
       await page.evaluate(() => {
         const draft = JSON.parse(sessionStorage.getItem("pixea.checkout"));

@@ -1,7 +1,6 @@
 "use client";
 
 import { AlertDialog, Button } from "@radix-ui/themes";
-import { TrashIcon } from "@heroicons/react/24/outline";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useRouter } from "@/i18n/routing";
@@ -57,15 +56,9 @@ export default function Remove({ id, count }: { id: string; count: number }) {
   return (
     <AlertDialog.Root onOpenChange={() => setFailed(false)}>
       <AlertDialog.Trigger>
-        <Button
-          type="button"
-          className="ml-auto min-h-10"
-          color="gray"
-          variant="ghost"
-        >
-          <TrashIcon className="size-4" />
+        <button type="button" className="text-link !text-[var(--muted)]">
           {t("removeItem")}
-        </Button>
+        </button>
       </AlertDialog.Trigger>
       <AlertDialog.Content
         maxWidth="420px"

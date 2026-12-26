@@ -12,7 +12,7 @@ export default function RewardLine({
 }) {
   const t = useTranslations("Rewards");
   return (
-    <p className="flex justify-between gap-3 text-green-12">
+    <p className="flex justify-between gap-3 text-[var(--ok)]">
       <span>
         {t("saving", {
           percent: reward.percent,

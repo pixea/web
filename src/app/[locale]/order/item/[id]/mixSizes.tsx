@@ -106,9 +106,9 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
         </Dialog.Description>
         <fieldset className="min-w-0 flex flex-col gap-3" disabled={saving}>
           <label className="flex items-center justify-between gap-2 font-medium">
-            {t("target")}
+            <span className="shrink-0">{t("target")}</span>
             <select
-              className="min-w-0 bg-panel-solid border border-gray-7 rounded-2 p-2"
+              className="input"
               value={target}
               onChange={(event) => setTarget(event.target.value)}
             >
@@ -184,7 +184,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
                       })}
                     </Text>
                     {selected && warnings && (
-                      <Text size="1" color="amber" highContrast>
+                      <Text size="2" className="font-medium text-[var(--danger)]">
                         {warnings}
                       </Text>
                     )}

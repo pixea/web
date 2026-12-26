@@ -114,8 +114,8 @@ export default function LibraryScreen() {
       </Part>
       <Part mockup title={l.form}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t.delivery.name} />
-          <Field label={t.delivery.email} error={t.delivery.invalidEmail} />
+          <Field label={t.fields.name} />
+          <Field label={t.fields.email} error={t.fields.invalid} />
         </div>
       </Part>
       <Part mockup title={l.parts}>

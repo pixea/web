@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Heading, Text, TextField } from "@radix-ui/themes";
-
+import { Field } from "@/components/shop/field";
 import { sendCodeAction } from "./actions";
 import ErrorAlert from "./error-alert";
 import { useLocale, useTranslations } from "next-intl";
@@ -23,13 +22,9 @@ const LogIn = ({ email }: { email?: string }) => {
 
   return (
     <>
-      <Heading as="h1" size="8" className="tracking-tight">
-        {t("title")}
-      </Heading>
+      <h1>{t("title")}</h1>
 
-      <Text color="gray" size="4">
-        {t(editing ? "savePrint" : receipt ? "view" : "description")}
-      </Text>
+      <p>{t(editing ? "savePrint" : receipt ? "view" : "description")}</p>
 
       <ErrorAlert
         code={
@@ -44,15 +39,8 @@ const LogIn = ({ email }: { email?: string }) => {
       <form action={formAction}>
         <input type="hidden" name="lastPath" value={redirectUrl || ""} />
 
-        <label
-          htmlFor="login-email"
-          className="mb-1.5 block text-sm font-medium"
-        >
-          {t("email")}
-        </label>
-        <TextField.Root
-          id="login-email"
-          size="3"
+        <Field
+          label={t("email")}
           type="email"
           name="email"
           defaultValue={email}
@@ -60,19 +48,18 @@ const LogIn = ({ email }: { email?: string }) => {
           required
         />
 
-        <Button
-          size="3"
+        <button
           type="submit"
-          variant="solid"
-          className="w-full mt-4 min-h-11"
-          loading={pending}
+          className="btn btn-main mt-4 w-full"
+          disabled={pending}
+          aria-busy={pending}
         >
           {t("continue")}
-        </Button>
+        </button>
       </form>
       {editing && (
         <a
-          className="text-blue-11 underline underline-offset-4 justify-self-center py-2"
+          className="text-link justify-self-center"
           href={redirectUrl}
         >
           {t("guest")}

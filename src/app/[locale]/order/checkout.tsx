@@ -6,38 +6,45 @@ import { digest, quoteCart } from "@/shop/orders";
 import { shipping, merchant } from "@/shop/delivery";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
-import CheckoutForm from "./checkout-form";
+import CheckoutForm from "@/components/shop/checkout-form";
+import { Steps } from "@/components/shop/steps";
+import { placeOrder } from "./actions";
 
 export default async function Checkout({
+  header,
   children,
 }: {
+  header: React.ReactNode;
   children: React.ReactNode;
 }) {
   const cart = await readCart();
-  if (!cart?.content.items?.length) return children;
+  const waiting = (note?: React.ReactNode) => (
+    <>
+      <Steps current={0} />
+      {header}
+      <div className="grid gap-6">
+        {children}
+        {note}
+      </div>
+    </>
+  );
+  if (!cart?.content.items?.length) return waiting();
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const config = shipping();
   if (!config)
-    return (
-      <>
-        {children}
-        <p className="flex flex-wrap gap-x-3 gap-y-1">
-          {t.paused} <SupportLinks />
-        </p>
-      </>
+    return waiting(
+      <p className="panel flex flex-wrap gap-x-3 gap-y-1">
+        {t.paused} <SupportLinks />
+      </p>,
     );
   const quote = await quoteCart(cart);
-  if (!quote)
-    return (
-      <>
-        {children}
-        <p role="status">{t.fix}</p>
-      </>
-    );
+  if (!quote) return waiting(<p role="status">{t.fix}</p>);
   const user = (await auth())?.user;
   return (
     <CheckoutForm
+      header={header}
+      place={placeOrder}
       items={children}
       locale={locale}
       config={config}

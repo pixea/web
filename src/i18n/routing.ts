@@ -112,14 +112,6 @@ export const routing = defineRouting({
       en: "/design/order",
       sk: "/design/order",
     },
-    "/design/delivery": {
-      en: "/design/delivery",
-      sk: "/design/delivery",
-    },
-    "/design/check": {
-      en: "/design/check",
-      sk: "/design/check",
-    },
   },
 });
 

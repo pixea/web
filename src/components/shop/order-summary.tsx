@@ -1,42 +1,42 @@
-import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+/** Prices, the total and the one button that moves the order on. */
 export function OrderSummary({
-  prints,
+  title,
+  rows,
   total,
-  delivery,
   children,
+  live,
 }: {
-  prints: number;
-  total: number;
-  /** Delivery is priced in the next step. */
-  delivery?: boolean;
-  /** The main button and any note below the total. */
-  children: ReactNode;
+  title: string;
+  rows: ReactNode;
+  total: readonly [label: string, price: string];
+  children?: ReactNode;
+  /** Reads out the total when a choice changes it. */
+  live?: boolean;
 }) {
-  const t = useTranslations("Print");
-  const format = useFormatter();
-  const money = format.number(total, { style: "currency", currency: "EUR" });
   return (
-    <aside className="panel flex flex-col gap-4">
-      <h2>{t("summary")}</h2>
-      <dl className="flex flex-col gap-2.5">
-        <div className="flex justify-between gap-4">
-          <dt>{t("printCount", { count: prints })}</dt>
-          <dd>{money}</dd>
-        </div>
-        {delivery && (
-          <div className="flex justify-between gap-4">
-            <dt>{t("delivery")}</dt>
-            <dd className="text-[var(--muted)]">{t("next")}</dd>
-          </div>
-        )}
-        <div className="flex justify-between gap-4 border-t border-[var(--edge)] pt-3 text-lg font-bold tabular-nums">
-          <dt>{t("total")}</dt>
-          <dd>{money}</dd>
-        </div>
-      </dl>
+    <section className="panel flex min-w-0 flex-col gap-3 tabular-nums md:sticky md:top-24">
+      <h2>{title}</h2>
+      {rows}
+      <p
+        className="mt-1 flex justify-between gap-3 border-t border-[var(--edge)] pt-3 text-lg font-bold"
+        aria-live={live ? "polite" : undefined}
+        aria-atomic={live || undefined}
+      >
+        {total[0]}
+        <span className="whitespace-nowrap">{total[1]}</span>
+      </p>
       {children}
-    </aside>
+    </section>
+  );
+}
+
+export function SummaryRow({ label, price }: { label: string; price: string }) {
+  return (
+    <p className="flex justify-between gap-3">
+      {label}
+      <span className="whitespace-nowrap">{price}</span>
+    </p>
   );
 }
