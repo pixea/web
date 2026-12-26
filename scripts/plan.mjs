@@ -5,18 +5,22 @@ import builds from "../infra/builds.json" with { type: "json" };
 import { inspect } from "./infrastructure.mjs";
 import targets from "../infra/cloudflare.json" with { type: "json" };
 
+import { trustedBuilds } from "./triggers.mjs";
 import { protectMain } from "./main.mjs";
 import { request } from "./cloudflare.mjs";
-import { previewAccess, previewRouting } from "./access.mjs";
+import { previewAccess, previewRouting, storefrontAccess } from "./access.mjs";
 const emails = process.env.PIXEA_PREVIEW_EMAILS;
 const setupAccess = process.argv[2] === "--configure-access";
 const setupRouting = process.argv[2] === "--enable-preview-urls";
 const apply = process.argv[2] === "--create-production";
 const configure = process.argv[2] === "--configure-builds";
+const trusted = process.argv[2] === "--configure-trusted";
 const setupBase = process.argv[2] === "--configure-preview-base";
 if (
   process.argv.length !==
-  (apply || configure || setupBase || setupAccess || setupRouting ? 3 : 2)
+  (apply || configure || setupBase || setupAccess || setupRouting || trusted
+    ? 3
+    : 2)
 )
   throw new Error("Unexpected arguments");
 
@@ -80,7 +84,11 @@ if (apply) {
       if (!legacy.verified) process.exitCode = 2;
     }
   }
-  const connect = configure && ops.some((op) => op.body.production_settings);
+  const connect =
+    configure &&
+    ops.some(
+      (op) => op.body.previews_enabled !== false || op.body.production_settings,
+    );
   if (
     setupRouting &&
     (missing.length ||
@@ -91,7 +99,7 @@ if (apply) {
     throw new Error(
       "Finish preview setup and disable automatic builds before routing",
     );
-  if (emails || setupRouting || connect) {
+  if (emails || setupRouting || connect || trusted) {
     const { access, enabled } = await previewRouting(
       request,
       targets.worker,
@@ -100,13 +108,51 @@ if (apply) {
     );
     console.log("Preview Access", access, "Preview URLs enabled", enabled);
     if (!enabled) process.exitCode = 2;
-    if (connect && (!enabled || !access.verified || missing.length))
+    if (
+      (connect || trusted) &&
+      (!enabled || !access.verified || missing.length)
+    )
       throw new Error("Verify protected previews before connecting main");
   } else {
     console.log(
       "Preview Access pending verification with PIXEA_PREVIEW_EMAILS",
     );
     process.exitCode = 2;
+  }
+  const parent = await request({
+    method: "GET",
+    path: "/workers/workers/" + targets.worker,
+  });
+  const registered = await request({
+    method: "GET",
+    path: "/builds/workers/" + parent.id + "/triggers",
+  });
+  const existing = registered.find(
+    (t) => t.trigger_name === "Pixea trusted previews",
+  );
+  if (existing || trusted || process.env.PIXEA_REPO_CONNECTION_UUID) {
+    if (
+      trusted &&
+      ops.some(
+        (op) => op.method === "PATCH" && op.body.previews_enabled === false,
+      )
+    )
+      throw new Error(
+        "Disable automatic previews before configuring trusted pushes",
+      );
+    const pending = await trustedBuilds(
+      request,
+      parent,
+      builds.git_repository,
+      plan.ids.preview,
+      process.env.PIXEA_PREVIEW_BUILD_TOKEN_UUID ?? existing?.build_token_uuid,
+      process.env.PIXEA_REPO_CONNECTION_UUID ??
+        existing?.repo_connection?.repo_connection_uuid ??
+        registered[0]?.repo_connection?.repo_connection_uuid,
+      trusted,
+    );
+    console.log("Trusted pushes", pending);
+    if (pending.length) process.exitCode = 2;
   }
   if (blocked.length) {
     console.log("Production setup pending", blocked);
@@ -122,10 +168,20 @@ if (apply) {
           : "update main settings",
     ),
   );
+  if (connect && !(await storefrontAccess(request, emails)).verified)
+    throw new Error("Verify private storefront Access before connecting main");
   if (connect && (await protectMain()).create)
     throw new Error("Protect main before configuring production builds");
   if (configure) {
     for (const op of ops) await request(op);
+    const next = await changes();
+    if (
+      connect &&
+      ops.some((op) => op.path === "/builds/triggers") &&
+      next.ops.length === 1 &&
+      next.ops[0].path.endsWith("/environment_variables")
+    )
+      await request(next.ops[0]);
     if ((await changes()).ops.length)
       throw new Error("Build configuration drift");
   } else if (ops.length) process.exitCode = 2;

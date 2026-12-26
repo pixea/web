@@ -1,10 +1,17 @@
-// Access is scoped to one Worker's previews. Keep the team list out of Git.
+// Keep the team list out of Git. The apex has a separate policy so its
+// eventual public launch cannot remove preview protection.
+export function storefrontAccess(request, emails, apply = false) {
+  return verifyAccess(request, "pixea-production", emails, apply, true);
+}
 export async function previewAccess(
   request,
   workerName,
   emails,
   apply = false,
 ) {
+  return verifyAccess(request, workerName, emails, apply, false);
+}
+async function verifyAccess(request, workerName, emails, apply, storefront) {
   const get = (path) => request({ method: "GET", path });
   const create = (path, body) => request({ method: "POST", path, body });
   if (!["pixea-production", "pixea-preview"].includes(workerName))
@@ -19,8 +26,9 @@ export async function previewAccess(
   ].sort();
   if (team.some((x) => !/^[-a-z0-9._+]+@[-a-z0-9.]+\.[a-z]{2,}$/.test(x)))
     throw new Error("Set PIXEA_PREVIEW_EMAILS to the approved team addresses");
-  const appName =
-    workerName === "pixea-production"
+  const appName = storefront
+    ? "Pixea private storefront"
+    : workerName === "pixea-production"
       ? "Pixea branch previews"
       : "Pixea legacy previews";
   const providers = await get("/access/identity_providers");
@@ -31,11 +39,17 @@ export async function previewAccess(
     apps.some(
       (a) =>
         a.name !== appName &&
-        a.destinations?.some(
-          (d) =>
-            d.worker_id === worker.id ||
-            ["all_workers", "all_preview_workers"].includes(d.type),
-        ),
+        (storefront
+          ? [
+              a.domain,
+              ...(a.self_hosted_domains ?? []),
+              ...(a.destinations ?? []).map((d) => d.uri),
+            ].some((uri) => uri?.split("/")[0] === "pixea.sk")
+          : a.destinations?.some(
+              (d) =>
+                d.worker_id === worker.id ||
+                ["all_workers", "all_preview_workers"].includes(d.type),
+            )),
     )
   )
     throw new Error("Review existing Access coverage");
@@ -59,7 +73,12 @@ export async function previewAccess(
       name: appName,
       type: "self_hosted",
       app_launcher_visible: false,
-      destinations: [{ type: "preview_worker", worker_id: worker.id }],
+      ...(storefront
+        ? {
+            domain: "pixea.sk",
+            destinations: [{ type: "public", uri: "pixea.sk" }],
+          }
+        : { destinations: [{ type: "preview_worker", worker_id: worker.id }] }),
       allowed_idps: [otp.id],
       session_duration: "24h",
       policies: [
@@ -81,11 +100,16 @@ export async function previewAccess(
     live.type !== "self_hosted" ||
     live.name !== appName ||
     live.destinations?.length !== 1 ||
-    dest.type !== "preview_worker" ||
-    dest.worker_id !== worker.id ||
     dest.overrides?.length ||
-    live.domain ||
-    live.self_hosted_domains?.length ||
+    (storefront
+      ? dest.type !== "public" ||
+        dest.uri !== "pixea.sk" ||
+        live.domain !== "pixea.sk" ||
+        live.self_hosted_domains?.some((d) => d !== "pixea.sk")
+      : dest.type !== "preview_worker" ||
+        dest.worker_id !== worker.id ||
+        live.domain ||
+        live.self_hosted_domains?.length) ||
     live.session_duration !== "24h" ||
     live.app_launcher_visible !== false ||
     live.options_preflight_bypass ||
@@ -101,7 +125,7 @@ export async function previewAccess(
       rule.include.some((r) => r.email?.email?.toLowerCase() === e),
     )
   )
-    throw new Error("Review preview Access app, login method and allowlist");
+    throw new Error("Review Pixea Access app, login method and allowlist");
   return {
     createProvider: false,
     createPolicy: false,

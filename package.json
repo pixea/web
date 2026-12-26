@@ -18,7 +18,7 @@
     "cf:branch": "node scripts/preview.mjs",
     "test:cloudflare": "node --test tests/*.test.mjs",
     "infra:plan": "node scripts/plan.mjs",
-    "infra:check": "node --test tests/infrastructure.test.mjs",
+    "infra:check": "node --test tests/infrastructure.test.mjs tests/release.test.mjs",
     "cf:production": "node scripts/production.mjs",
     "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run"
   },
