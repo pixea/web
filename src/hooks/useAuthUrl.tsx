@@ -1,14 +1,14 @@
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 const useAuthUrl = () => {
   const pathname = usePathname();
+  const search = useSearchParams().toString();
+  if (pathname.includes("/auth")) return "/auth";
 
-  // Do not redirect to the login page if the user is already on the login page
-  if (pathname.includes("/auth")) {
-    return "/auth";
-  }
-
-  return `/auth?redirect=${encodeURIComponent(pathname)}` as "/auth";
+  return {
+    pathname: "/auth" as const,
+    query: { redirect: search ? pathname + "?" + search : pathname },
+  };
 };
 
 export default useAuthUrl;
