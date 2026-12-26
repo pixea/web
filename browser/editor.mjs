@@ -426,7 +426,9 @@ test("ten originals give eight small prints and three large prints through sign-
   await dialog.getByRole("button", { name: "Close" }).click();
   await main.getByRole("link", { name: "Sign in to save this order" }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
-  const submit = main.locator("button[type=submit]");
+  const submit = main.locator(
+    "form:has(input:not([type=hidden])) button[type=submit]",
+  );
   await submit.click();
   const token = main.locator("input[name=token]");
   await token.waitFor();
