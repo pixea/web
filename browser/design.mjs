@@ -33,6 +33,18 @@ test("print entry, code resend and a keyboard return with images unavailable", a
     const main = page.locator("main");
     async function shot(key) {
       await page.evaluate(() => document.fonts.ready);
+      if (key !== "short") {
+        await main.locator("img[data-ready]").nth(1).waitFor();
+        await main
+          .locator("img")
+          .evaluateAll((images) =>
+            Promise.all(
+              images
+                .filter((image) => image.loading !== "lazy")
+                .map((image) => image.decode()),
+            ),
+          );
+      }
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,

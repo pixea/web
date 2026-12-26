@@ -262,8 +262,8 @@
     "view": "Zadajte e-mail z objednávky a skontrolujte jej stav."
   },
   "AuthVerify": {
-    "title": "Skontrolujte si e-mail",
-    "description": "Zadajte kód, ktorý sme poslali na {email}.",
+    "title": "Zadajte kód",
+    "description": "Poslali sme ho na adresu {email}.",
     "enterCode": "Zadajte kód",
     "continue": "Prihlásiť sa",
     "back": "Späť",

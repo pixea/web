@@ -41,7 +41,7 @@
     0 3px 7px #22160028;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .small img:last-child {
+  .small img[data-ready]:last-child {
     animation: settle 340ms ease-out;
   }
 }
@@ -49,4 +49,9 @@
   from {
     transform: translateY(-14%) rotate(5deg);
   }
+}
+
+.pair img:not([data-ready]),
+.small img:not([data-ready]) {
+  visibility: hidden;
 }

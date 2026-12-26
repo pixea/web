@@ -15,6 +15,10 @@ export function PrintPair({ small = false }: { small?: boolean }) {
         height={640}
         alt=""
         sizes={small ? "90px" : "(min-width: 860px) 290px, 42vw"}
+        loading="eager"
+        onLoad={({ currentTarget }) => {
+          currentTarget.dataset.ready = "";
+        }}
         onError={() => setMissing(true)}
       />
       <Image
@@ -24,6 +28,10 @@ export function PrintPair({ small = false }: { small?: boolean }) {
         alt=""
         sizes={small ? "90px" : "(min-width: 860px) 460px, 66vw"}
         fetchPriority={small ? "auto" : "high"}
+        loading="eager"
+        onLoad={({ currentTarget }) => {
+          currentTarget.dataset.ready = "";
+        }}
         onError={() => setMissing(true)}
       />
     </div>
