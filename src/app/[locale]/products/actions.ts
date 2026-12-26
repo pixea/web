@@ -3,8 +3,8 @@
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { products } from "@/db/schema";
-import { productSchema, ProductPayload } from "@/db/validation";
-import { error, noChanges, success } from "@/lib/utils";
+import { productSchema } from "@/db/validation";
+import { error, success } from "@/lib/utils";
 import {
   generateText,
   GenerateTextResult,
@@ -14,7 +14,10 @@ import {
   ToolSet,
 } from "ai";
 import { google } from "@ai-sdk/google";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { getPathname } from "@/i18n/routing";
+import type { Locales } from "@/i18n/locales";
+import { parseProduct } from "./validation";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
@@ -25,41 +28,49 @@ export const saveProductAction = async (
   formData: FormData,
 ) => {
   const session = await auth();
-  const locale = await getLocale();
+  if (session?.user.role !== "admin") return error("forbidden");
 
-  if (session?.user.role !== "admin") {
-    redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
-  }
-
-  const id = formData.get("id") as string;
-  const valuesString = formData.get("values") as string;
-
-  if (!valuesString) {
-    return noChanges();
-  }
-
-  const values = JSON.parse(valuesString) as ProductPayload;
+  const locale = (await getLocale()) as Locales;
+  const id = formData.get("id");
+  const values = formData.get("values");
+  const updated = formData.get("updated");
+  if (typeof id !== "string" || typeof values !== "string")
+    return error("invalid");
+  const result = parseProduct(values);
+  if (!result.ok) return error(result.issue);
 
   try {
+    const db = getDb();
     if (id) {
-      await getDb().update(products).set(values).where(eq(products.id, id));
-    } else {
-      const product = await getDb()
-        .insert(products)
-        .values(values)
-        .returning({ id: products.id });
-
-      redirect(`/${locale}/products/${product[0].id}`);
+      if (typeof updated !== "string") return error("stale");
+      const { size, configuration } = result.product;
+      const changes =
+        formData.get("settingsOnly") === "true"
+          ? { size, configuration }
+          : result.product;
+      const saved = await db
+        .update(products)
+        .set(changes)
+        .where(and(eq(products.id, id), eq(products.updated, updated)))
+        .returning({ updated: products.updated });
+      if (!saved.length) return error("stale");
+      revalidatePath("/[locale]", "layout");
+      return success();
     }
+    const [product] = await db
+      .insert(products)
+      .values(result.product)
+      .returning({ id: products.id });
+    redirect(
+      getPathname({
+        locale,
+        href: { pathname: "/products/[id]", params: { id: product.id } },
+      }),
+    );
   } catch (e) {
-    if (isRedirectError(e)) {
-      throw e;
-    }
-
-    return error("error", e);
+    if (isRedirectError(e)) throw e;
+    return error("saveFailed");
   }
-
-  return success();
 };
 
 export type GenerateProductDraftState = {

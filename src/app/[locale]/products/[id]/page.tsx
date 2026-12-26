@@ -2,7 +2,7 @@ import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
 import { Button, Container, Flex, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/routing";
 import getDb from "@/db";
@@ -30,10 +30,13 @@ const ProductEditPage = async ({
       ? null
       : await getDb().query.products.findFirst({ where: eq(products.id, id) });
 
+  if (id !== "new" && !product) notFound();
+
   const value = JSON.stringify(
     product
       ? {
           ...product,
+          image: product.image ?? undefined,
           id: undefined,
           created: undefined,
           updated: undefined,
@@ -43,10 +46,8 @@ const ProductEditPage = async ({
     2,
   );
 
-  console.log(product);
-
   return (
-    <Container className="w-full" mt="4">
+    <Container className="w-full max-w-3xl" mt="4">
       <Flex direction="column" gap="4" mt="4">
         <Flex
           direction="row"
@@ -55,8 +56,8 @@ const ProductEditPage = async ({
           gap="4"
           wrap="wrap"
         >
-          <Heading size="7">
-            {t("title")} {product?.name?.[locale as Locales]}
+          <Heading as="h1" size="7">
+            {product?.name?.[locale as Locales] || t("title")}
           </Heading>
 
           <Button asChild color="gray" variant="ghost" size="2">
@@ -69,7 +70,9 @@ const ProductEditPage = async ({
 
         <ProductForm
           id={id}
+          key={id}
           value={value}
+          updated={product?.updated}
           schema={JSON.parse(JSON.stringify(productSchema.toJSONSchema()))}
         />
       </Flex>

@@ -1,13 +1,24 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import { Button, Callout, Flex, Text, TextArea, TextField } from "@radix-ui/themes";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  useTransition,
+} from "react";
+import {
+  Button,
+  Callout,
+  Flex,
+  Text,
+  TextArea,
+  SegmentedControl,
+} from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { ExclamationCircleIcon, SparklesIcon } from "@heroicons/react/24/solid";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
-import BottomBar from "@/components/bottomBar";
-import { ActionToasts } from "@/components/actionToasts";
+import Settings from "./settings";
 import { productSchema } from "@/db/validation";
 
 import {
@@ -21,12 +32,18 @@ const ProductForm = ({
   id,
   schema,
   value,
+  updated,
 }: {
   id?: string;
   schema: ZodStandardJSONSchemaPayload<typeof productSchema>;
   value: string;
+  updated?: string;
 }) => {
   const t = useTranslations("Products");
+  const labels = useTranslations("Settings");
+  const [advanced, setAdvanced] = useState(id === "new");
+  const [editedJson, setEditedJson] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [editorValue, setEditorValue] = useState(value);
   const [aiState, setAiState] = useState({} as GenerateProductDraftState);
@@ -35,101 +52,151 @@ const ProductForm = ({
 
   const [actionState, action, actionPending] = useActionState(
     saveProductAction,
-    { message: "" }
+    { message: "" },
   );
 
-  const actionEditorValue = aiState.values ?? editorValue;
-  const aiEditorKey = aiState.values ? `ai-${aiState.values}` : "base";
+  const saved = !changed && !actionPending && actionState.result === "success";
+
+  function edit(value: string) {
+    setChanged(true);
+    setEditorValue(value);
+    if (advanced) setEditedJson(true);
+  }
 
   return (
     <Flex direction="column" gap="4">
-      <form
-        action={(formData) => {
-          startGenerating(async () => {
-            const nextState = await generateProductDraftAction(undefined, formData);
-            setAiState(nextState);
-
-            if (nextState.result === "success" && nextState.values) {
-              setEditorValue(nextState.values);
-            }
-          });
-        }}
-      >
-        <Flex direction="column" gap="3">
-          <Text as="label" size="2" weight="medium">
-            {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
-          </Text>
-
-          <TextArea
-            name="prompt"
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            placeholder={t("aiPromptPlaceholder")}
-            rows={4}
-          />
-
-          <input type="hidden" name="mode" value={mode} />
-          <input type="hidden" name="currentValues" value={actionEditorValue} />
-
-          <Flex justify="between" align="center" gap="3" wrap="wrap">
-            <Text size="1" color="gray">
-              {t("aiHelp")}
-            </Text>
-
-            <Button
-              type="submit"
-              variant="soft"
-              loading={isGenerating}
-              disabled={!prompt.trim()}
+      <div className="sticky top-[72px] z-[1] border-b border-gray-6 bg-gray-1 py-3 md:top-[75px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {mode === "update" && (
+            <SegmentedControl.Root
+              className="min-w-0"
+              value={advanced ? "json" : "settings"}
+              onValueChange={(tab) => setAdvanced(tab === "json")}
             >
-              <SparklesIcon className="size-4" />
-              {mode === "create" ? t("generateDraft") : t("applyAiUpdate")}
-            </Button>
-          </Flex>
-        </Flex>
-      </form>
-
-      {aiState.result === "error" ? (
-        <Callout.Root variant="surface" color="red" role="alert">
-          <Callout.Icon>
-            <ExclamationCircleIcon className="size-4" />
-          </Callout.Icon>
-          <Callout.Text>
-            {aiState.message}
-            {aiState.issues?.length ? ` (${aiState.issues.join(", ")})` : ""}
-          </Callout.Text>
-        </Callout.Root>
-      ) : null}
-
-      <form action={action}>
-        <TextField.Root
-          type="hidden"
-          name="id"
-          className="hidden"
-          value={id === "new" ? "" : id}
-        />
-
-        <MonacoInput
-          key={aiEditorKey}
-          name="values"
-          defaultValue={actionEditorValue}
-          onChangeValue={setEditorValue}
-          schema={schema}
-        />
-
-        <BottomBar justify="end">
+              <SegmentedControl.Item value="settings">
+                {labels("settings")}
+              </SegmentedControl.Item>
+              <SegmentedControl.Item value="json">
+                <span className="sm:hidden">JSON</span>
+                <span className="hidden sm:inline">{labels("advanced")}</span>
+              </SegmentedControl.Item>
+            </SegmentedControl.Root>
+          )}
           <Button
             type="submit"
-            variant="solid"
+            form="save-product"
             size="3"
             className="font-semibold"
             loading={actionPending}
+            disabled={isGenerating || saved}
           >
-            {t("save")}
+            <span aria-live="polite">
+              {saved ? labels("saved") : t("save")}
+            </span>
           </Button>
-        </BottomBar>
+        </div>
+        {!changed && !actionPending && actionState.result === "error" && (
+          <Text as="p" mt="2" color="red" role="alert">
+            {labels(actionState.message)}
+          </Text>
+        )}
+      </div>
+      {advanced && (
+        <>
+          <form
+            action={(formData) => {
+              startGenerating(async () => {
+                const nextState = await generateProductDraftAction(
+                  undefined,
+                  formData,
+                );
+                setAiState(nextState);
 
-        <ActionToasts state={actionState} />
+                if (nextState.result === "success" && nextState.values) {
+                  edit(nextState.values);
+                }
+              });
+            }}
+          >
+            <Flex direction="column" gap="3">
+              <Text as="label" size="2" weight="medium">
+                {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
+              </Text>
+
+              <TextArea
+                name="prompt"
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder={t("aiPromptPlaceholder")}
+                rows={4}
+              />
+
+              <input type="hidden" name="mode" value={mode} />
+              <input type="hidden" name="currentValues" value={editorValue} />
+
+              <Flex justify="between" align="center" gap="3" wrap="wrap">
+                <Text size="1" color="gray">
+                  {t("aiHelp")}
+                </Text>
+
+                <Button
+                  type="submit"
+                  variant="soft"
+                  loading={isGenerating}
+                  disabled={!prompt.trim()}
+                >
+                  <SparklesIcon className="size-4" />
+                  {mode === "create" ? t("generateDraft") : t("applyAiUpdate")}
+                </Button>
+              </Flex>
+            </Flex>
+          </form>
+
+          {aiState.result === "error" ? (
+            <Callout.Root variant="surface" color="red" role="alert">
+              <Callout.Icon>
+                <ExclamationCircleIcon className="size-4" />
+              </Callout.Icon>
+              <Callout.Text>
+                {aiState.message}
+                {aiState.issues?.length
+                  ? ` (${aiState.issues.join(", ")})`
+                  : ""}
+              </Callout.Text>
+            </Callout.Root>
+          ) : null}
+        </>
+      )}
+      <form
+        id="save-product"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setChanged(false);
+          startTransition(() => action(data));
+        }}
+      >
+        <input type="hidden" name="id" value={id === "new" ? "" : id} />
+        <input type="hidden" name="updated" value={updated} />
+        <input
+          type="hidden"
+          name="settingsOnly"
+          value={String(!editedJson && mode === "update")}
+        />
+        {advanced ? (
+          <MonacoInput
+            name="values"
+            defaultValue={editorValue}
+            value={editorValue}
+            onChangeValue={edit}
+            schema={schema}
+          />
+        ) : (
+          <fieldset disabled={actionPending}>
+            <input type="hidden" name="values" value={editorValue} />
+            <Settings value={editorValue} onChange={edit} />
+          </fieldset>
+        )}
       </form>
     </Flex>
   );
