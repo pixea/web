@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { Response } from "miniflare";
+import { scenario } from "./scenario.mjs";
 import { startShop } from "./local.mjs";
 
 const print = {
@@ -28,7 +29,11 @@ const product = [
 ];
 
 async function setup(t, locale, interpret, width) {
-  const shop = await startShop({ interpret, checkout: true });
+  const shop = await startShop({
+    interpret,
+    checkout: true,
+    preview: locale === "sk",
+  });
   t.after(shop.close);
   const { db, origin } = shop;
   await db
@@ -121,6 +126,8 @@ for (const locale of ["sk", "en"]) {
       const sent = JSON.parse(calls[0].input);
       assert.equal(sent.count, 2);
       assert.equal(sent.request, words);
+      assert.equal(calls[0].model, "gpt-6-luna");
+      assert.equal(calls[0].reasoning.effort, "low");
       assert.equal(calls[0].store, false);
       assert.equal(calls[0].text.format.strict, true);
       assert.doesNotMatch(
@@ -447,4 +454,19 @@ test("an example submitted before the first byte applies to the whole selection 
   await button("Confirm settings").waitFor();
   assert.equal(calls.length, 1);
   assert.equal((await read()).price, 8);
+});
+
+test("the protected order rehearsal stops before applying the suggestion", async (t) => {
+  const { page, origin, read } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [print] }),
+    1280,
+  );
+  const result = await scenario(
+    { page, context: page.context() },
+    { origin, suite: "order" },
+  );
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal((await read()).files.items[0].pieces, 1);
 });

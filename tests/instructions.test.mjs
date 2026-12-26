@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepare, selection } from "../src/shop/instructions/plan.ts";
 import { payload, readResult } from "../src/shop/instructions/interpret.ts";
+import { orderModel } from "../src/shop/instructions/model.ts";
+
+test("the order model defaults to Luna and accepts a deliberate override", () => {
+  assert.equal(orderModel(), "gpt-6-luna");
+  assert.equal(orderModel("  "), "gpt-6-luna");
+  assert.equal(orderModel(" gpt-6.2-sol "), "gpt-6.2-sol");
+});
 
 const print = {
   product: "paper",

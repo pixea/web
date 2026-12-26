@@ -39,7 +39,7 @@ export async function runPreview(
   if (
     (name !== "dev" && !/^[a-z0-9-]+-[a-f0-9]{10}$/.test(name)) ||
     !/^[a-f0-9]{40}$/.test(sha) ||
-    !["smoke", "upload", "roles"].includes(suite)
+    !["smoke", "upload", "order", "roles"].includes(suite)
   )
     throw Error("Invalid preview request");
   const [apps, parent, previews] = await Promise.all([
@@ -91,6 +91,10 @@ export async function runPreview(
     env.PHOTOS?.bucket_name !== bucket ||
     env.PHOTOS.jurisdiction ||
     env.AUTH_RESEND_KEY ||
+    (suite === "order" &&
+      (env.OPENAI_API_KEY?.type !== "secret_text" ||
+        env.ORDER_LIMIT?.type !== "ratelimit" ||
+        env.ORDER_LIMIT.namespace_id !== "2002")) ||
     env.PIXEA_PREVIEW_RESEND_KEY?.type !== "secret_text"
   )
     throw Error(
@@ -152,7 +156,7 @@ export async function runPreview(
         JSON.stringify({ id: contentId, saved: new Date().toISOString() }),
       );
       cleanup.push(() => sql('DELETE FROM "guest-cart" WHERE id=?', cart));
-      if (suite === "upload") {
+      if (suite === "upload" || suite === "order") {
         // Only this run's random cart namespace. Never accept deletion
         // targets from a browser response or from application code.
         const digest = await fingerprint("guest/" + contentId);

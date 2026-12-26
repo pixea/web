@@ -22,7 +22,9 @@ Pixea rechecks the selection, catalog, print counts, resolution and price. An ov
 
 ## Activation
 
-The production Worker reads two optional secrets, `OPENAI_API_KEY` and `OPENAI_ORDER_MODEL`. Use a restricted project key with a spending limit and a model ID supporting Responses, strict Structured Outputs and low reasoning effort. The assisted flow requires both secrets and the dedicated `ORDER_LIMIT` binding. The rate limit is five submissions per IP per minute. Shared branch previews cannot use the production key. No database migration is needed.
+Set only `OPENAI_API_KEY` on each Worker environment. Give protected previews a separate project key. The server defaults to [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) with low reasoning effort. Set the optional `OPENAI_ORDER_MODEL` secret only to override it with a tested Responses model supporting strict Structured Outputs and low effort. With no key or no rate limiter the editor opens manually. Production and previews each allow five submissions per IP per minute in separate namespaces. No migration is required.
+
+A weekly read-only [check](../../../../../.github/workflows/order-model.yml) compares the default with the cost recommendation in the [OpenAI catalog](https://developers.openai.com/api/docs/models/). It fails if the page changes format or the recommendation changes. Run the synthetic cases before promoting a new default. Orders never fetch the catalog.
 
 The Worker logs the outcome, language, model, batch size and elapsed request time. A credential or billing error writes an error event and pauses requests on that Worker instance for ten minutes. Ordinary throttling pauses it for thirty seconds. No prompts, server replies, user details or image references are logged by this handler.
 

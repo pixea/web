@@ -32,11 +32,11 @@ export async function startShop({
       d1Databases: ["DB"],
       r2Buckets: ["PHOTOS"],
       images: { binding: "IMAGES" },
-      ratelimits: preview
-        ? {}
-        : Object.fromEntries(
-            config.ratelimits.map(({ name, ...config }) => [name, config]),
-          ),
+      ratelimits: Object.fromEntries(
+        config.ratelimits
+          .filter(({ name }) => !preview || name === "ORDER_LIMIT")
+          .map(({ name, ...config }) => [name, config]),
+      ),
       bindings: {
         AUTH_TRUST_HOST: "true",
         ...(corrections && { PIXEA_CORRECTIONS: "1" }),
@@ -49,7 +49,6 @@ export async function startShop({
         AUTH_RESEND_KEY: "local-test",
         ...(interpret && {
           OPENAI_API_KEY: "local-stub",
-          OPENAI_ORDER_MODEL: "test",
         }),
         ...(attentionHours && {
           PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),

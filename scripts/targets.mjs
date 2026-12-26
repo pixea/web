@@ -118,7 +118,19 @@ export function targetConfig(config, env, id, inventory = targets) {
         ratelimits: config.ratelimits,
         secrets: { required: ["AUTH_SECRET", "AUTH_RESEND_KEY"] },
       }
-    : { ...worker, previews: bindings };
+    : {
+        ...worker,
+        previews: {
+          ...bindings,
+          ratelimits: [
+            {
+              name: "ORDER_LIMIT",
+              namespace_id: "2002",
+              simple: { limit: 5, period: 60 },
+            },
+          ],
+        },
+      };
 }
 
 export function checkBuild(env, vars, trusted = false) {
@@ -139,6 +151,7 @@ export function checkBuild(env, vars, trusted = false) {
       vars.WRANGLER_CI_OVERRIDE_NAME !== targets.worker) ||
     (!production && vars.WORKERS_CI && !trusted) ||
     vars.CLOUDFLARE_ENV ||
+    vars.OPENAI_API_KEY ||
     vars.AUTH_SECRET ||
     vars.AUTH_RESEND_KEY ||
     vars.PIXEA_PREVIEW_RESEND_KEY ||
