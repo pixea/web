@@ -122,7 +122,7 @@ export default function Form({ authenticated, initial, products }: Props) {
             save={save}
           />
           {failed && (
-            <Text role="alert" color="red">
+            <Text role="alert" color="red" highContrast>
               {t("saveFailed")}{" "}
               <a className="underline" href={redirect}>
                 {t("reload")}
@@ -272,7 +272,7 @@ export default function Form({ authenticated, initial, products }: Props) {
               {t(perPhoto ? "printCount" : "setCount", { count })}
             </Text>
             {error ? (
-              <Text color="red" size="2">
+              <Text color="red" highContrast size="2">
                 {error === "photos"
                   ? files.items.length < (product.files.min ?? 1)
                     ? t("minPhotos", { count: product.files.min ?? 1 })

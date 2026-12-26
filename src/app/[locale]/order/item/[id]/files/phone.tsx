@@ -103,7 +103,7 @@ export default function Phone({ view, sync }: Props) {
   }
 
   const failure = error && (
-    <Text role="alert" size="2" color="red">
+    <Text role="alert" size="2" color="red" highContrast>
       {t("failed")}
     </Text>
   );

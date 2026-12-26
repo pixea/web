@@ -16,7 +16,7 @@ function Prints() {
           <Image
             key={src}
             src={src}
-            unoptimized
+            sizes="(min-width: 520px) 196px, 152px"
             alt=""
             width={192}
             height={128}

@@ -184,7 +184,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
                       })}
                     </Text>
                     {selected && warnings && (
-                      <Text size="1" color="amber">
+                      <Text size="1" color="amber" highContrast>
                         {warnings}
                       </Text>
                     )}
@@ -200,7 +200,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
               </Text>
             )}
             {quote && !quote.ok && (
-              <Text size="2" color="red" role="alert">
+              <Text size="2" color="red" highContrast role="alert">
                 {quote.error === "changed" ? (
                   <>
                     {t("changed")}{" "}

@@ -57,10 +57,24 @@ function Thumbnail({ file }: { file: File }) {
   const wrapper = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = wrapper.current;
-    if (!el || !file.type.startsWith("image/")) return;
+    if (
+      !el ||
+      !file.type.startsWith("image/") ||
+      file.size > MAX_UNAUTHENTICATED_FILE_SIZE
+    )
+      return;
     const url = URL.createObjectURL(file);
-    el.style.backgroundImage = `url("${url}")`;
-    return () => URL.revokeObjectURL(url);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        el.style.backgroundImage = entry.isIntersecting ? `url("${url}")` : "";
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
   return (
     <span

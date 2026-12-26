@@ -226,7 +226,7 @@ export default function Files({
             </Text>
             {error ? (
               <Flex gap="3" wrap="wrap" align="center">
-                <Text role="alert" size="2" color="red">
+                <Text role="alert" size="2" color="red" highContrast>
                   {t(`uploadErrors.${error}`)}
                 </Text>
                 {(error === "transfer" || error === "attach") && file && (
@@ -269,6 +269,7 @@ export default function Files({
             <Button
               size="2"
               color="amber"
+              highContrast
               variant={visible === soft ? "solid" : "soft"}
               aria-pressed={visible === soft}
               onClick={() => setFilter(visible === soft ? undefined : "soft")}

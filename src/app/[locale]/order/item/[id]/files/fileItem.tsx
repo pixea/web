@@ -73,7 +73,7 @@ export default function FileItem({
           <IconButton
             aria-label={t("remove") + " " + file.name}
             onClick={onRemove}
-            className="absolute top-1.5 right-1.5 bg-panel-solid text-gray-12 rounded-full hover:bg-red-9 hover:text-white shadow-sm m-0"
+            className="absolute top-1.5 right-1.5 bg-panel-solid text-gray-12 rounded-full hover:bg-red-12 hover:text-red-1 shadow-sm m-0"
           >
             <XMarkIcon className="size-5" />
           </IconButton>
