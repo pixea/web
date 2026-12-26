@@ -10,7 +10,7 @@ function FramedPhoto({
   crop,
   dimensions,
 }: {
-  photo: File;
+  photo: HTMLImageElement;
   crop?: { x: number; y: number };
   dimensions: number[];
 }) {
@@ -81,7 +81,7 @@ function FramedPhoto({
         <canvas
           ref={canvas}
           hidden={result !== "ready"}
-          aria-label={photo.name}
+          aria-label={photo.alt}
           role="img"
         />
       </div>
@@ -99,7 +99,7 @@ export default function Example({
   crop,
   dimensions,
 }: {
-  photo: File;
+  photo: HTMLImageElement;
   crop?: { x: number; y: number };
   dimensions: number[];
 }) {
@@ -117,7 +117,7 @@ export default function Example({
           {sk ? "Ukážka fotografie" : "Print example"}
         </Dialog.Title>
         <p className="text-sm text-gray-11 break-all mb-4">
-          {photo.name} · {sizeLabel(toSize(dimensions), sk ? "sk" : "en")} cm
+          {photo.alt} · {sizeLabel(toSize(dimensions), sk ? "sk" : "en")} cm
         </p>
         <FramedPhoto crop={crop} photo={photo} dimensions={dimensions} />
         <Dialog.Close>

@@ -29,7 +29,7 @@ export function PrintRoom({
   product?: string;
   crop?: { x: number; y: number };
   priority?: boolean;
-  onReady?: (size: { width: number; height: number }) => void;
+  onReady?: (image: HTMLImageElement) => void;
   className?: string;
 }) {
   const t = useTranslations("Print");

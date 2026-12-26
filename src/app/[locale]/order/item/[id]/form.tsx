@@ -127,7 +127,7 @@ export default function Form({
     );
 
   const maxSize = authenticated ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE;
-  const { uploads, local, urls, add, remove, again } = useUploads({
+  const { uploads, urls, add, remove, again } = useUploads({
     view,
     save,
     maxSize,
@@ -327,12 +327,11 @@ export default function Form({
             />
           );
         }}
-        photoAction={({ id, crop }) =>
-          printSize &&
-          local[id] && (
+        photoAction={({ id, crop }, image) =>
+          printSize && (
             <Example
               key={id}
-              photo={local[id]}
+              photo={image}
               crop={crop}
               dimensions={printSize}
             />

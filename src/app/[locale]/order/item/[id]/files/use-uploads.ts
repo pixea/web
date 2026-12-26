@@ -45,7 +45,6 @@ export function useUploads({
     {},
   );
   // Pictures the browser can show are previewed from the device.
-  const [local, setLocal] = useState<Record<string, File>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
   const uploader = useRef<Promise<ReturnType<typeof createUploader>>>(null);
 
@@ -123,10 +122,6 @@ export function useUploads({
     );
     created.current.push(...Object.values(shown));
     setUrls((all) => ({ ...all, ...shown }));
-    setLocal((all) => ({
-      ...all,
-      ...Object.fromEntries(pictures.map(({ id, file }) => [id, file])),
-    }));
     setUploads((all) => ({
       ...all,
       ...Object.fromEntries(
@@ -167,5 +162,5 @@ export function useUploads({
     void send(fileId, upload.file);
   }
 
-  return { uploads, local, urls, add, remove, again };
+  return { uploads, urls, add, remove, again };
 }

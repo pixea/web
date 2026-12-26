@@ -23,7 +23,7 @@ export function Photo({
   imageClassName?: string;
   position?: { x: number; y: number };
   skeleton?: boolean;
-  onReady?: (size: { width: number; height: number }) => void;
+  onReady?: (image: HTMLImageElement) => void;
 }) {
   const [result, setResult] = useState<{ src: string; ok: boolean }>();
   const state =
@@ -43,10 +43,7 @@ export function Photo({
         unoptimized={src.startsWith("blob:") || src.startsWith("/api/")}
         onLoad={({ currentTarget }) => {
           setResult({ src, ok: true });
-          onReady?.({
-            width: currentTarget.naturalWidth,
-            height: currentTarget.naturalHeight,
-          });
+          onReady?.(currentTarget);
         }}
         onError={() => setResult({ src, ok: false })}
         style={

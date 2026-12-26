@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
 
-test("the frame follows the selected local photo and never gates a print", async (t) => {
+test("the frame reuses the visible photo across reloads and never gates a print", async (t) => {
   const { origin, close, mf } = await startShop();
   t.after(close);
   const browser = await chromium.launch({
@@ -96,8 +96,17 @@ test("the frame follows the selected local photo and never gates a print", async
     assert.deepEqual(external, []);
     watch = false;
     await page.reload();
-    await select("family.jpg").waitFor();
-    assert.equal(await button.count(), 0);
+    await select("family.jpg").click();
+    await button.waitFor();
+    await page.waitForLoadState("networkidle");
+    watch = true;
+    await button.click();
+    await canvas.waitFor();
+    assert.equal(await canvas.getAttribute("aria-label"), "family.jpg");
+    assert.deepEqual(external, []);
+    await page.keyboard.press("Escape");
+    await modal.waitFor({ state: "detached" });
+    watch = false;
     await main
       .getByRole("button", { name: sk ? "Skontrolovať" : "Review order" })
       .click();

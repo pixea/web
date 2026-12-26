@@ -87,7 +87,7 @@ export function PrintEditor({
   /** Leave out for products such as calendars, where all photos make one. */
   onPhotoCopies?: (id: string, copies: number) => void;
   photoDetails?: (id: string) => ReactNode;
-  photoAction?: (photo: EditorPhoto) => ReactNode;
+  photoAction?: (photo: EditorPhoto, image: HTMLImageElement) => ReactNode;
   addExtra?: ReactNode;
   product?: ReactNode;
   sizes: SizeOption[];
@@ -105,10 +105,9 @@ export function PrintEditor({
   const t = useTranslations("Print");
   const locale = useLocale();
   const [selected, setSelected] = useState<string>();
-  const [natural, setNatural] = useState<{
+  const [loaded, setLoaded] = useState<{
     src: string;
-    width: number;
-    height: number;
+    image: HTMLImageElement;
   }>();
   const input = useRef<HTMLInputElement>(null);
   const dragging = useFileDrop(onAdd);
@@ -126,8 +125,10 @@ export function PrintEditor({
   const shownPhoto = photo ?? arriving.find(({ src }) => src);
   const shown = sizes.find(({ id }) => id === size) ?? sizes[0];
   // The picture itself knows its orientation best, camera files may be turned.
-  const shape =
-    natural && natural.src === shownPhoto?.src ? natural : (shownPhoto ?? {});
+  const image = loaded && loaded.src === shownPhoto?.src ? loaded.image : null;
+  const shape = image
+    ? { width: image.naturalWidth, height: image.naturalHeight }
+    : (shownPhoto ?? {});
   const soft =
     photo?.soft ??
     (photo?.width && photo.height
@@ -168,9 +169,8 @@ export function PrintEditor({
                 crop={photo?.crop}
                 alt={shownPhoto.name}
                 type={shownPhoto.type}
-                onReady={(pixels) =>
-                  shownPhoto.src &&
-                  setNatural({ src: shownPhoto.src, ...pixels })
+                onReady={(image) =>
+                  shownPhoto.src && setLoaded({ src: shownPhoto.src, image })
                 }
                 {...printed(shape, shown)}
                 className="mb-1.5 aspect-[5/4] rounded-[1.25rem]"
@@ -184,7 +184,7 @@ export function PrintEditor({
                     {t("quality.soft")}
                   </span>
                 )}
-                {photo && photoAction?.(photo)}
+                {photo && image && photoAction?.(photo, image)}
               </figcaption>
             </figure>
           ) : (

@@ -18,6 +18,7 @@ Chromium screenshots from the local Worker use sample products and prices. The Q
 | Open a single-use QR code | [Desktop](sk-share.png) | [Desktop](en-share.png) |
 | Accept an invitation | [Mobile](sk-join.png) | [Mobile](en-join.png) |
 | See the same copy counts and size on the second device | [Mobile](sk-shared.png) | [Mobile](en-shared.png) |
+| Preview the selected photo on the second device | [Mobile](sk-frame-device.png) | [Mobile](en-frame-device.png) |
 
 ## Continue on another device
 
@@ -29,7 +30,7 @@ While visible, the editor and cart check for changes every 1.8 seconds and catch
 
 ## Framed preview · #105
 
-The frame uses the selected local file and its crop. It stays hidden if that file is unavailable on the device. Opening the example makes no image request. Closing it or failing to render it leaves the order unchanged.
+The frame uses the image already displayed in the editor and its selected crop. It works after a reload and on another device. It stays hidden until the image is available. The browser draws the frame without another image request. Closing it or failing to render it leaves the order unchanged.
 
 To evaluate the example without tracking, give people the same two photos and ask them to pick one for a 10 × 15 cm print. Alternate whether the example is available first. Observe whether they reach the correct order unaided, change their mind about size, or expect a frame to arrive. Ask what they expect to receive before showing the final summary. Record only the outcome and points of confusion.
 

@@ -259,6 +259,27 @@ for (const locale of ["en", "sk"]) {
             .click();
         assert.equal((await read()).files.items[0].crop.x, 100);
       }
+      await phone.locator('button[title="jeseň.jpg"]').click();
+      const frame = phone.getByRole("button", {
+        name: guest ? "See it framed" : "Ukážka v ráme",
+      });
+      await frame.waitFor();
+      await phone.waitForLoadState("networkidle");
+      const extra = [];
+      const record = (request) => {
+        if (request.resourceType() === "image" || request.method() !== "GET")
+          extra.push(request.url());
+      };
+      phone.on("request", record);
+      await frame.click();
+      const canvas = phone.getByRole("dialog").locator("canvas");
+      await canvas.waitFor();
+      assert.equal(await canvas.getAttribute("aria-label"), "jeseň.jpg");
+      await capture(phone, "frame-device");
+      await phone.keyboard.press("Escape");
+      await canvas.waitFor({ state: "detached" });
+      phone.off("request", record);
+      assert.deepEqual(extra, []);
       for (const device of [desktop, phone])
         await device.locator("main details:has(textarea) summary").click();
       const note = phone.locator("main textarea");
@@ -470,4 +491,11 @@ test("email and QR open every item, with live edits and owner-only checkout", as
   await edits(third).last().click();
   await third.getByRole("textbox", { name: /bicykel/ }).fill("5");
   await first.getByText(/· 5 prints/).waitFor();
+  await third.getByRole("button", { name: "See it framed" }).click();
+  const canvas = third.getByRole("dialog").locator("canvas");
+  await canvas.waitFor();
+  await first.getByRole("button", { name: "Revoke access" }).click();
+  await third.getByText(/no longer active/).waitFor();
+  await canvas.waitFor({ state: "detached" });
+  assert.equal((await third.request.get("/api/phone")).status(), 410);
 });
