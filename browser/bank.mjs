@@ -65,6 +65,12 @@ test("only staff can inspect and resolve an unmatched movement without collectin
   await link.click();
   const decision = page.locator("textarea");
   await decision.waitFor();
+  if (process.env.BANK_SHOTS)
+    await page.screenshot({
+      path: process.env.BANK_SHOTS + "/review-1280.png",
+      animations: "disabled",
+      fullPage: true,
+    });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sk/objednavky/prevody?id=sample:1740");
   await decision.fill("Odovzdané na kontrolu účtovníčke.");

@@ -181,6 +181,7 @@ test("private print queue, original downloads and independent payment records", 
   }
   const capture = async (name) => {
     await page.evaluate(async () => {
+      window.scrollTo(0, 0);
       await document.fonts.ready;
       await Promise.all(
         [...document.querySelectorAll("main img")].map((image) =>
@@ -220,6 +221,14 @@ test("private print queue, original downloads and independent payment records", 
     assert.match(await page.locator("main").innerText(), /18[.,]00/);
     await page.locator("main details summary").first().click();
     await capture("review-" + width);
+    if (width === 390) {
+      await page.locator('a[href="#delivery"]').press("Enter");
+      await page.waitForURL(/#delivery$/);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.locator("html.dark").waitFor();
+      await capture("review-dark-390");
+      await page.emulateMedia({ colorScheme: "light" });
+    }
   }
   await page.goto("/en/orders?history=1");
   assert.equal(await page.locator("main ol a").count(), 40);

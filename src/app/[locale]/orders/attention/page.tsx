@@ -1,3 +1,9 @@
+import StaffHeading from "../heading";
+import {
+  ArrowRightIcon,
+  ClockIcon,
+  AdjustmentsHorizontalIcon,
+} from "@heroicons/react/24/outline";
 import { Button, Container, Heading } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -97,18 +103,19 @@ export default async function AttentionPage({
   });
   return (
     <Container size="3" mt="5" className="w-full">
-      <Link href="/orders" className="text-sm text-blue-11 hover:underline">
-        ← {view.title}
-      </Link>
-      <Heading size="7" className="mt-2">
-        {sk ? "Na riešenie" : "Needs attention"}
-      </Heading>
-      <form method="get" className="my-5 flex flex-wrap items-end gap-3">
-        <label className="grid grow gap-2 font-medium">
+      <StaffHeading
+        back={{ href: "/orders", label: view.title }}
+        title={sk ? "Na riešenie" : "Needs attention"}
+      />
+      <form
+        method="get"
+        className="my-6 flex flex-wrap items-end gap-3 text-sm"
+      >
+        <label className="grid min-w-0 grow gap-1.5 font-medium">
           {sk ? "Dôvod" : "Reason"}
           <select
             name="reason"
-            className="h-10 rounded-2 bg-panel-solid border border-gray-7 px-2 font-normal"
+            className="h-10 min-w-0 rounded-3 bg-panel-solid border border-gray-7 px-2 text-base font-normal"
             defaultValue={reason}
           >
             <option value="">{sk ? "Všetky dôvody" : "All reasons"}</option>
@@ -123,12 +130,12 @@ export default async function AttentionPage({
             ))}
           </select>
         </label>
-        <label className="grid grow gap-2 font-medium">
+        <label className="grid min-w-0 grow gap-1.5 font-medium">
           {sk ? "Čaká aspoň" : "Waiting at least"}
           <select
             name="hours"
             defaultValue={hours}
-            className="h-10 rounded-2 bg-panel-solid border border-gray-7 px-2 font-normal"
+            className="h-10 min-w-0 rounded-3 bg-panel-solid border border-gray-7 px-2 text-base font-normal"
           >
             {periods.map((h) => (
               <option key={h} value={h}>
@@ -144,6 +151,7 @@ export default async function AttentionPage({
           </select>
         </label>
         <Button size="3" type="submit">
+          <AdjustmentsHorizontalIcon className="size-5" />{" "}
           {sk ? "Filtrovať" : "Apply"}
         </Button>
         {!!(hours || reason) && (
@@ -169,20 +177,21 @@ export default async function AttentionPage({
               return (
                 <li
                   key={first.orderId ?? i}
-                  className="grid grid-cols-[1fr_auto] items-start gap-3 py-5 sm:grid-cols-[10rem_1fr_auto]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-5 sm:grid-cols-[10rem_1fr_auto]"
                 >
-                  <Heading as="h2" size="3" className="break-all">
+                  <Heading as="h2" size="3" className="break-all tabular-nums">
                     {first.orderId ? "#" : ""}
                     {first.reference}
                   </Heading>
-                  <div className="order-last col-span-2 grid gap-3 sm:order-none sm:col-span-1">
+                  <div className="order-last col-span-2 grid min-w-0 gap-4 sm:order-none sm:col-span-1">
                     {items.map((item, k) => (
                       <div key={k}>
-                        <p>{labels[item.reason][0]}</p>
-                        <p className="text-sm text-gray-11">
+                        <p className="font-medium">{labels[item.reason][0]}</p>
+                        <p className="mt-0.5 break-words text-sm text-gray-11">
                           {item.reference !== first.reference &&
                             item.reference + " · "}
                           {item.detail && item.detail + " · "}
+                          <ClockIcon className="mr-1 inline size-4 align-text-bottom" />
                           <time
                             dateTime={item.since}
                             title={format.format(new Date(item.since))}
@@ -193,14 +202,14 @@ export default async function AttentionPage({
                       </div>
                     ))}
                   </div>
-                  <div className="grid gap-2 text-right">
+                  <div className="grid gap-3 text-right">
                     {links.map(([href, label]) => (
                       <a
-                        className="text-blue-11 hover:underline"
+                        className="inline-flex items-center justify-end gap-1 text-sm font-medium text-blue-11 hover:underline"
                         key={href}
                         href={href}
                       >
-                        {label} →
+                        {label} <ArrowRightIcon className="size-4" />
                       </a>
                     ))}
                   </div>
@@ -233,7 +242,7 @@ export default async function AttentionPage({
           )}
         </nav>
       )}
-      <div role="status" className="mt-5 text-sm text-gray-11">
+      <div role="status" className="mt-5 space-y-1 text-sm text-gray-11">
         {!configured && (
           <p>
             {sk ? "Časové limity nie sú nastavené." : "Waiting limits are off."}

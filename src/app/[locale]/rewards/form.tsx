@@ -23,7 +23,7 @@ export default function PolicyForm({
   const [version, setVersion] = useState(revision);
   return (
     <form
-      className="mt-5 grid max-w-md gap-5"
+      className="mt-6 grid gap-5"
       onChange={() => setResult("")}
       onSubmit={(event) => {
         event.preventDefault();
@@ -39,11 +39,14 @@ export default function PolicyForm({
         });
       }}
     >
-      <fieldset className="grid gap-4" disabled={pending}>
-        <label className="grid gap-2 font-medium">
+      <fieldset
+        className="grid gap-4 xs:grid-cols-2 [&>label:first-child]:xs:col-span-2"
+        disabled={pending}
+      >
+        <label className="grid min-w-0 content-start gap-2 font-medium">
           {t("mode")}
           <select
-            className="rounded border border-gray-7 bg-panel-solid p-2"
+            className="h-10 min-w-0 rounded-3 border border-gray-7 bg-panel-solid px-2 font-normal"
             name="mode"
             value={mode}
             onChange={(event) => setMode(event.target.value)}
@@ -57,7 +60,10 @@ export default function PolicyForm({
         </label>
         {mode !== "off" && (
           <>
-            <label key={mode} className="grid gap-2 font-medium">
+            <label
+              key={mode}
+              className="grid min-w-0 content-start gap-2 font-medium"
+            >
               {t(mode === "fixed" ? "rate" : "rates")}
               <TextField.Root
                 size="3"
@@ -74,7 +80,7 @@ export default function PolicyForm({
                 </span>
               )}
             </label>
-            <label className="grid gap-2 font-medium">
+            <label className="grid min-w-0 content-start gap-2 font-medium">
               {t("minimum")}
               <TextField.Root
                 name="minimum"
@@ -104,7 +110,7 @@ export default function PolicyForm({
         {t(result === "saved" ? "saved" : "save")}
       </Button>
       {result && result !== "saved" && (
-        <p role="alert" className="text-red-11">
+        <p role="alert" className="text-red-12">
           {t(result)}
         </p>
       )}

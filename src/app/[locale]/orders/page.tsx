@@ -1,5 +1,11 @@
 import { enabled } from "@/shop/corrections/records";
-import { Container, Heading } from "@radix-ui/themes";
+import StaffHeading from "./heading";
+import {
+  ChartBarIcon,
+  ExclamationCircleIcon,
+  GiftIcon,
+} from "@heroicons/react/24/outline";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -81,38 +87,32 @@ export default async function OrdersPage({
   });
   return (
     <Container className="w-full" size="3" mt="5">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <Heading size="7">{t.title}</Heading>
-        <div className="flex gap-4 flex-wrap">
-          <Link
-            prefetch={false}
-            href="/margin"
-            className="py-2 text-blue-11 hover:underline"
-          >
+      <StaffHeading title={t.title}>
+        <nav className="flex flex-wrap items-center gap-x-5 text-sm font-medium text-blue-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:py-2 hover:[&_a]:underline">
+          <Link prefetch={false} href="/orders/attention">
+            <ExclamationCircleIcon className="size-5" />
+            {locale === "sk" ? "Na riešenie" : "Needs attention"}
+          </Link>
+          <Link prefetch={false} href="/margin">
+            <ChartBarIcon className="size-5" />
             {margin("title")}
           </Link>
-          <Link
-            prefetch={false}
-            href="/orders/attention"
-            className="py-2 text-blue-11 hover:underline"
-          >
-            {locale === "sk" ? "Na riešenie" : "Needs attention"} →
-          </Link>
           {rewardTestsEnabled() && (
-            <Link prefetch={false} href="/rewards" className="hover:underline">
+            <Link prefetch={false} href="/rewards">
+              <GiftIcon className="size-5" />
               {rewards("title")}
             </Link>
           )}
-        </div>
-      </div>
-      <nav className="mt-5 flex gap-6 border-b border-gray-6">
+        </nav>
+      </StaffHeading>
+      <nav className="mt-4 flex gap-7 border-b border-gray-6">
         {[false, true].map((value) => (
           <Link
             key={String(value)}
             href={{ pathname: "/orders", query: value ? { history: "1" } : {} }}
             aria-current={value === history ? "page" : undefined}
             prefetch={false}
-            className="pb-2 text-gray-11 aria-[current=page]:border-b-2 aria-[current=page]:border-blue-9 aria-[current=page]:font-semibold aria-[current=page]:text-blue-11"
+            className="py-3 font-medium text-gray-11 hover:text-blue-11 aria-[current=page]:border-b-2 aria-[current=page]:border-blue-9 aria-[current=page]:text-blue-11"
           >
             {value ? t.history : t.pending}
           </Link>

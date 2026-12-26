@@ -115,7 +115,7 @@ export default function Usage({
         </div>
       </fieldset>
       {error && (
-        <p role="alert" className="text-red-11">
+        <p role="alert" className="text-red-12">
           {t(error)}
         </p>
       )}

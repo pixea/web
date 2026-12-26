@@ -52,6 +52,7 @@ export default function MaterialFields<T extends MaterialDraft>({
           >
             <span>{key === "quantity" ? usage : t(key)}</span>
             <TextField.Root
+              size="3"
               required
               {...(key === "name" || key === "unit"
                 ? { maxLength: key === "name" ? 100 : 24 }
@@ -72,9 +73,11 @@ export default function MaterialFields<T extends MaterialDraft>({
       </div>
       <IconButton
         type="button"
-        className="mt-6 sm:mt-0"
-        variant="soft"
+        className="!mx-0 !mb-0 !mt-6 sm:!mt-0"
+        size="3"
+        variant="ghost"
         color="red"
+        highContrast
         aria-label={t("remove")}
         title={t("remove")}
         onClick={remove}
