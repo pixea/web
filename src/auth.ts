@@ -11,7 +11,8 @@ import {
   verificationTokens,
 } from "./db/schema";
 import { Address } from "./db/address";
-import { createSession } from "./db/sign-in";
+import { linkAfterCode } from "./db/google";
+import { createSession, sessionAge } from "./db/sign-in";
 import { cookies } from "next/headers";
 
 declare module "next-auth" {
@@ -51,6 +52,7 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
       }),
       createSession,
     },
+    session: { maxAge: sessionAge },
     providers: [Resend(resendConfig)],
     pages: {
       signIn: "/auth",
@@ -73,6 +75,7 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
         }
         // Only a code requested here may transfer this browser's photos.
         if (jar.get("email")?.value !== user.email) return false;
+        if (user.id) await linkAfterCode(user.id, user.email);
         jar.delete("email");
         return true;
       },

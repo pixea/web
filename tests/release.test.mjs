@@ -70,6 +70,7 @@ test("storefront promotion checks main, Access and DNS before routing and conver
           bucket_name: "pixea-photos-production",
           jurisdiction: "eu",
         },
+        { name: "PIXEA_GOOGLE_CLIENT_ID", type: "plain_text", text: targets.production.googleClientId },
         { name: "AUTH_URL", type: "plain_text", text: "https://pixea.sk" },
         { name: "AUTH_TRUST_HOST", type: "plain_text", text: "true" },
         { name: "PIXEA_ENVIRONMENT", type: "plain_text", text: "production" },

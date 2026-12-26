@@ -463,6 +463,11 @@
       "failed": "Couldn’t open the link. Try again or sign in with your email.",
       "profile": "Go to account"
     },
+    "access": "Open your saved photos and orders.",
+    "resume": "Continue elsewhere",
+    "resumeHint": "Use the same email address on another device to open your whole bag.",
+    "or": "or",
+    "googleError": "Google sign-in didn’t work. Try again or use your email.",
     "savePrint": "We’ll send you a code. Confirm the same email address on another device to open your whole bag.",
     "guest": "Continue as a guest",
     "view": "Use the email from your order to see its status.",
@@ -471,6 +476,7 @@
     "nameHint": "Please fill in your name so we can recognise you easily."
   },
   "AuthVerify": {
+    "linkGoogle": "Enter the code we sent to <address>{email}</address>. Next time you can sign in directly with Google.",
     "title": "Check your email",
     "description": "Enter the code we sent to <address>{email}</address>.",
     "enterCode": "Sign-in code",

@@ -31,6 +31,7 @@ The look is defined once, in `src/components/shop`. `shop.css` holds the colours
 | --- | --- |
 | `AUTH_SECRET` | Required for Auth.js. Generate independent values for local development, remote previews and production. |
 | `AUTH_TRUST_HOST` | Set to `true` for local development and managed preview hostnames. |
+| `PIXEA_GOOGLE_CLIENT_ID` | Public web client ID from `infra/cloudflare.json` for `https://pixea.sk` only. Google Identity Services uses a popup with no redirect URI or client secret. Use a separate Google project for local testing. |
 | `AUTH_RESEND_KEY` | Production runtime secret for email verification. Use a mail sink locally. |
 | `OPENAI_API_KEY` | Optional runtime key for sentence-based ordering. Set independent keys on production and protected previews. |
 | `OPENAI_ORDER_MODEL` | Optional override for the [order model](docs/ux/review/02/instructions/README.md). Defaults to `gpt-6-luna`. |

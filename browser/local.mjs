@@ -11,6 +11,7 @@ export async function startShop({
   corrections = false,
   rejectMail,
   interpret,
+  google,
   loseMailResponse,
   attentionHours,
 } = {}) {
@@ -40,6 +41,7 @@ export async function startShop({
       ),
       bindings: {
         AUTH_TRUST_HOST: "true",
+        ...(google && { PIXEA_GOOGLE_CLIENT_ID: google.client }),
         ...(corrections && { PIXEA_CORRECTIONS: "1" }),
         AUTH_SECRET: randomBytes(32).toString("hex"),
         PIXEA_ENVIRONMENT: preview
@@ -73,6 +75,11 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (
+          google &&
+          request.url === "https://www.googleapis.com/oauth2/v3/certs"
+        )
+          return Response.json({ keys: [google.key] });
         if (
           interpret &&
           request.url === "https://api.openai.com/v1/responses" &&
