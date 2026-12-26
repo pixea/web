@@ -3,23 +3,20 @@ import { Button, Flex, Heading, Grid, Container } from "@radix-ui/themes";
 import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
 import ProductPreview from "./product";
 import { getTranslations } from "next-intl/server";
-import { desc, eq } from "drizzle-orm";
-import { products as productsSchema } from "@/db/schema";
-import getDb from "@/db";
+import { getCatalog, productImage } from "@/lib/catalog";
 
 const OrderItemSelectionPage = async () => {
   const t = await getTranslations("OrderItemSelection");
 
-  const products = await getDb()
-    .select()
-    .from(productsSchema)
-    .where(eq(productsSchema.status, "active"))
-    .orderBy(desc(productsSchema.created));
+  const products = await getCatalog();
+  const help = await getTranslations("OrderItem");
 
   return (
     <Container className="w-full" mt="4">
       <Flex direction="row" justify="between" align="center" gap="4">
-        <Heading size="7">{t("title")}</Heading>
+        <Heading as="h1" size="7">
+          {t("title")}
+        </Heading>
 
         <Button asChild color="gray" variant="ghost">
           <Link href="/order" className="flex items-center">
@@ -29,6 +26,14 @@ const OrderItemSelectionPage = async () => {
         </Button>
       </Flex>
 
+      {!products.length && (
+        <p className="mt-4">
+          {help("unavailable")}{" "}
+          <Link href="/contact" className="underline">
+            {help("contact")}
+          </Link>
+        </p>
+      )}
       <Grid
         columns={{
           initial: "1",
@@ -40,8 +45,11 @@ const OrderItemSelectionPage = async () => {
         width="full"
         mt="4"
       >
-        {products.map((product) => (
-          <ProductPreview key={product.id} product={product} />
+        {products.map(({ id, name, description, image }) => (
+          <ProductPreview
+            key={id}
+            product={{ id, name, description, image: productImage(image) }}
+          />
         ))}
       </Grid>
     </Container>

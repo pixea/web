@@ -1,0 +1,94 @@
+import { randomBytes } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
+
+export async function startShop({
+  catalog = true,
+  preview = false,
+  loseMailResponse,
+} = {}) {
+  const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
+  const mail = [];
+  const deliveries = new Map();
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      scriptPath: ".open-next/test-bundle/worker.js",
+      cf: false,
+      host: "127.0.0.1",
+      compatibilityDate: config.compatibility_date,
+      compatibilityFlags: config.compatibility_flags,
+      assets: {
+        directory: ".open-next/assets",
+        binding: "ASSETS",
+        routerConfig: { has_user_worker: true },
+      },
+      d1Databases: ["DB"],
+      r2Buckets: ["PHOTOS"],
+      images: { binding: "IMAGES" },
+      ratelimits: preview
+        ? {}
+        : Object.fromEntries(
+            config.ratelimits.map(({ name, ...config }) => [name, config]),
+          ),
+      bindings: {
+        AUTH_TRUST_HOST: "true",
+        AUTH_SECRET: randomBytes(32).toString("hex"),
+        PIXEA_ENVIRONMENT: preview ? "preview" : "production",
+        AUTH_RESEND_KEY: "local-test",
+      },
+      outboundService: async (request) => {
+        if (
+          request.url !== "https://api.resend.com/emails" ||
+          request.headers.get("authorization") !== "Bearer local-test"
+        )
+          return new Response(null, { status: 502 });
+        const message = await request.json();
+        const key = request.headers.get("idempotency-key");
+        if (key && deliveries.has(key)) {
+          if (deliveries.get(key) !== JSON.stringify(message))
+            return Response.json({ message: "Changed retry" }, { status: 409 });
+          return Response.json({ id: key });
+        }
+        mail.push(message);
+        if (key) deliveries.set(key, JSON.stringify(message));
+        if (loseMailResponse?.(message))
+          return Response.json({ message: "Lost response" }, { status: 504 });
+        return Response.json({ id: "local-" + mail.length });
+      },
+    }),
+  );
+  const close = () => mf.dispose();
+  try {
+    const db = await mf.getD1Database("DB");
+    for (const file of readdirSync("drizzle/d1")
+      .filter((f) => f.endsWith(".sql"))
+      .sort()) {
+      const sql = readFileSync("drizzle/d1/" + file, "utf8");
+      for (const statement of sql.split("--> statement-breakpoint")) {
+        if (statement.trim()) await db.prepare(statement).run();
+      }
+    }
+    if (catalog) {
+      await db
+        .prepare(
+          `INSERT INTO product (id, name, slug, size, status, files, pricing, image)
+        VALUES ('sample','{"en":"Photo print","sk":"Fotografia"}',
+          '{"en":"photo-print","sk":"tlac-fotografii"}',
+          '{"options":[{"dimensions":[100,150]}]}','active','{"piecePerFile":true}',
+          '{"formula":"files.totalPieces * 2"}','photo.jpg')`,
+        )
+        .run();
+    }
+    return {
+      origin: "http://localhost:" + (await mf.ready).port,
+      db,
+      mf,
+      mail,
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

@@ -53,7 +53,7 @@ const toPath = (path: string) =>
 const getByPath = (
   input: unknown,
   path: string,
-  fallback: unknown = undefined
+  fallback: unknown = undefined,
 ): unknown => {
   const result = toPath(path).reduce<unknown>((current, segment) => {
     if (current == null || typeof current !== "object") return undefined;
@@ -112,26 +112,29 @@ semantics.addOperation<number>("eval(ctx)", {
 const getSelectedRadioOption = (
   product: Product,
   item: Partial<OrderItemPayload>,
-  configId: string
+  configId: string,
 ) => {
   const selectedId = item.configuration?.find((c) => c.id === configId)?.value;
   if (!selectedId) return undefined;
 
   const definition = product.configuration.find(
-    (c) => c.id === configId && c.type === "radio-card"
+    (c) => c.id === configId && c.type === "radio-card",
   );
 
   if (!definition || definition.type !== "radio-card") return undefined;
   return definition.options.find((option) => option.id === selectedId);
 };
 
+function priceSize(dimensions?: number[]) {
+  const width = toFiniteNumber(dimensions?.[0]);
+  const height = toFiniteNumber(dimensions?.[1]);
+  return { width, height, area: (width * height) / 10000 };
+}
+
 export const buildPriceContext = (
   product: Product,
-  item: Partial<OrderItemPayload>
+  item: Partial<OrderItemPayload>,
 ) => {
-  const width = toFiniteNumber(item.size?.dimensions?.[0]);
-  const height = toFiniteNumber(item.size?.dimensions?.[1]);
-  const area = (width * height) / 10000;
   const filesCount = item.files?.items?.length ?? 0;
   const pieces = item.files?.pieces ?? 1;
   const totalPieces = filesCount * pieces;
@@ -140,7 +143,11 @@ export const buildPriceContext = (
     product.configuration.map((definition) => {
       const key = sanitizePathSegment(definition.id);
       const selected = item.configuration?.find((c) => c.id === definition.id);
-      const selectedOption = getSelectedRadioOption(product, item, definition.id);
+      const selectedOption = getSelectedRadioOption(
+        product,
+        item,
+        definition.id,
+      );
       return [
         key,
         {
@@ -150,7 +157,7 @@ export const buildPriceContext = (
           priceMargin: selectedOption?.price.margin ?? 0,
         },
       ];
-    })
+    }),
   );
 
   const configTotals = Object.values(config).reduce(
@@ -158,13 +165,13 @@ export const buildPriceContext = (
       cost: acc.cost + toFiniteNumber(entry.priceCost),
       margin: acc.margin + toFiniteNumber(entry.priceMargin),
     }),
-    { cost: 0, margin: 0 }
+    { cost: 0, margin: 0 },
   );
 
   return {
     product,
     item,
-    size: { width, height, area },
+    size: priceSize(item.size?.dimensions),
     files: { count: filesCount, pieces, totalPieces },
     config,
     configTotals,
@@ -185,7 +192,7 @@ export const evaluatePriceFormula = (formula: string, context: unknown) => {
 
 export const calculateItemPrice = (
   product: Product,
-  item: Partial<OrderItemPayload>
+  item: Partial<OrderItemPayload>,
 ) => {
   const formula = product.pricing?.formula;
   if (!formula) return 0;
@@ -200,3 +207,30 @@ export const calculateItemPrice = (
     return 0;
   }
 };
+
+export function startingPrice(
+  product: Pick<Product, "files" | "size" | "pricing">,
+) {
+  const formula = product.pricing.formula?.trim();
+  if (!formula || (product.files.min ?? 1) > 1 || !product.size.options.length)
+    return null;
+
+  const increasingFormula =
+    /^(?:[\d.()+*\s]|size\.(?:width|height|area)\b|files\.(?:count|pieces|totalPieces)\b)+$/;
+  if (!increasingFormula.test(formula)) return null;
+
+  let minimum = Infinity;
+  try {
+    for (const { dimensions } of product.size.options) {
+      const price = evaluatePriceFormula(formula, {
+        size: priceSize(dimensions),
+        files: { count: 1, pieces: 1, totalPieces: 1 },
+      });
+      if (!Number.isFinite(price) || price < 0.005) return null;
+      minimum = Math.min(minimum, price);
+    }
+    return minimum;
+  } catch {
+    return null;
+  }
+}

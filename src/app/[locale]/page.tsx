@@ -9,11 +9,12 @@ import {
   Grid,
   Separator,
 } from "@radix-ui/themes";
-import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { getCatalog } from "@/lib/catalog";
+import { PrintPair } from "@/components/print-pair";
 import Image from "next/image";
 import {
   BoltIcon,
-  HandThumbUpIcon,
   ShieldCheckIcon,
   SparklesIcon,
   TruckIcon,
@@ -27,8 +28,33 @@ import {
 } from "@heroicons/react/24/outline";
 import MoreProducts from "./product/[slug]/more-products";
 
-export default function Home() {
-  const t = useTranslations("Home");
+export default async function Home() {
+  const [t, shop, products] = await Promise.all([
+    getTranslations("Home"),
+    getTranslations("Shop"),
+    getCatalog(),
+  ]);
+  if (!products.length)
+    return (
+      <Container className="w-full">
+        <section className="grid items-center gap-4 py-6 sm:grid-cols-2 sm:gap-7 sm:py-12 md:py-14">
+          <div>
+            <h1 className="text-[clamp(1.875rem,9.3vw,3rem)] font-bold tracking-[-.05em] leading-[1.08] sm:text-[clamp(2rem,4.6vw,3.8rem)]">
+              {shop("title")}
+            </h1>
+            <p className="mt-4 max-w-sm text-pretty leading-relaxed sm:text-lg text-gray-11">
+              {shop("closed")}
+            </p>
+            <Button size="4" mt="5" asChild>
+              <Link prefetch={false} href="/contact">
+                {shop("contact")}
+              </Link>
+            </Button>
+          </div>
+          <PrintPair />
+        </section>
+      </Container>
+    );
   const highlightItems = [
     {
       title: "highlights.items.fast.title",
@@ -86,29 +112,31 @@ export default function Home() {
           className="mt-16 md:mt-28 mb-6"
         >
           <Heading
+            as="h1"
             align="center"
             className="font-semibold text-5xl xs:text-7xl md:text-8xl"
           >
             {t("title")}
           </Heading>
 
-          <Button variant="solid" size="4">
+          <Button variant="solid" size="4" asChild>
             <Link href="/order">{t("button1")}</Link>
           </Button>
         </Flex>
       </Container>
 
-      <MoreProducts showHeading={false} columns="4" background={true} />
+      <Container className="w-full">
+        <MoreProducts />
+      </Container>
 
       <Container className="mt-16 mb-20">
         <Flex direction="column" gap="9">
           <Box className="rounded-2xl border border-blue-6/35 bg-gradient-to-br from-blue-3/45 via-indigo-3/25 to-transparent p-6 md:p-8 shadow-sm">
             <Flex direction="column" gap="5">
               <Flex direction={{ initial: "column", sm: "row" }} gap="2">
-                {/* <Box className="rounded-lg bg-blue-9/10 p-2">
-                  <HandThumbUpIcon className="size-8 text-blue-11" />
-                </Box> */}
-                <Heading as="h2" size="8">{t("highlights.title")}</Heading>
+                <Heading as="h2" size="8">
+                  {t("highlights.title")}
+                </Heading>
               </Flex>
               <Text size="3" color="gray">
                 {t("highlights.description")}
@@ -124,7 +152,9 @@ export default function Home() {
                         <item.icon className="size-6 text-blue-11" />
                       </Box>
                       <Flex direction="column" gap="1">
-                        <Heading as="h3" weight="medium">{t(item.title)}</Heading>
+                        <Heading as="h3" weight="medium">
+                          {t(item.title)}
+                        </Heading>
                         <Text size="2" color="gray" mt="1">
                           {t(item.description)}
                         </Text>
@@ -142,7 +172,9 @@ export default function Home() {
                 <Box className="rounded-lg bg-indigo-9/10 p-2">
                   <TruckIcon className="size-8 text-indigo-11" />
                 </Box>
-                <Heading as="h2" size="8">{t("delivery.title")}</Heading>
+                <Heading as="h2" size="8">
+                  {t("delivery.title")}
+                </Heading>
               </Flex>
               <Text size="3" color="gray">
                 {t("delivery.description")}
@@ -244,7 +276,9 @@ export default function Home() {
                 <Box className="rounded-lg bg-emerald-9/10 p-2">
                   <ShieldCheckIcon className="size-8 text-emerald-11" />
                 </Box>
-                <Heading as="h2" size="8">{t("privacy.title")}</Heading>
+                <Heading as="h2" size="8">
+                  {t("privacy.title")}
+                </Heading>
               </Flex>
               <Text size="3" color="gray">
                 {t("privacy.description")}
@@ -260,7 +294,9 @@ export default function Home() {
                         <item.icon className="size-6 text-emerald-11" />
                       </Box>
                       <Flex direction="column" gap="1">
-                        <Heading as="h3" weight="medium">{t(item.title)}</Heading>
+                        <Heading as="h3" weight="medium">
+                          {t(item.title)}
+                        </Heading>
                         <Text size="2" color="gray" mt="1">
                           {t(item.description)}
                         </Text>
@@ -273,7 +309,12 @@ export default function Home() {
           </Box>
 
           <Box className="rounded-2xl border border-blue-6/35 bg-gradient-to-r from-blue-4/45 via-indigo-3/30 to-blue-3/25 p-6 md:p-8 shadow-sm">
-            <Flex direction="column" align="center" gap="3" className="text-center">
+            <Flex
+              direction="column"
+              align="center"
+              gap="3"
+              className="text-center"
+            >
               <Box className="rounded-full bg-blue-9/15 p-3">
                 <UserGroupIcon className="size-8 text-blue-11" />
               </Box>
@@ -281,7 +322,7 @@ export default function Home() {
               <Text size="3" color="gray">
                 {t("cta.description")}
               </Text>
-              <Button size="3" mt="2" className="shadow-sm">
+              <Button size="3" mt="2" className="shadow-sm" asChild>
                 <Link href="/order" className="inline-flex items-center gap-2">
                   {t("cta.button")}
                   <ArrowRightIcon className="size-4" />

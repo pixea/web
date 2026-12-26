@@ -11,6 +11,7 @@ import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
 import getDb from "@/db";
 import { eq } from "drizzle-orm";
 import { products } from "@/db/schema";
+import { getCatalog } from "@/lib/catalog";
 
 const OrderItemPage = async ({
   params,
@@ -28,7 +29,10 @@ const OrderItemPage = async ({
 
   const item = cart.content?.items?.find((item) => item.id === id);
   const productId = item?.productId || queryProductId;
-  if (!productId) {
+  if (
+    !productId ||
+    !(await getCatalog()).some((listing) => listing.id === productId)
+  ) {
     notFound();
   }
   const product = await getDb().query.products.findFirst({

@@ -16,6 +16,7 @@
     "cf:preview": "npm run cf:build && npm start",
     "cf:check": "npm run cf:build && node scripts/local.mjs --check",
     "cf:branch": "node scripts/preview.mjs",
+    "test:storefront": "node --test browser/contact.mjs browser/storefront.mjs",
     "test:cloudflare": "node --test tests/*.test.mjs",
     "infra:plan": "node scripts/plan.mjs",
     "infra:check": "node --test tests/infrastructure.test.mjs tests/release.test.mjs",
