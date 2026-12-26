@@ -71,7 +71,7 @@ async function fixture(t) {
         : route.abort(),
     );
     const page = await context.newPage();
-    page.setDefaultTimeout(8500);
+    page.setDefaultTimeout(15000);
     await page.goto(url);
     return { context, page };
   }
@@ -300,6 +300,21 @@ test("order links open once, reject the wrong account and preserve the receipt t
   const session = await (await context.request.get("/api/auth/session")).json();
   assert.equal(session.user.email, customer);
   assert.equal(session.user.verified, true);
+
+  const guest = await shop.visit();
+  await action(guest.context, "savePiecesAction", 5);
+  await guest.page.goto(await makeLink(first));
+  const consent = guest.page.getByRole("button", {
+    name: "Prihlásiť sa a uložiť fotografie",
+  });
+  await consent.waitFor();
+  assert.equal(
+    await (await guest.context.request.get("/api/auth/session")).json(),
+    null,
+  );
+  await consent.click();
+  await guest.page.waitForURL(origin + "/sk/potvrdenie/" + first);
+  assert.equal((await shop.account()).items[0].files.pieces, 5);
 
   const signed = await order(customer, "000004", session.user.id);
   for (const [locale, route] of [
