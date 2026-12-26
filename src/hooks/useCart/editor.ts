@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import getDb from "@/db";
+import { hasListing } from "@/lib/catalog";
 import { products, type Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
@@ -13,11 +14,13 @@ export async function activeProducts(locale: Locales) {
     .orderBy(asc(products.created), asc(products.id));
   return rows.filter(
     (product) =>
-      product.name[locale]?.trim() &&
+      hasListing(product, locale) &&
       product.pricing.formula?.trim() &&
-      product.size.options?.some(
+      product.size.options?.length &&
+      product.size.options.every(
         (size) =>
-          size.dimensions.length === 2 && size.dimensions.every((n) => n > 0),
+          size.dimensions?.length === 2 &&
+          size.dimensions.every((n) => Number.isFinite(n) && n > 0),
       ),
   );
 }
