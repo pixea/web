@@ -10,37 +10,34 @@ export type ActiveCart =
   | { content: ShoppingCart; source: "user"; userId: string }
   | { content: ShoppingCart; source: "guest" };
 
-export async function readCart(): Promise<ActiveCart | undefined> {
-  const session = await auth();
-  const user = session?.user;
-  const guestId = (await cookies()).get("cartId")?.value;
-  const guestCart =
-    guestId && uuidV4.test(guestId)
-      ? (
-          await getDb().query.guestCarts.findFirst({
-            where: eq(guestCarts.id, guestId),
-          })
-        )?.content
-      : undefined;
+export async function guestCartId() {
+  const id = (await cookies()).get("cartId")?.value;
+  return id && uuidV4.test(id) ? id : undefined;
+}
 
-  if (
-    user?.id &&
-    user.cart &&
-    (!guestCart || user.cart.saved > guestCart.saved)
-  ) {
-    return { content: user.cart, source: "user", userId: user.id };
+export async function readCart(): Promise<ActiveCart | undefined> {
+  const userId = (await auth())?.user?.id;
+  if (userId) {
+    const user = await getDb().query.users.findFirst({
+      columns: { cart: true },
+      where: eq(users.id, userId),
+    });
+    if (user?.cart) return { content: user.cart, source: "user", userId };
+    return;
   }
-  if (guestCart) return { content: guestCart, source: "guest" };
+  const id = await guestCartId();
+  if (!id) return;
+  const guest = await getDb().query.guestCarts.findFirst({
+    columns: { content: true },
+    where: eq(guestCarts.id, id),
+  });
+  if (guest) return { content: guest.content, source: "guest" };
 }
 
 export async function startCart(): Promise<ActiveCart> {
   const userId = (await auth())?.user?.id;
-  // The proxy creates the guest cookie before rendering order pages.
-  const id = userId
-    ? crypto.randomUUID()
-    : (await cookies()).get("cartId")?.value;
-  if (!id || !uuidV4.test(id)) throw new Error("Missing cart cookie");
-  const content = { id, saved: new Date().toISOString() };
+  // A reused guest cookie must never recreate a previous photo namespace.
+  const content = { id: crypto.randomUUID(), saved: new Date().toISOString() };
   const db = getDb();
   if (userId) {
     await db
@@ -48,6 +45,8 @@ export async function startCart(): Promise<ActiveCart> {
       .set({ cart: content })
       .where(and(eq(users.id, userId), isNull(users.cart)));
   } else {
+    const id = await guestCartId();
+    if (!id) throw new Error("Missing cart cookie");
     await db.insert(guestCarts).values({ id, content }).onConflictDoNothing();
   }
   // Another request may have initialized the cart in the meantime.
@@ -67,6 +66,8 @@ export async function editCart(
   if (!active || (expectedCartId && active.content.id !== expectedCartId)) {
     throw new Error("Cart changed or expired");
   }
+  const id = active.source === "user" ? active.userId : await guestCartId();
+  if (!id) throw new Error("Missing cart cookie");
   const db = getDb();
   for (let attempt = 0; attempt < 8; attempt++) {
     const previous =
@@ -75,14 +76,14 @@ export async function editCart(
             await db
               .select({ cart: users.cart })
               .from(users)
-              .where(eq(users.id, active.userId))
+              .where(eq(users.id, id))
               .get()
           )?.cart
         : (
             await db
               .select({ cart: guestCarts.content })
               .from(guestCarts)
-              .where(eq(guestCarts.id, active.content.id))
+              .where(eq(guestCarts.id, id))
               .get()
           )?.cart;
     if (!previous || previous.id !== active.content.id)
@@ -97,17 +98,12 @@ export async function editCart(
         ? await db
             .update(users)
             .set({ cart })
-            .where(and(eq(users.id, active.userId), eq(users.cart, previous)))
+            .where(and(eq(users.id, id), eq(users.cart, previous)))
             .run()
         : await db
             .update(guestCarts)
             .set({ content: cart })
-            .where(
-              and(
-                eq(guestCarts.id, previous.id),
-                eq(guestCarts.content, previous)
-              )
-            )
+            .where(and(eq(guestCarts.id, id), eq(guestCarts.content, previous)))
             .run();
     if (result.meta.changes === 1) return cart;
   }
