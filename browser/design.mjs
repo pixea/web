@@ -95,3 +95,66 @@ test("print entry, code resend and a keyboard return with images unavailable", a
     await page.close();
   }
 });
+
+test("pulling past the top reveals the gradient and settles back", async (t) => {
+  const { origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const offset = (page) =>
+    page.evaluate(() => document.body.getBoundingClientRect().top + scrollY);
+  const settled = (page) =>
+    page.waitForFunction(() => document.body.style.transform === "");
+  for (const [touch, reducedMotion] of [
+    [false, "no-preference"],
+    [true, "no-preference"],
+    [false, "reduce"],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width: touch ? 390 : 1280, height: 800 },
+      hasTouch: touch,
+      isMobile: touch,
+      reducedMotion,
+    });
+    await page.goto(origin + "/en");
+    await page.waitForLoadState("networkidle");
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type, y) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: y ? [{ x: 200, y }] : [],
+        });
+      await send("touchStart", 200);
+      for (let y = 220; y <= 460; y += 20) await send("touchMove", y);
+      await page.waitForFunction(
+        () => document.body.getBoundingClientRect().top > 40,
+      );
+      await send("touchEnd");
+    } else {
+      await page.mouse.move(600, 400);
+      await page.mouse.wheel(0, 600);
+      await page.waitForFunction(() => scrollY > 300);
+      assert.equal(await offset(page), 0);
+      await page.mouse.wheel(0, -600);
+      await page.waitForFunction(() => scrollY === 0);
+      await page.mouse.wheel(0, -400);
+      if (reducedMotion === "reduce") {
+        await page.waitForTimeout(300);
+        assert.equal(await offset(page), 0);
+      } else
+        await page.waitForFunction(
+          () => document.body.getBoundingClientRect().top > 40,
+        );
+    }
+    if (process.env.DESIGN_SHOTS && reducedMotion !== "reduce")
+      await page.screenshot({
+        path: process.env.DESIGN_SHOTS + "/pull-" + touch + ".png",
+      });
+    await settled(page);
+    assert.equal(await offset(page), 0);
+    await page.close();
+  }
+});

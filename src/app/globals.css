@@ -18,9 +18,15 @@ html {
   --heading-font-family: "Raleway Variable", var(--default-font-family);
 }
 
-/* Sits above the page, out of reach of normal scrolling. Browsers that let
-   the page bounce past its top, such as Safari, reveal it. Only transform is
-   animated, so it never causes layout or repaints of the page. */
+/* Sits above the page, out of reach of normal scrolling, until the page is
+   pulled past its top. Only transform moves, so the page is never laid out
+   again. Trackpads and mice use our own pull instead of the browser's bounce.
+   Touch keeps the browser's, with its pull to refresh. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
 .pull-gradient {
   position: absolute;
   bottom: 100%;
