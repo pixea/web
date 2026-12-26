@@ -1,3 +1,5 @@
+import { enabled, requests } from "@/shop/corrections/records";
+import CorrectionPanel from "@/components/corrections/panel";
 import { eq } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
@@ -76,6 +78,8 @@ export default async function Receipt({
         })
       : null;
   const complete = status === "delivered";
+  const corrections = enabled() ? await requests(id) : [];
+  const pending = !complete && corrections[0] && !corrections[0].response;
   const viewer = complete ? (await auth())?.user : undefined;
   const verified = viewer?.verified;
   const answered =
@@ -86,16 +90,23 @@ export default async function Receipt({
     }));
   return (
     <article className="w-full max-w-3xl my-6 space-y-6">
-      <header className="flex items-start gap-4 justify-between">
-        <div>
-          <p className="text-gray-11">
-            {t.order} {reference}
-          </p>
-          <h1 className="text-3xl font-semibold mt-1">{t.status[status]}</h1>
-          {!complete && <p className="mt-2">{t.progress[status]}</p>}
-        </div>
-        {status === "new" && <PrintPair small />}
-      </header>
+      {pending ? (
+        <h1 className="text-xl font-semibold">
+          {t.order} {reference}
+        </h1>
+      ) : (
+        <header className="flex items-start gap-4 justify-between">
+          <div>
+            <p className="text-gray-11">
+              {t.order} {reference}
+            </p>
+            <h1 className="text-3xl font-semibold mt-1">{t.status[status]}</h1>
+            {!complete && <p className="mt-2">{t.progress[status]}</p>}
+          </div>
+          {status === "new" && <PrintPair small />}
+        </header>
+      )}
+      <CorrectionPanel order={order} records={corrections} />
       {complete &&
         (answered ? (
           <div role="status" className="space-y-2">

@@ -1,0 +1,522 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Button, TextArea } from "@radix-ui/themes";
+import { useLocale, useTranslations } from "next-intl";
+import type { OrderItemFilePayload, OrderItemPayload } from "@/db/validation";
+import type { PrintOptions } from "@/hooks/useCart/editor";
+import type { Locales } from "@/i18n/locales";
+import type { Shipping, Snapshot } from "@/shop/model";
+import { changes, draft, type RequestItem } from "@/shop/corrections/compare";
+import { reviewCorrection } from "@/shop/corrections/actions";
+import { MAX_UNAUTHENTICATED_FILE_SIZE } from "@/utils/file";
+import { retry } from "@/utils/retry";
+import Configuration from "@/app/[locale]/order/item/[id]/configuration";
+import Quantity from "@/app/[locale]/order/item/[id]/quantity";
+import Preview from "./preview";
+import Contact from "./details";
+import Review, { source } from "./review";
+
+type Props = {
+  orderId: string;
+  requestId: string;
+  flags: RequestItem[];
+  original: Snapshot;
+  catalog: PrintOptions[];
+  config: Shipping;
+  paid: number;
+};
+type Quote = Awaited<ReturnType<typeof reviewCorrection>>;
+
+export default function Editor({
+  orderId,
+  requestId,
+  flags,
+  original,
+  catalog,
+  config,
+  paid,
+}: Props) {
+  const locale = useLocale() as Locales;
+  const t = useTranslations("Correction");
+  const order = useTranslations("OrderItem");
+  const [current, setCurrent] = useState(original);
+  const [answers, setAnswers] = useState(() => flags.map(() => ""));
+  const [review, setReview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<"upload" | "error" | "changed">();
+  const [query, setQuery] = useState("");
+  const [approvals, setApprovals] = useState<Record<number, string>>({});
+  function framing(snapshot: Snapshot, flag: RequestItem) {
+    const item = snapshot.lines.find((row) => row.item.id === flag.line)?.item;
+    return JSON.stringify([
+      source(snapshot, flag)?.s3Key,
+      item?.productId,
+      item?.size,
+    ]);
+  }
+  const input = useMemo(
+    () => ({
+      proposal: draft(current),
+      answers: answers.map((value, i) =>
+        approvals[i] === framing(current, flags[i]) ? t("approved") : value,
+      ),
+    }),
+    [current, answers, flags, approvals, t],
+  );
+  const [result, setResult] = useState<{ input: typeof input; quote: Quote }>();
+  const quote = result?.input === input ? result.quote : undefined;
+  const comparison = quote?.preview ?? current;
+  const delta = changes(original, comparison, locale);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const quote = await reviewCorrection(
+          orderId,
+          requestId,
+          input.proposal,
+          input.answers,
+        );
+        if (!active) return;
+        if (quote.submitted) return window.location.reload();
+        setResult({ input, quote });
+      } catch {
+        if (active) setFailed("error");
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [orderId, requestId, input]);
+
+  function edit(change: (draft: Snapshot) => void) {
+    setFailed(undefined);
+    setCurrent((previous) => {
+      const next = structuredClone(previous);
+      change(next);
+      return next;
+    });
+  }
+  function line(id: string, change: (item: OrderItemPayload) => void) {
+    edit((snapshot) =>
+      change(snapshot.lines.find((row) => row.item.id === id)!.item),
+    );
+  }
+
+  async function submit() {
+    if (!quote?.preview || !quote.answered) return;
+    setBusy(true);
+    try {
+      const answer = await reviewCorrection(
+        orderId,
+        requestId,
+        input.proposal,
+        input.answers,
+        quote.revision,
+      );
+      if (answer.submitted) return window.location.reload();
+      setReview(false);
+      setFailed("changed");
+    } catch {
+      setFailed("error");
+    }
+    setBusy(false);
+  }
+
+  function upload(item: string, replace?: OrderItemFilePayload) {
+    const label = t(replace ? "replace" : "add");
+    return (
+      <label className="text-sm text-blue-11 cursor-pointer underline focus-within:ring-2">
+        {label}
+        <input
+          type="file"
+          className="sr-only"
+          aria-label={label + (replace ? " " + replace.name : "")}
+          accept="image/*"
+          multiple={!replace}
+          onChange={async (event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            setBusy(true);
+            try {
+              for (const file of files) {
+                if (file.size > MAX_UNAUTHENTICATED_FILE_SIZE)
+                  throw new Error("Too large");
+                const id = crypto.randomUUID();
+                const payload = await retry(async () => {
+                  const result = await fetch("/api/corrections/" + orderId, {
+                    method: "PUT",
+                    body: file,
+                    headers: {
+                      "x-correction": requestId,
+                      "x-upload-id": id,
+                      "x-photo-name": encodeURIComponent(file.name),
+                    },
+                  });
+                  if (!result.ok)
+                    throw new Error("Upload failed", { cause: result });
+                  return (await result.json()) as OrderItemFilePayload;
+                });
+                line(item, (entry) => {
+                  const photos = entry.files.items;
+                  if (replace)
+                    photos[
+                      photos.findIndex((photo) => photo.id === replace.id)
+                    ] = { ...payload, id: replace.id, pieces: replace.pieces };
+                  else photos.push(payload);
+                });
+              }
+            } catch {
+              setFailed("upload");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      </label>
+    );
+  }
+  function photo(
+    item: OrderItemPayload,
+    file: OrderItemFilePayload,
+    approve?: () => void,
+  ) {
+    const edited = delta.some(
+      (change) => change.line === item.id && change.photo === file.id,
+    );
+    const previous = source(original, { line: item.id, photo: file.id });
+    const perPhoto =
+      catalog.find((product) => product.id === item.productId)?.files
+        .piecePerFile !== false;
+    return (
+      <div key={file.id} className="grid gap-2 min-w-0">
+        <Preview
+          key={file.s3Key}
+          orderId={orderId}
+          file={file}
+          size={item.size.dimensions}
+          approve={approve}
+        />
+        <div className="flex gap-3 items-center flex-wrap">
+          {perPhoto && (
+            <Quantity
+              label={order("copies", { name: file.name })}
+              value={file.pieces ?? 1}
+              onChange={(pieces) =>
+                line(
+                  item.id,
+                  (row) =>
+                    (row.files.items.find(
+                      (photo) => photo.id === file.id,
+                    )!.pieces = pieces),
+                )
+              }
+            />
+          )}
+          {upload(item.id, file)}
+          <button
+            className="text-sm text-gray-11"
+            onClick={() =>
+              line(
+                item.id,
+                (row) =>
+                  (row.files.items = row.files.items.filter(
+                    (photo) => photo.id !== file.id,
+                  )),
+              )
+            }
+          >
+            {t("remove")}
+          </button>
+        </div>
+        {edited && (
+          <div className="text-sm text-blue-11">
+            {t("edited")}{" "}
+            {previous && (
+              <button
+                className="underline"
+                onClick={() =>
+                  line(
+                    item.id,
+                    (row) =>
+                      (row.files.items = row.files.items.map((photo) =>
+                        photo.id === file.id ? previous : photo,
+                      )),
+                  )
+                }
+              >
+                {t("undo")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+  function itemFor(product: PrintOptions, id: string): OrderItemPayload {
+    const size =
+      product.size.options.find((size) => size.common) ??
+      product.size.options[0];
+    return {
+      id,
+      productId: product.id,
+      size: { dimensions: [size.dimensions[0], size.dimensions[1]] },
+      configuration: product.configuration.map((option) => ({
+        id: option.id,
+        value: option.default ?? "",
+      })),
+      files: { pieces: 1, items: [] },
+    };
+  }
+  function answer(index: number, value: string, approve = false) {
+    setAnswers((previous) =>
+      previous.map((old, i) => (index === i ? value : old)),
+    );
+    setApprovals((previous) => ({
+      ...previous,
+      [index]: approve ? framing(current, flags[index]) : "",
+    }));
+  }
+  const root = () => document.getElementById("correction")?.scrollIntoView();
+  return (
+    <fieldset
+      id="correction"
+      disabled={busy}
+      className="min-w-0 grid gap-4 scroll-mt-24"
+    >
+      <h2 className="text-xl font-semibold">
+        {review ? t("review") : t("attention", { count: flags.length })}
+      </h2>
+      {!review && (
+        <>
+          {flags.map((flag, index) => {
+            const item = current.lines.find(
+              (row) => row.item.id === flag.line,
+            )?.item;
+            const file = source(current, flag);
+            return (
+              <section
+                key={index}
+                className="grid min-w-0 gap-3 border-l-4 border-amber-8 pl-3"
+              >
+                <div className="break-words">
+                  <span className="text-sm text-gray-11">
+                    {t("reason")} {index + 1}
+                  </span>
+                  <p className="font-medium">{flag.note}</p>
+                </div>
+                {file && item ? (
+                  photo(item, file, () => answer(index, "", true))
+                ) : (
+                  <strong>
+                    {flag.photo
+                      ? t("removed")
+                      : flag.line
+                        ? t("options")
+                        : t("details")}
+                  </strong>
+                )}
+                <TextArea
+                  rows={1}
+                  aria-label={t("reply") + " " + (index + 1)}
+                  placeholder={t("reply")}
+                  value={input.answers[index]}
+                  maxLength={1000}
+                  onChange={(event) => answer(index, event.target.value)}
+                />
+              </section>
+            );
+          })}
+          <details>
+            <summary className="cursor-pointer font-medium">{t("all")}</summary>
+            <div className="mt-3 grid gap-4">
+              <input
+                type="search"
+                className="border rounded-2 p-2 bg-panel-solid"
+                aria-label={t("search")}
+                placeholder={t("search")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {current.lines.map(({ item }, index) => {
+                const product = catalog.find(
+                  (product) => product.id === item.productId,
+                );
+                const update = (change: (item: OrderItemPayload) => void) =>
+                  line(item.id, change);
+                return (
+                  <section
+                    key={item.id}
+                    className="grid min-w-0 gap-3 border-y border-gray-6 py-3"
+                  >
+                    <label>
+                      {index + 1}. {t("product")}
+                      <select
+                        className="w-full border rounded-2 p-2 bg-panel-solid"
+                        value={item.productId}
+                        onChange={(e) => {
+                          const product = catalog.find(
+                            (option) => option.id === e.target.value,
+                          )!;
+                          update((row) =>
+                            Object.assign(row, {
+                              ...itemFor(product, row.id),
+                              files: row.files,
+                            }),
+                          );
+                        }}
+                      >
+                        {catalog.map((product) => (
+                          <option key={product.id} value={product.id}>
+                            {product.name[locale]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {product && (
+                      <Configuration
+                        key={product.id}
+                        product={product}
+                        size={item.size}
+                        values={item.configuration}
+                        onSizeChange={(size) =>
+                          update((row) => (row.size = size))
+                        }
+                        onChange={(value) =>
+                          update(
+                            (row) =>
+                              (row.configuration = row.configuration.map(
+                                (option) =>
+                                  option.id === value.id ? value : option,
+                              )),
+                          )
+                        }
+                      />
+                    )}
+                    {product?.files.piecePerFile === false && (
+                      <Quantity
+                        label={t("sets")}
+                        value={item.files.pieces ?? 1}
+                        onChange={(pieces) =>
+                          update((row) => (row.files.pieces = pieces))
+                        }
+                      />
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {item.files.items
+                        .filter((file) =>
+                          file.name.toLowerCase().includes(query.toLowerCase()),
+                        )
+                        .map((file) => photo(item, file))}
+                    </div>
+                    <div className="flex gap-4">
+                      {upload(item.id)}
+                      {current.lines.length > 1 && (
+                        <button
+                          onClick={() =>
+                            edit((next) => next.lines.splice(index, 1))
+                          }
+                        >
+                          {t("remove")}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+              {!!catalog.length && (
+                <Button
+                  variant="soft"
+                  onClick={() => {
+                    const product = catalog[0];
+                    const item = itemFor(product, crypto.randomUUID());
+                    edit((next) =>
+                      next.lines.push({
+                        item,
+                        name: product.name,
+                        options: { en: [], sk: [] },
+                        quantity: 0,
+                        perPhoto: product.files.piecePerFile,
+                        cents: 0,
+                      }),
+                    );
+                  }}
+                >
+                  {t("newItem")}
+                </Button>
+              )}
+            </div>
+          </details>
+          <Contact
+            original={original.checkout}
+            details={current.checkout}
+            config={config}
+            paid={paid > 0}
+            update={(details) => edit((next) => (next.checkout = details))}
+          />
+        </>
+      )}
+      {quote?.error && (
+        <p role="alert">
+          {t(quote.error === "details" ? "detailsError" : quote.error)}
+        </p>
+      )}
+      {failed && <p role="alert">{t(failed)}</p>}
+      {quote?.preview && (
+        <Review
+          orderId={orderId}
+          original={original}
+          flags={review ? flags : []}
+          answers={input.answers}
+          revised={quote.preview}
+          paid={paid}
+        />
+      )}
+      {review ? (
+        <div className="flex flex-wrap gap-3">
+          <Button variant="soft" onClick={() => setReview(false)}>
+            {t("edit")}
+          </Button>
+          <Button loading={busy} onClick={submit}>
+            {t("submit")}
+          </Button>
+        </div>
+      ) : (
+        <>
+          {quote?.preview && !quote.answered && (
+            <p className="text-sm">{t("unanswered")}</p>
+          )}
+          <div className="flex gap-3 flex-wrap">
+            <Button
+              disabled={!quote?.answered || busy}
+              onClick={() => {
+                setReview(true);
+                root();
+              }}
+            >
+              {t("review")}
+            </Button>
+            {(delta.length > 0 || input.answers.some(Boolean)) && (
+              <Button
+                variant="soft"
+                color="gray"
+                onClick={() => {
+                  setCurrent(original);
+                  setAnswers(flags.map(() => ""));
+                  setApprovals({});
+                  setQuery("");
+                  setFailed(undefined);
+                }}
+              >
+                {t("undoAll")}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </fieldset>
+  );
+}

@@ -1,3 +1,4 @@
+import { enabled } from "@/shop/corrections/records";
 import { Container, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -34,6 +35,11 @@ export default async function OrdersPage({
   const rows = await getDb()
     .select({
       id: orders.id,
+      correction: enabled()
+        ? sql<
+            "waiting" | "submitted" | null
+          >`(SELECT case when c.submittedAt IS NULL then 'waiting' else 'submitted' end FROM orderCorrection c WHERE c.orderId="order"."id" ORDER BY c.version DESC LIMIT 1)`
+        : sql<null>`null`,
       reference: orders.reference,
       total: orders.total,
       paid: orders.paid,

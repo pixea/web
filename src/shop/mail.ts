@@ -28,21 +28,42 @@ async function compose(order: AcceptedOrder, message: Message) {
     (message.staff
       ? "/sk/objednavky/" + order.id
       : await createOrderLink(order.id, locale));
-  const title = message.staff
-    ? "Nová objednávka"
-    : message.revision === 0
-      ? t.order
-      : t.status[status];
+  const correction = message.id.startsWith("correction-");
+  const title = correction
+    ? message.staff
+      ? "Zákazník odoslal úpravy objednávky"
+      : locale === "sk"
+        ? "Skontrolujte objednávku"
+        : "Please check your order"
+    : message.staff
+      ? "Nová objednávka"
+      : message.revision === 0
+        ? t.order
+        : t.status[status];
   const subject = "Pixea · " + title + " " + reference;
+
   const payment = snapshot.checkout.payment;
-  const details = [
-    message.revision === 0 ? t.status[status] : "",
-    message.note,
-    !message.staff && (message.revision === 0 ? t.next : t.progress[status]),
-    (order.paid ? t.received : payment === "collection" ? t.due : t.transfer) +
-      " · " +
-      money(order.total, locale),
-  ].filter((line): line is string => !!line);
+  const details = correction
+    ? [
+        message.staff
+          ? "Porovnajte navrhnuté úpravy s pôvodnou objednávkou."
+          : locale === "sk"
+            ? "Otvorte objednávku a skontrolujte označené položky."
+            : "Open your order to review the marked items.",
+      ]
+    : [
+        message.revision === 0 ? t.status[status] : "",
+        message.note,
+        !message.staff &&
+          (message.revision === 0 ? t.next : t.progress[status]),
+        (order.paid
+          ? t.received
+          : payment === "collection"
+            ? t.due
+            : t.transfer) +
+          " · " +
+          money(order.total, locale),
+      ].filter((line): line is string => !!line);
   const html = `<article style="max-width:520px;margin:20px auto;color:#182032;font:16px/1.5 Arial,sans-serif">
     <strong style="color:#1754b4">Pixea</strong>
     <h1 style="font-size:23px">${escape(title)} · ${reference}</h1>
