@@ -11,9 +11,16 @@ import { Link, getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import { personalOrder } from "@/shop/orders";
+import Transfer from "./transfer";
 import { payCode } from "@/shop/payment";
 import { PrintPair } from "@/components/print-pair";
 import { SupportLinks } from "@/components/shop-info";
+
+async function checkPayment(id: string) {
+  "use server";
+  const order = await personalOrder(id);
+  return order?.paid ?? null;
+}
 
 async function respond(id: string, form: FormData) {
   "use server";
@@ -116,7 +123,7 @@ export default async function Receipt({
           />
         )}
         <div className="min-w-0 flex-1 basis-64">
-          <h2 className="text-xl font-semibold">
+          <h2 role="status" className="text-xl font-semibold">
             {paid
               ? t.received
               : checkout.payment === "collection"
@@ -142,6 +149,7 @@ export default async function Receipt({
                   </div>
                 ))}
               </dl>
+              <Transfer locale={locale} check={checkPayment.bind(null, id)} />
             </>
           )}
         </div>
