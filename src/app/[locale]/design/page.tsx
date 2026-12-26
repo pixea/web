@@ -11,7 +11,7 @@ import { PrintPile } from "@/components/shop/print-pile";
 import { PrintRoom } from "@/components/shop/print-room";
 import { SizePicker } from "@/components/shop/size-picker";
 import { stepIds } from "@/components/shop/steps";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { Contrast } from "./contrast";
 import { Mockup } from "./frame";
 import { getSize, samplePhotos, sizes } from "./sample";

@@ -3,7 +3,8 @@
 import { Container } from "@radix-ui/themes";
 import { useLocale } from "next-intl";
 import type { ReactNode } from "react";
-import { Link, usePathname } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/routing";
 import { useCopy } from "./state";
 
 const screens = [

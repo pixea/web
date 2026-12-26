@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { getProduct, productImage } from "@/lib/catalog";
 import { getStartingPrice } from "@/lib/tiles";
 import MoreProducts from "./more-products";

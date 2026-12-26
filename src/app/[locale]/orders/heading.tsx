@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Heading } from "@radix-ui/themes";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 
 export default function StaffHeading({
   back,

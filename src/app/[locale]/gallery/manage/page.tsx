@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import getDb from "@/db";
 import { galleries } from "@/db/schema";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import Studio from "./studio";
 import { site, photographer } from "@/studios/server";
 import { createGallery } from "../actions";

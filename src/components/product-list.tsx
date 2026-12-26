@@ -2,7 +2,7 @@ import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import { getLocale } from "next-intl/server";
 import Image from "next/image";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { getCatalog, productImage, productLink } from "@/lib/catalog";
 
 type Products = Awaited<ReturnType<typeof getCatalog>>;

@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/routing";
+import { useRouter } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import RewardLine from "@/components/reward-line";

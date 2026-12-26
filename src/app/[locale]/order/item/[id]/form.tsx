@@ -17,7 +17,9 @@ import {
 import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
-import { getPathname, Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/routing";
+import { leaveTo } from "@/lib/loading";
 import {
   formatFileSize,
   MAX_FILE_SIZE,
@@ -361,7 +363,7 @@ export default function Form({
                 onChange={async ({ target: { value } }) => {
                   // Nothing is in the bag yet, so simply open the other product.
                   if (!known)
-                    return window.location.assign(
+                    return leaveTo(
                       getPathname({
                         locale,
                         href: {
@@ -490,7 +492,7 @@ export default function Form({
           type="button"
           className="btn btn-main shrink-0"
           disabled={busy || !!error || failed}
-          onClick={() => window.location.assign(bag)}
+          onClick={() => leaveTo(bag)}
         >
           {t("continue")}
         </button>

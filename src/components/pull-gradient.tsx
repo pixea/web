@@ -4,11 +4,18 @@ import { useEffect } from "react";
 
 const LIMIT = 110;
 
-/** Pulling the page past its top reveals the logo colours. Browsers that
- *  bounce by themselves report a negative scroll position, and keep control. */
+/** Pulling the page past its top reveals the logo colours. Safari, and
+ *  every iPhone browser built on it, shows them in its own bounce, so nothing
+ *  runs there. Chrome on a Mac bounces too, but fills the gap with the plain
+ *  background colour, so it gets the same light stand-in as the rest. */
 export function PullGradient() {
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (navigator.vendor.startsWith("Apple")) return;
+    // Two bounces at once would fight. Touch keeps its pull to refresh.
+    const root = document.documentElement;
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches)
+      root.style.overscrollBehaviorY = "none";
     let pull = 0;
     let shown = 0;
     let frame = 0;
@@ -85,6 +92,7 @@ export function PullGradient() {
       window.removeEventListener("touchcancel", release);
       cancelAnimationFrame(frame);
       document.body.style.transform = "";
+      root.style.overscrollBehaviorY = "";
     };
   }, []);
   return <div aria-hidden className="pull-gradient" />;

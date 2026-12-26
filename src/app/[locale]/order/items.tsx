@@ -5,7 +5,7 @@ import type { Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
 import type { Quote } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { options } from "@/shop/orders";
 import Remove from "./remove";
 

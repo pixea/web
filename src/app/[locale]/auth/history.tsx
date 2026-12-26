@@ -4,7 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 
 export default async function History({ user }: { user: Session["user"] }) {
   const t = await getTranslations("Auth.orders");

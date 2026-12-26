@@ -1,4 +1,4 @@
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { Container } from "@radix-ui/themes";
 import { getTranslations, getLocale } from "next-intl/server";
 import { readCart, startCart } from "@/db/cart";

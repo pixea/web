@@ -8,7 +8,7 @@ import { Button, Container, Heading } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { groupAttention } from "@/shop/attention";
 import { staff } from "../labels";

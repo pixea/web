@@ -5,7 +5,8 @@ import { Badge, Button } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import type { NavigationProps } from "@/app/[locale]/header";
-import { Link, usePathname } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/routing";
 
 export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
   const locale = useLocale() === "en" ? "sk" : "en";

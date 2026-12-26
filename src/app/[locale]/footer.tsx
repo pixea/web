@@ -2,7 +2,7 @@ import Image from "next/image";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, productLink } from "@/lib/catalog";
 import { PolicyLinks, readPage, SupportLinks } from "@/components/shop-info";

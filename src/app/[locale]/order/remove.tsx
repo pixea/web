@@ -3,7 +3,7 @@
 import { AlertDialog, Button } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { useRouter } from "@/i18n/routing";
+import { useRouter } from "@/i18n/navigation";
 import { removeCartItemAction } from "@/hooks/useCart/actions";
 
 export function RemovalNotice({ count }: { count: number }) {

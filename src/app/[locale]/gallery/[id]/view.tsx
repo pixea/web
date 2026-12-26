@@ -9,7 +9,7 @@ import {
   ChevronRightIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { formatFileSize } from "@/utils/file";
 import { splitDelivery, type Photo } from "@/studios/delivery";

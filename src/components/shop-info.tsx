@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { getCatalog } from "@/lib/catalog";
 import { approvedPage, policies } from "@/lib/shop-content";
 import en from "../../content/en.json";

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { NavigationProps } from "@/app/[locale]/header";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { LanguageLink, OrderLink } from "../store-navigation";
 import MobileMenu from "./menu";
 

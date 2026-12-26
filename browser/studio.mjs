@@ -92,19 +92,18 @@ test("the public shop carries only the current studio identity through ordering"
             : "Printed and delivered by Pixea",
         )
         .waitFor();
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await Promise.all(
-          // A logo for the other theme is hidden, so it never loads.
-          [...document.querySelectorAll("main img,aside img")]
-            .filter((image) => image.offsetWidth)
-            .map((image) => {
-              image.loading = "eager";
-              return image.decode();
-            }),
-        );
-        window.scrollTo(0, 0);
-      });
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      // A logo for the other theme is hidden, so it never loads. decode()
+      // rejects when the browser swaps to another size, so check the result.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("main img,aside img")]
+          .filter((image) => image.offsetWidth)
+          .every((image) => {
+            image.loading = "eager";
+            return image.complete && image.naturalWidth > 0;
+          }),
+      );
+      await page.evaluate(() => window.scrollTo(0, 0));
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
