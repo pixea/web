@@ -47,7 +47,7 @@ type Props = {
   liveCart?: ReactNode;
   /** The title and anything above the items. */
   header: ReactNode;
-  place: (
+  place?: (
     values: Details,
     revision: string,
     bankRevision: string,
@@ -224,6 +224,7 @@ function Fields({
       window.history.pushState(null, "", window.location.href);
       return;
     }
+    if (!place) return;
     setError(undefined);
     start(async () => {
       try {
@@ -349,6 +350,9 @@ function Fields({
         {!pending && error !== "retry" && liveCart}
         <Steps current={review ? 2 : 1} />
         {header}
+        {!place && (
+          <p className="mb-5 text-sm text-[var(--muted)]">{labels("sample")}</p>
+        )}
       </div>
       <div className="grid min-w-0 gap-8">
         {/* On a phone the details come first, so the photo list waits. */}
@@ -568,7 +572,11 @@ function Fields({
           className="btn btn-main mt-1"
           aria-busy={pending}
           disabled={
-            !ready || pending || error === "changed" || error === "missing"
+            !ready ||
+            pending ||
+            (review && !place) ||
+            error === "changed" ||
+            error === "missing"
           }
         >
           {review ? t.place : t.confirm}

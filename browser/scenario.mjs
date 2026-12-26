@@ -202,9 +202,10 @@ export async function scenario({ page, context, browser }, options) {
           check(reply.ok());
           passed.push(step + " in " + (Date.now() - start) + " ms");
           step = "review two matte 10 × 15 prints with price";
-          await main
-            .getByRole("button", { name: "Use these settings" })
-            .waitFor();
+          const apply = main.getByRole("button", {
+            name: "Use these settings",
+          });
+          await apply.waitFor();
           await main.getByText("2 prints", { exact: true }).waitFor();
           await main
             .getByText("One photo may look blurry at this size.")
@@ -216,6 +217,15 @@ export async function scenario({ page, context, browser }, options) {
             .first()
             .waitFor();
           passed.push(step + " in " + (Date.now() - start) + " ms");
+          step = "accept quote and open delivery";
+          await apply.click();
+          await main.locator("input[name=phone]:enabled").waitFor();
+          await main
+            .locator('[aria-current="step"]')
+            .filter({ hasText: "Delivery" })
+            .waitFor();
+          await main.getByRole("link", { name: "Edit item" }).waitFor();
+          passed.push(step);
           if (screenshot)
             image = (
               await page.screenshot({ type: "jpeg", quality: 85 })

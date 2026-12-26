@@ -412,9 +412,7 @@ export function Instructions({
             ) : current ? (
               <>
                 <div className="grid gap-1">
-                  <h3 className="text-xl font-semibold">
-                    {current.price.name}
-                  </h3>
+                  <h2>{current.price.name}</h2>
                   <p>
                     {[
                       sizeLabel(toSize(current.price.size), locale) + " cm",

@@ -491,6 +491,7 @@
   "Checkout": {
     "contact": "Kontakt",
     "summary": "Prehľad objednávky",
+    "sample": "Ceny dopravy sú ukážkové. Objednávku nemožno odoslať.",
     "copy": "Kopírovať {field}",
     "copied": "Skopírované",
     "manual": "Označený údaj skopírujte ručne.",

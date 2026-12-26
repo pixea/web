@@ -209,6 +209,11 @@ export function PrintEditor({
     return (
       <>
         <Steps current={0} />
+        {problem && (
+          <div className="mx-auto max-w-4xl">
+            <Alert>{problem}</Alert>
+          </div>
+        )}
         {instructions}
         <div className="mx-auto mt-4 flex max-w-4xl justify-center md:justify-start">
           {addExtra}

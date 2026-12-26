@@ -4,6 +4,10 @@ An empty order starts with **Choose photos**. Customers can pick files, drop the
 
 Three quick choices stay visible while the customer writes. Selecting one adds text to the draft, changing the choice replaces just that addition and tapping it again restores the draft. The customer can edit any wording. Only submitting sends a request. The privacy line expands to explain what OpenAI receives.
 
+**Use these settings** confirms the displayed quote and opens **Delivery**. Choosing a priced idea follows the same path. **Edit item** reopens the print settings. Changed prices or cart contents invalidate the quote. Other items still need their own confirmation.
+
+Protected previews without shipping settings show example rates and allow review. The final order button is disabled. Production still requires configured shipping and approved terms.
+
 [Live Slovak test on a phone-sized screen](sk-live.jpg) · [Protected branch build](https://github.com/pixea/web/commit/58a792a653d29a57711fcb684aca1b086c1a7804)
 
 “Nie tri, nakoniec prosím dve matné fotky 10 × 15 cm.” Luna returned two matte prints. Pixea quoted €0.60 from the preview catalog. The verified offer appeared in 2.14 seconds in Slovak and 3.01 seconds for an English request on desktop. These are single samples using synthetic images. Neither test placed an order.
@@ -18,6 +22,7 @@ The screenshots below use the built Worker in Chromium, a local test catalog and
 | Expand the note to see what goes to OpenAI | [Phone](sk-privacy.png) | [Desktop](en-privacy.png) |
 | Write while 18 of 80 originals are uploaded | [Phone](sk-upload.png) | [Desktop](en-upload.png) |
 | Review four matte prints and their price | [Phone](sk-choice.png) | [Desktop](en-choice.png) |
+| Accept the quote and continue to Delivery | [Phone](sk-delivery.png) | [Desktop](en-delivery.png) |
 | Check a suggestion against a €10 print budget | [Phone](sk-idea.png) | |
 | Clarify whether the quantity applies to each photo | | [Phone](en-clarify.png) |
 | Continue manually with an editable comment | | [Phone](en-manual.png) |
