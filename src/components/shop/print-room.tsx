@@ -5,10 +5,11 @@ import { cn } from "@/lib/utils";
 /** Centimetres of wall to show, so the print and an A4 sheet always fit. */
 export const wallSpan = (width: number) => Math.max(62, width * 1.2 + 36);
 
-/** A photo at its real printed size, hung in a room beside an A4 sheet. */
+/** A photo at its real printed size, on a wall beside an A4 sheet. */
 export function PrintRoom({
   src,
   alt,
+  scale,
   width,
   height,
   product,
@@ -17,6 +18,8 @@ export function PrintRoom({
 }: {
   src: string;
   alt: string;
+  /** Small note under "A4", such as "to scale". */
+  scale: string;
   /** Printed size in centimetres. */
   width: number;
   height: number;
@@ -44,7 +47,6 @@ export function PrintRoom({
           unoptimized={local}
           className="room-glow"
         />
-        <div aria-hidden className="room-board" />
         <div className="room-hang">
           <div className="room-print" data-product={product}>
             <Image
@@ -59,7 +61,8 @@ export function PrintRoom({
             />
           </div>
           <div aria-hidden className="room-a4">
-            A4
+            <span>A4</span>
+            {scale}
           </div>
         </div>
       </div>

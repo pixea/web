@@ -2,7 +2,8 @@ import type { Locales } from "@/i18n/locales";
 
 // Kept out of messages/*.json so preview copy never ships with the live shop.
 const en = {
-  bar: "Design preview. Nothing is saved, uploaded or ordered.",
+  bar: "Nothing is saved, uploaded or ordered.",
+  frame: { title: "Design preview", mockup: "Mockup", leave: "Back to shop" },
   screens: {
     library: "Library",
     home: "Home",
@@ -54,6 +55,7 @@ const en = {
     fewer: "Fewer copies",
     more: "More copies",
     a4: "next to an A4 sheet",
+    scale: "to scale",
     quality: {
       sharp: "Sharp at this size",
       good: "Good at this size",
@@ -145,7 +147,8 @@ const en = {
 type Copy = typeof en;
 
 const sk: Copy = {
-  bar: "Ukážka dizajnu. Nič sa neukladá, nenahráva ani neobjednáva.",
+  bar: "Nič sa neukladá, nenahráva ani neobjednáva.",
+  frame: { title: "Ukážka dizajnu", mockup: "Mockup", leave: "Späť do obchodu" },
   screens: {
     library: "Knižnica",
     home: "Úvod",
@@ -197,6 +200,7 @@ const sk: Copy = {
     fewer: "Menej kusov",
     more: "Viac kusov",
     a4: "vedľa hárka A4",
+    scale: "na mierku",
     quality: {
       sharp: "V tomto rozmere bude ostrá",
       good: "V tomto rozmere bude dobrá",

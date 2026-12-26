@@ -18,8 +18,6 @@
   --ok: #0a5c36;
   --wall: #e3e7ee;
   --wall-light: #f6f8fb;
-  --wood: #dcbb95;
-  --wood-dark: #c79f75;
   --glow: 0.42;
 }
 .dark .radix-themes:has(.shop) {
@@ -39,8 +37,6 @@
   --ok: #86dfac;
   --wall: #1d2027;
   --wall-light: #2b2f39;
-  --wood: #7a5a3f;
-  --wood-dark: #58402c;
   --glow: 0.5;
 }
 /* Radix parts read these, so they follow the same tokens. */
@@ -262,7 +258,7 @@
 .room-glow {
   position: absolute;
   left: var(--x, 50%);
-  top: 42%;
+  top: var(--y, 50%);
   width: calc(var(--cm) * (var(--w) + 34));
   height: calc(var(--cm) * (var(--h) + 34));
   transform: translate(-50%, -50%);
@@ -273,7 +269,7 @@
 .room-hang {
   position: absolute;
   left: var(--x, 50%);
-  top: 42%;
+  top: var(--y, 50%);
   display: flex;
   align-items: center;
   gap: calc(var(--cm) * 5);
@@ -304,40 +300,26 @@
     0 18px 24px -6px #0b102061,
     0 40px 56px -18px #0b10206b;
 }
+/* A quiet reference, so the photo stays the star. */
 .room-a4 {
   display: flex;
   flex: none;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   width: calc(var(--cm) * 21);
   height: calc(var(--cm) * 29.7);
-  padding-bottom: 4%;
-  background: #ffffff;
-  color: #14161c;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1;
-  box-shadow: 0 3px 8px -2px #0b10203d;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  background: color-mix(in srgb, var(--page) 62%, transparent);
+  color: var(--ink);
+  font-size: clamp(0.8125rem, var(--cm) * 2.2, 1rem);
+  line-height: 1.1;
+  text-align: center;
 }
-.room-board {
-  position: absolute;
-  left: var(--x, 50%);
-  top: calc(42% + var(--cm) * 51);
-  width: calc(var(--cm) * 128);
-  height: calc(var(--cm) * 46);
-  transform: translateX(-50%);
-  border-top: calc(var(--cm) * 2.4) solid var(--wood);
-  border-radius: calc(var(--cm) * 0.8);
-  background:
-    linear-gradient(#0b102026, transparent calc(var(--cm) * 5)),
-    repeating-linear-gradient(
-      90deg,
-      #0b10201f 0 calc(var(--cm) * 0.5),
-      transparent calc(var(--cm) * 1) calc(var(--cm) * 1.9),
-      #0b10201f calc(var(--cm) * 2.4)
-    ),
-    var(--wood-dark);
-  box-shadow: 0 0 40px #0b10201a;
+.room-a4 span {
+  font-size: clamp(1.25rem, var(--cm) * 7, 3.25rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
 }
 /* Each new photo is hung with a small settle. */
 @media (prefers-reduced-motion: no-preference) {

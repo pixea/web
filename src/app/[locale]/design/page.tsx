@@ -10,6 +10,7 @@ import { SizePicker } from "@/components/shop/size-picker";
 import { Link } from "@/i18n/routing";
 import { Contrast } from "./contrast";
 import { Field } from "./field";
+import { Mockup } from "./frame";
 import { mainButton, quietButton, sizeOptions, textLink } from "./parts";
 import { printed, samplePhotos } from "./sample";
 import { useCopy } from "./state";
@@ -17,10 +18,12 @@ import { useCopy } from "./state";
 function Part({
   title,
   note,
+  mockup,
   children,
 }: {
   title: string;
   note?: string;
+  mockup?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -31,7 +34,9 @@ function Part({
           <p className="mt-1 text-pretty text-sm text-[var(--muted)]">{note}</p>
         )}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">
+        {mockup ? <Mockup>{children}</Mockup> : children}
+      </div>
     </section>
   );
 }
@@ -51,10 +56,11 @@ export default function LibraryScreen() {
           {l.open}
         </Link>
       </header>
-      <Part title={l.room} note={l.roomNote}>
+      <Part mockup title={l.room} note={l.roomNote}>
         <PrintRoom
           src={samplePhotos[photo].src}
           alt={t.home.photo}
+          scale={t.photos.scale}
           {...printed(samplePhotos[photo], size)}
           className="aspect-[4/3] rounded-[1.25rem] xs:aspect-[16/10]"
         />
@@ -88,7 +94,7 @@ export default function LibraryScreen() {
           <p className="text-sm text-[var(--muted)]">{l.secondary}</p>
         </div>
       </Part>
-      <Part title={l.buttons} note={l.buttonsNote}>
+      <Part mockup title={l.buttons} note={l.buttonsNote}>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className={mainButton}>
             {l.main}
@@ -104,13 +110,13 @@ export default function LibraryScreen() {
           </button>
         </div>
       </Part>
-      <Part title={l.form}>
+      <Part mockup title={l.form}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t.delivery.name} />
           <Field label={t.delivery.email} error={t.delivery.invalidEmail} />
         </div>
       </Part>
-      <Part title={l.parts}>
+      <Part mockup title={l.parts}>
         <div className="flex flex-col gap-7">
           <OrderSteps label={t.progress} steps={t.steps} current={1} />
           <div className="flex flex-wrap items-center gap-8">

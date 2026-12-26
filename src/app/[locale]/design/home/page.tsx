@@ -29,9 +29,10 @@ export default function HomeScreen() {
           priority
           src={samplePhotos[1].src}
           alt={t.home.photo}
+          scale={t.photos.scale}
           product="panel"
           {...printed(samplePhotos[1], shown)}
-          className="h-[19rem] sm:h-[27rem] sm:[--zoom:1.25] md:!absolute md:inset-0 md:h-auto md:[--x:70%] md:[--zoom:1.72]"
+          className="h-[19rem] [--y:41%] sm:h-[27rem] sm:[--zoom:1.25] md:!absolute md:inset-0 md:h-auto md:[--x:70%] md:[--y:54%] md:[--zoom:1.72]"
         />
         <div className="relative flex flex-col items-start gap-4 bg-[var(--surface)] p-6 sm:p-10 md:h-full md:max-w-[25rem] md:justify-center md:bg-transparent">
           <h1 className="display">{t.home.title}</h1>

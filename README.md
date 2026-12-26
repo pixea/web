@@ -21,7 +21,7 @@ For the real Workers runtime on your machine, stop the development server and ru
 
 ### Design preview
 
-Open `/en/design` or `/sk/design` for the component library and a clickable order flow. It uses example products and prices, keeps chosen photos in the browser tab and sends nothing to the server. Production returns 404 for it. Reusable parts live in `src/components/shop`.
+Open `/en/design` or `/sk/design` for the component library and a clickable order flow. The preview has its own header, and anything inside a dotted "Mockup" border shows the future shop. It uses example products and prices, keeps chosen photos in the browser tab and sends nothing to the server. Production returns 404 for it. Reusable parts live in `src/components/shop`.
 
 ### Configuration
 

@@ -77,6 +77,7 @@ export default function PhotosScreen() {
               <PrintRoom
                 src={photo.src}
                 alt={t.photos.select}
+                scale={t.photos.scale}
                 product={draft.product}
                 {...printed(photo, draft.size)}
                 className="aspect-[5/4] rounded-[1.25rem]"
