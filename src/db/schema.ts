@@ -298,3 +298,31 @@ export const galleryPhotos = sqliteTable(
   },
   (table) => [index("photo_by_gallery").on(table.galleryId, table.created)]
 );
+
+export const bankSync = sqliteTable("bankSync", {
+  source: text().primaryKey(),
+  cursor: text().notNull(),
+  lastSync: text().notNull(),
+});
+
+export const bankMovements = sqliteTable(
+  "bankMovement",
+  {
+    id: text().primaryKey(),
+    source: text().notNull(),
+    booked: text().notNull(),
+    reference: text(),
+    cents: integer().notNull(),
+    currency: text().notNull(),
+    orderId: text().references(() => orders.id),
+    reason: text().notNull(),
+    invoiceEvent: text().unique(),
+    reviewed: text(),
+    reviewer: text(),
+    decision: text(),
+  },
+  (t) => [
+    index("unreviewed_transfers").on(t.reviewed, t.booked),
+    index("movement_by_order").on(t.orderId),
+  ],
+);
