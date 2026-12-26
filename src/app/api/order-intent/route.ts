@@ -1,3 +1,5 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { record, type ProviderOutcome } from "@/shop/instructions/metrics";
 import { z } from "zod";
 import { readCart } from "@/db/cart";
 import { activeProducts } from "@/hooks/useCart/editor";
@@ -29,6 +31,16 @@ export async function POST(request: Request) {
   const { locale, text, ids, cart, item } = data.data;
   if (/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?\d[ -]?){9,}/.test(text))
     return output(null, 400);
+  const { ORDER_METRICS } = getCloudflareContext().env;
+  const sample = { locale, count: ids.length };
+  function blocked(outcome: "stale" | "paused" | "rate_limit", status: number) {
+    record(ORDER_METRICS, request.url, {
+      ...sample,
+      stage: "blocked",
+      outcome,
+    });
+    return output(null, status);
+  }
   const active = await readCart();
   const line = active?.content.items?.find((i) => i.id === item);
   if (
@@ -37,25 +49,25 @@ export async function POST(request: Request) {
     !line ||
     JSON.stringify(selection(line)) !== JSON.stringify(ids)
   )
-    return output(null, 409);
+    return blocked("stale", 409);
   const config = service();
-  if (!config) return output(null, 503);
+  if (!config) return blocked("paused", 503);
   const { key, model, limit } = config;
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
-  if (!(await limit.limit({ key: ip })).success) return output(null, 429);
+  if (!(await limit.limit({ key: ip })).success)
+    return blocked("rate_limit", 429);
   const products = await activeProducts(locale);
+  const body = JSON.stringify(payload(model, locale, text, line, products));
   const start = Date.now();
-  function report(outcome: string) {
-    const event = {
-      event: "print_request",
-      locale,
-      model,
-      count: ids.length,
+  function report(outcome: ProviderOutcome, ms = Date.now() - start) {
+    record(ORDER_METRICS, request.url, {
+      ...sample,
+      stage: "openai",
       outcome,
-      ms: Date.now() - start,
-    };
-    if (["billing", "credentials"].includes(outcome)) console.error(event);
-    else console.info(event);
+      ms,
+    });
+    if (outcome === "credentials" || outcome === "billing")
+      console.error({ event: "print_request", outcome });
   }
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
@@ -65,9 +77,10 @@ export async function POST(request: Request) {
         "content-type": "application/json",
       },
       signal: AbortSignal.timeout(12000),
-      body: JSON.stringify(payload(model, locale, text, line, products)),
+      body,
     });
     const result = await response.json().catch(() => null);
+    const elapsed = Date.now() - start;
     if (!response.ok) {
       const reason =
         response.status === 401 ||
@@ -82,11 +95,20 @@ export async function POST(request: Request) {
               ? "limited"
               : "provider";
       pause(reason === "limited" ? 30 : reason === "provider" ? 15 : 600);
-      report(reason);
+      report(reason, elapsed);
       return output(null, 503);
     }
     const decision = readResult(result);
-    report(decision?.kind ?? "invalid");
+    const outcome = decision?.kind ?? "invalid";
+    report(outcome, elapsed);
+    const processing = response.headers.get("openai-processing-ms");
+    if (processing && /^\d{1,6}$/.test(processing))
+      record(ORDER_METRICS, request.url, {
+        ...sample,
+        stage: "processing",
+        outcome,
+        ms: Number(processing),
+      });
     return decision ? output(decision) : output(null, 502);
   } catch (error) {
     report(

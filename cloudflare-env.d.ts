@@ -7,4 +7,6 @@ interface CloudflareEnv {
   IMAGES?: ImagesBinding;
   CONTACT_LIMIT?: RateLimit;
   ORDER_LIMIT?: RateLimit;
+  TIMING_LIMIT?: RateLimit;
+  ORDER_METRICS?: AnalyticsEngineDataset;
 }

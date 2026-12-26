@@ -32,8 +32,26 @@ const worker = { name: inventory.worker, id: "shared" };
 test("production and branch builds use distinct DB, R2, hosts and secret policy", () => {
   const prod = targetConfig(config, "production", ids.production, inventory);
   const preview = targetConfig(config, "preview", ids.preview, inventory);
-  assert.deepEqual(prod.ratelimits, config.ratelimits);
+  assert.deepEqual(prod.ratelimits, [
+    ...config.ratelimits,
+    {
+      name: "TIMING_LIMIT",
+      namespace_id: "1003",
+      simple: { limit: 90, period: 60 },
+    },
+  ]);
+  assert.deepEqual(prod.analytics_engine_datasets, [
+    { binding: "ORDER_METRICS", dataset: "pixea_orders_production" },
+  ]);
+  assert.deepEqual(preview.previews.analytics_engine_datasets, [
+    { binding: "ORDER_METRICS", dataset: "pixea_orders_preview" },
+  ]);
   assert.deepEqual(preview.previews.ratelimits, [
+    {
+      name: "TIMING_LIMIT",
+      namespace_id: "2003",
+      simple: { limit: 90, period: 60 },
+    },
     {
       name: "ORDER_LIMIT",
       namespace_id: "2002",
@@ -96,6 +114,7 @@ test("reject missing, swapped, overlapping and unrecognized bindings", () => {
     { secrets: { required: ["AUTH_SECRET"] } },
     { r2_buckets: [] },
     { ratelimits: [] },
+    { analytics_engine_datasets: [] },
     { d1_databases: [] },
   ]) {
     assert.throws(() =>
@@ -261,6 +280,13 @@ test("Previews Base rejects crossed resources or plaintext keys", () => {
     { OPENAI_API_KEY: { type: "plain_text" } },
     { OPENAI_ORDER_MODEL: { type: "plain_text" } },
     { ORDER_LIMIT: { type: "ratelimit", namespace_id: "1002" } },
+    { TIMING_LIMIT: { type: "ratelimit", namespace_id: "1003" } },
+    {
+      ORDER_METRICS: {
+        type: "analytics_engine",
+        dataset: "pixea_orders_production",
+      },
+    },
   ])
     assert.throws(() =>
       previewBase({ ...worker, previews_base_config: { env } }, inventory, ids),
@@ -524,6 +550,11 @@ test("branch uploads check secrets inherited from base and existing deployments"
   await check();
   env.OPENAI_API_KEY = { type: "secret_text" };
   env.ORDER_LIMIT = { type: "ratelimit", namespace_id: "2002" };
+  env.TIMING_LIMIT = { type: "ratelimit", namespace_id: "2003" };
+  env.ORDER_METRICS = {
+    type: "analytics_engine",
+    dataset: "pixea_orders_preview",
+  };
   await check();
   env.AUTH_RESEND_KEY = { type: "secret_text" };
   await assert.rejects(check(), /AUTH_RESEND_KEY/);
