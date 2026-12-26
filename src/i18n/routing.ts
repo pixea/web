@@ -32,6 +32,10 @@ export const routing = defineRouting({
       en: "/products",
       sk: "/produkty",
     },
+    "/products/[id]": {
+      en: "/products/[id]",
+      sk: "/produkty/[id]",
+    },
     "/product/[slug]": {
       en: "/product/[slug]",
       sk: "/produkt/[slug]",

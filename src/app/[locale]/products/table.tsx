@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
 import { Badge, Button, Flex, Table } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { DateTime } from "luxon";
 
 import { Product } from "@/db/schema";
@@ -20,7 +20,7 @@ const ProductsTable = ({ products }: { products: Product[] }) => {
 
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteProductAction,
-    {} as ActionState
+    {} as ActionState,
   );
 
   return (
@@ -67,7 +67,12 @@ const ProductsTable = ({ products }: { products: Product[] }) => {
               <Table.Cell>
                 <Flex gap="2">
                   <Button variant="soft" asChild>
-                    <Link href={`/${locale}/products/${product.id}`}>
+                    <Link
+                      href={{
+                        pathname: "/products/[id]",
+                        params: { id: product.id },
+                      }}
+                    >
                       <PencilIcon className="size-4" /> {t("edit")}
                     </Link>
                   </Button>
