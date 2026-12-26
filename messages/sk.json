@@ -333,6 +333,12 @@
     },
     "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii."
   },
+  "Theme": {
+    "label": "Vzhľad",
+    "system": "Auto",
+    "light": "Svetlý",
+    "dark": "Tmavý"
+  },
   "Shop": {
     "contact": "Pomoc a kontakt",
     "start": "Nahrať fotografie",

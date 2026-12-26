@@ -333,6 +333,12 @@
     },
     "unavailable": "Contact details are currently unavailable."
   },
+  "Theme": {
+    "label": "Appearance",
+    "system": "Auto",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "Shop": {
     "contact": "Help and contact",
     "start": "Upload photos",
