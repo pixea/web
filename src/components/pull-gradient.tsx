@@ -4,11 +4,12 @@ import { useEffect } from "react";
 
 const LIMIT = 110;
 
-/** Pulling the page past its top reveals the logo colours. Browsers that
- *  bounce by themselves report a negative scroll position, and keep control. */
+/** Pulling the page past its top reveals the logo colours. Apple's browsers
+ *  bounce by themselves, so nothing runs there. Others get a light stand-in. */
 export function PullGradient() {
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (/Mac|iPhone|iPad|iPod/.test(navigator.platform)) return;
     let pull = 0;
     let shown = 0;
     let frame = 0;

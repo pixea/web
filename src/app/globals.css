@@ -18,15 +18,8 @@ html {
   --heading-font-family: "Raleway Variable", var(--default-font-family);
 }
 
-/* Sits above the page, out of reach of normal scrolling, until the page is
-   pulled past its top. Only transform moves, so the page is never laid out
-   again. Trackpads and mice use our own pull instead of the browser's bounce.
-   Touch keeps the browser's, with its pull to refresh. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  html {
-    overscroll-behavior-y: none;
-  }
-}
+/* Sits above the page, out of reach of normal scrolling. The browser's own
+   bounce reveals it. See pull-gradient.tsx for browsers without one. */
 .pull-gradient {
   position: absolute;
   bottom: 100%;
@@ -41,21 +34,24 @@ html {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 200%;
+  /* Two identical halves, so moving by one of them repeats without a jump. */
+  width: 266.67%;
   background: linear-gradient(
-    100deg,
+    90deg,
     #3269ff,
-    #f43072 16.67%,
-    #ffc640 33.33%,
-    #14161c 50%,
-    #3269ff 66.67%,
-    #f43072 83.33%,
-    #ffc640
+    #f43072 12.5%,
+    #ffc640 25%,
+    #14161c 37.5%,
+    #3269ff 50%,
+    #f43072 62.5%,
+    #ffc640 75%,
+    #14161c 87.5%,
+    #3269ff
   );
 }
 @media (prefers-reduced-motion: no-preference) {
   .pull-gradient::before {
-    animation: pull-gradient 12s ease-in-out infinite alternate;
+    animation: pull-gradient 3s linear infinite;
   }
   .loading-bar[data-state="down"]::before {
     animation: pull-gradient 1.4s linear infinite;

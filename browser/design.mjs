@@ -107,17 +107,25 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
     page.evaluate(() => document.body.getBoundingClientRect().top + scrollY);
   const settled = (page) =>
     page.waitForFunction(() => document.body.style.transform === "");
-  for (const [touch, reducedMotion] of [
-    [false, "no-preference"],
-    [true, "no-preference"],
-    [false, "reduce"],
+  for (const [touch, reducedMotion, platform] of [
+    [false, "no-preference", "Win32"],
+    [true, "no-preference", "Linux armv8l"],
+    [false, "reduce", "Win32"],
+    // The browser's own bounce does the work here.
+    [false, "no-preference", "MacIntel"],
   ]) {
+    const still = reducedMotion === "reduce" || platform === "MacIntel";
     const page = await browser.newPage({
       viewport: { width: touch ? 390 : 1280, height: 800 },
       hasTouch: touch,
       isMobile: touch,
       reducedMotion,
     });
+    await page.addInitScript((value) => {
+      Object.defineProperty(Navigator.prototype, "platform", {
+        get: () => value,
+      });
+    }, platform);
     await page.goto(origin + "/en");
     await page.waitForLoadState("networkidle");
     if (touch) {
@@ -141,7 +149,7 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
       await page.mouse.wheel(0, -600);
       await page.waitForFunction(() => scrollY === 0);
       await page.mouse.wheel(0, -400);
-      if (reducedMotion === "reduce") {
+      if (still) {
         await page.waitForTimeout(300);
         assert.equal(await offset(page), 0);
       } else
@@ -149,7 +157,7 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
           () => document.body.getBoundingClientRect().top > 40,
         );
     }
-    if (process.env.DESIGN_SHOTS && reducedMotion !== "reduce")
+    if (process.env.DESIGN_SHOTS && !still)
       await page.screenshot({
         path: process.env.DESIGN_SHOTS + "/pull-" + touch + ".png",
       });
