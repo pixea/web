@@ -1,0 +1,71 @@
+import { asc, eq } from "drizzle-orm";
+import getDb from "@/db";
+import { products, type Product } from "@/db/schema";
+import type { ShoppingCartItem } from "@/db/validation";
+import type { Locales } from "@/i18n/locales";
+import { quoteItem, resolveOptions } from "@/utils/pricing";
+
+export async function activeProducts(locale: Locales) {
+  const rows = await getDb()
+    .select()
+    .from(products)
+    .where(eq(products.status, "active"))
+    .orderBy(asc(products.created), asc(products.id));
+  return rows.filter(
+    (product) =>
+      product.name[locale]?.trim() &&
+      product.pricing.formula?.trim() &&
+      product.size.options?.some(
+        (size) =>
+          size.dimensions.length === 2 && size.dimensions.every((n) => n > 0),
+      ),
+  );
+}
+
+export function printOptions(product: Product) {
+  return {
+    id: product.id,
+    name: product.name,
+    files: product.files,
+    size: product.size,
+    configuration: product.configuration.map((option) =>
+      option.type === "textarea"
+        ? option
+        : {
+            ...option,
+            options: option.options.map(({ id, name, description }) => ({
+              id,
+              name,
+              description,
+            })),
+          },
+    ),
+  };
+}
+
+export type PrintOptions = ReturnType<typeof printOptions>;
+
+export function editorView(
+  saved: string,
+  product: Product,
+  item: ShoppingCartItem,
+) {
+  const { size, configuration } = resolveOptions(product, item);
+  const draft = {
+    id: item.id!,
+    productId: product.id,
+    files: item.files ?? { pieces: 1, items: [] },
+    size,
+    configuration,
+    pendingUploads: item.pendingUploads ?? [],
+  };
+  const quote = quoteItem(product, { ...draft, pendingUploads: [] });
+  return {
+    saved,
+    item: draft,
+    cents: quote.ok ? quote.cents : null,
+    error: quote.ok ? null : quote.error,
+  };
+}
+
+export type EditorView = ReturnType<typeof editorView>;

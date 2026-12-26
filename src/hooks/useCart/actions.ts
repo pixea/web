@@ -1,99 +1,193 @@
 "use server";
 
-import { auth } from "@/auth";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
 import getDb from "@/db";
-import { editCart, readCart, startCart } from "@/db/cart";
-import { products } from "@/db/schema";
-import type {
-  OrderItemFilePayload,
-  OrderItemPayload,
-  ShoppingCartItem,
+import { editCart, readCart } from "@/db/cart";
+import { products, type Product } from "@/db/schema";
+import {
+  copyCountSchema,
+  orderItemFileSchema,
+  orderItemSchema,
+  type OrderItemFilePayload,
+  type OrderItemPayload,
+  type ShoppingCartItem,
 } from "@/db/validation";
 import { createThumbnail } from "@/utils/thumbnail";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
-import { calculateItemPrice } from "@/utils/pricing";
-import { eq } from "drizzle-orm";
+import { SUPPORTED_FILE_TYPES } from "@/utils/file";
+import { quoteItem, resolveOptions } from "@/utils/pricing";
+import { editorView } from "./editor";
 
 export async function getCurrentCartItemCountAction() {
   return (await readCart())?.content.items?.length ?? 0;
 }
 
-export async function getCurrentCartContentAction() {
-  return (await readCart()) ?? startCart();
-}
+const identifier = z.string().min(1).max(128);
+const pendingFile = z.object({
+  id: identifier,
+  name: z.string().min(1).max(512),
+});
 
 async function changeItem(
   id: string,
-  productId: string | undefined,
-  mutate: (item: ShoppingCartItem) => void,
-  expectedCartId?: string
+  productId: string,
+  mutate: (item: ShoppingCartItem, product: Product) => void,
+  expectedCartId?: string,
+  previousProductId = productId,
 ) {
-  return editCart(async (cart) => {
+  identifier.parse(id);
+  const product = await getDb().query.products.findFirst({
+    where: eq(products.id, identifier.parse(productId)),
+  });
+  if (
+    !product ||
+    product.status !== "active" ||
+    !product.pricing.formula?.trim()
+  )
+    throw new Error("Product unavailable");
+  const cart = await editCart((cart) => {
     const items = (cart.items ??= []);
     let item = items.find((entry) => entry.id === id);
     if (!item) {
-      if (!productId) return;
       item = { id, productId };
       items.push(item);
+    } else if (item.productId !== previousProductId) {
+      throw new Error("Product changed");
     }
-    mutate(item);
-    if (!item.productId) return;
-    const product = await getDb().query.products.findFirst({
-      where: eq(products.id, item.productId),
-    });
-    if (product) {
-      item.pricing = { formula: product.pricing?.formula };
-      item.price = calculateItemPrice(product, item);
-    }
+    mutate(item, product);
+    delete item.pricing;
+    delete item.price;
+    Object.assign(item, resolveOptions(product, item));
+    const quote = quoteItem(product, item);
+    if (quote.ok) item.price = quote.item.price;
   }, expectedCartId);
+  return editorView(
+    cart.saved,
+    product,
+    cart.items!.find((item) => item.id === id)!,
+  );
+}
+
+export async function stageUploadsAction(
+  id: string,
+  productId: string,
+  files: { id: string; name: string }[],
+) {
+  const selected = z.array(pendingFile).min(1).parse(files);
+  return changeItem(id, productId, (item) => {
+    const pending = (item.pendingUploads ??= []);
+    const known = new Set(
+      [...pending, ...(item.files?.items ?? [])].map((file) => file.id),
+    );
+    for (const file of selected) {
+      if (!known.has(file.id)) pending.push(file);
+      known.add(file.id);
+    }
+  });
 }
 
 export async function addFileToCartItemAction(
   cartItemId: string,
   productId: string,
-  file: OrderItemFilePayload
+  input: OrderItemFilePayload,
 ) {
+  const { id, name, size, s3Key } = orderItemFileSchema
+    .extend(pendingFile.shape)
+    .parse(input);
   const cart = await readCart();
-  if (!cart || !ownsPhoto(cart, file.s3Key)) throw new Error("Unknown photo");
-  const photo = await getPhotos().head("original/" + file.s3Key);
-  if (!photo || photo.size !== file.size)
+  if (!cart || !ownsPhoto(cart, s3Key)) throw new Error("Unknown photo");
+  const photo = await getPhotos().head("original/" + s3Key);
+  if (!photo || !size || photo.size !== size)
     throw new Error("Photo missing or incomplete");
-  let metadata: Record<string, unknown> | undefined;
-  try {
-    metadata = await createThumbnail(file, !!(await auth())?.user?.id);
-  } catch {
-    // Print-ready formats may have no browser or Images preview.
-    console.warn("Thumbnail unavailable for uploaded photo");
+  if (
+    !photo.httpMetadata?.contentType?.startsWith("image/") &&
+    !SUPPORTED_FILE_TYPES.some(
+      (format) => format.startsWith(".") && name.toLowerCase().endsWith(format),
+    )
+  )
+    throw new Error("Unsupported file");
+
+  const existing = cart.content.items
+    ?.find((item) => item.id === cartItemId)
+    ?.files?.items.find((file) => file.s3Key === s3Key);
+  const file: OrderItemFilePayload = {
+    id,
+    name,
+    size,
+    s3Key,
+    hasThumbnail: false,
+    pieces: 1,
+  };
+  if (!existing) {
+    try {
+      file.metadata = await createThumbnail(file, cart.source === "user");
+      file.hasThumbnail = true;
+    } catch {
+      // Originals without a preview remain available for printing.
+    }
   }
+
   return changeItem(
     cartItemId,
     productId,
-    (item) => {
+    (item, product) => {
       const files = (item.files ??= { pieces: 1, items: [] });
-      if (!files.items.some((entry) => entry.id === file.id)) {
-        files.items.push({ ...file, metadata, hasThumbnail: !!metadata });
+      const attached = files.items.find(
+        (entry) => entry.id === id || entry.s3Key === s3Key,
+      );
+      if (attached && (attached.id !== id || attached.s3Key !== s3Key))
+        throw new Error("Photo already attached");
+      if (!attached) {
+        if (
+          item.pendingUploads &&
+          !item.pendingUploads.some((entry) => entry.id === id)
+        )
+          throw new Error("Upload was removed");
+        if (files.items.length >= (product.files.max ?? Infinity))
+          throw new Error("Too many photos");
+        files.items.push(file);
       }
+      item.pendingUploads = item.pendingUploads?.filter(
+        (entry) => entry.id !== id,
+      );
     },
-    cart.content.id
+    cart.content.id,
   );
 }
 
 export async function removeFileFromCartItemAction(
   cartItemId: string,
-  fileId: string
+  productId: string,
+  fileId: string,
 ) {
-  return changeItem(cartItemId, undefined, (item) => {
+  return changeItem(cartItemId, productId, (item) => {
     if (item.files)
       item.files.items = item.files.items.filter((file) => file.id !== fileId);
+    item.pendingUploads = item.pendingUploads?.filter(
+      (file) => file.id !== fileId,
+    );
   });
 }
 
 export async function saveCartItemConfigurationAction(
   cartItemId: string,
   productId: string,
-  configuration: OrderItemPayload["configuration"][0]
+  input: OrderItemPayload["configuration"][0],
 ) {
-  return changeItem(cartItemId, productId, (item) => {
+  const configuration =
+    orderItemSchema.shape.configuration.element.parse(input);
+  return changeItem(cartItemId, productId, (item, product) => {
+    const option = product.configuration.find(
+      (entry) => entry.id === configuration.id,
+    );
+    if (
+      !option ||
+      (configuration.value &&
+        option.type === "radio-card" &&
+        !option.options.some(({ id }) => id === configuration.value))
+    )
+      throw new Error("Unknown option");
     const entries = (item.configuration ??= []);
     const index = entries.findIndex((entry) => entry.id === configuration.id);
     if (index < 0) entries.push(configuration);
@@ -104,9 +198,16 @@ export async function saveCartItemConfigurationAction(
 export async function saveCartItemSizeAction(
   cartItemId: string,
   productId: string,
-  size: OrderItemPayload["size"]
+  input: OrderItemPayload["size"],
 ) {
-  return changeItem(cartItemId, productId, (item) => {
+  const size = orderItemSchema.shape.size.parse(input);
+  return changeItem(cartItemId, productId, (item, product) => {
+    if (
+      !product.size.options.some(
+        ({ dimensions }) => dimensions.join() === size.dimensions.join(),
+      )
+    )
+      throw new Error("Unknown size");
     item.size = size;
   });
 }
@@ -114,16 +215,45 @@ export async function saveCartItemSizeAction(
 export async function savePiecesAction(
   cartItemId: string,
   productId: string,
-  pieces: OrderItemPayload["files"]["pieces"]
+  pieces: number,
+  fileId?: string,
 ) {
-  return changeItem(cartItemId, productId, (item) => {
-    item.files ??= { pieces: 1, items: [] };
-    item.files.pieces = pieces;
+  copyCountSchema.parse(pieces);
+  return changeItem(cartItemId, productId, (item, product) => {
+    const files = (item.files ??= { pieces: 1, items: [] });
+    if (fileId !== undefined) {
+      const file = files.items.find((entry) => entry.id === fileId);
+      if (!file || product.files.piecePerFile === false)
+        throw new Error("Unknown photo");
+      file.pieces = pieces;
+    } else {
+      files.pieces = pieces;
+      if (product.files.piecePerFile !== false)
+        for (const file of files.items) file.pieces = pieces;
+    }
   });
 }
 
+export async function switchProductAction(
+  id: string,
+  from: string,
+  productId: string,
+) {
+  return changeItem(
+    id,
+    productId,
+    (item) => {
+      item.productId = productId;
+      delete item.configuration;
+      delete item.size;
+    },
+    undefined,
+    from,
+  );
+}
+
 export async function removeCartItemAction(cartItemId: string) {
-  return editCart((cart) => {
+  await editCart((cart) => {
     cart.items = cart.items?.filter((item) => item.id !== cartItemId);
   });
 }

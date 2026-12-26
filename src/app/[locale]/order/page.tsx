@@ -1,52 +1,69 @@
 import { Link } from "@/i18n/routing";
 import { Button, Flex, Heading, Text, Container } from "@radix-ui/themes";
-import OrderItems from "./items";
 import { PlusIcon } from "@heroicons/react/24/solid";
-import { getTranslations } from "next-intl/server";
-import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
+import { getTranslations, getLocale } from "next-intl/server";
+import { readCart, startCart } from "@/db/cart";
+import type { Locales } from "@/i18n/locales";
+import { activeProducts } from "@/hooks/useCart/editor";
+import { quoteItem } from "@/utils/pricing";
+import OrderEditor from "./item/[id]/editor";
+import OrderItems from "./items";
 import Checkout from "./checkout";
-import { inArray } from "drizzle-orm";
-import getDb from "@/db";
-import { products as productsSchema } from "@/db/schema";
 
-export default async function OrderPage() {
+export default async function OrderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bag?: string }>;
+}) {
   const t = await getTranslations("Order");
-  const cart = await getCurrentCartContentAction();
+  const locale = (await getLocale()) as Locales;
+  const cart = (await readCart()) ?? (await startCart());
+  const items = cart.content.items ?? [];
+  const products = await activeProducts(locale);
+  const { bag } = await searchParams;
 
-  const relevantProductIds = cart.content?.items
-    ?.map((item) => item.productId)
-    ?.filter((id) => typeof id === "string");
+  if (bag !== "1" && items.length <= 1) {
+    return (
+      <OrderEditor
+        cart={cart}
+        products={products}
+        item={
+          items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
+        }
+      />
+    );
+  }
 
-  const products = relevantProductIds?.length
-    ? await getDb()
-        .select()
-        .from(productsSchema)
-        .where(inArray(productsSchema.id, relevantProductIds))
-    : [];
-
+  const lines = items.map((item) => {
+    const product = products.find((entry) => entry.id === item.productId);
+    return { item, product, quote: quoteItem(product, item) };
+  });
   return (
-    <Container className="w-full" mt="6">
-      <Flex
-        direction="row"
-        justify="between"
-        align="center"
-        gap="4"
-        wrap="wrap"
-      >
-        <Heading size="8">{t("title")}</Heading>
-
-        <Button asChild color="blue" variant="solid" size="3">
-          <Link href="/order/selection" className="flex items-center gap-1.5">
-            <PlusIcon className="size-4" />
-            {t("add")} <Text className="hidden xs:block">{t("item")}</Text>
-          </Link>
-        </Button>
+    <Container className="w-full" mt="4">
+      <Flex justify="between" align="center" gap="4" wrap="wrap">
+        <Heading as="h1" size="7">
+          {t("title")}
+        </Heading>
+        {products.length > 0 && (
+          <Button asChild variant="soft" size="3">
+            <Link href="/order/selection">
+              <PlusIcon className="size-4" />
+              {t("addItem")}
+            </Link>
+          </Button>
+        )}
       </Flex>
-
-      <Flex direction="column" gap="6" align="center" width="full" mt="6">
-        <OrderItems cart={cart.content} products={products} />
-
-        <Checkout />
+      <Flex direction="column" gap="6" mt="6">
+        {!lines.length && <Text>{t("empty")}</Text>}
+        {!products.length && (
+          <Link className="underline" href="/contact">
+            {t("contact")}
+          </Link>
+        )}
+        <OrderItems lines={lines} />
+        {lines.length > 0 && lines.every(({ quote }) => quote.ok) && (
+          <Checkout />
+        )}
       </Flex>
     </Container>
   );

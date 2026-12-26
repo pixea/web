@@ -1,64 +1,26 @@
-import { notFound } from "next/navigation";
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import { Button, Flex, Heading, Container } from "@radix-ui/themes";
+import { getLocale } from "next-intl/server";
+import { readCart, startCart } from "@/db/cart";
+import { activeProducts } from "@/hooks/useCart/editor";
+import type { Locales } from "@/i18n/locales";
+import OrderEditor from "./editor";
 
-import { Link } from "@/i18n/routing";
-
-import { getTranslations } from "next-intl/server";
-import Form from "./form";
-import { auth } from "@/auth";
-import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
-import getDb from "@/db";
-import { eq } from "drizzle-orm";
-import { products } from "@/db/schema";
-
-const OrderItemPage = async ({
+export default async function OrderItemPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ productId?: string }>;
-}) => {
+}) {
   const { id } = await params;
-  const { productId: queryProductId } = await searchParams;
-
-  const t = await getTranslations("OrderItem");
-  const session = await auth();
-  const cart = await getCurrentCartContentAction();
-
-  const item = cart.content?.items?.find((item) => item.id === id);
-  const productId = item?.productId || queryProductId;
-  if (!productId) {
-    notFound();
-  }
-  const product = await getDb().query.products.findFirst({
-    where: eq(products.id, productId),
-  });
-  if (!product) {
-    notFound();
-  }
-
+  const { productId } = await searchParams;
+  const locale = (await getLocale()) as Locales;
+  const cart = (await readCart()) ?? (await startCart());
+  const item = cart.content.items?.find((line) => line.id === id);
   return (
-    <Container className="w-full gap-4" mt="6">
-      <Flex direction="row" justify="between" align="center">
-        <Heading size="8">{t("title")}</Heading>
-
-        <Button asChild color="gray" variant="ghost">
-          <Link href="/order" className="flex items-center">
-            <ArrowUturnLeftIcon className="size-4" />
-            {t("back")}
-          </Link>
-        </Button>
-      </Flex>
-
-      <Form
-        session={session}
-        initialCart={cart.content}
-        itemId={id}
-        product={product}
-      />
-    </Container>
+    <OrderEditor
+      cart={cart}
+      products={await activeProducts(locale)}
+      item={item ?? { id, productId }}
+    />
   );
-};
-
-export default OrderItemPage;
+}

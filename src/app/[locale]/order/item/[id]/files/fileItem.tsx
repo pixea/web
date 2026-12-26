@@ -66,7 +66,8 @@ const FileItem = ({
       : fullName.substring(lastDotIndex).replace(/\./g, "").toUpperCase();
 
   const isPreviewable =
-    hasThumbnail && !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension.toLowerCase());
+    hasThumbnail &&
+    !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension.toLowerCase());
 
   const color = channels === 3 ? "sRGB" : channels === 4 ? "CMYK" : undefined;
 
@@ -79,6 +80,7 @@ const FileItem = ({
               <Button
                 color="gray"
                 disabled={isUploading}
+                aria-label={t("open") + " " + fullName}
                 className="relative size-full text-accent-contrast p-0 bg-gray-3 hover:opacity-60 transition-all"
               >
                 {!isUploading && !hasThumbnail && (
@@ -137,7 +139,7 @@ const FileItem = ({
                 <Flex
                   className={cn(
                     "relative flex items-center justify-center w-full bg-gray-3",
-                    !isPreviewable ? "h-48" : "h-full"
+                    !isPreviewable ? "h-48" : "h-full",
                   )}
                 >
                   {!isPreviewable && (
@@ -266,6 +268,7 @@ const FileItem = ({
 
         <Tooltip content={t("remove")}>
           <IconButton
+            aria-label={t("remove") + " " + fullName}
             className="absolute top-0 right-0 ring-1 ring-gray-6 bg-panel-solid text-gray-11 rounded-tl-none rounded-br-none hover:bg-red-9 hover:text-white hover:ring-red-6 m-0"
             onClick={() => onRemoveFile(id, uppyFileId)}
           >

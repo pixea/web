@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+async function upload(page, names) {
+  const input = page.locator('main input[type="file"]');
+  await input.evaluate((target, names) => {
+    const files = new DataTransfer();
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 320;
+    const ctx = canvas.getContext("2d");
+    for (const [index, name] of names.entries()) {
+      ctx.fillStyle = ["#764836", "#44858f", "#448523"][index % 3];
+      ctx.fillRect(0, 0, 480, 320);
+      ctx.fillStyle = "#fc9";
+      ctx.fillRect(90, 65, 35, 80);
+      const data = atob(canvas.toDataURL("image/jpeg").split(",")[1]);
+      const type = name.endsWith(".txt") ? "text/plain" : "image/jpeg";
+      files.items.add(
+        new File([Uint8Array.from(data, (c) => c.charCodeAt(0))], name, {
+          type,
+        }),
+      );
+    }
+    target.files = files.files;
+    target.dispatchEvent(new Event("change", { bubbles: true }));
+  }, names);
+}
+
+async function setup(t) {
+  const shop = await startShop();
+  t.after(shop.close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  page.setDefaultTimeout(10000);
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === shop.origin
+      ? route.continue()
+      : route.abort(),
+  );
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  t.after(() => assert.deepEqual(errors, []));
+  const read = async () =>
+    JSON.parse(
+      await shop.db
+        .prepare(
+          "select content from \"guest-cart\" where json_array_length(content, '$.items') > 0",
+        )
+        .first("content"),
+    ).items[0];
+  return { ...shop, page, read, browser };
+}
+
+for (const locale of ["en", "sk"]) {
+  const en = locale === "en";
+  test(
+    locale + " photo counts survive edits, price changes, a reload and the bag",
+    async (t) => {
+      const { page, origin, read } = await setup(t);
+      const path = en
+        ? "/en/order"
+        : "/sk/objednavka/polozka/" + crypto.randomUUID() + "?productId=sample";
+      await page.goto(origin + path);
+      const main = page.locator("main");
+      assert.equal(await main.locator('input[type="email"]').count(), 0);
+      await upload(page, ["one.jpg", "two.jpg"]);
+      const field = (name) =>
+        main.getByRole("textbox", { name: new RegExp(name) });
+      const ready = main.getByRole("button", {
+        name: en ? "Review order" : "Skontrolovať",
+        disabled: false,
+      });
+      await ready.waitFor();
+      await field("one.jpg").fill("2");
+      await field("two.jpg").fill("3");
+      await main.getByText(en ? "5 prints" : "5 výtlačkov").waitFor();
+      await field("one.jpg").fill("4");
+      await main.getByText(en ? "7 prints" : "7 výtlačkov").waitFor();
+      await ready.waitFor();
+      assert.equal((await read()).price, 14);
+      await page.reload();
+      await ready.waitFor();
+      assert.equal(await field("one.jpg").inputValue(), "4");
+      assert.equal(await field("two.jpg").inputValue(), "3");
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await ready.click();
+      await main.getByText(en ? "4 copies" : "4 kópie").waitFor();
+      await main.getByText(en ? "3 copies" : "3 kópie").waitFor();
+      await main
+        .getByText(en ? "7 prints" : "7 výtlačkov", { exact: true })
+        .or(main.getByText(/10 × 15 cm · 7/))
+        .first()
+        .waitFor();
+      await main
+        .getByRole("link", { name: en ? "Edit item" : "Upraviť položku" })
+        .click();
+      await upload(page, ["three.jpg", "four.jpg", "five.jpg"]);
+      await main.getByText(en ? "10 prints" : "10 výtlačkov").waitFor();
+      await ready.click();
+      const more = main
+        .locator("summary")
+        .filter({ hasText: en ? "Show 1 more" : "Zobraziť ďalšiu" });
+      await more.click();
+      assert.equal(await main.getByText(/\.jpg$/).count(), 5);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      assert.equal((await read()).price, 20);
+    },
+  );
+}
+
+test("retry interrupted bytes and lost acknowledgements without a duplicate", async (t) => {
+  const { page, origin, read, mf } = await setup(t);
+  await page.goto(origin + "/en/order");
+  let puts = 0,
+    acknowledgements = 0;
+  await page.route("**/api/s3/single-part?*", async (route) => {
+    if (++puts <= 2) return route.abort();
+    return route.continue();
+  });
+  await page.route("**/en/order", async (route) => {
+    const request = route.request();
+    if (
+      request.headers()["next-action"] &&
+      request.postData()?.includes("s3Key") &&
+      ++acknowledgements <= 2
+    ) {
+      await route.fetch();
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await upload(page, ["one.jpg", "bad.txt"]);
+  const main = page.locator("main");
+  await main.getByText("Unsupported file type.").waitFor();
+  await main.getByText("1 print", { exact: true }).waitFor();
+  assert.equal(puts, 3);
+  assert.equal(acknowledgements, 3);
+  assert.equal((await read()).files.items.length, 1);
+  assert.equal((await read()).pendingUploads.length, 1);
+  assert.equal(
+    (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
+      .objects.length,
+    1,
+  );
+  assert.ok(
+    await main.getByRole("button", { name: "Review order" }).isDisabled(),
+  );
+  await page.reload();
+  await main.getByText("Upload interrupted.", { exact: false }).waitFor();
+  await main.getByRole("button", { name: "Remove", exact: true }).click();
+  await main
+    .getByRole("button", { name: "Review order", disabled: false })
+    .waitFor();
+  assert.equal((await read()).price, 2);
+});
