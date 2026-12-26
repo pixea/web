@@ -1,6 +1,13 @@
 "use client";
 
 import { Button, Container, Flex, Heading, Text } from "@radix-ui/themes";
+import {
+  AdjustmentsHorizontalIcon,
+  ArrowRightIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ShoppingBagIcon,
+} from "@heroicons/react/24/outline";
 import BottomBar from "@/components/bottomBar";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
@@ -68,16 +75,43 @@ export default function Form({ authenticated, initial, products }: Props) {
 
   return (
     <Container className="w-full" mt="4">
-      <Flex justify="between" align="center" mb="5">
+      <Flex justify="between" align="center" mb="5" gap="3" wrap="wrap">
         <Heading as="h1" size="7">
           {order("title")}
         </Heading>
         <Button asChild variant="ghost" disabled={saving}>
-          <a href={bag}>{t("bag")}</a>
+          <a href={saving ? undefined : bag}>
+            <ShoppingBagIcon aria-hidden className="size-5" />
+            {t("bag")}
+          </a>
         </Button>
       </Flex>
-      <Flex direction={{ initial: "column", md: "row" }} gap="6">
-        <Flex direction="column" gap="4" className="min-w-0 flex-1">
+      <Flex
+        direction={{ initial: "column", md: "row" }}
+        gap={{ initial: "5", md: "7" }}
+        align="start"
+      >
+        <Flex
+          id="photos"
+          tabIndex={-1}
+          direction="column"
+          gap="4"
+          className="w-full min-w-0 md:flex-1 scroll-mt-24"
+        >
+          {!!files.items.length && (
+            <Flex align="center" justify="between" gap="2">
+              <Heading as="h2" size="5">
+                {t("photoCount", { count: files.items.length })}
+              </Heading>
+              <a
+                href="#settings"
+                className="flex items-center gap-1 py-2 text-sm text-blue-11 md:hidden"
+              >
+                {t("settings")}
+                <ArrowDownIcon aria-hidden className="size-4" />
+              </a>
+            </Flex>
+          )}
           <Files
             view={view}
             sync={sync}
@@ -86,21 +120,9 @@ export default function Form({ authenticated, initial, products }: Props) {
             sizes={product.size.options}
             isAuthenticated={authenticated}
             save={save}
-          >
-            {perPhoto &&
-              item.size &&
-              files.items.length > 0 &&
-              otherSizes.length > 0 && (
-                <MixSizes
-                  view={view}
-                  sizes={otherSizes}
-                  bag={bag}
-                  disabled={busy || !!error || failed}
-                />
-              )}
-          </Files>
+          />
           {failed && (
-            <Text role="alert" color="red">
+            <Text role="alert" color="red" highContrast>
               {t("saveFailed")}{" "}
               <a className="underline" href={redirect}>
                 {t("reload")}
@@ -110,16 +132,34 @@ export default function Form({ authenticated, initial, products }: Props) {
         </Flex>
 
         {files.items.length > 0 && (
-          <Flex direction="column" gap="4" className="w-full md:w-80 lg:w-96">
-            {products.length === 1 ? (
-              <Heading as="h2" size="5">
-                {product.name[locale]}
+          <Flex
+            id="settings"
+            tabIndex={-1}
+            direction="column"
+            gap="5"
+            className="w-full scroll-mt-24 md:w-80 lg:w-96 md:border-l border-gray-5 md:pl-8"
+          >
+            <Flex align="center" justify="between" gap="2">
+              <Heading as="h2" size="5" className="flex items-center gap-2">
+                <AdjustmentsHorizontalIcon
+                  className="size-5 shrink-0"
+                  aria-hidden
+                />
+                {products.length === 1 ? product.name[locale] : t("settings")}
               </Heading>
-            ) : (
+              <a
+                href="#photos"
+                className="flex items-center gap-1 py-2 text-sm text-blue-11 md:hidden"
+              >
+                {t("photos")}
+                <ArrowUpIcon aria-hidden className="size-4" />
+              </a>
+            </Flex>
+            {products.length > 1 && (
               <label className="flex flex-col gap-2 font-medium">
                 {t("product")}
                 <select
-                  className="bg-panel-solid border border-gray-7 rounded-2 p-2"
+                  className="bg-panel-solid border border-gray-7 rounded-2 p-2.5 min-w-0"
                   value={productId}
                   disabled={busy}
                   onChange={async (event) => {
@@ -155,10 +195,23 @@ export default function Form({ authenticated, initial, products }: Props) {
               onChange={(value) =>
                 save(saveCartItemConfigurationAction(id, productId, value))
               }
-            />
+            >
+              {perPhoto && item.size && otherSizes.length > 0 && (
+                <MixSizes
+                  view={view}
+                  sizes={otherSizes}
+                  bag={bag}
+                  disabled={busy || !!error || failed}
+                />
+              )}
+            </Configuration>
             {perPhoto ? (
               files.items.length > 1 && (
-                <Flex direction="column" gap="2">
+                <Flex
+                  direction="column"
+                  gap="3"
+                  className="border-t border-gray-5 pt-5"
+                >
                   <Text weight="medium">{t("batch")}</Text>
                   <Flex gap="3" align="center" wrap="wrap">
                     <Quantity
@@ -168,6 +221,7 @@ export default function Form({ authenticated, initial, products }: Props) {
                     />
                     <Button
                       variant="soft"
+                      size="3"
                       disabled={
                         busy ||
                         files.items.every(
@@ -197,7 +251,7 @@ export default function Form({ authenticated, initial, products }: Props) {
             )}
             {!authenticated && !busy && (
               <Link
-                className="text-blue-11 underline"
+                className="text-sm text-blue-11 underline underline-offset-4 py-1 self-start"
                 href={{ pathname: "/auth", query: { redirect } }}
               >
                 {t("save")}
@@ -208,13 +262,17 @@ export default function Form({ authenticated, initial, products }: Props) {
       </Flex>
 
       {files.items.length > 0 && (
-        <BottomBar gap="2" className="z-10">
-          <Flex direction="column" aria-live="polite">
+        <BottomBar gap="3" mt="6" className="z-10">
+          <Flex
+            direction="column"
+            aria-live="polite"
+            className="min-w-0 tabular-nums"
+          >
             <Text size="2">
               {t(perPhoto ? "printCount" : "setCount", { count })}
             </Text>
             {error ? (
-              <Text color="red" size="2">
+              <Text color="red" highContrast size="2">
                 {error === "photos"
                   ? files.items.length < (product.files.min ?? 1)
                     ? t("minPhotos", { count: product.files.min ?? 1 })
@@ -236,6 +294,7 @@ export default function Form({ authenticated, initial, products }: Props) {
             onClick={() => window.location.assign(bag)}
           >
             {t("continue")}
+            <ArrowRightIcon aria-hidden className="hidden xs:block size-4" />
           </Button>
         </BottomBar>
       )}

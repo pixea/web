@@ -45,15 +45,12 @@ export default function FileItem({
 
   return (
     <Dialog.Root>
-      <Flex
-        direction="column"
-        className="relative flex-1 min-w-0 rounded-3 ring-1 ring-gray-6"
-      >
+      <Flex direction="column" className="relative flex-1 min-w-0 w-full">
         <Dialog.Trigger>
           <button
             type="button"
             aria-label={t("open") + " " + file.name}
-            className="relative overflow-hidden h-32 rounded-t-3 bg-gray-3 hover:opacity-90"
+            className="relative overflow-hidden aspect-[4/3] rounded-3 bg-gray-3 hover:opacity-90"
           >
             {available ? (
               <Image
@@ -76,18 +73,18 @@ export default function FileItem({
           <IconButton
             aria-label={t("remove") + " " + file.name}
             onClick={onRemove}
-            className="absolute top-0 right-0 ring-1 ring-gray-6 bg-panel-solid text-gray-11 rounded-tl-none rounded-br-none hover:bg-red-9 hover:text-white hover:ring-red-6 m-0"
+            className="absolute top-1.5 right-1.5 bg-panel-solid text-gray-12 rounded-full hover:bg-red-12 hover:text-red-1 shadow-sm m-0"
           >
             <XMarkIcon className="size-5" />
           </IconButton>
         </Tooltip>
         <Tooltip content={file.name}>
-          <Text size="2" className="truncate py-1 px-2">
+          <Text size="2" weight="medium" className="truncate pt-2">
             {file.name}
           </Text>
         </Tooltip>
         {dimensions && !fit && (
-          <Text color="gray" size="1" mx="2" mb="2">
+          <Text color="gray" size="1" mt="1">
             {check("unknown")}
           </Text>
         )}
@@ -95,7 +92,7 @@ export default function FileItem({
           <Dialog.Trigger>
             <button
               type="button"
-              className="text-left text-xs leading-5 underline text-amber-11 mx-2 mb-2"
+              className="text-left text-xs leading-5 text-blue-11 underline underline-offset-2 self-start"
             >
               {[fit?.soft && check("soft"), cropped && check("crop")]
                 .filter(Boolean)
@@ -110,6 +107,11 @@ export default function FileItem({
           <Dialog.Title mb="0" className="break-all">
             {file.name}
           </Dialog.Title>
+          <Dialog.Description size="2" color="gray" mb="0">
+            {formatFileSize(file.size)}
+            {preview &&
+              ` · ${preview.width} × ${preview.height} px · ${preview.ppi} PPI`}
+          </Dialog.Description>
           {canOpen ? (
             <div className="relative self-center overflow-hidden max-w-full">
               <Image
@@ -144,11 +146,7 @@ export default function FileItem({
           ) : (
             <Text color="gray">{check("noPreview")}</Text>
           )}
-          <Dialog.Description size="2" color="gray" mb="0">
-            {formatFileSize(file.size)}
-            {preview &&
-              ` · ${preview.width} × ${preview.height} px · ${preview.ppi} PPI`}
-          </Dialog.Description>
+
           {!!trim && preview && (
             <Text size="2">
               {check(preview.trimX ? "sides" : "ends", { pixels: trim })}
@@ -156,13 +154,13 @@ export default function FileItem({
           )}
           {fit?.soft && (
             <Flex direction="column" gap="2">
-              <Text size="2">
+              <Text size="2" weight="medium">
                 {smaller
                   ? check("smaller", { size: smaller })
                   : check("replace")}
               </Text>
               <Dialog.Close>
-                <Button variant="soft" onClick={onKeep}>
+                <Button size="3" variant="soft" onClick={onKeep}>
                   {check("keep")}
                 </Button>
               </Dialog.Close>
@@ -176,14 +174,14 @@ export default function FileItem({
             justify="between"
             mt="2"
           >
-            <Button asChild color="gray" variant="soft">
+            <Button size="3" asChild color="gray" variant="soft">
               <a href={download} download={file.name}>
                 <ArrowDownTrayIcon className="size-4" />
                 {t("download")}
               </a>
             </Button>
             <Dialog.Close>
-              <Button>{t("close")}</Button>
+              <Button size="3">{t("close")}</Button>
             </Dialog.Close>
           </Flex>
         </Flex>

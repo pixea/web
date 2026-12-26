@@ -41,7 +41,7 @@ export function Thumbnail({
       unoptimized
       src={photoUrl(orderId, file, !file.hasThumbnail)}
       alt=""
-      className="size-16 rounded-2 object-cover"
+      className="size-16 rounded-2 object-cover shrink-0"
       width={64}
       height={64}
     />
@@ -87,16 +87,18 @@ export default function Review({
           (entry) => entry.item.id === flag.line,
         );
         return (
-          <div key={index} className="flex items-start gap-3">
+          <div key={index} className="flex items-start gap-3 text-sm">
             {file && <Thumbnail orderId={orderId} file={file} />}
             <div className="min-w-0 break-words">
               <strong>{file?.name ?? line?.name[locale] ?? t("order")}</strong>
-              <p>
-                {t("reason")} · {flag.note}
+              <p className="mt-1">
+                <span className="text-gray-11">{t("reason")} · </span>
+                {flag.note}
               </p>
               {answers?.[index] && (
-                <p>
-                  {t("answer")} · {answers[index]}
+                <p className="mt-1 font-medium">
+                  <span className="text-blue-11">{t("answer")} · </span>
+                  {answers[index]}
                 </p>
               )}
             </div>
@@ -105,7 +107,7 @@ export default function Review({
       })}
       {!!delta?.length && (
         <section>
-          <h3 className="font-semibold">{t("changes")}</h3>
+          <h3 className="font-semibold text-lg mt-1 sm:mt-2">{t("changes")}</h3>
           <ul className="divide-y divide-gray-5">
             {delta.map((change, index) => {
               const field = change.field;
@@ -137,17 +139,24 @@ export default function Review({
               const a = source(original, change),
                 b = revised && source(revised, change);
               return (
-                <li key={index} className="py-2 text-sm break-words">
+                <li
+                  key={index}
+                  className="grid gap-0.5 sm:gap-1 py-1.5 sm:py-2 text-sm break-words sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:items-center"
+                >
                   <strong>
                     {label}
                     {!isPhoto && change.label && " · " + change.label}
                   </strong>
-                  <div className="flex gap-2 flex-wrap items-center">
-                    {isPhoto && a && <Thumbnail file={a} orderId={orderId} />}
-                    <del>{value(change.before)}</del>
-                    <span>→</span>
-                    {isPhoto && b && <Thumbnail file={b} orderId={orderId} />}
-                    <strong>{value(change.after)}</strong>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                    <div className="text-gray-11 flex flex-wrap items-center justify-end text-right gap-2">
+                      {isPhoto && a && <Thumbnail file={a} orderId={orderId} />}
+                      <span className="min-w-0">{value(change.before)}</span>
+                    </div>
+                    <span className="text-gray-11">→</span>
+                    <div className="font-semibold flex flex-wrap items-center gap-2">
+                      {isPhoto && b && <Thumbnail file={b} orderId={orderId} />}
+                      <span className="min-w-0">{value(change.after)}</span>
+                    </div>
                   </div>
                 </li>
               );
@@ -156,7 +165,7 @@ export default function Review({
         </section>
       )}
       {revised && payment && (
-        <dl className="grid grid-cols-[1fr_auto] gap-1 border-t border-gray-6 pt-3 text-sm tabular-nums">
+        <dl className="grid grid-cols-[1fr_auto] gap-y-0.5 sm:gap-y-1 bg-blue-2 rounded-3 border border-blue-5 p-3 sm:p-4 text-sm tabular-nums [&_dd]:text-right">
           <dt>{t("before")}</dt>
           <dd>{money(original.total, locale)}</dd>
           <dt>{t("after")}</dt>
@@ -165,8 +174,12 @@ export default function Review({
           <dd>{money(payment.difference, locale)}</dd>
           <dt>{t("paid")}</dt>
           <dd>{money(paid, locale)}</dd>
-          <dt>{t(payment.balance < 0 ? "credit" : "balance")}</dt>
-          <dd>{money(Math.abs(payment.balance), locale)}</dd>
+          <dt className="font-semibold border-t border-blue-5 mt-1 pt-2">
+            {t(payment.balance < 0 ? "credit" : "balance")}
+          </dt>
+          <dd className="font-semibold border-t border-blue-5 mt-1 pt-2">
+            {money(Math.abs(payment.balance), locale)}
+          </dd>
         </dl>
       )}
     </div>

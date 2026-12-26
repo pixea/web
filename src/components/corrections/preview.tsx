@@ -32,13 +32,15 @@ export default function Preview({
       <Dialog.Trigger>
         <button
           type="button"
-          className="flex items-center gap-3 text-left text-blue-11"
+          className="flex items-center gap-4 text-left text-gray-12 font-medium"
         >
           <Thumbnail file={file} orderId={orderId} fallback={!!approve} />
           <span className="break-all">
             {file.name}
             <br />
-            <span className="text-sm underline">{t("open")}</span>
+            <span className="text-sm text-blue-11 underline underline-offset-2">
+              {t("open")}
+            </span>
           </span>
         </button>
       </Dialog.Trigger>
@@ -87,11 +89,15 @@ export default function Preview({
         )}
         <div className="mt-4 flex justify-end gap-2 flex-wrap">
           <Dialog.Close>
-            <Button variant="soft">{order("close")}</Button>
+            <Button size="3" variant="soft">
+              {order("close")}
+            </Button>
           </Dialog.Close>
           {approve && !failed && dimensions && (
             <Dialog.Close>
-              <Button onClick={approve}>{t("confirm")}</Button>
+              <Button size="3" onClick={approve}>
+                {t("confirm")}
+              </Button>
             </Dialog.Close>
           )}
         </div>

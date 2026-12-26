@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { QrCodeIcon } from "@heroicons/react/24/outline";
+import { QrCodeIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
 import { Button, Dialog, Flex, Text } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -14,6 +14,25 @@ type Props = {
   view: EditorView;
   sync: (view: EditorView) => void;
 };
+
+function TimeLeft({ expires }: { expires: number }) {
+  const t = useTranslations("Phone");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((expires - now) / 1000));
+  return (
+    <span
+      role="timer"
+      className="text-sm text-gray-11 tabular-nums"
+      aria-label={t("remaining")}
+    >
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
+}
 
 export default function Phone({ view, sync }: Props) {
   const t = useTranslations("Phone");
@@ -84,18 +103,26 @@ export default function Phone({ view, sync }: Props) {
   }
 
   const failure = error && (
-    <Text role="alert" size="2" color="red">
+    <Text role="alert" size="2" color="red" highContrast>
       {t("failed")}
     </Text>
   );
   return (
-    <div className={phone ? "mt-3" : "hidden md:block mt-3"}>
+    <div className={phone ? "" : "hidden md:block"}>
       {phone ? (
         <Flex gap="2" align="center" justify="center" wrap="wrap">
-          <Text size="2" role="status">
+          <DevicePhoneMobileIcon aria-hidden className="size-5 text-blue-11" />
+          <Text size="2" weight="medium" role="status">
             {t(phone.paired ? "connected" : "waiting")}
           </Text>
-          <Button size="2" variant="soft" onClick={stop} loading={busy}>
+          <TimeLeft expires={phone.expires} />
+          <Button
+            size="2"
+            variant="soft"
+            color="gray"
+            onClick={stop}
+            loading={busy}
+          >
             {t("stop")}
           </Button>
           {qr?.id === phone.id && !phone.paired && (
@@ -106,8 +133,10 @@ export default function Phone({ view, sync }: Props) {
               }}
             >
               <Dialog.Content maxWidth="430px">
-                <Dialog.Title>{t("title")}</Dialog.Title>
-                <Dialog.Description size="2">{t("scan")}</Dialog.Description>
+                <Dialog.Title align="center">{t("title")}</Dialog.Title>
+                <Dialog.Description align="center" size="2">
+                  {t("scan")}
+                </Dialog.Description>
                 <Image
                   unoptimized
                   src={qr.data}
@@ -117,8 +146,11 @@ export default function Phone({ view, sync }: Props) {
                   className="mx-auto my-2 max-h-[55vh] w-auto max-w-full"
                 />
                 {failure}
-                <Flex justify="end">
-                  <Button variant="soft" onClick={stop} loading={busy}>
+                <Flex justify="between" align="center">
+                  <Text as="span" color="gray" size="2">
+                    {t("remaining")} <TimeLeft expires={phone.expires} />
+                  </Text>
+                  <Button size="3" variant="soft" onClick={stop} loading={busy}>
                     {t("stop")}
                   </Button>
                 </Flex>
@@ -127,7 +159,7 @@ export default function Phone({ view, sync }: Props) {
           )}
         </Flex>
       ) : (
-        <Button size="2" variant="soft" onClick={start} loading={busy}>
+        <Button size="3" variant="soft" onClick={start} loading={busy}>
           <QrCodeIcon className="size-5" />
           {t("title")}
         </Button>

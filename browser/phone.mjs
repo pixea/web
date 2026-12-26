@@ -215,6 +215,11 @@ for (const locale of ["en", "sk"]) {
       await phone
         .getByText(guest ? "Uploaded 10 of 10" : "Nahrané 10 z 10")
         .waitFor();
+      const progress = phone.getByRole("progressbar", {
+        name: guest ? "Uploaded 10 of 10" : "Nahrané 10 z 10",
+      });
+      assert.equal(await progress.getAttribute("aria-valuenow"), "10");
+      assert.equal(await progress.getAttribute("aria-valuemax"), "10");
       assert.equal(interrupted, 4);
       await main
         .getByText(guest ? "14 prints" : "14 výtlačkov", { exact: true })

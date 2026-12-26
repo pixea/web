@@ -1,3 +1,4 @@
+import { CheckIcon } from "@heroicons/react/24/solid";
 import type { OrderItemPayload } from "@/db/validation";
 import type { PrintOptions } from "@/hooks/useCart/editor";
 import type { Locales } from "@/i18n/locales";
@@ -5,6 +6,7 @@ import { Flex, RadioCards, Text, TextArea } from "@radix-ui/themes";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 type Props = {
+  children?: React.ReactNode;
   product: PrintOptions;
   size?: OrderItemPayload["size"];
   onSizeChange: (size: OrderItemPayload["size"]) => void;
@@ -13,6 +15,7 @@ type Props = {
 };
 
 export default function Configuration({
+  children,
   product,
   size,
   onSizeChange,
@@ -74,6 +77,7 @@ export default function Configuration({
         <Text weight="medium">{t("size")}</Text>
         <RadioCards.Root
           aria-label={t("size")}
+          gap="2"
           columns={product.size.options.length > 1 ? "2" : "1"}
           value={size?.dimensions.join("x") ?? ""}
           onValueChange={(next) => {
@@ -85,11 +89,16 @@ export default function Configuration({
             <RadioCards.Item
               key={dimensions.join("x")}
               value={dimensions.join("x")}
+              className="gap-1 aria-checked:bg-blue-2 aria-checked:text-blue-11 aria-checked:font-medium"
             >
+              {dimensions.join() === size?.dimensions.join() && (
+                <CheckIcon aria-hidden className="size-4 shrink-0" />
+              )}
               {sizeLabel(dimensions)}
             </RadioCards.Item>
           ))}
         </RadioCards.Root>
+        {children}
       </Flex>
       {required.map(renderOption)}
       {extra.length > 0 && (

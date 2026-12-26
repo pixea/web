@@ -58,7 +58,7 @@ export default function Request({
   }
   return (
     <details>
-      <summary className="cursor-pointer font-medium text-blue-11">
+      <summary className="cursor-pointer font-medium text-blue-11 py-2">
         {t("request")}
       </summary>
       <form
@@ -71,12 +71,15 @@ export default function Request({
           {targets.map((id, index) => {
             const file = choices.find((choice) => choice.id === id)?.file;
             return (
-              <div key={index} className="grid min-w-0 gap-2">
-                <div className="flex items-center gap-2">
+              <div
+                key={index}
+                className="grid min-w-0 gap-2 border-b border-gray-5 pb-3"
+              >
+                <div className="flex items-center gap-3">
                   {file && <Thumbnail orderId={orderId} file={file} />}
                   <select
                     aria-label={t("flag") + " " + (index + 1)}
-                    className="min-w-0 flex-1 border rounded-2 bg-panel-solid p-2"
+                    className="min-w-0 flex-1 border border-gray-7 rounded-2 bg-panel-solid p-2.5"
                     value={id}
                     onChange={(e) =>
                       setTargets(
@@ -106,6 +109,7 @@ export default function Request({
           })}
           <div className="flex flex-wrap gap-3">
             <Button
+              size="3"
               type="button"
               variant="soft"
               onClick={() => setTargets([...targets, ""])}
@@ -114,6 +118,7 @@ export default function Request({
             </Button>
             {targets.length > 1 && (
               <Button
+                size="3"
                 type="button"
                 variant="soft"
                 color="gray"
@@ -122,7 +127,12 @@ export default function Request({
                 {t("undo")}
               </Button>
             )}
-            <Button loading={busy} type="submit">
+            <Button
+              size="3"
+              className="sm:ml-auto"
+              loading={busy}
+              type="submit"
+            >
               {t("send")}
             </Button>
           </div>
