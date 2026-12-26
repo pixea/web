@@ -5,6 +5,13 @@ type Entry = { name: string } & (
   | { key: string; size: number }
 );
 
+export function photoFilename(name: string) {
+  const clean = [...name.replace(/[^\p{L}\p{N}._ -]/gu, "_")].slice(-60).join("");
+  return /\.(?:png|jpe?g|gif|tiff?|psd|pdf|svg|eps|cdr|heic|heif|avif|webp|bmp)$/i.test(clean)
+    ? clean
+    : clean + ".bin";
+}
+
 export function fitsZip(entries: Entry[]) {
   // ZIP32 stores offsets in four bytes. Count both headers and the data descriptor.
   const encoder = new TextEncoder();

@@ -1,5 +1,6 @@
 import type { Locales } from "@/i18n/locales";
 import type { AcceptedOrder } from "@/shop/orders";
+import { photoFilename } from "@/shop/archive";
 import { getPhotos } from "@/utils/s3";
 import { staff } from "./labels";
 
@@ -18,8 +19,7 @@ export function printJob(order: AcceptedOrder, locale: Locales) {
       const copies = line.perPhoto
         ? (file.pieces ?? line.item.files.pieces ?? 1)
         : line.quantity;
-      const filename = file.name.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(-60);
-      const name = `${i + 1}/${j + 1}-${filename}`;
+      const name = `${i + 1}/${j + 1}-${photoFilename(file.name)}`;
       instructions.push(name + (line.perPhoto ? " × " + copies : ""));
       return {
         name,
