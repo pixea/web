@@ -44,6 +44,7 @@ export default async function RootLayout({
       </Head>
 
       <body className="antialiased bg-panel-solid">
+        <div aria-hidden className="pull-gradient" />
         <ThemeProvider attribute="class">
           <Theme {...themeConfig} className="flex flex-col">
             <NextIntlClientProvider messages={messages}>

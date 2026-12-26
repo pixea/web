@@ -17,6 +17,45 @@ html {
   --heading-font-family: "Raleway Variable", var(--default-font-family);
 }
 
+/* Sits above the page, out of reach of normal scrolling. Browsers that let
+   the page bounce past its top, such as Safari, reveal it. Only transform is
+   animated, so it never causes layout or repaints of the page. */
+.pull-gradient {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 60vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pull-gradient::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: linear-gradient(
+    100deg,
+    #3269ff,
+    #f43072 16.67%,
+    #ffc640 33.33%,
+    #14161c 50%,
+    #3269ff 66.67%,
+    #f43072 83.33%,
+    #ffc640
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pull-gradient::before {
+    animation: pull-gradient 12s ease-in-out infinite alternate;
+  }
+}
+@keyframes pull-gradient {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 :where(h1, h2) {
   font-family: var(--heading-font-family);
   font-variant-numeric: lining-nums;
