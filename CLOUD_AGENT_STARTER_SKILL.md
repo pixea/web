@@ -67,3 +67,24 @@ npx wrangler d1 execute DB --local --file .wrangler/sample-product.sql
 | Localized redirects differ between environments | Use `localhost` consistently for browser requests, cookies and server action origins. |
 
 For a shared branch preview, use the [remote preview guide](README.md#remote-branch-previews). `npm run cf:branch` writes to Cloudflare and is separate from all local checks.
+
+## Local browser journey
+
+After `npm run cf:check`, run these commands from the repository root.
+
+```sh
+npm ci --prefix browser
+(cd browser && npx playwright install chromium)
+npm run test:journey
+```
+
+With a compatible Chromium already installed, skip the download and run
+`CHROMIUM_PATH=/usr/bin/chromium npm run test:journey`. Each run starts a loopback
+Worker with disposable D1, R2, Images, a bilingual product and a mail sink.
+The Worker refuses external requests. No remote URL, credentials or existing
+shop data are used.
+
+The smoke test checks Slovak and English order entry, product selection,
+a synthetic JPEG, its thumbnail after reload, and denial of the original
+and preview in a second browser. Extend it as the editor (#15), checkout
+(#12), receipt (#14), staff review (#85) and feedback (#88) land.
