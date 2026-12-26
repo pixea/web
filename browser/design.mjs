@@ -107,14 +107,14 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
     page.evaluate(() => document.body.getBoundingClientRect().top + scrollY);
   const settled = (page) =>
     page.waitForFunction(() => document.body.style.transform === "");
-  for (const [touch, reducedMotion, platform] of [
-    [false, "no-preference", "Win32"],
-    [true, "no-preference", "Linux armv8l"],
-    [false, "reduce", "Win32"],
-    // The browser's own bounce does the work here.
-    [false, "no-preference", "MacIntel"],
+  for (const [touch, reducedMotion, vendor] of [
+    [false, "no-preference", "Google Inc."],
+    [true, "no-preference", "Google Inc."],
+    [false, "reduce", "Google Inc."],
+    // Safari's own bounce does the work here.
+    [false, "no-preference", "Apple Computer, Inc."],
   ]) {
-    const still = reducedMotion === "reduce" || platform === "MacIntel";
+    const still = reducedMotion === "reduce" || vendor.startsWith("Apple");
     const page = await browser.newPage({
       viewport: { width: touch ? 390 : 1280, height: 800 },
       hasTouch: touch,
@@ -122,12 +122,18 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
       reducedMotion,
     });
     await page.addInitScript((value) => {
-      Object.defineProperty(Navigator.prototype, "platform", {
+      Object.defineProperty(Navigator.prototype, "vendor", {
         get: () => value,
       });
-    }, platform);
+    }, vendor);
     await page.goto(origin + "/en");
     await page.waitForLoadState("networkidle");
+    assert.equal(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).overscrollBehaviorY,
+      ),
+      touch || still ? "auto" : "none",
+    );
     if (touch) {
       const cdp = await page.context().newCDPSession(page);
       const send = (type, y) =>
