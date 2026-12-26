@@ -17,7 +17,7 @@ export function reportQuery(source = "dev", days = 7) {
 FROM ${dataset}
 WHERE timestamp >= NOW() - INTERVAL '${days}' DAY AND blob1 = '${source}'
 GROUP BY blob2, blob3, blob4, blob5, blob6, blob7
-ORDER BY blob2, blob3, blob4, blob5, blob6, blob7
+ORDER BY locale, model, effort, batch, stage, outcome
 FORMAT JSON`;
 }
 

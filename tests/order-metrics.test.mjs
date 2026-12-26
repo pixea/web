@@ -126,6 +126,7 @@ test("the report separates the human preview from automation and production", as
   const dev = reportQuery();
   assert.match(dev, /FROM pixea_orders_preview/);
   assert.match(dev, /blob1 = 'dev'/);
+  assert.match(dev, /ORDER BY locale, model, effort, batch, stage, outcome/);
   assert.match(dev, /quantileExactWeighted\(0.95\)/);
   assert.match(reportQuery("shop"), /FROM pixea_orders_production/);
   assert.match(reportQuery("checks"), /blob1 = 'checks'/);
