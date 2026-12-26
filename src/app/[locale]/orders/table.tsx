@@ -5,7 +5,7 @@ import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
 import { Button, Flex, Table } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { DateTime } from "luxon";
+import { TimeAgo } from "@/components/time-ago";
 
 import { Order } from "@/db/schema";
 import { Locales } from "@/i18n/locales";
@@ -28,10 +28,7 @@ const OrderTable = ({ orders }: { orders: Order[] }) => {
       <Table.Root>
         <Table.Header>
           <Table.Row align="center">
-            <Table.ColumnHeaderCell>{t("name")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("company")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("email")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("role")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("created")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("updated")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("actions")}</Table.ColumnHeaderCell>
@@ -41,30 +38,16 @@ const OrderTable = ({ orders }: { orders: Order[] }) => {
         <Table.Body>
           {orders.map((order) => (
             <Table.Row key={order.id} align="center">
-              {/* <Table.Cell>{order.name}</Table.Cell>
-              <Table.Cell>{order.company}</Table.Cell> */}
               <Table.Cell>{order.email}</Table.Cell>
               <Table.Cell>
-                {/* {order.role === "admin" && (
-                  <Badge color="yellow">{t("admin")}</Badge>
-                )}
-                {order.role === "customer" && (
-                  <Badge color="gray">{t("customer")}</Badge>
-                )} */}
+                <TimeAgo date={order.created} />
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromISO(order.created, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(order.updated, {
-                  zone: "UTC",
-                }).toRelative()}
+                <TimeAgo date={order.updated} />
               </Table.Cell>
               <Table.Cell>
                 <Flex gap="2">
-                  <Button asChild>
+                  <Button variant="soft" asChild>
                     <Link href={`/${locale}/orders/${order.id}`}>
                       <PencilIcon className="size-4" /> {t("edit")}
                     </Link>
@@ -73,7 +56,7 @@ const OrderTable = ({ orders }: { orders: Order[] }) => {
                   <form action={deleteAction}>
                     <input type="hidden" name="id" value={order.id} />
 
-                    <Button type="submit" color="red" loading={deletePending}>
+                    <Button type="submit" variant="soft" color="red" loading={deletePending}>
                       <TrashIcon className="size-3" /> {t("delete")}
                     </Button>
                   </form>

@@ -1,10 +1,6 @@
 import { notFound } from "next/navigation";
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import { Button, Flex, Heading, Container } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 
-import { Link } from "@/i18n/routing";
-
-import { getTranslations } from "next-intl/server";
 import Form from "./form";
 import { auth } from "@/auth";
 import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
@@ -23,7 +19,6 @@ const OrderItemPage = async ({
   const { id } = await params;
   const { productId: queryProductId } = await searchParams;
 
-  const t = await getTranslations("OrderItem");
   const session = await auth();
   const cart = await getCurrentCartContentAction();
 
@@ -43,18 +38,7 @@ const OrderItemPage = async ({
   }
 
   return (
-    <Container className="w-full gap-4" mt="6">
-      <Flex direction="row" justify="between" align="center">
-        <Heading size="8">{t("title")}</Heading>
-
-        <Button asChild color="gray" variant="ghost">
-          <Link href="/order" className="flex items-center">
-            <ArrowUturnLeftIcon className="size-4" />
-            {t("back")}
-          </Link>
-        </Button>
-      </Flex>
-
+    <Container className="w-full" mt="4">
       <Form
         session={session}
         initialCart={cart.content}

@@ -21,7 +21,9 @@ For the real Workers runtime on your machine, stop the development server and ru
 
 ### Design preview
 
-Open `/en/design` or `/sk/design` for the component library and a clickable order flow. The preview has its own header, and anything inside a dotted "Mockup" border shows the future shop. It uses example products and prices, keeps chosen photos in the browser tab and sends nothing to the server. Production returns 404 for it. Reusable parts live in `src/components/shop`.
+Open `/en/design` or `/sk/design` for the component library and a clickable order flow. The preview has its own header, and anything inside a dotted "Mockup" border shows the future shop. It uses example products and prices, keeps chosen photos in the browser tab and sends nothing to the server. Production returns 404 for it.
+
+The look is defined once, in `src/components/shop`. `shop.css` holds the colours, sizes and controls for every page. The home page, print editor, order lines and order summary are single components that both the shop and the preview render, so change them there. `tests/design.test.mjs` fails when a page stops using them or brings its own colours. Delivery and the final check exist only in the preview until checkout is built.
 
 ### Configuration
 

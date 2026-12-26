@@ -1,6 +1,14 @@
 // Example data for the design preview only. The live shop reads its catalogue.
+import type { Size } from "@/components/shop/print";
+
 export type ProductId = "prints" | "canvas" | "panel";
-export type Photo = { id: string; src: string; width: number; height: number };
+export type Photo = {
+  id: string;
+  name: string;
+  src: string;
+  width: number;
+  height: number;
+};
 export type Line = {
   id: string;
   product: ProductId;
@@ -15,7 +23,7 @@ export const products: { id: ProductId; image: string; prices: number[] }[] = [
   { id: "panel", image: "/products/panel.jpg", prices: [12, 15, 29, 59] },
 ];
 
-export const sizes = [
+export const sizes: Size[] = [
   { id: "10x15", short: 10, long: 15 },
   { id: "13x18", short: 13, long: 18 },
   { id: "30x45", short: 30, long: 45 },
@@ -23,8 +31,8 @@ export const sizes = [
 ];
 
 export const samplePhotos: Photo[] = [
-  { id: "sample-butterfly", src: "/design/butterfly.jpg", width: 2040, height: 1360 },
-  { id: "sample-family", src: "/family.jpg", width: 640, height: 427 },
+  { id: "sample-butterfly", name: "butterfly.jpg", src: "/design/butterfly.jpg", width: 2040, height: 1360 },
+  { id: "sample-family", name: "family.jpg", src: "/family.jpg", width: 640, height: 427 },
 ];
 
 export const sampleLine: Line = {
@@ -47,19 +55,3 @@ export const printCount = (line: Pick<Line, "photos" | "copies">) =>
 
 export const linePrice = (line: Omit<Line, "id">) =>
   unitPrice(line.product, line.size) * printCount(line);
-
-/** Printed size in centimetres, turned to match the photo. */
-export function printed(photo: Photo, sizeId: string) {
-  const { short, long } = getSize(sizeId);
-  return photo.height > photo.width
-    ? { width: short, height: long }
-    : { width: long, height: short };
-}
-
-export function quality(photo: Photo, sizeId: string) {
-  const print = printed(photo, sizeId);
-  // The photo is cropped to fill the print, so the tighter side decides.
-  const dpi =
-    Math.min(photo.width / print.width, photo.height / print.height) * 2.54;
-  return dpi >= 200 ? "sharp" : dpi >= 100 ? "good" : "soft";
-}

@@ -33,87 +33,43 @@
   },
   "Home": {
     "title": "Dotknite sa spomienok",
-    "button1": "Objednať teraz",
-    "button2": "Chcem vedieť viac",
-    "video": "Váš prehliadač nepodporuje video tag.",
-    "highlights": {
-      "title": "Pixea je jednoduchá a rýchla",
-      "description": "Objednávkový proces sme navrhli tak, aby bol pohodlný pre každého - od prvého kliknutia až po doručenie hotovej objednávky.",
-      "items": {
-        "fast": {
-          "title": "Rýchle vyplnenie objednávky",
-          "description": "Objednávku vyplníte v niekoľkých krokoch bez zbytočného hľadania."
-        },
-        "intuitive": {
-          "title": "Intuitívne rozhranie",
-          "description": "Systém je prehľadný aj pre netechnických používateľov, takže sa v ňom nestratíte."
-        },
-        "delivery": {
-          "title": "Pohodlné doručenie alebo osobný odber",
-          "description": "Vyberte si doručenie domov, výdajné miesto alebo vyzdvihnutie podľa toho, čo vám vyhovuje."
-        },
-        "quality": {
-          "title": "Náš štandard a 10+ rokov skúseností",
-          "description": "Držíme si vysoký štandard kvality, máme 10+ rokov skúseností a veľa spokojných vracajúcich sa zákazníkov."
-        }
+    "lead": "Premeňte fotky z mobilu na výtlačky, ktoré môžete chytiť do ruky. Účet nepotrebujete.",
+    "start": "Vybrať fotky",
+    "try": "Vyskúšajte rozmer",
+    "photo": "Ukážková fotka v skutočnom rozmere",
+    "products": "Čo si chcete vyrobiť?",
+    "how": "Tri kroky a hotovo",
+    "stepText": {
+      "photos": "Ešte pred objednaním uvidíte, aký veľký výtlačok naozaj bude.",
+      "delivery": "Domov, na výdajné miesto alebo k nám na pobočku.",
+      "check": "Jedna jasná cena a môžeme tlačiť."
+    },
+    "trust": {
+      "private": {
+        "title": "Vaše fotky zostanú súkromné",
+        "text": "Originály mažeme po 30 dňoch, náhľady po 6 mesiacoch. Dodržiavame GDPR."
+      },
+      "experience": {
+        "title": "10+ rokov skúseností",
+        "text": "Skutočná tlačiareň, kam môžete prísť alebo zavolať."
+      },
+      "delivery": {
+        "title": "Doručenie podľa vás",
+        "text": "DPD Pickup a Balíkovo aj na našej pobočke: Dukelská 57/64, Giraltovce."
       }
     },
-    "delivery": {
-      "title": "Podporujeme obľúbené doručovacie služby",
-      "description": "Spolupracujeme so spoločnosťami Packeta, DPD (vrátane DPD Pickup) a SPS (vrátane Balíkovo), aby ste si mohli vybrať spôsob doručenia, ktorý vám najviac vyhovuje.",
-      "branchPrefix": "DPD Pickup aj Balíkovo podporujeme aj v našej pobočke na adrese",
-      "logos": {
-        "packeta": "Logo Packeta",
-        "dpd": "Logo DPD",
-        "dpdPickup": "Logo DPD Pickup",
-        "sps": "Logo SPS",
-        "balikovo": "Logo Balíkovo"
-      }
-    },
-    "privacy": {
-      "title": "GDPR, bezpečnosť a zákonnosť vašich údajov",
-      "description": "Osobné údaje a fotografie spracúvame zodpovedne, transparentne a v súlade s právnymi požiadavkami.",
-      "items": {
-        "uploads": {
-          "title": "Mazanie nahraných fotografií po 30 dňoch",
-          "description": "Originálne súbory fotografií nahraté k objednávkam mažeme po 30 dňoch."
-        },
-        "previews": {
-          "title": "Mazanie náhľadov po 6 mesiacoch",
-          "description": "Náhľady osobných fotografií nahratých k objednávkam uchovávame najviac 6 mesiacov."
-        },
-        "gdpr": {
-          "title": "Spracovanie v súlade s GDPR",
-          "description": "Pracujeme so zásadami minimalizácie údajov a ich spracovanie obmedzujeme na účel vybavenia objednávky."
-        },
-        "protection": {
-          "title": "Bezpečnosť a dôvera",
-          "description": "Dbáme na technické aj organizačné opatrenia, aby boli vaše dáta chránené počas celého procesu."
-        }
-      }
-    },
-    "cta": {
-      "title": "Pripravení vytvoriť svoju objednávku?",
-      "description": "Vyplňte ju za pár minút a my sa postaráme o kvalitnú tlač aj doručenie.",
-      "button": "Objednať teraz"
-    }
+    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme"
   },
   "Order": {
     "title": "Objednávka",
-    "empty": "Začnite objednávku pridaním položky.",
-    "add": "Pridať",
-    "item": "položku",
-    "dimensions": "Rozmer",
-    "quantity": "Počet",
-    "quantityUnit": "ks",
-    "price": "Cena",
-    "removeItem": "Odstrániť položku",
-    "uploading": "Nahrávam...",
-    "open": "Otvoriť",
     "remove": "Odstrániť",
-    "noPreview": "Pre tento súbor nie je k dispozícii náhľad.",
     "download": "Stiahnuť",
-    "close": "Zavrieť"
+    "close": "Zavrieť",
+    "empty": "Vaša objednávka je prázdna.",
+    "choose": "Vybrať fotky",
+    "checkout": "Platba a doručenie online ešte nie sú dostupné. Ozvite sa nám ohľadom objednávky.",
+    "contact": "Kontaktujte nás",
+    "removeFailed": "Nepodarilo sa odstrániť. Skúste to znova."
   },
   "OrderItemSelection": {
     "title": "Výber produktu",
@@ -121,23 +77,11 @@
     "select": "Vybrať"
   },
   "OrderItem": {
-    "title": "Fotografia",
     "back": "Späť",
-    "files": "Nahrajte súbory",
-    "upload": "Pridajte súbory kliknutím alebo pretiahnutím sem",
-    "maxFileSize": "Maximálna veľkosť súboru",
-    "size": "Veľkosť",
-    "add": "Pridať",
-    "quantity": "Zadajte počet kusov",
-    "pieces": "ks",
-    "quantityExplanation": "z {count, plural, =0 {0 súborov} =1 {1 súboru} other {# súborov}}",
-    "quantityExplanationTotal": "spolu {total} ks",
-    "configuration": "Zvoľte možnosti",
-    "total": "Celkom",
-    "save": "Uložiť",
     "continue": "Pokračovať",
     "unavailable": "Objednávanie momentálne nie je dostupné.",
-    "contact": "Kontaktujte nás"
+    "contact": "Kontaktujte nás",
+    "failed": "Zmeny sa nepodarilo uložiť. Skúste to znova."
   },
   "Products": {
     "title": "Administrácia produktov",
@@ -261,7 +205,8 @@
       "AccessDenied": "Narazili sme na problém s prístupom. Ak problém pretrváva, kontaktujte nás, prosím.",
       "Verification": "Poskytnutý overovací kód je neplatný. Skúste to, prosím, znova.",
       "Default": "Narazili sme na chybu. Ak problém pretrváva, kontaktujte nás, prosím."
-    }
+    },
+    "nameHint": "Prosím vyplňte svoje meno, aby sme vás vedeli ľahko identifikovať."
   },
   "AuthVerify": {
     "title": "Overenie",
@@ -355,5 +300,60 @@
     "title": "Stránku sa nepodarilo načítať",
     "retry": "Skúsiť znova",
     "home": "Naspäť domov"
+  },
+  "Print": {
+    "progress": "Priebeh objednávky",
+    "steps": {
+      "photos": "Fotky a rozmer",
+      "delivery": "Doručenie",
+      "check": "Kontrola a odoslanie"
+    },
+    "photos": "Vaše fotky",
+    "add": "Pridať fotky",
+    "empty": "Pridajte fotku a uvidíte, aká veľká bude.",
+    "drop": "Pustite fotky sem",
+    "select": "Zobraziť {name}",
+    "removePhoto": "Odstrániť {name}",
+    "uploading": "Nahráva sa {name}",
+    "limits": "Najviac {size} na súbor. JPG, PNG, HEIC, PDF, TIFF a ďalšie bežné formáty.",
+    "failed": "Tieto súbory sa nepodarilo pridať. Skúste to znova:",
+    "tooBig": "väčší ako {size}",
+    "badType": "tento typ nepodporujeme",
+    "size": "Rozmer",
+    "each": "{price} za kus",
+    "copies": "Počet kusov",
+    "ofEach": "z každej fotky",
+    "fewer": "Menej kusov",
+    "more": "Viac kusov",
+    "a4": "vedľa hárka A4",
+    "scale": "na mierku",
+    "quality": {
+      "sharp": "V tomto rozmere bude ostrá",
+      "good": "V tomto rozmere bude dobrá",
+      "soft": "Môže byť rozmazaná. Skúste menší rozmer."
+    },
+    "details": "Podrobnosti o súbore",
+    "photoCount": "{count, plural, one {# fotka} few {# fotky} other {# fotiek}}",
+    "printCount": "{count, plural, one {# výtlačok} few {# výtlačky} other {# výtlačkov}}",
+    "copyCount": "{count, plural, one {# kus z každej} few {# kusy z každej} other {# kusov z každej}}",
+    "noSize": "Rozmer nie je vybraný",
+    "edit": "Upraviť",
+    "remove": "Odstrániť",
+    "another": "Pridať ďalší produkt",
+    "summary": "Súhrn",
+    "delivery": "Doručenie",
+    "next": "V ďalšom kroku",
+    "total": "Zatiaľ spolu"
+  },
+  "Orders": {
+    "title": "Administrácia objednávok",
+    "email": "E-mail",
+    "created": "Vytvorené",
+    "updated": "Upravené",
+    "actions": "Akcie",
+    "edit": "Upraviť",
+    "delete": "Vymazať",
+    "back": "Späť",
+    "save": "Uložiť"
   }
 }

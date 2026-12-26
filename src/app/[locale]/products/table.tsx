@@ -5,7 +5,7 @@ import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
 import { Badge, Button, Flex, Table } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { DateTime } from "luxon";
+import { TimeAgo } from "@/components/time-ago";
 
 import { Product } from "@/db/schema";
 import { Locales } from "@/i18n/locales";
@@ -55,14 +55,10 @@ const ProductsTable = ({ products }: { products: Product[] }) => {
                 )}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromISO(product.created, {
-                  zone: "UTC",
-                }).toRelative()}
+                <TimeAgo date={product.created} />
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromISO(product.updated, {
-                  zone: "UTC",
-                }).toRelative()}
+                <TimeAgo date={product.updated} />
               </Table.Cell>
               <Table.Cell>
                 <Flex gap="2">
@@ -76,7 +72,7 @@ const ProductsTable = ({ products }: { products: Product[] }) => {
                     <input type="hidden" name="id" value={product.id} />
 
                     <Button
-                      variant="surface"
+                      variant="soft"
                       type="submit"
                       color="red"
                       loading={deletePending}

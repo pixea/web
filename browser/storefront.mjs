@@ -107,7 +107,8 @@ test("the public catalog follows availability, language and product identity", a
         await main.locator(`a[href^="${locale.product}"]`).count(),
         2,
       );
-      await main.locator(`a[href="${locale.order}"]`).first().waitFor();
+      // The main button goes straight to choosing a product.
+      await main.locator(`a[href^="${locale.order}/"]`).first().waitFor();
       const menu = width < 1000 ? "Menu" : /Products|Produkty/;
       await page.getByRole("button", { name: menu }).click();
       await page

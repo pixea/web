@@ -12,7 +12,7 @@ export default function DesktopNavigation(props: NavigationProps) {
   const t = useTranslations("Header");
   return (
     <Flex align="center" justify="between" className="hidden w-full md:flex">
-      <Link href="/" aria-label={t("home")}>
+      <Link href="/" aria-label={t("home")} className="flex min-h-11 items-center">
         <Image
           src="/brand/logo-light.svg"
           alt="Pixea"
@@ -50,11 +50,11 @@ export default function DesktopNavigation(props: NavigationProps) {
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         )}
-        <Link className="hover:underline" href="/contact">
+        <Link className="flex min-h-11 items-center hover:underline" href="/contact">
           {t("items.contact")}
         </Link>
       </nav>
-      <Flex align="center" gap="5">
+      <Flex align="center" gap="3">
         <LanguageLink products={props.products} />
         <Personalized session={props.session} />
         <OrderLink {...props} />

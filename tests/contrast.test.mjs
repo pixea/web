@@ -4,7 +4,7 @@ import test from "node:test";
 import { contrast, pairs } from "../src/components/shop/contrast.ts";
 
 const css = readFileSync("src/components/shop/shop.css", "utf8");
-const themes = [...css.matchAll(/^(?:\.dark )?\.radix-themes:has\(\.shop\) \{([^}]+)\}/gm)]
+const themes = [...css.matchAll(/^(?::root|\.dark) \{([^}]+)\}/gm)]
   .slice(0, 2)
   .map(([, body]) =>
     Object.fromEntries(

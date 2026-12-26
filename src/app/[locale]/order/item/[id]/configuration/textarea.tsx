@@ -1,32 +1,30 @@
-import { TextArea } from "@radix-ui/themes";
+import { useLocale } from "next-intl";
 import { debounce } from "radash";
-import { TextareaConfiguration } from "@/db/validation";
 import { useMemo } from "react";
+import type { TextareaConfiguration } from "@/db/validation";
+import type { Locales } from "@/i18n/locales";
 
-interface Props {
+export default function Textarea({
+  config,
+  value,
+  onChange,
+}: {
   config: TextareaConfiguration;
   value?: string | null;
-  onChange: (value: string | null) => void;
-}
-
-const TextAreaRenderer = ({ config, value, onChange }: Props) => {
-  const debouncedOnChange = useMemo(
-    () => debounce({ delay: 1000 }, (newValue: string) => onChange(newValue)),
-    [onChange]
-  );
-
-  const defaultValue = value || config.default || undefined;
-
+  onChange: (value: string) => void;
+}) {
+  const locale = useLocale() as Locales;
+  const save = useMemo(() => debounce({ delay: 1000 }, onChange), [onChange]);
   return (
-    <TextArea
-      defaultValue={defaultValue}
-      onChange={(event) => debouncedOnChange(event.target.value)}
+    <textarea
+      className="input"
+      aria-label={config.name[locale]}
+      defaultValue={value ?? undefined}
+      onChange={(event) => save(event.target.value)}
       onBlur={(event) => {
-        debouncedOnChange.flush(event.target.value);
-        debouncedOnChange.cancel();
+        save.cancel();
+        if (event.target.value !== (value ?? "")) onChange(event.target.value);
       }}
     />
   );
-};
-
-export default TextAreaRenderer;
+}

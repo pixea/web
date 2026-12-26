@@ -21,7 +21,7 @@ export function Photo({
   style?: CSSProperties;
   imageClassName?: string;
   skeleton?: boolean;
-  onReady?: () => void;
+  onReady?: (size: { width: number; height: number }) => void;
 }) {
   const [result, setResult] = useState<{ src: string; ok: boolean }>();
   const state =
@@ -37,10 +37,14 @@ export function Photo({
         src={src}
         alt={alt}
         fill
-        unoptimized={src.startsWith("blob:")}
-        onLoad={() => {
+        // Private photos and local files can't go through the image optimizer.
+        unoptimized={src.startsWith("blob:") || src.startsWith("/api/")}
+        onLoad={({ currentTarget }) => {
           setResult({ src, ok: true });
-          onReady?.();
+          onReady?.({
+            width: currentTarget.naturalWidth,
+            height: currentTarget.naturalHeight,
+          });
         }}
         onError={() => setResult({ src, ok: false })}
         className={cn("object-cover", imageClassName)}

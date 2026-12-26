@@ -6,6 +6,7 @@ export function Field({
   label,
   hint,
   error,
+  className,
   ...props
 }: ComponentProps<"input"> & {
   label: string;
@@ -14,13 +15,13 @@ export function Field({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       <input
         id={id}
-        className="input"
+        className={"input " + (className ?? "")}
         aria-invalid={!!error}
         aria-describedby={error || hint ? id + "-note" : undefined}
         {...props}

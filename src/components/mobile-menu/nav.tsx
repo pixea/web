@@ -9,7 +9,7 @@ export default function MobileNavigation(props: NavigationProps) {
   const t = useTranslations("Header");
   return (
     <div className="flex items-center justify-between gap-2 md:hidden">
-      <Link href="/" aria-label={t("home")} className="shrink-0">
+      <Link href="/" aria-label={t("home")} className="flex min-h-11 shrink-0 items-center">
         <Image
           src="/brand/icon-light.svg"
           alt="Pixea"

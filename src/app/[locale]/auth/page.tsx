@@ -1,12 +1,11 @@
 import { cookies } from "next/headers";
-import { Card, Container, Flex, Heading, Text, Badge } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 
 import { getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
 import LogIn from "./login";
 import Profile from "./account";
-import { cn } from "@/lib/utils";
 
 const AuthPage = async () => {
   const t = await getTranslations("Auth");
@@ -15,45 +14,25 @@ const AuthPage = async () => {
 
   const session = await auth();
 
-  const name = session?.user?.name;
-  const role = session?.user?.role;
+  if (!session)
+    return (
+      <div className="flex w-full max-w-md flex-col gap-4 py-6 sm:py-12">
+        <LogIn email={cookieStore.get("email")?.value} />
+      </div>
+    );
 
   return (
-    <Container
-      size={session ? undefined : "1"}
-      className={cn("w-full", session ? "mt-7" : "justify-center")}
-    >
-      {session ? (
-        <Flex direction="column">
-          <Text
-            size="3"
-            color="gray"
-            className="flex items-center gap-1.5 uppercase"
-          >
-            {t("my")} Pixea{" "}
-            {role === "admin" ? (
-              <Badge variant="solid" size="1" color="yellow" radius="full">
-                ADMIN
-              </Badge>
-            ) : undefined}
-          </Text>
-          <Heading size="7">{name}</Heading>
-        </Flex>
-      ) : undefined}
-
-      <Card className="w-full mt-10" style={{ contain: "none" }}>
-        <Flex
-          direction="column"
-          gap="4"
-          className={session ? "pb-3.5 px-3" : "p-6 px-2.5 xs:px-4 sm:px-6"}
-        >
-          {session ? (
-            <Profile session={session} />
-          ) : (
-            <LogIn email={cookieStore.get("email")?.value} />
-          )}
-        </Flex>
-      </Card>
+    <Container className="w-full" mt="4">
+      <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
+        {t("my")} Pixea{" "}
+        {session.user.role === "admin" && (
+          <span className="rounded-full bg-[var(--tint)] px-2.5 py-0.5 font-semibold text-[var(--link)]">
+            Admin
+          </span>
+        )}
+      </p>
+      <h1 className="mb-5 break-words">{session.user.name}</h1>
+      <Profile session={session} />
     </Container>
   );
 };

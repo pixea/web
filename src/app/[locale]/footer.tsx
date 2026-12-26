@@ -15,33 +15,32 @@ export default async function Footer() {
     getCatalog(),
   ]);
   return (
-    <footer className="mt-10 border-t border-gray-6 bg-gray-2 px-4 py-9 text-gray-11">
+    <footer className="mt-10 border-t border-gray-6 bg-gray-2 px-4 pb-5 pt-9 text-gray-11">
       <Container>
-        <div className="flex flex-wrap justify-between gap-x-10 gap-y-7 break-words [&_a:hover]:underline [&_a]:underline-offset-4">
-          <div className="flex w-full items-center gap-5 sm:w-auto sm:flex-col sm:items-start">
-            <Link href="/" aria-label={header("home")}>
-              <Image
-                src="/brand/icon-light.svg"
-                alt=""
-                width={36}
-                height={44}
-                className="dark:hidden"
-              />
-              <Image
-                src="/brand/icon-dark.svg"
-                alt=""
-                width={36}
-                height={44}
-                className="hidden dark:block"
-              />
-            </Link>
-            <p className="text-sm">
-              © 2025–{new Date().getFullYear()} D.MEDIA, s.r.o.
-            </p>
-          </div>
+        <div className="flex flex-wrap justify-between gap-x-10 gap-y-7 break-words [&_a:hover]:underline [&_a]:underline-offset-4 [&_a]:py-1 [@media(pointer:coarse)]:[&_a]:py-2.5">
+          <Link
+            href="/"
+            aria-label={header("home")}
+            className="w-full self-start sm:w-auto"
+          >
+            <Image
+              src="/brand/icon-light.svg"
+              alt=""
+              width={36}
+              height={44}
+              className="dark:hidden"
+            />
+            <Image
+              src="/brand/icon-dark.svg"
+              alt=""
+              width={36}
+              height={44}
+              className="hidden dark:block"
+            />
+          </Link>
           {!!products.length && (
-            <div className="flex min-w-0 flex-col items-start gap-2">
-              <strong className="font-semibold text-gray-12">
+            <div className="flex min-w-0 flex-col items-start gap-1 [@media(pointer:coarse)]:gap-0">
+              <strong className="py-1 font-semibold text-gray-12">
                 {t("products")}
               </strong>
               {products.map(({ id, name, slug }) => (
@@ -56,8 +55,8 @@ export default async function Footer() {
               ))}
             </div>
           )}
-          <div className="flex flex-col items-start gap-2">
-            <strong className="font-semibold text-gray-12">Pixea</strong>
+          <div className="flex flex-col items-start gap-1 [@media(pointer:coarse)]:gap-0">
+            <strong className="py-1 font-semibold text-gray-12">Pixea</strong>
             <Link
               href={{ pathname: "/auth", query: { tab: "orders" } }}
               prefetch={false}
@@ -65,7 +64,7 @@ export default async function Footer() {
               {header("accountItems.orders")}
             </Link>
           </div>
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-1 [@media(pointer:coarse)]:gap-0">
             <Link className="font-semibold text-gray-12" href="/contact">
               {t("contact")}
             </Link>
@@ -76,7 +75,10 @@ export default async function Footer() {
             ))}
           </div>
         </div>
-        <div className="mt-8 border-t border-gray-6 pt-5">
+        <div className="mt-8 flex items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
+          <p className="text-sm">
+            © 2025–{new Date().getFullYear()} D.MEDIA, s.r.o.
+          </p>
           <ThemeSwitch />
         </div>
       </Container>

@@ -5,6 +5,7 @@
 @import "./_themes/blue.css";
 @import "./_themes/pink.css";
 @import "./_themes/yellow.css";
+@import "../components/shop/shop.css";
 
 @tailwind components;
 @tailwind utilities;

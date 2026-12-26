@@ -72,7 +72,7 @@ const ProductForm = ({
           <input type="hidden" name="currentValues" value={actionEditorValue} />
 
           <Flex justify="between" align="center" gap="3" wrap="wrap">
-            <Text size="1" color="gray">
+            <Text size="2" color="gray">
               {t("aiHelp")}
             </Text>
 

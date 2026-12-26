@@ -83,16 +83,9 @@ export function useDesign() {
 export function useCopy() {
   const locale = useLocale() as Locales;
   const format = useFormatter();
-  const rules = new Intl.PluralRules(locale);
-  const t = copy[locale];
-  const count = (forms: Record<string, string>) => (n: number) =>
-    `${n} ${forms[rules.select(n)] ?? forms.other}`;
   return {
-    t,
+    t: copy[locale],
     money: (value: number) =>
       format.number(value, { style: "currency", currency: "EUR" }),
-    prints: count(t.prints),
-    photos: count(t.photoCount),
-    copies: count(t.copyCount),
   };
 }

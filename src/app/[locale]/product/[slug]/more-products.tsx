@@ -1,17 +1,17 @@
 import { getTranslations } from "next-intl/server";
-import ProductList from "@/components/product-list";
-import { getCatalog } from "@/lib/catalog";
+import { ProductTiles } from "@/components/shop/product-tiles";
+import { getTiles } from "@/lib/tiles";
 
-export default async function MoreProducts({ except }: { except?: string }) {
-  const list = (await getCatalog()).filter(({ id }) => id !== except);
-  if (!list.length) return null;
+export default async function MoreProducts({ except }: { except: string }) {
+  const products = (await getTiles())
+    .filter(({ id }) => id !== except)
+    .map((tile) => ({ ...tile, description: undefined }));
+  if (!products.length) return null;
   const t = await getTranslations("Shop");
   return (
-    <section className="border-t border-gray-6 py-7">
-      <h2 className="mb-5 text-2xl font-bold tracking-tight">
-        {except ? t("related") : t("products")}
-      </h2>
-      <ProductList products={list} />
+    <section className="border-t border-[var(--line)] py-8">
+      <h2 className="section">{t("related")}</h2>
+      <ProductTiles products={products} />
     </section>
   );
 }

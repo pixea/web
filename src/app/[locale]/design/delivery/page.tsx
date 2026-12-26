@@ -8,8 +8,9 @@ import {
 } from "@heroicons/react/24/outline";
 import { useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/routing";
-import { Field } from "../field";
-import { EmptyOrder, mainButton, Steps, textLink } from "../parts";
+import { Field } from "@/components/shop/field";
+import { Steps } from "@/components/shop/steps";
+import { EmptyOrder } from "../parts";
 import { useCopy, useDesign, type Method } from "../state";
 
 const methods = [
@@ -122,10 +123,10 @@ export default function DeliveryScreen() {
             />
           </section>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <button type="submit" className={mainButton}>
+            <button type="submit" className="btn btn-main">
               {t.delivery.next}
             </button>
-            <Link href="/design/order" className={textLink}>
+            <Link href="/design/order" className="text-link">
               {t.delivery.back}
             </Link>
           </div>

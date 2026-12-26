@@ -5,7 +5,7 @@ import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
 import { Badge, Button, Flex, Table } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { DateTime } from "luxon";
+import { TimeAgo } from "@/components/time-ago";
 
 import { User } from "@/db/schema";
 import { Locales } from "@/i18n/locales";
@@ -53,18 +53,14 @@ const UsersTable = ({ users }: { users: User[] }) => {
                 )}
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromISO(user.created, {
-                  zone: "UTC",
-                }).toRelative()}
+                <TimeAgo date={user.created} />
               </Table.Cell>
               <Table.Cell>
-                {DateTime.fromISO(user.updated, {
-                  zone: "UTC",
-                }).toRelative()}
+                <TimeAgo date={user.updated} />
               </Table.Cell>
               <Table.Cell>
                 <Flex gap="2">
-                  <Button asChild>
+                  <Button variant="soft" asChild>
                     <Link href={`/${locale}/users/${user.id}`}>
                       <PencilIcon className="size-4" /> {t("edit")}
                     </Link>
@@ -73,7 +69,7 @@ const UsersTable = ({ users }: { users: User[] }) => {
                   <form action={deleteAction}>
                     <input type="hidden" name="id" value={user.id} />
 
-                    <Button type="submit" color="red" loading={deletePending}>
+                    <Button type="submit" variant="soft" color="red" loading={deletePending}>
                       <TrashIcon className="size-3" /> {t("delete")}
                     </Button>
                   </form>

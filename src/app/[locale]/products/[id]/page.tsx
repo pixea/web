@@ -1,5 +1,4 @@
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import { Button, Container, Flex, Heading } from "@radix-ui/themes";
+import { Container, Flex, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -59,12 +58,9 @@ const ProductEditPage = async ({
             {t("title")} {product?.name?.[locale as Locales]}
           </Heading>
 
-          <Button asChild color="gray" variant="ghost" size="2">
-            <Link href="/products" className="flex items-center gap-1.5">
-              <ArrowUturnLeftIcon className="size-4" />
-              {t("back")}
-            </Link>
-          </Button>
+          <Link href="/products" className="text-link justify-end">
+            {t("back")}
+          </Link>
         </Flex>
 
         <ProductForm

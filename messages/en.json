@@ -33,87 +33,43 @@
   },
   "Home": {
     "title": "Touch your memories",
-    "button1": "Order now",
-    "button2": "Learn more",
-    "video": "Your browser does not support the video tag.",
-    "highlights": {
-      "title": "Pixea is simple and fast",
-      "description": "We designed the whole ordering flow to be easy for everyone, from the first click to delivery of your finished order.",
-      "items": {
-        "fast": {
-          "title": "Quick order completion",
-          "description": "You can complete your order in just a few straightforward steps."
-        },
-        "intuitive": {
-          "title": "Intuitive user interface",
-          "description": "Our system is clear even for non-technical users, so placing an order feels natural."
-        },
-        "delivery": {
-          "title": "Convenient delivery and pickup",
-          "description": "Choose home delivery, pickup points, or personal collection based on what suits you best."
-        },
-        "quality": {
-          "title": "Our standard and 10+ years of experience",
-          "description": "We keep high quality standards, have 10+ years of experience, and many happy returning customers."
-        }
+    "lead": "Turn the photos on your phone into prints you can hold. No account needed.",
+    "start": "Choose your photos",
+    "try": "Try a print size",
+    "photo": "Example photo at its printed size",
+    "products": "What would you like to make?",
+    "how": "Three steps and you’re done",
+    "stepText": {
+      "photos": "See how big each print really is before you order.",
+      "delivery": "To your door, a pickup point or our counter.",
+      "check": "One clear price, then we start printing."
+    },
+    "trust": {
+      "private": {
+        "title": "Your photos stay private",
+        "text": "Originals are deleted after 30 days, previews after 6 months. We follow GDPR."
+      },
+      "experience": {
+        "title": "10+ years of experience",
+        "text": "A real print shop you can visit or call."
+      },
+      "delivery": {
+        "title": "Delivered your way",
+        "text": "DPD Pickup and Balikovo also at our branch: Dukelská 57/64, Giraltovce."
       }
     },
-    "delivery": {
-      "title": "We support popular delivery companies",
-      "description": "We work with Packeta, DPD (including DPD Pickup), and SPS (including Balikovo), so you can choose the delivery option that works best for you.",
-      "branchPrefix": "DPD Pickup and Balikovo are also supported at our company branch office at",
-      "logos": {
-        "packeta": "Packeta logo",
-        "dpd": "DPD logo",
-        "dpdPickup": "DPD Pickup logo",
-        "sps": "SPS logo",
-        "balikovo": "Balikovo logo"
-      }
-    },
-    "privacy": {
-      "title": "GDPR, safety, and legal data handling",
-      "description": "We process personal data and photos responsibly, transparently, and in compliance with legal requirements.",
-      "items": {
-        "uploads": {
-          "title": "Uploaded photos deleted after 30 days",
-          "description": "Original photo files uploaded for orders are deleted after 30 days."
-        },
-        "previews": {
-          "title": "Previews deleted after 6 months",
-          "description": "Preview files of personal photos uploaded for orders are stored for a maximum of 6 months."
-        },
-        "gdpr": {
-          "title": "GDPR-compliant processing",
-          "description": "We follow data minimization principles and limit processing to what is needed to fulfill your order."
-        },
-        "protection": {
-          "title": "Security and trust",
-          "description": "We apply technical and organizational safeguards to protect your data throughout the process."
-        }
-      }
-    },
-    "cta": {
-      "title": "Ready to place your order?",
-      "description": "Complete it in a few minutes and we will take care of quality printing and delivery.",
-      "button": "Order now"
-    }
+    "carriers": "Delivery companies we work with"
   },
   "Order": {
     "title": "Order",
-    "empty": "Start your order by adding an item.",
-    "add": "Add",
-    "item": "item",
-    "dimensions": "Dimensions",
-    "quantity": "Quantity",
-    "quantityUnit": "pcs",
-    "price": "Price",
-    "removeItem": "Remove item",
-    "uploading": "Uploading...",
-    "open": "Open",
     "remove": "Remove",
-    "fileTooLarge": "This file is too large to be displayed.",
     "download": "Download",
-    "close": "Close"
+    "close": "Close",
+    "empty": "Your order is empty.",
+    "choose": "Choose photos",
+    "checkout": "Online payment and delivery are not available yet. Get in touch about your order.",
+    "contact": "Contact the shop",
+    "removeFailed": "This could not be removed. Please try again."
   },
   "OrderItemSelection": {
     "title": "Product selection",
@@ -121,23 +77,11 @@
     "select": "Select"
   },
   "OrderItem": {
-    "title": "Photo",
     "back": "Back",
-    "files": "Upload files",
-    "upload": "Drag & drop or click to add files",
-    "maxFileSize": "Maximum file size",
-    "size": "Size",
-    "add": "Add",
-    "quantity": "Enter quantity",
-    "pieces": "{value, plural, =0 {pcs.} =1 {pc.} other {pcs.}}",
-    "quantityExplanation": "from {count, plural, =0 {0 files} =1 {1 file} other {# files}}",
-    "quantityExplanationTotal": "{total, plural, =0 {0 pcs.} =1 {1 pc.} other {# pcs.}} total",
-    "configuration": "Choose options",
-    "total": "Total",
-    "save": "Save",
     "continue": "Continue",
     "unavailable": "Ordering is currently unavailable.",
-    "contact": "Contact the shop"
+    "contact": "Contact the shop",
+    "failed": "Your changes could not be saved. Please try again."
   },
   "Products": {
     "title": "Product administration",
@@ -261,7 +205,8 @@
       "AccessDenied": "We have encountered an access problem on our side. Please contact us if the problem persists.",
       "Verification": "The provided verification code is invalid. Please try again.",
       "Default": "We have encountered an error. Please contact us if the problem persists."
-    }
+    },
+    "nameHint": "Please fill in your name so we can recognise you easily."
   },
   "AuthVerify": {
     "title": "Verification",
@@ -355,5 +300,60 @@
     "title": "This page couldn’t load",
     "retry": "Try again",
     "home": "Return home"
+  },
+  "Print": {
+    "progress": "Order progress",
+    "steps": {
+      "photos": "Photos and size",
+      "delivery": "Delivery",
+      "check": "Check and send"
+    },
+    "photos": "Your photos",
+    "add": "Add photos",
+    "empty": "Add a photo to see how big it will be.",
+    "drop": "Drop your photos here",
+    "select": "Preview {name}",
+    "removePhoto": "Remove {name}",
+    "uploading": "Uploading {name}",
+    "limits": "Up to {size} per file. JPG, PNG, HEIC, PDF, TIFF and other common formats.",
+    "failed": "These files could not be added. Please try again:",
+    "tooBig": "larger than {size}",
+    "badType": "this type is not supported",
+    "size": "Size",
+    "each": "{price} each",
+    "copies": "Copies",
+    "ofEach": "of each photo",
+    "fewer": "Fewer copies",
+    "more": "More copies",
+    "a4": "next to an A4 sheet",
+    "scale": "to scale",
+    "quality": {
+      "sharp": "Sharp at this size",
+      "good": "Good at this size",
+      "soft": "May look blurry. Try a smaller size."
+    },
+    "details": "File details",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "printCount": "{count, plural, one {# print} other {# prints}}",
+    "copyCount": "{count, plural, one {# copy of each} other {# copies of each}}",
+    "noSize": "Size not chosen",
+    "edit": "Edit",
+    "remove": "Remove",
+    "another": "Add another product",
+    "summary": "Summary",
+    "delivery": "Delivery",
+    "next": "Next step",
+    "total": "Total so far"
+  },
+  "Orders": {
+    "title": "Order administration",
+    "email": "Email",
+    "created": "Created",
+    "updated": "Updated",
+    "actions": "Actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "back": "Back",
+    "save": "Save"
   }
 }

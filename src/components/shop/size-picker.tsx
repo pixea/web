@@ -1,40 +1,38 @@
 "use client";
 
 import { RadioCards } from "@radix-ui/themes";
+import { useLocale, useTranslations } from "next-intl";
+import { sizeLabel, type Size } from "./print";
 
-export type SizeOption = {
-  id: string;
-  label: string;
+export type SizeOption = Size & {
+  /** Such as the price. */
   detail?: string;
-  /** Centimetres, drawn as a small outline to compare sizes at a glance. */
-  short: number;
-  long: number;
 };
 
 export function SizePicker({
-  label,
   options,
   value,
   onChange,
 }: {
-  label: string;
   options: SizeOption[];
   value: string;
   onChange: (id: string) => void;
 }) {
+  const t = useTranslations("Print");
+  const locale = useLocale();
   const largest = Math.max(...options.map((o) => o.long));
   // Square root keeps the smallest size visible next to the largest.
   const scale = (cm: number, long: number) =>
     (cm / long) * Math.sqrt(long / largest) * 28;
   return (
     <RadioCards.Root
-      aria-label={label}
+      aria-label={t("size")}
       columns="2"
       gap="2"
       value={value}
       onValueChange={onChange}
     >
-      {options.map(({ id, label, detail, short, long }) => (
+      {options.map(({ id, detail, short, long }) => (
         <RadioCards.Item key={id} value={id} className="choice min-h-14 gap-3">
           <span aria-hidden className="flex w-7 shrink-0 justify-center">
             <span
@@ -43,7 +41,9 @@ export function SizePicker({
             />
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
-            <strong className="font-semibold">{label}</strong>
+            <strong className="font-semibold">
+              {sizeLabel({ id, short, long }, locale)} cm
+            </strong>
             {detail && <span className="mt-0.5 text-sm">{detail}</span>}
           </span>
         </RadioCards.Item>

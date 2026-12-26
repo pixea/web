@@ -43,10 +43,10 @@ export default async function RootLayout({
         <meta name="apple-mobile-web-app-title" content="Pixea" />
       </Head>
 
-      <body className="antialiased bg-panel-solid">
+      <body className="bg-[var(--page)] antialiased">
         <div aria-hidden className="pull-gradient" />
         <ThemeProvider attribute="class">
-          <Theme {...themeConfig} className="flex flex-col">
+          <Theme {...themeConfig} className="shop flex flex-col">
             <NextIntlClientProvider messages={messages}>
               <a
                 href="#main"

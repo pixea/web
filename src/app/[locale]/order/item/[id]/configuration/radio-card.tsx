@@ -1,42 +1,45 @@
-import { RadioCardConfiguration } from "@/db/validation";
-import { Locales } from "@/i18n/locales";
-import { Flex, RadioCards, Text } from "@radix-ui/themes";
+import { RadioCards } from "@radix-ui/themes";
 import { useFormatter, useLocale } from "next-intl";
+import type { RadioCardConfiguration } from "@/db/validation";
+import type { Locales } from "@/i18n/locales";
 
-interface Props {
+export default function RadioCard({
+  config,
+  value,
+  onChange,
+}: {
   config: RadioCardConfiguration;
   value?: string | null;
-  onChange: (value: string | null) => void;
-}
-
-const RadioCardRenderer = ({ config, value, onChange }: Props) => {
+  onChange: (value: string) => void;
+}) {
   const locale = useLocale() as Locales;
   const format = useFormatter();
-
-  const defaultValue = value || config.default || undefined;
-
   return (
     <RadioCards.Root
-      columns={{ initial: "2", xs: "3", sm: "4", md: "3" }}
-      defaultValue={defaultValue}
-      onValueChange={(selectedId) => onChange(selectedId)}
+      aria-label={config.name[locale]}
+      columns="2"
+      gap="2"
+      value={value ?? ""}
+      onValueChange={onChange}
     >
-      {config.options.map((option) => (
-        <RadioCards.Item key={option.id} value={option.id}>
-          <Flex direction="column" width="100%">
-            <Text weight="bold">{option.name[locale]}</Text>
-            <Text>
-              +{" "}
-              {format.number(option.price.cost, {
-                style: "currency",
-                currency: "EUR",
-              })}
-            </Text>
-          </Flex>
+      {config.options.map(({ id, name, price }) => (
+        <RadioCards.Item key={id} value={id} className="choice min-h-14">
+          <span className="flex min-w-0 flex-col leading-tight">
+            <strong className="break-words font-semibold">
+              {name[locale]}
+            </strong>
+            {price.cost > 0 && (
+              <span className="mt-0.5 text-sm">
+                +{" "}
+                {format.number(price.cost, {
+                  style: "currency",
+                  currency: "EUR",
+                })}
+              </span>
+            )}
+          </span>
         </RadioCards.Item>
       ))}
     </RadioCards.Root>
   );
-};
-
-export default RadioCardRenderer;
+}

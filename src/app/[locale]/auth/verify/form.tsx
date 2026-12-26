@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Field } from "@/components/shop/field";
 
 const VerifyForm = ({
   email,
@@ -17,6 +17,7 @@ const VerifyForm = ({
 
   return (
     <form
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -40,33 +41,18 @@ const VerifyForm = ({
         window.location.href = path;
       }}
     >
-      <TextField.Root
-        size="3"
-        type="hidden"
-        name="email"
-        value={email}
-        className="hidden"
-      />
-
-      <TextField.Root
-        size="3"
-        type="text"
+      <input type="hidden" name="email" value={email} />
+      <Field
+        label={t("enterCode")}
         name="token"
         required
         minLength={8}
-        placeholder={t("enterCode")}
-        className="[&_input]:uppercase [&_input]:font-medium [&_input]:placeholder:normal-case [&_input]:placeholder:font-normal"
+        autoComplete="one-time-code"
+        className="font-semibold uppercase tracking-wider"
       />
-
-      <Button
-        size="3"
-        type="submit"
-        variant="solid"
-        className="w-full mt-4"
-        loading={submitted}
-      >
+      <button type="submit" className="btn btn-main" disabled={submitted}>
         {t("continue")}
-      </Button>
+      </button>
     </form>
   );
 };

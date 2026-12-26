@@ -5,7 +5,6 @@ import {
   MoonIcon,
   SunIcon,
 } from "@heroicons/react/24/outline";
-import { SegmentedControl } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useId, useSyncExternalStore } from "react";
@@ -28,27 +27,30 @@ export function ThemeSwitch() {
     () => true,
     () => false,
   );
+  const current = ready ? (theme ?? "system") : "system";
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <span id={id} className="font-semibold text-gray-12">
-        {t("label")}
-      </span>
-      <SegmentedControl.Root
-        aria-labelledby={id}
-        size="2"
-        className="h-11"
-        value={ready ? (theme ?? "system") : "system"}
-        onValueChange={setTheme}
-      >
-        {options.map(([value, Icon]) => (
-          <SegmentedControl.Item key={value} value={value}>
-            <span className="flex items-center gap-1.5">
-              <Icon aria-hidden className="size-4 shrink-0 max-[359px]:hidden" />
-              {t(value)}
-            </span>
-          </SegmentedControl.Item>
-        ))}
-      </SegmentedControl.Root>
-    </div>
+    <fieldset className="flex shrink-0">
+      <legend className="sr-only">{t("label")}</legend>
+      {options.map(([value, Icon]) => (
+        <label
+          key={value}
+          title={t(value)}
+          className="group/theme flex size-8 cursor-pointer items-center justify-center [@media(pointer:coarse)]:size-11"
+        >
+          <input
+            type="radio"
+            name={id}
+            value={value}
+            aria-label={t(value)}
+            checked={current === value}
+            onChange={() => setTheme(value)}
+            className="peer sr-only"
+          />
+          <span className="flex size-7 items-center justify-center rounded-full text-[var(--muted)] group-hover/theme:text-[var(--ink)] peer-checked:bg-[var(--tint)] peer-checked:text-[var(--link)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-[var(--link)]">
+            <Icon aria-hidden className="size-4" />
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
