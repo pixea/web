@@ -52,3 +52,14 @@ export async function getOrderAddress(id: string, token: string) {
     );
   return record;
 }
+
+export async function consumeOrderLink(email: string, token: string) {
+  await getDb()
+    .delete(verificationTokens)
+    .where(
+      and(
+        eq(verificationTokens.identifier, email),
+        eq(verificationTokens.token, digest(token))
+      )
+    );
+}

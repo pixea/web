@@ -359,6 +359,36 @@ test("order links open once, reject the wrong account and preserve the receipt t
   assert.equal((await shop.account()).items[0].files.pieces, 5);
 
   const signed = await order(customer, "000004", session.user.id);
+  const fresh = await makeLink(signed);
+  const expired = await makeLink(second, Date.now() - 1);
+  const sessionCookie = async () =>
+    (await context.cookies()).find((c) => c.name === "authjs.session-token")
+      ?.value;
+  const before = await sessionCookie();
+  assert.ok(before);
+  for (const [url, id, reference] of [
+    [link, second, "000002"],
+    [expired, second, "000002"],
+    [fresh, signed, "000004"],
+    [fresh.split("#")[0], signed, "000004"],
+  ]) {
+    await page.goto(url);
+    await page.waitForURL(origin + "/sk/potvrdenie/" + id);
+    await page
+      .locator("main")
+      .getByText(new RegExp(reference))
+      .first()
+      .waitFor();
+    assert.ok((await sessionCookie()) === before);
+  }
+  await other.page.goto("/en/auth");
+  await other.page.goto(expired);
+  await other.page.locator('main [role="alert"]').waitFor();
+  assert.doesNotMatch(
+    await other.page.locator("main").innerText(),
+    /000002|customer\+prints/,
+  );
+
   for (const [locale, route] of [
     ["en", "receipt"],
     ["sk", "potvrdenie"],
@@ -398,17 +428,24 @@ test("order links open once, reject the wrong account and preserve the receipt t
     0,
   );
 
+  await page.goto(link);
+  await page.locator('main [role="alert"]').waitFor();
+
   const recovery = await shop.visit("/en/auth");
-  const expired = await makeLink(second, Date.now() - 1);
   const changed = (await makeLink(second)).replace(second, first);
-  for (const stale of [link, changed, expired]) {
+  for (const stale of [link, fresh, link.split("#")[0], changed, expired]) {
     await recovery.page.goto(stale);
     await recovery.page.locator("main input[type=email]").waitFor();
-    assert.ok(
-      new URL(recovery.page.url()).searchParams
-        .get("redirect")
-        ?.startsWith("/sk/potvrdenie/"),
+    const target = new URL(recovery.page.url());
+    assert.equal(target.hash, "");
+    assert.equal(
+      target.searchParams.get("redirect"),
+      "/sk/potvrdenie/" + new URL(stale, origin).searchParams.get("order"),
     );
+    const main = recovery.page.locator("main");
+    assert.equal(await main.locator("h1").innerText(), "Otvoriť objednávku");
+    assert.equal(await main.getByRole("alert").count(), 0);
+    assert.doesNotMatch(await main.innerText(), /00000[124]|customer\+prints/);
     assert.equal(
       await (await recovery.context.request.get("/api/auth/session")).json(),
       null,
@@ -425,6 +462,11 @@ test("order links open once, reject the wrong account and preserve the receipt t
     .locator("main form:has(input:not([type=hidden])) button[type=submit]")
     .click();
   await recovery.page.waitForURL(receipt);
+  await recovery.page
+    .locator("main")
+    .getByText(/000002/)
+    .first()
+    .waitFor();
 });
 
 test("code email, account edits and keyboard tabs work at phone width", async (t) => {

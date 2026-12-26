@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
+import type { Session } from "next-auth";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { guestCartId, type ActiveCart } from "@/db/cart";
@@ -41,21 +42,22 @@ export async function findOrder(id: string) {
     return order as AcceptedOrder;
 }
 
+export async function accountOrder(id: string, user: Session["user"]) {
+  if (!user.verified || !user.id) return;
+  const order = await findOrder(id);
+  if (!order) return;
+  const owns = order.userId
+    ? order.userId === user.id
+    : order.email === user.email?.toLowerCase();
+  if (owns) return order;
+}
+
 export async function personalOrder(id: string) {
   const session = await buyer();
   if (!session) return;
+  if (session.user) return accountOrder(id, session.user);
   const order = await findOrder(id);
-  if (!order) return;
-  const { user } = session;
-  if (!user)
-    return !order.userId && order.owner === session.owner ? order : undefined;
-  if (
-    user.verified &&
-    (order.userId
-      ? order.userId === user.id
-      : order.email === user.email?.toLowerCase())
-  )
-    return order;
+  if (order && !order.userId && order.owner === session.owner) return order;
 }
 
 export function options(

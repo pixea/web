@@ -450,11 +450,12 @@
       "InvalidEmail": "Zadajte platnú e-mailovú adresu.",
       "Verification": "Kód je nesprávny alebo už neplatí. Skontrolujte ho alebo si vyžiadajte nový.",
       "Default": "Prihlásenie sa nepodarilo. Skúste to znova.",
-      "OrderLink": "Odkaz už neplatí. Prihláste sa e-mailom, ktorý ste zadali pri objednávke.",
       "Configuration": "Narazili sme na problém s konfiguráciou. Ak problém pretrváva, kontaktujte nás, prosím.",
       "AccessDenied": "Narazili sme na problém s prístupom. Ak problém pretrváva, kontaktujte nás, prosím."
     },
     "orderLink": {
+      "title": "Otvoriť objednávku",
+      "recover": "Odkaz už neplatí. Zadajte e-mail z objednávky a pošleme vám kód.",
       "opening": "Otvára sa objednávka…",
       "merge": "Prihlásiť sa ako {email} a uložiť fotografie z košíka do tohto účtu?",
       "continue": "Prihlásiť sa a uložiť fotografie",

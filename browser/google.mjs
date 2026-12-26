@@ -383,6 +383,46 @@ test("Google first, then an email code on a second device opens the same order h
   await shot(second.page, "sk-orders-email");
 });
 
+test("Google recovers the original English receipt from an old link", async (t) => {
+  const shop = await fixture(t);
+  const id = crypto.randomUUID();
+  const receipt = "/en/receipt/" + id;
+  const { page, button, attempt } = await shop.visit("en", receipt);
+  await button.waitFor();
+  await shop.db
+    .prepare(
+      'INSERT INTO "order" (id,reference,total,snapshot,email) VALUES (?,?,1290,?,?)',
+    )
+    .bind(
+      id,
+      "2026-0042",
+      JSON.stringify({
+        locale: "en",
+        lines: [],
+        checkout: { email, delivery: "courier", payment: "collection" },
+        total: 1290,
+        paymentFee: 0,
+        deliveryFee: 0,
+      }),
+      email,
+    )
+    .run();
+  await page.goto("/en/auth?order=" + id);
+  await page
+    .getByRole("heading", { name: "Open your order", exact: true })
+    .waitFor();
+  assert.equal(await page.locator("main [role=alert]").count(), 0);
+  assert.equal(new URL(page.url()).searchParams.get("redirect"), receipt);
+  await attempt();
+  await page.waitForURL(shop.origin + receipt);
+  await page
+    .locator("main")
+    .getByText(/2026-0042/)
+    .first()
+    .waitFor();
+  assert.equal(shop.mail.length, 0);
+});
+
 test("reject forged, mismatched and unverified identities, staff and changed links", async (t) => {
   const shop = await fixture(t);
   const { page, session, attempt, button } = await shop.visit(

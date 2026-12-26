@@ -375,6 +375,11 @@ for (const locale of ["en", "sk"]) {
       const link = new URL(
         mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
       );
+      const expires = await db
+        .prepare("SELECT expires FROM verificationToken WHERE identifier=?")
+        .bind(accepted.email)
+        .first("expires");
+      assert.ok(Math.abs(expires - Date.now() - 24 * 3600000) < 60000);
       const letter = await viaMail.context().newPage();
       await letter.setContent(mail[0].html);
       assert.equal(await letter.locator(call).innerText(), supportPhone);
@@ -395,13 +400,20 @@ for (const locale of ["en", "sk"]) {
           path: process.env.CHECKOUT_SHOTS + "/" + locale + "-order-email.png",
         });
       await letter.close();
-      await viaMail.goto(link.pathname + link.search + link.hash);
-      await viaMail.waitForURL(origin + receipt);
-      await viaMail
-        .locator("main")
-        .getByText(new RegExp(accepted.reference))
-        .first()
-        .waitFor();
+      for (let visit = 0; visit < 2; visit++) {
+        await viaMail.goto(link.pathname + link.search + link.hash);
+        await viaMail.waitForURL(origin + receipt);
+        await viaMail
+          .locator("main")
+          .getByText(new RegExp(accepted.reference))
+          .first()
+          .waitFor();
+      }
+      if (process.env.CHECKOUT_SHOTS)
+        await viaMail.screenshot({
+          path: process.env.CHECKOUT_SHOTS + "/" + locale + "-reopened.png",
+          animations: "disabled",
+        });
       await viaMail.goto("/" + locale + "/auth?tab=orders");
       await viaMail.locator('main a[href*="' + accepted.id + '"]').waitFor();
       if (process.env.CHECKOUT_SHOTS)
