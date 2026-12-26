@@ -157,7 +157,16 @@ test("never delete outside the synthetic guest photo prefix", async () => {
     ),
     /cleanup/,
   );
-  assert.ok(calls.some((c) => c.query?.prefix.startsWith("thumbnail/")));
+  const [created, removed] = calls.filter((c) => c.path.endsWith("/query"));
+  const [cookie, content] = created.body.params;
+  const { id } = JSON.parse(content);
+  assert.notEqual(cookie, id);
+  assert.deepEqual(removed.body.params, [cookie]);
+  const digest = createHash("sha256").update("guest/" + id).digest("hex");
+  assert.deepEqual(
+    calls.filter((c) => c.query?.prefix).map((c) => c.query.prefix),
+    ["original/" + digest + "/", "thumbnail/" + digest + "/"],
+  );
   assert.ok(
     !calls.some((c) => c.method === "DELETE" && c.path.includes("buckets")),
   );

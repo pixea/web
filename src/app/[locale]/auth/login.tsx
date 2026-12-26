@@ -2,7 +2,6 @@
 
 import { Button, Heading, Text, TextField } from "@radix-ui/themes";
 
-import { socialLoginProviders } from "./social";
 import { sendCodeAction } from "./actions";
 import ErrorAlert from "./error-alert";
 import { useTranslations } from "next-intl";
@@ -25,7 +24,15 @@ const LogIn = ({ email }: { email?: string }) => {
 
       <Text>{t("description")}</Text>
 
-      <ErrorAlert code={state.result === "error" ? "Default" : undefined} />
+      <ErrorAlert
+        code={
+          state.result === "error"
+            ? state.message === "invalidEmail"
+              ? "InvalidEmail"
+              : "Default"
+            : undefined
+        }
+      />
 
       <form action={formAction}>
         <input type="hidden" name="lastPath" value={redirectUrl || ""} />
@@ -35,6 +42,8 @@ const LogIn = ({ email }: { email?: string }) => {
           type="email"
           name="email"
           defaultValue={email}
+          autoComplete="email"
+          aria-label={t("email")}
           required
           placeholder={t("enterEmail")}
         />
@@ -49,20 +58,6 @@ const LogIn = ({ email }: { email?: string }) => {
           {t("continue")}
         </Button>
       </form>
-
-      <Text align="center">{t("or")}</Text>
-
-      {socialLoginProviders.map(({ name, icon }) => (
-        <Button
-          key={name}
-          variant="soft"
-          color="gray"
-          size="3"
-          className="gap-2"
-        >
-          {icon} {t(name)}
-        </Button>
-      ))}
     </>
   );
 };

@@ -178,8 +178,8 @@
     "save": "Save"
   },
   "Auth": {
-    "title": "Login",
-    "description": "Sign in for order tracking and management, data prefilling and a better overall experience.",
+    "title": "Sign in",
+    "description": "We’ll email you a code to sign in.",
     "my": "My",
     "account": "My account",
     "basic": "Basic information",
@@ -251,23 +251,18 @@
     },
     "logout": "Log out",
     "save": "Save",
-    "continue": "Continue",
-    "or": "or",
-    "google": "Sign in with Google",
-    "facebook": "Sign in with Facebook",
-    "apple": "Sign in with Apple",
+    "continue": "Send code",
     "error": {
-      "Configuration": "We have encountered a configuration problem on our side. Please contact us if the problem persists.",
-      "AccessDenied": "We have encountered an access problem on our side. Please contact us if the problem persists.",
-      "Verification": "The provided verification code is invalid. Please try again.",
-      "Default": "We have encountered an error. Please contact us if the problem persists."
+      "InvalidEmail": "Enter a valid email address.",
+      "Verification": "This code is invalid or has expired. Check it or request a new one.",
+      "Default": "Couldn’t sign you in. Please try again."
     }
   },
   "AuthVerify": {
-    "title": "Verification",
-    "description": "We have sent an e-mail with verification code to {email}. Please copy and paste the code or type it below.",
+    "title": "Check your email",
+    "description": "Enter the code we sent to {email}.",
     "enterCode": "Enter code",
-    "continue": "Continue",
+    "continue": "Sign in",
     "back": "Back"
   },
   "VerificationEmail": {

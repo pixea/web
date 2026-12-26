@@ -17,11 +17,21 @@ export function photoPrefix(cart: ActiveCart) {
   );
 }
 
-export function ownsPhoto(cart: ActiveCart, key: string) {
+export function ownsUpload(cart: ActiveCart, key: string) {
   const prefix = photoPrefix(cart);
   return (
     typeof key === "string" &&
     key.startsWith(prefix) &&
     uuidV4.test(key.slice(prefix.length))
+  );
+}
+
+export function ownsPhoto(cart: ActiveCart, key: string) {
+  return (
+    ownsUpload(cart, key) ||
+    (cart.source === "user" &&
+      cart.content.items?.some((item) =>
+        item.files?.items.some((file) => file.s3Key === key)
+      ) === true)
   );
 }

@@ -179,7 +179,7 @@
   },
   "Auth": {
     "title": "Prihlásenie",
-    "description": "Prihláste sa pre správu a sledovanie objednávok, predvypĺňanie údajov a príjemnejší zážitok.",
+    "description": "Na e-mail vám pošleme prihlasovací kód.",
     "my": "Moja",
     "account": "Môj účet",
     "basic": "Základné informácie",
@@ -251,23 +251,18 @@
     },
     "logout": "Odhlásiť sa",
     "save": "Uložiť",
-    "continue": "Pokračovať",
-    "or": "alebo",
-    "google": "Prihlásiť sa cez Google",
-    "facebook": "Prihlásiť sa cez Facebook",
-    "apple": "Prihlásiť sa cez Apple",
+    "continue": "Poslať kód",
     "error": {
-      "Configuration": "Narazili sme na problém s konfiguráciou. Ak problém pretrváva, kontaktujte nás, prosím.",
-      "AccessDenied": "Narazili sme na problém s prístupom. Ak problém pretrváva, kontaktujte nás, prosím.",
-      "Verification": "Poskytnutý overovací kód je neplatný. Skúste to, prosím, znova.",
-      "Default": "Narazili sme na chybu. Ak problém pretrváva, kontaktujte nás, prosím."
+      "InvalidEmail": "Zadajte platnú e-mailovú adresu.",
+      "Verification": "Kód je nesprávny alebo už neplatí. Skontrolujte ho alebo si vyžiadajte nový.",
+      "Default": "Prihlásenie sa nepodarilo. Skúste to znova."
     }
   },
   "AuthVerify": {
-    "title": "Overenie",
-    "description": "Na e-mail {email} sme zaslali overovací kód. Skopírujte ho alebo opíšte nižšie.",
+    "title": "Skontrolujte si e-mail",
+    "description": "Zadajte kód, ktorý sme poslali na {email}.",
     "enterCode": "Zadajte kód",
-    "continue": "Pokračovať",
+    "continue": "Prihlásiť sa",
     "back": "Späť"
   },
   "VerificationEmail": {

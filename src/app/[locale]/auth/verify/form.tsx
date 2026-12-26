@@ -3,61 +3,74 @@
 import { Button, TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import ErrorAlert from "../error-alert";
 
 const VerifyForm = ({
   email,
   lastPath,
 }: {
-  email?: string;
-  lastPath?: string;
+  email: string;
+  lastPath: string;
 }) => {
   const t = useTranslations("AuthVerify");
-  // We produce a redirect on submit so can just keep it in loading state
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string>();
 
   return (
     <form
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-
-        setSubmitted(true);
-
-        const formData = new FormData(event.target as HTMLFormElement);
-
-        const redirectUrl = lastPath || "/order";
-
-        const tokenInput = formData.get("token") as string;
-        const email = formData.get("email") as string;
-
-        if (typeof tokenInput !== "string" || typeof email !== "string") {
-          throw new Error("Missing required properties");
+        const token = String(
+          new FormData(event.currentTarget).get("token") ?? ""
+        )
+          .toUpperCase()
+          .replace(/[-\s]/g, "");
+        if (!/^[A-Z0-9]{8}$/.test(token)) {
+          setError("Verification");
+          return;
         }
-
-        const token = tokenInput.toUpperCase().replaceAll(/[^A-Z0-9]/g, "");
-
-        // We are simulating real redirect to match email link click
-        const path = `/api/auth/callback/resend?callbackUrl=${redirectUrl}&token=${token}&email=${email}`;
-        window.location.href = path;
+        setSubmitted(true);
+        setError(undefined);
+        try {
+          const query = new URLSearchParams({
+            email,
+            token,
+            callbackUrl: lastPath,
+          });
+          const response = await fetch("/api/auth/callback/resend?" + query, {
+            headers: { "X-Auth-Return-Redirect": "1" },
+          });
+          const result = await response.json();
+          if (
+            result &&
+            typeof result === "object" &&
+            "url" in result &&
+            result.url === window.location.origin + lastPath
+          ) {
+            window.location.replace(lastPath);
+            return;
+          }
+          setError("Verification");
+        } catch {
+          setError("Default");
+        }
+        setSubmitted(false);
       }}
     >
-      <TextField.Root
-        size="3"
-        type="hidden"
-        name="email"
-        value={email}
-        className="hidden"
-      />
-
       <TextField.Root
         size="3"
         type="text"
         name="token"
         required
-        minLength={8}
+        autoComplete="one-time-code"
+        autoCapitalize="characters"
+        spellCheck={false}
+        aria-label={t("enterCode")}
+        aria-invalid={!!error}
         placeholder={t("enterCode")}
         className="[&_input]:uppercase [&_input]:font-medium [&_input]:placeholder:normal-case [&_input]:placeholder:font-normal"
       />
-
+      <ErrorAlert code={error} />
       <Button
         size="3"
         type="submit"

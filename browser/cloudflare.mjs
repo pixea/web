@@ -145,11 +145,17 @@ export async function runPreview(
         );
       }
     } else {
+      const contentId = crypto.randomUUID();
+      await sql(
+        'INSERT INTO "guest-cart" (id,content) VALUES (?,?)',
+        cart,
+        JSON.stringify({ id: contentId, saved: new Date().toISOString() }),
+      );
       cleanup.push(() => sql('DELETE FROM "guest-cart" WHERE id=?', cart));
       if (suite === "upload") {
         // Only this run's random cart namespace. Never accept deletion
         // targets from a browser response or from application code.
-        const digest = await fingerprint("guest/" + cart);
+        const digest = await fingerprint("guest/" + contentId);
         for (const type of ["original", "thumbnail"]) {
           const prefix = type + "/" + digest + "/";
           cleanup.push(async () => {

@@ -5,7 +5,9 @@ import getDb from "@/db";
 import { users } from "@/db/schema";
 import { error, success } from "@/lib/utils";
 import { eq } from "drizzle-orm";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { getLocale } from "next-intl/server";
+import { destination } from "./destination";
+import { z } from "zod";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -13,35 +15,20 @@ export const sendCodeAction = async (
   _prevState: unknown,
   formData: FormData
 ) => {
-  const cookieStore = await cookies();
-  cookieStore.set({
-    name: "email",
-    value: formData.get("email") as string,
-    maxAge: 60 * 60 * 24 * 31,
-    httpOnly: true,
-    path: "/",
-    sameSite: "lax",
-  });
-  cookieStore.set({
-    name: "lastPath",
-    value: formData.get("lastPath") as string,
-    maxAge: 60 * 60 * 24,
-    httpOnly: true,
-    path: "/",
-    sameSite: "lax",
-  });
-
+  const address = z.string().trim().email().safeParse(formData.get("email"));
+  if (!address.success) return error("invalidEmail");
+  const locale = await getLocale();
+  const path = destination(formData.get("lastPath"), locale);
   try {
-    await signIn("resend", formData);
-  } catch (e) {
-    if (isRedirectError(e)) {
-      throw e;
-    }
-
-    return error("error", e);
+    await signIn("resend", {
+      email: address.data,
+      redirect: false,
+      redirectTo: path,
+    });
+  } catch {
+    return error("error");
   }
-
-  return success();
+  redirect(`/${locale}/auth/verify?` + new URLSearchParams({ redirect: path }));
 };
 
 export const saveAccountAction = async (
