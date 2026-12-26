@@ -102,6 +102,17 @@ test("staff settings persist for one print and feed the customer editor", async 
   assert.ok(await field("Default").first().isChecked());
   assert.ok(await field("Default").nth(2).isChecked());
   assert.ok(await field("Required").first().isChecked());
+  if (process.env.SETTINGS_SHOTS) {
+    for (const width of [390, 1320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: process.env.SETTINGS_SHOTS + "/settings-" + width + ".png",
+        fullPage: true,
+        animations: "disabled",
+      });
+    }
+  }
   const saved = await read("sample");
   assert.deepEqual(JSON.parse(saved.size).options[0], {
     dimensions: [130, 180],
