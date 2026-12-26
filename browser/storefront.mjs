@@ -200,3 +200,77 @@ test("keyboard and phone users can reach a print in either language", async (t) 
     await page.close();
   }
 });
+
+test("return home from a missing link and retry the same page after a server error", async (t) => {
+  const { db, origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const setDescription = (description) =>
+    db
+      .prepare("UPDATE product SET description=? WHERE id='sample'")
+      .bind(JSON.stringify({ en: description, sk: description }))
+      .run();
+
+  for (const [locale, width, path, title, retry] of [
+    ["sk", 390, "/sk/produkt/tlac-fotografii", "Fotografia", "Skúsiť znova"],
+    ["en", 1440, "/en/product/photo-print", "Photo print", "Try again"],
+  ]) {
+    const page = await browser.newPage({
+      baseURL: origin,
+      viewport: { width, height: width === 390 ? 844 : 970 },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(9000);
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).origin === origin
+        ? route.continue()
+        : route.abort(),
+    );
+    const main = page.locator("main");
+    const home = "/" + locale;
+    const capture = async (name) => {
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (!process.env.RECOVERY_SHOTS) return;
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: process.env.RECOVERY_SHOTS + "/" + locale + "-" + name + ".png",
+        animations: "disabled",
+        fullPage: true,
+      });
+    };
+    const missing = await page.goto(home + "/missing/path");
+    assert.equal(missing.status(), 404);
+    const returnHome = main.locator('a[href="' + home + '"]');
+    await returnHome.waitFor();
+    await capture("missing");
+    await returnHome.click();
+    await page.waitForURL(home);
+
+    await setDescription(42);
+    const failure = await page.goto(path);
+    assert.equal(failure.status(), 500);
+    const button = main.getByRole("button", { name: retry });
+    await button.waitFor();
+    await returnHome.waitFor();
+    await capture("error");
+
+    await setDescription("");
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await main.getByRole("heading", { name: title, exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, path);
+    await main
+      .locator("img")
+      .first()
+      .evaluate((image) => image.decode());
+    await capture("recovered");
+    await page.close();
+  }
+});

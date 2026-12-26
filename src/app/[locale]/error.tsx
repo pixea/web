@@ -4,7 +4,7 @@ import { Link } from "@/i18n/routing";
 import { Button, Heading } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 
-export default function ErrorPage({ reset }: { reset: () => void }) {
+export default function ErrorPage({ retry }: { retry: () => void }) {
   const t = useTranslations("ErrorPage");
   return (
     <section className="my-auto max-w-md py-16 text-center">
@@ -12,7 +12,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         {t("title")}
       </Heading>
       <div className="mt-6 flex items-center justify-center gap-6">
-        <Button size="3" onClick={reset}>
+        <Button size="3" onClick={retry}>
           {t("retry")}
         </Button>
         <Link className="underline" href="/">
