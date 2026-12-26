@@ -6,9 +6,15 @@ import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import LogIn from "./login";
 import Profile from "./account";
+import History from "./history";
 import { cn } from "@/lib/utils";
 
-const AuthPage = async () => {
+const AuthPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) => {
+  const { tab } = await searchParams;
   const t = await getTranslations("Auth");
 
   const cookieStore = await cookies();
@@ -37,7 +43,9 @@ const AuthPage = async () => {
               </Badge>
             ) : undefined}
           </Text>
-          <Heading size="7">{name}</Heading>
+          <Heading size="7" className="break-all">
+            {name || session.user.email}
+          </Heading>
         </Flex>
       ) : undefined}
 
@@ -48,7 +56,9 @@ const AuthPage = async () => {
           className={session ? "pb-3.5 px-3" : "p-6 px-2.5 xs:px-4 sm:px-6"}
         >
           {session ? (
-            <Profile session={session} />
+            <Profile session={session}>
+              {tab === "orders" && <History user={session.user} />}
+            </Profile>
           ) : (
             <LogIn email={cookieStore.get("email")?.value} />
           )}

@@ -219,12 +219,17 @@
     "optional": "voliteľné",
     "orders": {
       "tab": "Objednávky",
-      "adminWarning": {
-        "bold": "Tento tab neslúži na správu všetkých prijatých objednávok!",
-        "desc": "Ide o tab, ktorý vidí aj bežný zákazník. Tým pádom používateľ s rolou \"admin\" cez neho dokáže napríklad testovať objednávkový proces.",
-        "link": "Otvoriť správu všetkých prijatých objednávok"
-      },
-      "empty": "Vytvorte svoju prvú objednávku, aby ste ju tu videli."
+      "manage": "Spravovať objednávky obchodu",
+      "empty": "Zatiaľ nemáte žiadne objednávky.",
+      "start": "Začať objednávku",
+      "number": "Objednávka {reference}",
+      "status": {
+        "new": "Prijatá",
+        "processed": "Spracúva sa",
+        "prepared": "Pripravená",
+        "delivery": "Odoslaná",
+        "delivered": "Doručená"
+      }
     },
     "logout": "Odhlásiť sa",
     "save": "Uložiť",
