@@ -21,7 +21,8 @@
     "infra:check": "node --test tests/infrastructure.test.mjs tests/release.test.mjs",
     "cf:production": "node scripts/production.mjs",
     "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run",
-    "test:journey": "node --test browser/journey.mjs"
+    "test:journey": "node --test browser/journey.mjs",
+    "test:baseline": "node browser/baseline.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.156",

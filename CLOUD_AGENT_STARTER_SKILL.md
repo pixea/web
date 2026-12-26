@@ -88,3 +88,8 @@ The smoke test checks Slovak and English order entry, product selection,
 a synthetic JPEG, its thumbnail after reload, and denial of the original
 and preview in a second browser. Extend it as the editor (#15), checkout
 (#12), receipt (#14), staff review (#85) and feedback (#88) land.
+
+Run `npm run test:baseline` against the same bundle for 20 clean sessions
+per locale and ten concurrent six-photo batches. It checks every first
+response, object key, saved count and line price without retrying. Times
+include local HTTP and Worker execution, not browser rendering or edge CPU.
