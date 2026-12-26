@@ -267,9 +267,14 @@ test("main connects once without any legacy Worker or automatic previews", async
   assert.equal(ops[0].method, "POST");
   const create = ops[0].body;
   assert.equal(create.git_repository.branch, "main");
-  assert.equal(
+  assert.match(
     create.production_settings.deploy_command,
-    "npm run cf:production",
+    /; npm run cf:production$/,
+  );
+  assert.equal(
+    create.production_settings.environment_variables.SKIP_DEPENDENCY_INSTALL
+      .value,
+    "1",
   );
   assert.equal(create.production_settings.build_token_uuid, "prod");
   assert.equal(create.previews_base_config.build_token_uuid, "test");
@@ -279,13 +284,24 @@ test("main connects once without any legacy Worker or automatic previews", async
     /AUTH_SECRET|RESEND|PREVIEW_D1_ID/,
   );
   live = structuredClone(create);
+  live.production_settings.path_includes = ["*"];
+  live.production_settings.path_excludes = [];
   triggers.push({
+    repo_connection: { ...builds.git_repository, repo_connection_uuid: "repo" },
+    external_script_id: worker.id,
+    trigger_name: worker.id,
     branch_includes: ["main"],
     branch_excludes: [],
     root_directory: "/",
     build_token_uuid: "prod",
   });
   assert.deepEqual(await plan(), { ops: [], blocked: [] });
+  triggers[0].repo_connection.repo_id = "other";
+  await assert.rejects(plan(), /GitHub connection/);
+  triggers[0].repo_connection.repo_id = builds.git_repository.repo_id;
+  live.production_settings.path_excludes = ["*"];
+  await assert.rejects(plan(), /path filters/);
+  live.production_settings.path_excludes = [];
   live.previews_enabled = true;
   assert.deepEqual(
     (await plan()).ops.map((x) => x.body),
@@ -295,7 +311,7 @@ test("main connects once without any legacy Worker or automatic previews", async
   live.production_settings.deploy_command = "npx wrangler deploy";
   assert.equal(
     (await plan()).ops[0].body.production_settings.deploy_command,
-    "npm run cf:production",
+    create.production_settings.deploy_command,
   );
   live.previews_base_config.build_token_uuid = "prod";
   await assert.rejects(() => plan(), /preview build/);

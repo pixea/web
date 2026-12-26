@@ -1,12 +1,25 @@
 // This command is stored on the trigger outside the checkout. Verify the SHA
 // against the canonical repository branch before running project commands.
-export const upstreamGuard = [
-  "set -eu",
-  'case "$WORKERS_CI_BRANCH" in ""|main|HEAD|dependabot/*|renovate/*|refs/*) exit 1 ;; esac',
+const verifyCommit = [
   'test "$WORKERS_CI" = 1',
   'test "$(git rev-parse HEAD)" = "$WORKERS_CI_COMMIT_SHA"',
   'test "$(git ls-remote --exit-code --refs https://github.com/pixea/web.git "refs/heads/$WORKERS_CI_BRANCH")" = "$(printf "%s\\trefs/heads/%s" "$WORKERS_CI_COMMIT_SHA" "$WORKERS_CI_BRANCH")"',
 ].join("; ");
+export const upstreamGuard =
+  'set -eu; case "$WORKERS_CI_BRANCH" in ""|main|HEAD|dependabot/*|renovate/*|refs/*) exit 1 ;; esac; ' +
+  verifyCommit;
+export const mainGuard =
+  'set -eu; test "$WORKERS_CI_BRANCH" = main; ' + verifyCommit;
+
+// An inert dashboard connection can reserve the repository while the operator
+// provisions a dedicated token. Never share credentials with an active build.
+export function pausedMain(trigger) {
+  return (
+    trigger?.path_excludes?.join() === "*" &&
+    trigger.build_command === "exit 1" &&
+    trigger.deploy_command === "exit 1"
+  );
+}
 export function checkConnection(connection, repo) {
   if (
     !connection?.repo_connection_uuid ||
@@ -113,7 +126,9 @@ export async function trustedBuilds(
       others.length > 1 ||
       main.some(
         (t) =>
-          t.build_token_uuid === previewToken ||
+          !t.build_token_uuid ||
+          (t.build_token_uuid === previewToken && !pausedMain(t)) ||
+          t.branch_excludes?.length !== 0 ||
           checkConnection(t.repo_connection, repo) !== connectionId,
       )
     )

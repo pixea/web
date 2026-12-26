@@ -131,8 +131,15 @@ if (apply) {
     (t) => t.trigger_name === "Pixea trusted previews",
   );
   if (existing || trusted || process.env.PIXEA_REPO_CONNECTION_UUID) {
-    if (trusted && !existing && registered.length)
-      throw new Error("Review existing native build configuration first");
+    if (
+      trusted &&
+      ops.some(
+        (op) => op.method === "PATCH" && op.body.previews_enabled === false,
+      )
+    )
+      throw new Error(
+        "Disable automatic previews before configuring trusted pushes",
+      );
     const pending = await trustedBuilds(
       request,
       parent,
@@ -140,7 +147,8 @@ if (apply) {
       plan.ids.preview,
       process.env.PIXEA_PREVIEW_BUILD_TOKEN_UUID ?? existing?.build_token_uuid,
       process.env.PIXEA_REPO_CONNECTION_UUID ??
-        existing?.repo_connection?.repo_connection_uuid,
+        existing?.repo_connection?.repo_connection_uuid ??
+        registered[0]?.repo_connection?.repo_connection_uuid,
       trusted,
     );
     console.log("Trusted pushes", pending);

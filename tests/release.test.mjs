@@ -154,6 +154,7 @@ import { spawnSync } from "node:child_process";
 import {
   previewTrigger,
   trustedBuilds,
+  mainGuard,
   upstreamGuard,
 } from "../scripts/triggers.mjs";
 import { checkTrustedBuild, checkLogin } from "../scripts/preview.mjs";
@@ -172,12 +173,17 @@ test("repository push guard rejects forks, stale commits and pull request refs b
     UPSTREAM: sha,
     HEAD_SHA: sha,
   };
-  const guard = (overrides) =>
-    spawnSync("sh", ["-c", shell + upstreamGuard + "; echo pass"], {
+  const guard = (overrides, command = upstreamGuard) =>
+    spawnSync("sh", ["-c", shell + command + "; echo pass"], {
       env: { ...vars, ...overrides },
       encoding: "utf8",
     }).stdout.trim();
   assert.equal(guard({}), "pass");
+  const main = { WORKERS_CI_BRANCH: "main" };
+  assert.equal(guard(main, mainGuard), "pass");
+  assert.equal(guard({}, mainGuard), "");
+  assert.equal(guard({ ...main, UPSTREAM: "b".repeat(40) }, mainGuard), "");
+  assert.equal(guard({ ...main, HEAD_SHA: "c".repeat(40) }, mainGuard), "");
   assert.match(upstreamGuard, /https:\/\/github\.com\/pixea\/web\.git/);
   for (const delta of [
     { HEAD_SHA: "c".repeat(40) },
@@ -251,6 +257,19 @@ test("independent pushes are scoped to the connected repo and cannot deploy main
         ],
       };
     if (path === "/builds/workers/worker/triggers") return triggers;
+    if (path === "/builds/workers/worker")
+      return {
+        git_repository: repo,
+        previews_base_config: {
+          ...triggers[0],
+          environment_variables: data.id0,
+        },
+        production_settings: {
+          ...triggers[1],
+          environment_variables: data.id1,
+        },
+        previews_enabled: false,
+      };
     if (path === "/builds/triggers") {
       const id = "id" + triggers.length;
       data[id] = {};
@@ -287,6 +306,29 @@ test("independent pushes are scoped to the connected repo and cannot deploy main
   await request((await prod("production")).ops[0]);
   assert.deepEqual(await prod("production"), { ops: [], blocked: [] });
   assert.equal(data.id1.PIXEA_PREVIEW_D1_ID, undefined);
+  // A dashboard reconnect creates a main-only trigger named for the Worker.
+  const native = triggers[1];
+  native.trigger_name = worker.id;
+  assert.deepEqual(await prod(), { ops: [], blocked: [] });
+  data.id0.PIXEA_PRODUCTION_D1_ID = { value: "bad", is_secret: false };
+  await assert.rejects(prod(), /Unexpected preview build variable/);
+  delete data.id0.PIXEA_PRODUCTION_D1_ID;
+  native.build_token_uuid = "preview";
+  await assert.rejects(prod(), /different build tokens/);
+  await assert.rejects(branch(true), /production trigger/);
+  native.path_excludes = ["*"];
+  native.build_command = native.deploy_command = "exit 1";
+  assert.deepEqual(await prod(), {
+    ops: [],
+    blocked: ["dedicated production build token"],
+  });
+  assert.deepEqual(await branch(false), []);
+  native.build_token_uuid = "production";
+  const update = (await prod()).ops[0];
+  assert.equal(update.method, "PATCH");
+  assert.deepEqual(update.body.production_settings.path_excludes, []);
+  Object.assign(native, update.body.production_settings);
+  assert.deepEqual(await prod(), { ops: [], blocked: [] });
   triggers[0].deploy_command = "npx wrangler deploy";
   await assert.rejects(branch(false), /trigger/);
   await assert.rejects(prod("production"), /trigger/);
