@@ -119,18 +119,10 @@ export async function scenario({ page, context, browser }, options) {
         check(active?.httpOnly && (!cart || active.value === cart));
         passed.push(step);
       }
-      step = "product selection";
-      await page.locator('main a[href="/en/order/selection"]').click();
-      const product = page.locator("main button:has(img)").first();
-      await product.waitFor();
+      step = "guest uploader";
+      const input = page.locator('main input[type="file"]').first();
+      await input.waitFor({ state: "attached" });
       passed.push(step);
-      const broken = await page
-        .locator("main button img")
-        .evaluateAll(
-          (images) =>
-            images.filter((img) => img.complete && !img.naturalWidth).length,
-        );
-      if (broken) warnings.push(broken + " catalog image(s) unavailable");
       if (screenshot && suite === "smoke") {
         image = (
           await client.send("Page.captureScreenshot", {
@@ -140,11 +132,6 @@ export async function scenario({ page, context, browser }, options) {
           })
         ).data;
       }
-      step = "open item editor";
-      await product.click();
-      const input = page.locator('main input[type="file"]').first();
-      await input.waitFor({ state: "attached" });
-      passed.push(step);
       if (suite === "upload") {
         step = "synthetic photo and thumbnail";
         await input.evaluate((el) => {

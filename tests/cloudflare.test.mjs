@@ -116,13 +116,14 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
   );
 
   await t.test(
-    "concurrent cart changes persist together and retain main's pricing",
+    "concurrent cart changes persist together before an item is priced",
     async () => {
       await db
         .prepare(
-          `INSERT INTO product (id, name, slug, size, status, files, pricing, image)
+          `INSERT INTO product (id, name, slug, size, status, files, configuration, pricing, image)
       VALUES ('sample','{"en":"Test print","sk":"Foto"}','{"en":"sample","sk":"fotka"}',
         '{"options":[{"dimensions":[100,150]}]}','active','{"piecePerFile":true}',
+        '[{"id":"note","type":"textarea","name":{"en":"Note","sk":"Poznámka"}}]',
         '{"formula":"files.pieces * 2"}','photo.jpg')`,
         )
         .run();
@@ -142,7 +143,7 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       assert.ok(result);
       const [item] = JSON.parse(result).items;
       assert.equal(item.files.pieces, 3);
-      assert.equal(item.price, 6);
+      assert.equal(item.price, undefined);
       assert.deepEqual(item.size.dimensions, [100, 150]);
       assert.deepEqual(item.configuration, [{ id: "note", value: "test" }]);
     },
