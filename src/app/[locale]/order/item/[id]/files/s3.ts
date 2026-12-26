@@ -1,3 +1,4 @@
+import { delays, retry } from "@/utils/retry";
 import { MULTIPART_THRESHOLD, PART_SIZE } from "@/utils/file";
 import AwsS3, { type AwsS3MultipartOptions } from "@uppy/aws-s3";
 import type { Meta } from "@uppy/core";
@@ -18,27 +19,6 @@ async function post<T>(
 }
 
 const targets = new WeakMap<object, string>();
-const delays = [400, 1200];
-
-export async function retry<T>(request: () => Promise<T>) {
-  for (const delay of delays) {
-    try {
-      return await request();
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") throw error;
-      const response = error instanceof Error ? error.cause : undefined;
-      const status =
-        response instanceof Response
-          ? response.status
-          : (error as { source?: XMLHttpRequest })?.source?.status;
-      if (status && status < 500 && status !== 408 && status !== 429)
-        throw error;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
-  }
-  return request();
-}
-
 export const s3PluginOptions = {
   id: "r2",
   limit: 3,

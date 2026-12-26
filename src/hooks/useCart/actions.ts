@@ -18,6 +18,7 @@ import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { quoteItem, resolveOptions } from "@/utils/pricing";
 import { editorView } from "./editor";
+import { phoneLink } from "@/db/phone";
 
 export async function getCurrentCartItemCountAction() {
   return (await readCart())?.content.items?.length ?? 0;
@@ -255,6 +256,7 @@ export async function switchProductAction(
     productId,
     (item) => {
       item.productId = productId;
+      delete item.phone;
       delete item.configuration;
       delete item.size;
     },
@@ -267,4 +269,61 @@ export async function removeCartItemAction(cartItemId: string) {
   await editCart((cart) => {
     cart.items = cart.items?.filter((item) => item.id !== cartItemId);
   });
+}
+
+export async function startPhoneAction(id: string, productId: string) {
+  const cart = await readCart();
+  if (!cart) throw new Error("Missing order");
+  const { token, session } = await phoneLink(cart);
+  const view = await changeItem(
+    id,
+    productId,
+    (item) => {
+      item.phone = session;
+    },
+    cart.content.id,
+  );
+  return { token, view };
+}
+
+export async function stopPhoneAction(
+  id: string,
+  productId: string,
+  session: string,
+) {
+  const cart = await editCart((current) => {
+    const item = current.items?.find((line) => line.id === id);
+    if (!item || item.productId !== productId || item.phone?.id !== session)
+      throw new Error("Phone changed");
+    delete item.phone;
+    if (!item.files?.items.length && !item.pendingUploads?.length)
+      current.items = current.items?.filter((line) => line !== item);
+  });
+  const product = await getDb().query.products.findFirst({
+    where: eq(products.id, productId),
+  });
+  if (!product) throw new Error("Product unavailable");
+  return editorView(
+    cart.saved,
+    product,
+    cart.items?.find((line) => line.id === id) ?? { id, productId },
+  );
+}
+
+export async function phoneUpdatesAction(
+  id: string,
+  productId: string,
+  saved: string,
+) {
+  const cart = (await readCart())?.content;
+  const item = cart?.items?.find((line) => line.id === id);
+  if (!cart || !item || item.productId !== productId) return null;
+  if (item.phone && item.phone.expires <= Date.now())
+    return stopPhoneAction(id, productId, item.phone.id);
+  if (cart.saved === saved) return;
+  const product = await getDb().query.products.findFirst({
+    where: eq(products.id, productId),
+  });
+  if (!product || product.status !== "active") return null;
+  return editorView(cart.saved, product, item);
 }

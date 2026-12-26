@@ -68,10 +68,21 @@ export async function editCart(
   }
   const id = active.source === "user" ? active.userId : await guestCartId();
   if (!id) throw new Error("Missing cart cookie");
+  return updateStoredCart(active.source, id, active.content.id, mutate);
+}
+
+export class CartExpired extends Error {}
+
+export async function updateStoredCart(
+  source: ActiveCart["source"],
+  id: string,
+  cartId: string,
+  mutate: (cart: ShoppingCart) => Promise<void> | void
+): Promise<ShoppingCart> {
   const db = getDb();
   for (let attempt = 0; attempt < 8; attempt++) {
     const previous =
-      active.source === "user"
+      source === "user"
         ? (
             await db
               .select({ cart: users.cart })
@@ -86,15 +97,15 @@ export async function editCart(
               .where(eq(guestCarts.id, id))
               .get()
           )?.cart;
-    if (!previous || previous.id !== active.content.id)
-      throw new Error("Cart expired");
+    if (!previous || previous.id !== cartId)
+      throw new CartExpired("Cart expired");
     const cart = structuredClone(previous);
     await mutate(cart);
     cart.saved = new Date(
       Math.max(Date.now(), Date.parse(previous.saved) + 1)
     ).toISOString();
     const result =
-      active.source === "user"
+      source === "user"
         ? await db
             .update(users)
             .set({ cart })

@@ -1,0 +1,38 @@
+import { Theme } from "@radix-ui/themes";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { locales, type Locales } from "@/i18n/locales";
+import theme from "@/app/_themes/config";
+import "@/app/globals.css";
+
+export const metadata = {
+  title: "Pixea",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
+export default async function Layout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!locales.includes(locale as Locales)) notFound();
+  const { Phone } = await getMessages({ locale });
+  return (
+    <html lang={locale}>
+      <body>
+        <Theme {...theme}>
+          <NextIntlClientProvider locale={locale} messages={{ Phone }}>
+            <main className="mx-auto w-full max-w-md px-5 py-8">
+              {children}
+            </main>
+          </NextIntlClientProvider>
+        </Theme>
+      </body>
+    </html>
+  );
+}

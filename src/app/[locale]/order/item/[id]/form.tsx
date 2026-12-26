@@ -36,7 +36,7 @@ export default function Form({ authenticated, initial, products }: Props) {
   const order = useTranslations("Order");
   const locale = useLocale() as Locales;
   const format = useFormatter();
-  const { view, save, saving, failed } = useCart(initial);
+  const { view, save, sync, saving, failed } = useCart(initial);
   const { item, cents, error } = view;
   const { id, productId, files } = item;
   const product = products.find((entry) => entry.id === productId)!;
@@ -79,7 +79,8 @@ export default function Form({ authenticated, initial, products }: Props) {
       <Flex direction={{ initial: "column", md: "row" }} gap="6">
         <Flex direction="column" gap="4" className="min-w-0 flex-1">
           <Files
-            item={item}
+            view={view}
+            sync={sync}
             perPhoto={perPhoto}
             limit={product.files.max}
             sizes={product.size.options}

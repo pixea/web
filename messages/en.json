@@ -55,6 +55,27 @@
     "back": "Back",
     "select": "Select"
   },
+  "Phone": {
+    "title": "Upload from phone",
+    "scan": "Scan with one phone. You have 10 minutes to add photos to this item.",
+    "code": "QR code for adding photos",
+    "connected": "Phone connected",
+    "waiting": "Waiting for phone",
+    "stop": "End session",
+    "failed": "Upload failed",
+    "choose": "Choose photos",
+    "max": "Up to {size} MB each. Keep this page open while uploading.",
+    "connecting": "Connecting to your order…",
+    "ended": "This link has ended. Scan a new code on your computer to add more photos.",
+    "offline": "Could not connect. Check your connection and try again.",
+    "retry": "Retry",
+    "count": "Uploaded {count} of {total}",
+    "queued": "Waiting",
+    "sent": "Uploaded",
+    "unsent": "Not uploaded",
+    "invalid": "Check type or size",
+    "limit": "Photo limit reached"
+  },
   "OrderItem": {
     "mix": "Mix print sizes",
     "choosePhotos": "Select photos from your {size} prints.",
