@@ -90,8 +90,108 @@ async function setup(t, locale, interpret, width) {
   return { ...shop, page, main, button, request, capture, upload, send, read };
 }
 
+async function pauseTransfers(t, page) {
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.after(() => release());
+  await page.route("**/api/s3/single-part?*", async (route) => {
+    if (route.request().method() === "PUT") await gate;
+    await route.continue().catch(() => {});
+  });
+  return release;
+}
+
 for (const locale of ["sk", "en"]) {
   const sk = locale === "sk";
+  test(locale + " photo picker precedes both ways to order", async (t) => {
+    const { page, main, request, button, capture, read, upload } = await setup(
+      t,
+      locale,
+      () => assert.fail("Manual settings sent a request"),
+      sk ? 390 : 1280,
+    );
+    if (sk) {
+      await page.goto(
+        "/sk/objednavka/polozka/" + crypto.randomUUID() + "?productId=sample",
+      );
+    }
+    const picker = main.getByLabel(sk ? "Vybrať fotky" : "Choose photos");
+    const manual = button(sk ? "Nastaviť ručne" : "Choose manually");
+    async function empty() {
+      await picker.waitFor({ state: "attached" });
+      assert.equal(
+        await main
+          .locator(
+            "#settings, textarea, select, [role=radio], input:not([type=file])",
+          )
+          .count(),
+        0,
+      );
+      assert.equal(await manual.count(), 0);
+      assert.doesNotMatch(await main.innerText(), /€|OpenAI/);
+    }
+    await empty();
+    await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
+    await capture("picker");
+    const release = await pauseTransfers(t, page);
+    const file = "public/design/butterfly.jpg";
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      main
+        .getByText(sk ? "Vybrať fotky" : "Choose photos", { exact: true })
+        .click(),
+    ]);
+    await chooser.setFiles(file);
+    await main.locator("progress").waitFor();
+    await main.locator('.photo[data-state="ready"]').first().waitFor();
+    const bag = 'a[href$="bag=1"]';
+    assert.equal(await main.locator(bag).count(), 0);
+    const privacy = main.locator("summary");
+    await privacy.click();
+    await main.getByText(/OpenAI/).waitFor();
+    await privacy.click();
+    const draft = sk ? "Matný papier, prosím." : "Matte paper, please.";
+    const copies = button(sk ? "Dve kópie" : "Two copies");
+    await request.fill(draft);
+    await button(sk ? "Na darček" : "A gift").click();
+    assert.ok((await request.inputValue()).startsWith(draft));
+    await copies.click();
+    const two = sk ? "Dve kópie" : "Two copies";
+    assert.equal(await request.inputValue(), draft + " " + two);
+    await capture("while-uploading");
+    await copies.click();
+    assert.equal(await request.inputValue(), draft);
+    await manual.click();
+    assert.equal(await main.locator(bag).count(), 0);
+    const matte = main.getByRole("radio", { name: sk ? "Matný" : "Matte" });
+    await matte.click();
+    await main
+      .getByRole("radio", { name: sk ? "Matný" : "Matte", checked: true })
+      .waitFor();
+    const staged = await read();
+    assert.equal(staged.files?.items.length ?? 0, 0);
+    assert.equal(staged.pendingUploads.length, 1);
+    assert.equal(staged.configuration[0].value, "matte");
+    release();
+    await main
+      .getByRole("button", {
+        name: sk ? "Potvrdiť nastavenia" : "Confirm settings",
+        disabled: false,
+      })
+      .waitFor();
+    assert.equal((await read()).configuration[0].value, "matte");
+    await button(
+      sk ? "Odstrániť butterfly.jpg" : "Remove butterfly.jpg",
+    ).click();
+    await empty();
+    await upload([file]);
+    await request.waitFor();
+    await main.locator("progress").waitFor({ state: "detached" });
+    await page.locator("header " + bag + ":visible").click();
+    await page.waitForURL(/bag=1/);
+    await main.getByText("butterfly.jpg", { exact: true }).first().waitFor();
+  });
+
   test(
     locale +
       " sentence to verified order, with customer review and one private request",
@@ -112,7 +212,7 @@ for (const locale of ["sk", "en"]) {
       await main.locator("progress").waitFor({ state: "detached" });
       await page.waitForLoadState("networkidle");
       await capture("start");
-      await button(sk ? "Z každej dve" : "Two of each").click();
+      await button(sk ? "2× z každej" : "Two of each").click();
       assert.equal(calls.length, 0);
       const words = sk
         ? "Z každej dve matné fotky 10 × 15 cm."
@@ -434,13 +534,7 @@ test("an example submitted before the first byte applies to the whole selection 
     },
     320,
   );
-  let release;
-  const gate = new Promise((r) => (release = r));
-  t.after(() => release());
-  await page.route("**/api/s3/single-part?*", async (route) => {
-    if (route.request().method() === "PUT") await gate;
-    await route.continue().catch(() => {});
-  });
+  const release = await pauseTransfers(t, page);
   await upload();
   await button("Two of each").click();
   assert.equal(calls.length, 0);

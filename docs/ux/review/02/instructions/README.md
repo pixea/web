@@ -1,6 +1,8 @@
 # Order in a sentence · #161
 
-A customer can describe an order as soon as the photos are selected. **Choose manually** opens the same editor without waiting for a reply. Examples fill the text field only. One submission makes at most one model request.
+An empty order starts with **Choose photos**. Customers can pick files, drop them on the page or continue on another device. Once a selection is in the bag, they can describe the order or choose size and finish manually while the photos upload. The header opens the full basket.
+
+Three quick choices stay visible while the customer writes. Selecting one adds text to the draft, changing the choice replaces just that addition and tapping it again restores the draft. The customer can edit any wording. Only submitting sends a request. The privacy line expands to explain what OpenAI receives.
 
 [Live Slovak test on a phone-sized screen](sk-live.jpg) · [Protected branch build](https://github.com/pixea/web/commit/58a792a653d29a57711fcb684aca1b086c1a7804)
 
@@ -10,6 +12,8 @@ The screenshots below use the built Worker in Chromium, a local test catalog and
 
 | Step | Slovak | English |
 | --- | --- | --- |
+| Select photos | [Phone](sk-picker.png) | [Desktop](en-picker.png) |
+| Write or switch to manual settings before the first upload finishes | [Phone](sk-while-uploading.png) | [Desktop](en-while-uploading.png) |
 | Choose how to order | [Phone](sk-start.png) | [Desktop](en-start.png) |
 | Write while 18 of 80 originals are uploaded | [Phone](sk-upload.png) | [Desktop](en-upload.png) |
 | Review four matte prints and their price | [Phone](sk-choice.png) | [Desktop](en-choice.png) |
@@ -17,6 +21,8 @@ The screenshots below use the built Worker in Chromium, a local test catalog and
 | Clarify whether the quantity applies to each photo | | [Phone](en-clarify.png) |
 | Continue manually with an editable comment | | [Phone](en-manual.png) |
 | Read the comment alongside confirmed settings as staff | [Phone](staff-390.png) | [Desktop](staff-1280.png) |
+
+The picker checks open a product link on a phone and the general order page on desktop. Both pause the upload, select matte paper manually, verify the saved choice after transfer and remove the last photo. The next selection opens the request field again. Both tests verify that the header opens the basket containing the selected photo.
 
 ## What goes to OpenAI
 
