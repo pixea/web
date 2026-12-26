@@ -1,0 +1,245 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+async function eventually(check) {
+  for (let i = 0; i < 80; i++) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 125));
+  }
+  assert.fail("State change not observed");
+}
+
+for (const locale of ["en", "sk"]) {
+  const guest = locale === "en";
+  test(
+    locale +
+      " review, changed quote, lost receipt response and customer access",
+    async (t) => {
+      const { db, origin, mail, close } = await startShop({
+        checkout: true,
+        loseMailResponse: (msg) =>
+          guest && !JSON.stringify(msg.to).includes("staff@"),
+        rejectMail: (msg) => JSON.stringify(msg.to).includes("staff@"),
+      });
+      t.after(close);
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH,
+      });
+      t.after(() => browser.close());
+      async function client(role) {
+        const ctx = await browser.newContext({
+          baseURL: origin,
+          viewport: guest
+            ? { width: 1280, height: 940 }
+            : { width: 390, height: 844 },
+        });
+        await ctx.route("**/*", (route) =>
+          new URL(route.request().url()).origin === origin
+            ? route.continue()
+            : route.abort(),
+        );
+        if (role) {
+          const token = crypto.randomUUID();
+          await db
+            .prepare(
+              "INSERT INTO user(id,email,emailVerified,role,phone) VALUES(?,?,?,?,?)",
+            )
+            .bind(
+              role,
+              role + "@example.invalid",
+              Date.now(),
+              role,
+              "+421 900 000 000",
+            )
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
+            )
+            .bind(token, role, Date.now() + 300000)
+            .run();
+          await ctx.addCookies([
+            { name: "authjs.session-token", value: token, url: origin },
+          ]);
+        }
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(18000);
+        return page;
+      }
+      const page = await client(guest ? null : "customer");
+      const main = page.locator("main");
+      async function capture(name) {
+        if (!process.env.CHECKOUT_SHOTS) return;
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({
+          path: process.env.CHECKOUT_SHOTS + "/" + locale + "-" + name + ".jpg",
+          quality: 88,
+          animations: "disabled",
+          fullPage: true,
+        });
+      }
+      const path = guest ? "/en/order" : "/sk/objednavka";
+      await page.goto(path);
+      await main.locator("input[type=file]").setInputFiles(
+        ["public/family.jpg", "public/products/custom.jpg"].map((p, i) => ({
+          name: i ? "studio.jpg" : "family.jpg",
+          mimeType: "image/jpeg",
+          buffer: readFileSync(p),
+        })),
+      );
+      const proceed = main.getByRole("button", {
+        name: guest ? "Review order" : "Skontrolovať",
+        disabled: false,
+      });
+      await proceed.waitFor();
+      for (const [name, value] of [
+        ["family.jpg", "2"],
+        ["studio.jpg", "3"],
+      ])
+        await main.getByRole("textbox", { name: new RegExp(name) }).fill(value);
+      await main.getByText(guest ? "5 prints" : "5 výtlačkov").waitFor();
+      await main.getByRole("textbox", { name: /family.jpg/ }).fill("4");
+      await main.getByText(guest ? "7 prints" : "7 výtlačkov").waitFor();
+      await proceed.click();
+      const form = main
+        .locator("form")
+        .filter({ has: page.locator("input[name=phone]") });
+      await form.waitFor();
+      if (guest) {
+        await form.locator("input[name=email]").fill("guest@example.invalid");
+        await form.locator("input[name=phone]").fill("+421 900 000 000");
+      } else
+        assert.equal(
+          await form.locator("input[name=email]").inputValue(),
+          "customer@example.invalid",
+        );
+      await form.locator("input[value=courier]").check();
+      await form.locator("input[name=street]").fill("Testovacia 1");
+      await form.locator("input[name=additional]").fill("B");
+      await form.locator("input[value=collection]").check();
+      if (guest) {
+        await form.locator("input[value=zbox]").check();
+        assert.equal(await form.locator("input[value=collection]").count(), 0);
+        await form.locator("select[name=point]").selectOption("Z001");
+      }
+      await page.reload();
+      await form.waitFor();
+      await page.waitForFunction(() =>
+        document.querySelector("input[name=phone]")?.value.includes("900"),
+      );
+      const review = main.getByRole("button", {
+        name: guest ? "Review order" : "Skontrolovať objednávku",
+      });
+      await capture("details");
+      await review.click();
+      const place = main.getByRole("button", {
+        name: guest ? "Place order" : "Objednať s povinnosťou platby",
+      });
+      await place.waitFor();
+      if (guest) {
+        await db
+          .prepare("UPDATE product SET pricing=?")
+          .bind(JSON.stringify({ formula: "files.totalPieces * 3" }))
+          .run();
+        await place.click();
+        await review.waitFor();
+        assert.equal(
+          await db.prepare('SELECT count(*) n FROM "order"').first("n"),
+          0,
+        );
+        assert.equal(
+          await form.locator("select[name=point]").inputValue(),
+          "Z001",
+        );
+        await review.click();
+      }
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await capture("review");
+      let dropped = false;
+      await page.route("**/*", async (route) => {
+        const request = route.request();
+        if (
+          !dropped &&
+          request.method() === "POST" &&
+          request.headers()["next-action"]
+        ) {
+          dropped = true;
+          const response = await route.fetch();
+          assert.equal(response.status(), 200);
+          return route.abort("connectionreset");
+        }
+        return route.fallback();
+      });
+      await place.click();
+      await main.getByRole("alert").waitFor();
+      const accepted = await db.prepare('SELECT * FROM "order"').first();
+      assert.ok(dropped && accepted);
+      assert.equal(accepted.total, guest ? 2350 : 1870);
+      assert.equal(accepted.paid, 0);
+      const snapshot = JSON.parse(accepted.snapshot);
+      assert.equal(snapshot.lines[0].quantity, 7);
+      assert.equal(
+        snapshot.checkout.payment,
+        guest ? "transfer" : "collection",
+      );
+      assert.equal(snapshot.checkout.point, guest ? "Z001" : "");
+      await place.click();
+      const receipt =
+        (guest ? "/en/receipt/" : "/sk/potvrdenie/") + accepted.id;
+      await page.waitForURL(origin + receipt);
+      await main.getByText(new RegExp(accepted.reference)).first().waitFor();
+      await page.reload();
+      await capture("receipt");
+      assert.equal(
+        await main.locator("img[alt='PAY by square']").count(),
+        guest ? 1 : 0,
+      );
+      assert.equal(
+        await db.prepare('SELECT count(*) n FROM "order"').first("n"),
+        1,
+      );
+      assert.equal(
+        await db.prepare("SELECT count(*) n FROM outbox").first("n"),
+        2,
+      );
+      const other = await client();
+      await other.goto(receipt);
+      assert.ok(
+        !(await other.locator("main").innerText()).includes(accepted.reference),
+      );
+      await eventually(() => mail.length === 1);
+      assert.match(mail[0].text, new RegExp(accepted.reference));
+      assert.ok(!JSON.stringify(mail[0]).includes("staff@"));
+      const viaMail = await client();
+      const link = new URL(
+        mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
+      );
+      await viaMail.goto(link.pathname + link.search + link.hash);
+      await viaMail.waitForURL(origin + receipt);
+      await viaMail
+        .locator("main")
+        .getByText(new RegExp(accepted.reference))
+        .first()
+        .waitFor();
+      await viaMail.goto("/" + locale + "/auth?tab=orders");
+      await viaMail.locator('main a[href*="' + accepted.id + '"]').waitFor();
+      if (process.env.CHECKOUT_SHOTS)
+        await viaMail.screenshot({
+          path: process.env.CHECKOUT_SHOTS + "/" + locale + "-history.jpg",
+          quality: 88,
+          animations: "disabled",
+          fullPage: true,
+        });
+      await viaMail.locator('main a[href*="' + accepted.id + '"]').click();
+      await viaMail.waitForURL(origin + receipt);
+    },
+  );
+}

@@ -75,7 +75,9 @@ function Fields({
     try {
       const draft = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
       if (!draft || (draft.owner && draft.owner !== email)) return;
-      setChanged(draft.revision !== revision || draft.bankRevision !== bankRevision);
+      setChanged(
+        draft.revision !== revision || draft.bankRevision !== bankRevision,
+      );
       const data: Details = draft.values;
       if (!data?.address || !config[data.delivery]) return;
       if (
@@ -354,7 +356,9 @@ function Fields({
         <Button
           type="submit"
           size="3"
-          disabled={!ready || pending || error === "changed" || error === "missing"}
+          disabled={
+            !ready || pending || error === "changed" || error === "missing"
+          }
           loading={pending}
         >
           {review ? t.place : t.confirm}

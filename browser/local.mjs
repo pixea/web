@@ -6,9 +6,11 @@ export async function startShop({
   catalog = true,
   checkout = false,
   rejectMail,
+  loseMailResponse,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
   const mail = [];
+  const deliveries = new Map();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -59,7 +61,16 @@ export async function startShop({
             { message: "Local delivery error" },
             { status: 503 },
           );
+        const key = request.headers.get("idempotency-key");
+        if (key && deliveries.has(key)) {
+          if (deliveries.get(key) !== JSON.stringify(message))
+            return Response.json({ message: "Changed retry" }, { status: 409 });
+          return Response.json({ id: key });
+        }
         mail.push(message);
+        if (key) deliveries.set(key, JSON.stringify(message));
+        if (loseMailResponse?.(message))
+          return Response.json({ message: "Lost response" }, { status: 504 });
         return Response.json({ id: "local-" + mail.length });
       },
     }),

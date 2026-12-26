@@ -33,12 +33,7 @@ async function compose(order: AcceptedOrder, message: Message) {
     : message.revision === 0
       ? t.order
       : t.status[status];
-  const subject =
-    (process.env.PIXEA_ENVIRONMENT === "preview" ? "[Preview] " : "") +
-    "Pixea · " +
-    title +
-    " " +
-    reference;
+  const subject = "Pixea · " + title + " " + reference;
   const payment = snapshot.checkout.payment;
   const details = [
     message.revision === 0 ? t.status[status] : "",
@@ -124,6 +119,7 @@ async function deliver(order: AcceptedOrder, staff: boolean) {
 }
 
 export async function flush(id: string) {
+  if (process.env.PIXEA_ENVIRONMENT === "preview") return;
   const order = await findOrder(id);
   if (order) await Promise.all([deliver(order, false), deliver(order, true)]);
 }
