@@ -7,7 +7,7 @@ const en = {
   screens: {
     library: "Library",
     home: "Home",
-    photos: "Photos and size",
+    photos: "Selection",
     order: "Order",
   },
   from: "From",
@@ -68,7 +68,7 @@ const sk: Copy = {
   screens: {
     library: "Knižnica",
     home: "Úvod",
-    photos: "Fotky a rozmer",
+    photos: "Výber",
     order: "Objednávka",
   },
   from: "Od",

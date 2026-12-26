@@ -14,6 +14,7 @@ export function PrintRoom({
   width,
   height,
   product,
+  crop,
   priority,
   onReady,
   className,
@@ -26,8 +27,9 @@ export function PrintRoom({
   width: number;
   height: number;
   product?: string;
+  crop?: { x: number; y: number };
   priority?: boolean;
-  onReady?: (size: { width: number; height: number }) => void;
+  onReady?: (image: HTMLImageElement) => void;
   className?: string;
 }) {
   const t = useTranslations("Print");
@@ -57,6 +59,7 @@ export function PrintRoom({
                 src={src}
                 alt={alt}
                 priority={priority}
+                position={crop}
                 onReady={onReady}
                 sizes="(min-width: 1024px) 560px, 90vw"
                 className="size-full"

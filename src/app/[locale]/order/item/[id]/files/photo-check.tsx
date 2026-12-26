@@ -5,7 +5,13 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { OrderItemFilePayload } from "@/db/validation";
 import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
-import { photoFit, type PhotoFit } from "@/utils/photo-fit";
+import { CropEditor } from "./crop";
+import {
+  photoFit,
+  cropArea,
+  type Crop,
+  type PhotoFit,
+} from "@/utils/photo-fit";
 
 /** Shows what will be cut off and whether the photo is sharp enough. */
 export default function PhotoCheck({
@@ -14,15 +20,18 @@ export default function PhotoCheck({
   dimensions,
   smaller,
   onKeep,
+  onCrop,
 }: {
   file: OrderItemFilePayload;
   fit?: PhotoFit;
   dimensions?: number[];
-  smaller?: string;
+  smaller?: React.ReactNode;
   onKeep: () => void;
+  onCrop: (position: Crop) => Promise<boolean>;
 }) {
   const t = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
+  const [editing, setEditing] = useState(false);
   const [broken, setBroken] = useState(false);
   const [preview, setPreview] = useState(fit);
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
@@ -34,12 +43,16 @@ export default function PhotoCheck({
   const warnings = [
     fit?.soft && check("soft"),
     (fit?.trimX || fit?.trimY) && check("crop"),
-    dimensions && !fit && check("unknown"),
   ].filter(Boolean);
+  const area = preview && cropArea(preview, file.crop);
   const trim = preview && (preview.trimX || preview.trimY);
 
   return (
-    <Dialog.Root>
+    <Dialog.Root
+      onOpenChange={(open) => {
+        if (!open) setEditing(false);
+      }}
+    >
       <Dialog.Trigger>
         <button
           type="button"
@@ -64,75 +77,113 @@ export default function PhotoCheck({
           </Dialog.Title>
           <Dialog.Description className="text-sm text-[var(--muted)]">
             {formatFileSize(file.size)}
-            {preview &&
-              ` · ${preview.width} × ${preview.height} px · ${preview.ppi} PPI`}
+            {preview && fit?.soft && ` · ${preview.ppi} PPI`}
           </Dialog.Description>
-          {canOpen ? (
-            <div className="relative max-w-full self-center overflow-hidden">
-              <Image
-                unoptimized
-                src={download}
-                alt={file.name}
-                width={Number(file.metadata?.width) || 256}
-                height={Number(file.metadata?.height) || 256}
-                className="block h-auto max-h-[50vh] w-auto max-w-full"
-                onLoad={({ currentTarget: img }) => {
-                  if (dimensions)
-                    setPreview(
-                      photoFit(
-                        { width: img.naturalWidth, height: img.naturalHeight },
-                        dimensions,
-                      ),
-                    );
-                }}
-                onError={() => setBroken(true)}
-              />
-              {preview && !!trim && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute border-2 border-white"
-                  style={{
-                    inset: `${(100 * preview.trimY) / preview.height}% ${(100 * preview.trimX) / preview.width}%`,
-                    boxShadow: "0 0 0 100vmax rgb(0 0 0 / 60%)",
-                  }}
-                />
-              )}
-            </div>
+          {editing && preview && canOpen ? (
+            <CropEditor
+              fit={preview}
+              src={download}
+              name={file.name}
+              initial={file.crop}
+              onSave={onCrop}
+              onCancel={() => setEditing(false)}
+            />
           ) : (
-            <p className="text-[var(--muted)]">{check("noPreview")}</p>
+            <>
+              {canOpen ? (
+                <div className="relative max-w-full self-center overflow-hidden">
+                  <Image
+                    unoptimized
+                    src={download}
+                    alt={file.name}
+                    width={Number(file.metadata?.width) || 256}
+                    height={Number(file.metadata?.height) || 256}
+                    className="block h-auto max-h-[50vh] w-auto max-w-full"
+                    onLoad={({ currentTarget: img }) => {
+                      if (dimensions)
+                        setPreview(
+                          photoFit(
+                            {
+                              width: img.naturalWidth,
+                              height: img.naturalHeight,
+                            },
+                            dimensions,
+                          ),
+                        );
+                    }}
+                    onError={() => setBroken(true)}
+                  />
+                  {preview && !!trim && (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute border-2 border-white"
+                      style={{
+                        inset: area?.inset,
+                        boxShadow: "0 0 0 100vmax rgb(0 0 0 / 60%)",
+                      }}
+                    />
+                  )}
+                </div>
+              ) : (
+                <p className="text-[var(--muted)]">{check("noPreview")}</p>
+              )}
+              {!!trim && preview && area && (
+                <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <p className="text-sm text-[var(--muted)]">
+                    {file.crop
+                      ? check(preview.trimX ? "leftRight" : "topBottom", {
+                          start: preview.trimX ? area.left : area.top,
+                          end: preview.trimX ? area.right : area.bottom,
+                        })
+                      : check(preview.trimX ? "sides" : "ends", {
+                          pixels: trim,
+                        })}
+                  </p>
+                  {canOpen && fit && (
+                    <button
+                      className="text-link"
+                      type="button"
+                      onClick={() => setEditing(true)}
+                    >
+                      {check("editCrop")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {fit?.soft && (
+                <div className="flex w-full flex-col items-start gap-2">
+                  {smaller ?? <p>{check("replace")}</p>}
+                  <Dialog.Close>
+                    <button
+                      type="button"
+                      className="btn btn-quiet"
+                      onClick={onKeep}
+                    >
+                      {check("keep")}
+                    </button>
+                  </Dialog.Close>
+                </div>
+              )}
+              <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-3">
+                <a
+                  href={download}
+                  download={file.name}
+                  className="text-link gap-1.5"
+                >
+                  <ArrowDownTrayIcon aria-hidden className="size-4" />
+                  {t("download")}
+                </a>
+                <Dialog.Close>
+                  <button
+                    type="button"
+                    className={fit?.soft ? "text-link" : "btn btn-main"}
+                  >
+                    {t("close")}
+                  </button>
+                </Dialog.Close>
+              </div>
+            </>
           )}
-          {!!trim && preview && (
-            <p>{check(preview.trimX ? "sides" : "ends", { pixels: trim })}</p>
-          )}
-          {fit?.soft && (
-            <div className="flex flex-col items-start gap-2">
-              <p className="font-medium">
-                {smaller
-                  ? check("smaller", { size: smaller })
-                  : check("replace")}
-              </p>
-              <Dialog.Close>
-                <button type="button" className="btn btn-quiet" onClick={onKeep}>
-                  {check("keep")}
-                </button>
-              </Dialog.Close>
-            </div>
-          )}
-          <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-3">
-            <a
-              href={download}
-              download={file.name}
-              className="text-link gap-1.5"
-            >
-              <ArrowDownTrayIcon aria-hidden className="size-4" />
-              {t("download")}
-            </a>
-            <Dialog.Close>
-              <button type="button" className="btn btn-main">
-                {t("close")}
-              </button>
-            </Dialog.Close>
-          </div>
         </div>
       </Dialog.Content>
     </Dialog.Root>

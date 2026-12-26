@@ -7,7 +7,10 @@ import { startShop } from "./local.mjs";
 
 async function pair(page, origin, locale) {
   const button = page.getByRole("button", {
-    name: locale === "en" ? "Upload from phone" : "Nahrať z telefónu",
+    name:
+      locale === "en"
+        ? "Continue on another device"
+        : "Pokračovať na inom zariadení",
   });
   let token;
   const route = async (request) => {
@@ -18,12 +21,25 @@ async function pair(page, origin, locale) {
   };
   await page.route(page.url(), route);
   await button.click();
+  const dialog = page.getByRole("dialog");
+  if (process.env.PIXEA_REVIEW_EVIDENCE)
+    await page.screenshot({
+      path: "docs/ux/review/02/" + locale + "-continue.png",
+      animations: "disabled",
+    });
+  await dialog
+    .getByRole("button", {
+      name: locale === "en" ? "Show QR code" : "Zobraziť QR kód",
+    })
+    .click();
   await page.getByRole("dialog").locator("img").waitFor();
   await page.unroute(page.url(), route);
   assert.ok(token);
   const link = origin + "/phone/" + locale + "#" + token;
   const image = page.getByRole("dialog").locator("img");
-  const { size, data } = QRCode.create(link).modules;
+  const { size, data } = QRCode.create(link, {
+    errorCorrectionLevel: "L",
+  }).modules;
   const pixels = await image.evaluate(async (img, size) => {
     await img.decode();
     const canvas = document.createElement("canvas");
@@ -59,7 +75,7 @@ for (const locale of ["en", "sk"]) {
   const guest = locale === "en";
   test(
     locale +
-      " add ten photos from one phone without granting access to the order",
+      " update a private bag on two devices, continue independently and revoke access",
     async (t) => {
       const { db, mf, origin, close } = await startShop({ checkout: true });
       t.after(close);
@@ -112,6 +128,19 @@ for (const locale of ["en", "sk"]) {
           `UPDATE product SET size='{"options":[{"dimensions":[100,150],"common":true},{"dimensions":[150,200]}]}'`,
         )
         .run();
+      await db
+        .prepare(`UPDATE product SET configuration=?`)
+        .bind(
+          JSON.stringify([
+            {
+              id: "note",
+              name: { en: "Note", sk: "Poznámka" },
+              type: "textarea",
+              required: false,
+            },
+          ]),
+        )
+        .run();
       const read = async () =>
         JSON.parse(
           await db
@@ -125,234 +154,348 @@ for (const locale of ["en", "sk"]) {
       const main = desktop.locator("main");
       const path = guest ? "/en/order" : "/sk/objednavka";
       await desktop.goto(path);
-      await main
-        .locator('input[type="file"]')
-        .setInputFiles(photos(desktopPhotos));
-      await main
-        .getByText(guest ? "2 prints" : "2 výtlačky", { exact: true })
-        .waitFor();
-      await main.getByRole("radio", { name: "15 × 20 cm" }).click();
-      await main
-        .getByRole("radio", { name: "15 × 20 cm", checked: true })
-        .waitFor();
-      const before = await read();
+      const upload = async (page, files) =>
+        page.locator("main input[type=file]").setInputFiles(photos(files));
+      const count = (page, file) =>
+        page.getByRole("textbox", { name: new RegExp(file) });
+      const ready = (page) =>
+        page.getByRole("button", {
+          name: guest ? "Review order" : "Skontrolovať",
+          disabled: false,
+        });
+      await upload(desktop, desktopPhotos);
+      await ready(desktop).waitFor();
+      const capture = async (page, name) => {
+        if (!process.env.PIXEA_REVIEW_EVIDENCE) return;
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({
+          path: "docs/ux/review/02/" + locale + "-" + name + ".png",
+          animations: "disabled",
+        });
+      };
       const url = await pair(desktop, origin, locale);
-      const code = desktop.getByRole("dialog");
-      const choose = phone.getByRole("button", {
-        name: guest ? "Choose photos" : "Vybrať fotky",
-      });
-      let authorization;
-      phone.on("request", (request) => {
-        if (
-          request.method() === "POST" &&
-          request.url() === origin + "/api/phone"
-        )
-          authorization = request.headers();
-      });
+      await capture(desktop, "share");
       await phone.goto(url);
-      await choose.waitFor();
+      const accept = guest ? "Open bag" : "Otvoriť košík";
+      await phone
+        .getByRole("button", { name: accept, disabled: false })
+        .waitFor();
+      await capture(phone, "join");
+      await phone
+        .getByRole("button", { name: accept, disabled: false })
+        .click();
+      await ready(phone).waitFor();
       assert.equal(new URL(phone.url()).hash, "");
       assert.equal(
-        (await phone.context().cookies()).some((c) => c.name === "cartId"),
+        await phone
+          .getByRole("button", {
+            name: guest
+              ? "Continue on another device"
+              : "Pokračovať na inom zariadení",
+          })
+          .count(),
+        0,
+      );
+      const repeat = await device(375, 812);
+      await repeat.goto(url);
+      await repeat
+        .getByRole("button", { name: accept, disabled: false })
+        .click();
+      await repeat
+        .getByText(guest ? /no longer active/ : /odkaz už neplatí/)
+        .waitFor();
+      assert.equal(
+        (await repeat.context().cookies()).some((c) => c.name === "pixea-cart"),
         false,
       );
-      assert.equal(await phone.locator("a, input[type=email]").count(), 0);
-      assert.doesNotMatch(
-        await phone.locator("main").innerText(),
-        /jeseň|bicykel|test@example/,
+      await desktop
+        .getByRole("button", {
+          name: guest ? "Revoke access" : "Zrušiť prístup",
+        })
+        .waitFor();
+      const original = (await read()).files.items[0].s3Key;
+      const download = "/api/s3/download?key=" + encodeURIComponent(original);
+      assert.equal((await repeat.request.get(download)).status(), 404);
+      assert.equal((await phone.request.get(download)).status(), 200);
+      await count(phone, "jeseň").fill("3");
+      await desktop.waitForFunction(() =>
+        [...document.querySelectorAll("main input")].some(
+          (input) => input.value === "3",
+        ),
       );
-      const auth = {
-        authorization: authorization.authorization,
-        "x-device": authorization["x-device"],
-      };
-      const request = phone.context().request;
-      const other = await request.post("/api/phone", {
-        headers: { ...auth, "x-device": crypto.randomUUID() },
-      });
-      assert.equal(other.status(), 410);
-      assert.equal(
-        (await request.get("/api/phone", { headers: auth })).status(),
-        405,
-      );
-      const key = before.files.items[0].s3Key;
-      for (const url of [
-        "/api/s3/thumbnail/" + key,
-        "/api/s3/download?key=" + key,
-      ]) {
-        assert.equal((await request.get(url, { headers: auth })).status(), 404);
+      await main.getByRole("radio", { name: "15 × 20 cm" }).click();
+      await phone
+        .getByRole("radio", { name: "15 × 20 cm", checked: true })
+        .waitFor();
+      await phone.context().setOffline(true);
+      await count(desktop, "bicykel").fill("2");
+      await main
+        .getByText(guest ? "5 prints" : "5 výtlačkov", { exact: true })
+        .waitFor();
+      await phone.context().setOffline(false);
+      await phone
+        .getByText(guest ? "5 prints" : "5 výtlačkov", { exact: true })
+        .waitFor();
+      await phone
+        .getByRole("textbox", { name: /bicykel/ })
+        .evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await capture(phone, "shared");
+      if (guest) {
+        for (const page of [phone, desktop]) {
+          await page.getByRole("button", { name: /Open jeseň.jpg/ }).click();
+        }
+        const dialog = phone.getByRole("dialog");
+        await dialog.getByRole("button", { name: "Adjust crop" }).click();
+        await dialog.getByRole("slider").press("End");
+        await dialog.getByRole("button", { name: "Save crop" }).click();
+        await desktop
+          .getByRole("dialog")
+          .getByText(/0 px on the right/)
+          .waitFor();
+        for (const page of [phone, desktop])
+          await page
+            .getByRole("dialog")
+            .getByRole("button", { name: "Close" })
+            .click();
+        assert.equal((await read()).files.items[0].crop.x, 100);
       }
-      await code.waitFor({ state: "hidden" });
-      await phone.reload();
-      await choose.waitFor();
-      let interrupted = 0;
-      await phone.route("**/api/phone", async (route) => {
-        const req = route.request();
-        if (
-          req.method() === "PUT" &&
-          req.headers()["x-photo-name"] === "album-1.jpg" &&
-          ++interrupted <= 3
-        ) {
-          if (interrupted === 1)
-            assert.equal((await route.fetch()).status(), 204);
+      await phone.locator('button[title="jeseň.jpg"]').click();
+      const frame = phone.getByRole("button", {
+        name: guest ? "See it framed" : "Ukážka v ráme",
+      });
+      await frame.waitFor();
+      await phone.waitForLoadState("networkidle");
+      const extra = [];
+      const record = (request) => {
+        if (request.resourceType() === "image" || request.method() !== "GET")
+          extra.push(request.url());
+      };
+      phone.on("request", record);
+      await frame.click();
+      const canvas = phone.getByRole("dialog").locator("canvas");
+      await canvas.waitFor();
+      assert.equal(await canvas.getAttribute("aria-label"), "jeseň.jpg");
+      await capture(phone, "frame-device");
+      await phone.keyboard.press("Escape");
+      await canvas.waitFor({ state: "detached" });
+      phone.off("request", record);
+      assert.deepEqual(extra, []);
+      for (const device of [desktop, phone])
+        await device.locator("main details:has(textarea) summary").click();
+      const note = phone.locator("main textarea");
+      await note.fill("Gloss");
+      await note.press("Tab");
+      await desktop.waitForFunction(
+        () => document.querySelector("main textarea")?.value === "Gloss",
+      );
+      assert.equal((await read()).configuration[0].value, "Gloss");
+      await desktop.close();
+      const incoming = Array.from({ length: 10 }, (_, i) => [
+        "design/butterfly.jpg",
+        "photo-" + i + ".jpg",
+      ]);
+      let puts = 0;
+      await phone.route("**/api/s3/single-part?*", async (route) => {
+        if (++puts === 1) {
+          await route.fetch();
           return route.abort("connectionreset");
         }
-        return route.fallback();
+        return route.continue();
       });
-      const incoming = Array.from({ length: 10 }, (_, i) => [
-        "products/custom.jpg",
-        "album-" + (i + 1) + ".jpg",
-      ]);
-      await phone.locator('input[type="file"]').setInputFiles(photos(incoming));
-      const retry = phone.getByRole("button", {
-        name: guest ? "Retry" : "Skúsiť znova",
-      });
-      await retry.waitFor();
-      await main.getByRole("textbox", { name: /jeseň.jpg/ }).fill("3");
+      await upload(phone, incoming);
       await phone
-        .getByText(guest ? "Uploaded 9 of 10" : "Nahrané 9 z 10")
+        .getByText(guest ? "15 prints" : "15 výtlačkov", { exact: true })
         .waitFor();
-      await retry.click();
+      await ready(phone).click();
       await phone
-        .getByText(guest ? "Uploaded 10 of 10" : "Nahrané 10 z 10")
+        .getByText(guest ? /Complete checkout/ : /Objednávku dokončíte/)
         .waitFor();
-      const progress = phone.getByRole("progressbar", {
-        name: guest ? "Uploaded 10 of 10" : "Nahrané 10 z 10",
-      });
-      assert.equal(await progress.getAttribute("aria-valuenow"), "10");
-      assert.equal(await progress.getAttribute("aria-valuemax"), "10");
-      assert.equal(interrupted, 4);
-      await main
-        .getByText(guest ? "14 prints" : "14 výtlačkov", { exact: true })
-        .waitFor();
-      const after = await read();
-      assert.equal(after.id, before.id);
-      assert.deepEqual(after.size.dimensions, [150, 200]);
-      assert.deepEqual(
-        after.files.items.map((file) => file.name),
-        [...desktopPhotos, ...incoming].map(([, name]) => name),
-      );
-      assert.equal(after.files.items[0].pieces, 3);
-      assert.equal(after.price, 28);
       assert.equal(
-        new Set(after.files.items.map((file) => file.s3Key)).size,
+        await phone.locator("input[name=phone], input[type=email]").count(),
+        0,
+      );
+      assert.equal((await read()).files.items.length, 12);
+      assert.equal(
+        (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
+          .objects.length,
         12,
       );
-      const originals = async () =>
-        (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
-          .objects.length;
-      assert.equal(await originals(), 12);
-      if (guest) {
-        await main.getByRole("button", { name: "End session" }).click();
-        await main.getByRole("button", { name: "Upload from phone" }).waitFor();
-      } else {
-        await main.getByRole("button", { name: "Skontrolovať" }).click();
-        await main.locator("input[name=phone]").fill("+421 900 000 000");
-        await main.locator("input[value=zbox]").check();
-        await main.locator("select[name=point]").selectOption("Z001");
-        await main
-          .getByRole("button", { name: "Skontrolovať objednávku" })
-          .click();
-        await main
-          .getByRole("button", { name: "Objednať s povinnosťou platby" })
-          .click();
-        await desktop.waitForURL(/\/sk\/potvrdenie\//);
-      }
-      await phone
-        .locator('input[type="file"]')
-        .setInputFiles(photos([["family.jpg", "late.jpg"]]));
-      await phone
-        .getByText(guest ? /Scan a new code/ : /naskenujte nový kód/)
+      const laptop = await desktop.context().newPage();
+      await laptop.goto(path);
+      await laptop
+        .getByText(guest ? "15 prints" : "15 výtlačkov", { exact: true })
         .waitFor();
+      await count(laptop, "jeseň").fill("4");
       await phone
-        .getByText(guest ? "Not uploaded" : "Nenahraná", { exact: true })
+        .getByText(
+          guest ? /15 × 20 cm · 16 prints/ : /15 × 20 cm · 16 výtlačkov/,
+        )
         .waitFor();
-      assert.equal(await originals(), 12);
-      assert.equal(
-        (await request.post("/api/phone", { headers: auth })).status(),
-        410,
-      );
+      await laptop
+        .getByRole("button", {
+          name: guest ? "Revoke access" : "Zrušiť prístup",
+        })
+        .click();
+      await phone
+        .getByText(guest ? /no longer active/ : /odkaz už neplatí/)
+        .waitFor();
+      assert.equal((await phone.request.get(download)).status(), 404);
+      assert.equal((await phone.request.get("/api/phone")).status(), 410);
+      await phone
+        .getByRole("button", { name: guest ? "My bag" : "Môj košík" })
+        .click();
+      await phone
+        .locator("main input[type=file]")
+        .waitFor({ state: "attached" });
+      assert.equal(await count(phone, "jeseň").count(), 0);
     },
   );
 }
 
-test("dismissing the QR, expiry and changing the product each invalidate the old link", async (t) => {
-  const { db, origin, mf, close } = await startShop();
+test("a guest can start with an empty bag and expired invitations cannot be redeemed", async (t) => {
+  const { db, origin, close } = await startShop();
   t.after(close);
-  await db
-    .prepare(
-      `INSERT INTO product(id,name,slug,size,status,files,pricing)
-    VALUES('other','{"en":"Poster","sk":"Plagát"}','{"en":"poster","sk":"plagat"}',
-    '{"options":[{"dimensions":[200,300]}]}','active','{"piecePerFile":true}',
-    '{"formula":"files.totalPieces * 3"}')`,
-    )
-    .run();
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
   });
   t.after(() => browser.close());
   const desktop = await browser.newPage({ baseURL: origin });
-  desktop.setDefaultTimeout(20000);
-  await desktop.route("**/*", (route) =>
-    new URL(route.request().url()).origin === origin
-      ? route.continue()
-      : route.abort(),
+  const phone = await browser.newPage({ baseURL: origin });
+  await desktop.goto("/en/order");
+  const link = await pair(desktop, origin, "en");
+  await phone.goto(origin + "/phone/en#invalid-invitation");
+  await phone
+    .getByRole("button", { name: "Open bag", disabled: false })
+    .click();
+  await phone.getByText(/no longer active/).waitFor();
+  assert.equal(
+    (await phone.context().cookies()).some((c) => c.name === "pixea-cart"),
+    false,
   );
-  await desktop.goto("/en/order/item/test?productId=sample");
-  const phone = await browser.newContext({ baseURL: origin });
-  const claim = (url) => ({
-    authorization: "Bearer " + new URL(url).hash.slice(1),
-    "x-device": crypto.randomUUID(),
-  });
-  const connect = (headers) => phone.request.post("/api/phone", { headers });
-  const start = desktop.getByRole("button", { name: "Upload from phone" });
-  const first = claim(await pair(desktop, origin, "en"));
+  await db
+    .prepare(
+      `update "guest-cart" set content=json_set(content,'$.share.expires',0)`,
+    )
+    .run();
+  await phone.goto(link);
+  await phone
+    .getByRole("button", { name: "Open bag", disabled: false })
+    .click();
+  await phone.getByText(/no longer active/).waitFor();
+  const { saved } = await db
+    .prepare(`select json_extract(content,'$.saved') as saved from "guest-cart"`)
+    .first();
+  const status = await desktop.request.get("/api/phone", { params: { saved } });
+  assert.equal(status.status(), 204);
+  await desktop.getByRole("dialog").locator("img").waitFor({ state: "hidden" });
   await desktop.keyboard.press("Escape");
-  await start.waitFor();
-  assert.equal((await connect(first)).status(), 410);
-  assert.equal(
-    await db
-      .prepare(
-        `select json_array_length(content,'$.items') n from "guest-cart"`,
-      )
-      .first("n"),
-    0,
-  );
-  const second = claim(await pair(desktop, origin, "en"));
-  await db
-    .prepare(
-      `update "guest-cart" set content=json_set(content,'$.items[0].phone.expires',0)`,
-    )
-    .run();
-  assert.equal((await connect(second)).status(), 410);
-  await start.waitFor();
-  const last = claim(await pair(desktop, origin, "en"));
-  assert.equal((await connect(last)).status(), 200);
-  const add = () =>
-    phone.request.put("/api/phone", {
-      headers: {
-        ...last,
-        "x-upload-id": crypto.randomUUID(),
-        "x-photo-name": "home.jpg",
-        "content-type": "image/jpeg",
-      },
-      data: readFileSync("public/family.jpg"),
+  const fresh = await pair(desktop, origin, "en");
+  await desktop.close();
+  await phone.goto(fresh);
+  await phone
+    .getByRole("button", { name: "Open bag", disabled: false })
+    .click();
+  await phone
+    .locator("main input[type=file]")
+    .setInputFiles(photos(desktopPhotos));
+  await phone.getByText("2 prints", { exact: true }).waitFor();
+  await phone.reload();
+  await phone.getByText("2 prints", { exact: true }).waitFor();
+});
+
+test("email and QR open every item, with live edits and owner-only checkout", async (t) => {
+  const { origin, close, mail } = await startShop({ checkout: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const device = () =>
+    browser.newPage({
+      baseURL: origin,
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
     });
-  assert.equal((await add()).status(), 204);
-  await desktop.getByRole("button", { name: "Open home.jpg" }).waitFor();
-  await db
-    .prepare(
-      `update product set files='{"piecePerFile":true,"max":1}' where id='sample'`,
-    )
-    .run();
-  assert.equal((await add()).status(), 409);
-  await desktop
-    .getByRole("combobox", { name: "Product" })
-    .selectOption("other");
-  await start.waitFor();
-  assert.equal((await add()).status(), 410);
-  assert.equal(
-    (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
-      .objects.length,
-    1,
-  );
+  const first = await device();
+  const second = await device();
+  const third = await device();
+  for (const entry of desktopPhotos) {
+    await first.goto(
+      "/en/order/item/" + crypto.randomUUID() + "?productId=sample",
+    );
+    await first.locator("main input[type=file]").setInputFiles(photos([entry]));
+    await first
+      .getByRole("button", { name: "Review order", disabled: false })
+      .click();
+    await first.waitForURL(/bag=1/);
+  }
+  async function verify(page) {
+    await page
+      .getByRole("button", { name: "Continue on another device" })
+      .click();
+    const dialog = page.getByRole("dialog");
+    if (process.env.PIXEA_REVIEW_EVIDENCE && page === first)
+      await page.screenshot({
+        path: "docs/ux/review/02/en-email-choice.png",
+        animations: "disabled",
+      });
+    await dialog.getByRole("link", { name: "Confirm your email" }).click();
+    await page.waitForURL(/\/en\/auth\?/);
+    const main = page.locator("main");
+    const submit = main.locator(
+      "form:has(input:not([type=hidden])) button[type=submit]",
+    );
+    await main.locator("input[type=email]").fill("multiple@example.invalid");
+    await submit.click();
+    const input = main.locator("input[name=token]");
+    await input.waitFor();
+    await input.fill(
+      mail
+        .at(-1)
+        .text.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)[0]
+        .replace("-", ""),
+    );
+    await submit.click();
+    await main.getByText("bicykel.jpg", { exact: true }).waitFor();
+    await main.getByText("jeseň.jpg", { exact: true }).waitFor();
+    await main.locator("input[name=phone]").waitFor();
+  }
+  if (process.env.PIXEA_REVIEW_EVIDENCE) {
+    await first.goto("/sk/objednavka?bag=1");
+    await first
+      .getByRole("button", { name: "Pokračovať na inom zariadení" })
+      .click();
+    await first.getByRole("dialog").waitFor();
+    await first.screenshot({
+      path: "docs/ux/review/02/sk-email-choice.png",
+      animations: "disabled",
+    });
+    await first.goto("/en/order?bag=1");
+  }
+  await verify(first);
+  await second.goto("/en/order");
+  await verify(second);
+  const edits = (page) => page.getByRole("link", { name: "Edit item" });
+  await edits(second).first().click();
+  await second.getByRole("textbox", { name: /jeseň/ }).fill("4");
+  await first.getByText(/· 4 prints/).waitFor();
+  const invite = await pair(first, origin, "en");
+  await third.goto(invite);
+  await third
+    .getByRole("button", { name: "Open bag", disabled: false })
+    .click();
+  await third.getByText("bicykel.jpg", { exact: true }).waitFor();
+  await third.getByText("jeseň.jpg", { exact: true }).waitFor();
+  assert.equal(await edits(third).count(), 2);
+  assert.equal(await third.locator("input[name=phone]").count(), 0);
+  await edits(third).last().click();
+  await third.getByRole("textbox", { name: /bicykel/ }).fill("5");
+  await first.getByText(/· 5 prints/).waitFor();
+  await third.getByRole("button", { name: "See it framed" }).click();
+  const canvas = third.getByRole("dialog").locator("canvas");
+  await canvas.waitFor();
+  await first.getByRole("button", { name: "Revoke access" }).click();
+  await third.getByText(/no longer active/).waitFor();
+  await canvas.waitFor({ state: "detached" });
+  assert.equal((await third.request.get("/api/phone")).status(), 410);
 });

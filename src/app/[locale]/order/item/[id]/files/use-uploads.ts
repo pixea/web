@@ -45,7 +45,6 @@ export function useUploads({
     {},
   );
   // Pictures the browser can show are previewed from the device.
-  const [local, setLocal] = useState<Record<string, File>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
   const uploader = useRef<Promise<ReturnType<typeof createUploader>>>(null);
 
@@ -123,17 +122,20 @@ export function useUploads({
     );
     created.current.push(...Object.values(shown));
     setUrls((all) => ({ ...all, ...shown }));
-    setLocal((all) => ({
-      ...all,
-      ...Object.fromEntries(pictures.map(({ id, file }) => [id, file])),
-    }));
     setUploads((all) => ({
       ...all,
       ...Object.fromEntries(
-        checked.map(({ id, file, error }) => [id, { file, error, progress: 0 }]),
+        checked.map(({ id, file, error }) => [
+          id,
+          { file, error, progress: 0 },
+        ]),
       ),
     }));
-    if (!(await save(retry(() => stageUploadsAction(id, productId, staged))))) {
+    if (
+      !(await save(
+        retry(() => stageUploadsAction(id, productId, staged, view.cartId)),
+      ))
+    ) {
       setUploads((all) => ({
         ...all,
         ...Object.fromEntries(batch.map(({ id }) => [id, undefined])),
@@ -147,7 +149,9 @@ export function useUploads({
   async function remove(fileId: string) {
     setUploads((all) => ({ ...all, [fileId]: undefined }));
     (await uploader.current?.catch(() => null))?.removeFile(fileId);
-    await save(removeFileFromCartItemAction(id, productId, fileId));
+    await save(
+      removeFileFromCartItemAction(id, productId, fileId, view.cartId),
+    );
   }
 
   function again(fileId: string) {
@@ -158,5 +162,5 @@ export function useUploads({
     void send(fileId, upload.file);
   }
 
-  return { uploads, local, urls, add, remove, again };
+  return { uploads, urls, add, remove, again };
 }

@@ -2,7 +2,7 @@
 
 import { ShoppingBagIcon } from "@heroicons/react/24/outline";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Alert } from "@/components/shop/alert";
 import { Copies } from "@/components/shop/copies";
 import { sizeLabel, toSize } from "@/components/shop/print";
@@ -11,13 +11,13 @@ import type { OrderItemFilePayload } from "@/db/validation";
 import {
   saveCartItemConfigurationAction,
   saveCartItemSizeAction,
+  saveCropAction,
   savePiecesAction,
   switchProductAction,
 } from "@/hooks/useCart/actions";
 import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import { leaveTo } from "@/lib/loading";
 import {
@@ -27,11 +27,13 @@ import {
   SUPPORTED_FILE_TYPES,
   UNSUPPORTED_PREVIEW_EXTENSIONS,
 } from "@/utils/file";
-import { photoFit } from "@/utils/photo-fit";
+import { photoFit, sharperSize } from "@/utils/photo-fit";
 import Example from "./files/example";
+import { LiveCart } from "../../shared-cart";
 import Phone from "./files/phone";
 import PhotoCheck from "./files/photo-check";
 import { useUploads } from "./files/use-uploads";
+import { BatchCopies, SharperSize } from "./changes";
 import MixSizes from "./mixSizes";
 import Options from "./options";
 
@@ -47,10 +49,11 @@ function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
     : undefined;
   const sharp =
     thumb &&
-    file.size <= PREVIEW_LIMIT &&
+    (file.crop || file.size <= PREVIEW_LIMIT) &&
     !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(type.toLowerCase());
   return {
     id: file.id,
+    crop: file.crop,
     name: file.name,
     type: type.toUpperCase(),
     thumb,
@@ -66,14 +69,17 @@ function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
 
 export default function Form({
   authenticated,
+  shared,
   initial,
   products,
 }: {
   authenticated: boolean;
+  shared: boolean;
   initial: EditorView;
   products: PrintOptions[];
 }) {
   const t = useTranslations("OrderItem");
+  const phone = useTranslations("Phone");
   const print = useTranslations("Print");
   const order = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
@@ -88,28 +94,47 @@ export default function Form({
   const product = products.find((entry) => entry.id === productId)!;
   const perPhoto = product.files.piecePerFile !== false;
   const sizes = product.size.options;
-  const known = files.items.length > 0 || pendingUploads.length > 0;
+  const [cutoff, setCutoff] = useState(0);
+  useEffect(() => {
+    if (!(view.share?.joined || authenticated) || !pendingUploads.length)
+      return;
+    const interval = setInterval(() => setCutoff(Date.now() - 120000), 5000);
+    return () => clearInterval(interval);
+  }, [pendingUploads, view.share?.joined, authenticated]);
+  const known =
+    (view.share && view.stored) ||
+    files.items.length > 0 ||
+    pendingUploads.length > 0;
 
   // The bag gets the item with its first photo. Until then the size waits here.
   const [early, setEarly] = useState(() =>
     known || initial.item.size ? undefined : sizes[0].dimensions,
   );
-  const dimensions = early ?? item.size?.dimensions;
+  const dimensions =
+    view.share && view.stored
+      ? (item.size?.dimensions ?? early)
+      : (early ?? item.size?.dimensions);
   const pickSize = async (next: number[]) =>
     save(
-      saveCartItemSizeAction(id, productId, {
-        dimensions: [next[0], next[1]],
-      }),
+      saveCartItemSizeAction(
+        id,
+        productId,
+        {
+          dimensions: [next[0], next[1]],
+        },
+        view.cartId,
+      ),
     );
 
   const maxSize = authenticated ? MAX_FILE_SIZE : MAX_UNAUTHENTICATED_FILE_SIZE;
-  const { uploads, local, urls, add, remove, again } = useUploads({
+  const { uploads, urls, add, remove, again } = useUploads({
     view,
     save,
     maxSize,
     limit: product.files.max,
     onStaged: async () => {
-      if (early && (await pickSize(early))) setEarly(undefined);
+      if (!(view.share && view.stored) && early && (await pickSize(early)))
+        setEarly(undefined);
     },
   });
 
@@ -120,7 +145,7 @@ export default function Form({
     setDrafts((all) => ({ ...all, [key]: value }));
     clearTimeout(timers.current[key]);
     timers.current[key] = setTimeout(async () => {
-      await save(savePiecesAction(id, productId, value, fileId));
+      await save(savePiecesAction(id, productId, value, fileId, view.cartId));
       setDrafts((all) =>
         all[key] === value ? { ...all, [key]: undefined } : all,
       );
@@ -129,7 +154,6 @@ export default function Form({
   const waiting = Object.values(drafts).some((value) => value !== undefined);
   const busy = saving || waiting || pendingUploads.length > 0;
 
-  const [batch, setBatch] = useState(files.pieces ?? 1);
   const [switched, setSwitched] = useState(false);
   const [filter, setFilter] = useState<"soft" | "crop">();
   const preference = `print-size:${id}`;
@@ -164,6 +188,7 @@ export default function Form({
       fit: fit && kept.includes(key) ? { ...fit, soft: false } : fit,
       photo: {
         ...toPhoto(file, urls[file.id]),
+        soft: !!fit?.soft && !kept.includes(key),
         copies: drafts[file.id] ?? file.pieces ?? files.pieces ?? 1,
       },
     };
@@ -176,7 +201,6 @@ export default function Form({
       : filter === "crop" && cropped.length
         ? cropped
         : photos;
-  const example = photos.find(({ file }) => local[file.id]);
 
   const count = perPhoto
     ? files.items.reduce(
@@ -215,288 +239,337 @@ export default function Form({
     );
 
   return (
-    <PrintEditor
-      title={order("title")}
-      back={
-        <a
-          href={saving || waiting ? undefined : bag}
-          className="text-link shrink-0 justify-end gap-1.5"
-        >
-          <ShoppingBagIcon aria-hidden className="size-5" />
-          {t("bag")}
-        </a>
-      }
-      hint={print("limits", { size: formatFileSize(maxSize) })}
-      photos={photos.map(({ photo }) => photo)}
-      visible={visible.map(({ photo }) => photo)}
-      arriving={pendingUploads.map((pending) => ({
-        ...pending,
-        src: uploads[pending.id]?.error ? undefined : urls[pending.id],
-      }))}
-      accept={SUPPORTED_FILE_TYPES.join(",")}
-      onAdd={(selected) => void add(selected)}
-      onRemove={(fileId) => void remove(fileId)}
-      onPhotoCopies={
-        perPhoto
-          ? (fileId, value) => changeCopies(fileId, value, fileId)
-          : undefined
-      }
-      photoDetails={(fileId) => {
-        const entry = photos.find(({ file }) => file.id === fileId);
-        if (!entry) return null;
-        const { file, fit, key } = entry;
-        const smaller =
-          fit?.soft &&
-          sizes.find(
-            (option) =>
-              photoFit(file.metadata, option.dimensions)?.soft === false,
-          );
-        return (
-          <PhotoCheck
-            key={key}
-            file={file}
-            fit={fit}
-            dimensions={printSize}
-            smaller={
-              smaller
-                ? sizeLabel(toSize(smaller.dimensions), locale) + " cm"
-                : undefined
-            }
-            onKeep={() => keepSize(key)}
-          />
-        );
-      }}
-      photoAction={
-        printSize &&
-        example && (
-          <Example photo={local[example.file.id]} dimensions={printSize} />
-        )
-      }
-      addExtra={<Phone view={view} sync={sync} />}
-      filters={
-        (soft.length > 0 || cropped.length > 0) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {chip("soft", soft)}
-            {chip("crop", cropped)}
-            {visible !== photos && (
-              <button
-                type="button"
-                className="text-link mx-2 text-sm"
-                onClick={() => setFilter(undefined)}
-              >
-                {check("all")}
-              </button>
-            )}
-          </div>
-        )
-      }
-      uploads={pendingUploads.map(({ id: fileId, name }) => {
-        const upload = uploads[fileId];
-        const reason = upload ? upload.error : "interrupted";
-        if (!reason)
+    <>
+      <LiveCart
+        saved={view.saved}
+        item={id}
+        sync={sync}
+        shared={shared}
+        expires={view.share?.expires}
+        authenticated={authenticated}
+      />
+      <PrintEditor
+        title={order("title")}
+        back={
+          <a
+            href={saving || waiting ? undefined : bag}
+            className="text-link shrink-0 justify-end gap-1.5"
+          >
+            <ShoppingBagIcon aria-hidden className="size-5" />
+            {t("bag")}
+          </a>
+        }
+        hint={print("limits", { size: formatFileSize(maxSize) })}
+        photos={photos.map(({ photo }) => photo)}
+        visible={visible.map(({ photo }) => photo)}
+        arriving={pendingUploads.map((pending) => ({
+          ...pending,
+          src: uploads[pending.id]?.error ? undefined : urls[pending.id],
+        }))}
+        accept={SUPPORTED_FILE_TYPES.join(",")}
+        onAdd={(selected) => void add(selected)}
+        onRemove={(fileId) => void remove(fileId)}
+        onPhotoCopies={
+          perPhoto
+            ? (fileId, value) => changeCopies(fileId, value, fileId)
+            : undefined
+        }
+        photoDetails={(fileId) => {
+          const entry = photos.find(({ file }) => file.id === fileId);
+          if (!entry) return null;
+          const { file, fit, key } = entry;
+          const smaller =
+            fit?.soft &&
+            printSize &&
+            sharperSize(file.metadata, printSize, sizes);
           return (
-            <div key={fileId} className="flex flex-col gap-1.5">
-              <p className="truncate text-sm font-medium">{name}</p>
-              <span
-                role="progressbar"
-                aria-label={name}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={upload!.progress}
-                className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]"
-              >
-                <span
-                  className="block h-full origin-left bg-[var(--link)] transition-transform"
-                  style={{ transform: `scaleX(${upload!.progress / 100})` }}
-                />
-              </span>
-            </div>
+            <PhotoCheck
+              key={key}
+              file={file}
+              fit={fit}
+              dimensions={printSize}
+              smaller={
+                smaller ? (
+                  <SharperSize
+                    label={
+                      sizeLabel(toSize(smaller.dimensions), locale) + " cm"
+                    }
+                    bag={bag}
+                    count={file.pieces ?? files.pieces ?? 1}
+                    request={{
+                      saved: view.saved,
+                      id,
+                      photos: [file.id],
+                      mode: "move",
+                      size: {
+                        dimensions: [
+                          smaller.dimensions[0],
+                          smaller.dimensions[1],
+                        ],
+                      },
+                    }}
+                  />
+                ) : undefined
+              }
+              onKeep={() => keepSize(key)}
+              onCrop={(position) =>
+                save(
+                  saveCropAction(
+                    id,
+                    productId,
+                    view.cartId,
+                    view.saved,
+                    file.id,
+                    position,
+                  ),
+                )
+              }
+            />
           );
-        return (
-          <div key={fileId}>
-            <Alert>
-              <strong className="break-all">{name}</strong>
-              <p>{t(`uploadErrors.${reason}`)}</p>
-            </Alert>
-            <div className="flex gap-5 px-4">
-              {(reason === "transfer" || reason === "attach") && (
+        }}
+        photoAction={({ id, crop }, image) =>
+          printSize && (
+            <Example
+              key={id}
+              photo={image}
+              crop={crop}
+              dimensions={printSize}
+            />
+          )
+        }
+        addExtra={
+          <Phone
+            view={view}
+            sync={sync}
+            shared={shared}
+            dimensions={dimensions}
+            authenticated={authenticated}
+            disabled={busy}
+            redirect={getPathname({ locale, href: "/order" })}
+          />
+        }
+        filters={
+          (soft.length > 0 || cropped.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {chip("soft", soft)}
+              {chip("crop", cropped)}
+              {visible !== photos && (
                 <button
                   type="button"
-                  className="text-link"
-                  onClick={() => again(fileId)}
+                  className="text-link mx-2 text-sm"
+                  onClick={() => setFilter(undefined)}
                 >
-                  {t("retry")}
+                  {check("all")}
                 </button>
               )}
-              <button
-                type="button"
-                className="text-link !text-[var(--muted)]"
-                onClick={() => void remove(fileId)}
-              >
-                {order("remove")}
-              </button>
             </div>
-          </div>
-        );
-      })}
-      problem={
-        failed && (
-          <p>
-            {t("saveFailed")}{" "}
-            <a className="font-semibold underline" href={redirect}>
-              {t("reload")}
-            </a>
-          </p>
-        )
-      }
-      product={
-        products.length > 1 && (
-          <div className="flex flex-col gap-2.5">
-            <label className="flex flex-col gap-2.5">
-              <span className="text-xl font-bold leading-snug">
-                {t("product")}
-              </span>
-              <select
-                className="input"
-                value={productId}
-                disabled={busy}
-                onChange={async ({ target: { value } }) => {
-                  // Nothing is in the bag yet, so simply open the other product.
-                  if (!known)
-                    return leaveTo(
-                      getPathname({
-                        locale,
-                        href: {
-                          pathname: "/order/item/[id]",
-                          params: { id },
-                          query: { productId: value },
-                        },
-                      }),
-                    );
-                  if (await save(switchProductAction(id, productId, value)))
-                    setSwitched(true);
-                }}
-              >
-                {products.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name[locale]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {switched && <p role="status">{t("checkOptions")}</p>}
-          </div>
-        )
-      }
-      sizes={sizes.map((option) => {
-        const size = toSize(option.dimensions);
-        const price = each[size.id];
-        return {
-          ...size,
-          detail: price ? print("each", { price: money(price) }) : undefined,
-        };
-      })}
-      size={dimensions ? toSize(dimensions).id : ""}
-      onSize={(next) => {
-        const option = sizes.find((entry) => toSize(entry.dimensions).id === next);
-        if (!option) return;
-        if (known) void pickSize(option.dimensions);
-        else setEarly(option.dimensions);
-      }}
-      sizeExtra={
-        perPhoto &&
-        files.items.length > 0 &&
-        item.size &&
-        others.length > 0 && (
-          <MixSizes
-            view={view}
-            sizes={others}
-            bag={bag}
-            disabled={busy || !!error || failed}
-          />
-        )
-      }
-      options={
-        files.items.length > 0 && (
-          <Options
-            key={productId}
-            options={product.configuration}
-            values={item.configuration}
-            onChange={(value) =>
-              void save(saveCartItemConfigurationAction(id, productId, value))
-            }
-          />
-        )
-      }
-      copies={
-        perPhoto
-          ? files.items.length > 1 && (
-              <section className="flex flex-col gap-2.5">
-                <h2>{t("batch")}</h2>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Copies label={t("batch")} value={batch} onChange={setBatch} />
+          )
+        }
+        uploads={pendingUploads.map(({ id: fileId, name, started }) => {
+          const upload = uploads[fileId];
+          if (
+            !upload &&
+            (view.share?.joined || authenticated) &&
+            started &&
+            started > cutoff
+          )
+            return (
+              <p key={fileId} className="truncate text-sm">
+                {name} · {phone("uploading")}
+              </p>
+            );
+          const reason = upload ? upload.error : "interrupted";
+          if (!reason)
+            return (
+              <div key={fileId} className="flex flex-col gap-1.5">
+                <p className="truncate text-sm font-medium">{name}</p>
+                <span
+                  role="progressbar"
+                  aria-label={name}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={upload!.progress}
+                  className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]"
+                >
+                  <span
+                    className="block h-full origin-left bg-[var(--link)] transition-transform"
+                    style={{ transform: `scaleX(${upload!.progress / 100})` }}
+                  />
+                </span>
+              </div>
+            );
+          return (
+            <div key={fileId}>
+              <Alert>
+                <strong className="break-all">{name}</strong>
+                <p>{t(`uploadErrors.${reason}`)}</p>
+              </Alert>
+              <div className="flex gap-5 px-4">
+                {(reason === "transfer" || reason === "attach") && (
                   <button
                     type="button"
-                    className="btn btn-quiet"
-                    disabled={
-                      busy ||
-                      files.items.every(
-                        (file) => (file.pieces ?? files.pieces) === batch,
-                      )
-                    }
-                    onClick={() =>
-                      void save(savePiecesAction(id, productId, batch))
-                    }
+                    className="text-link"
+                    onClick={() => again(fileId)}
                   >
-                    {t("applyAll")}
+                    {t("retry")}
                   </button>
-                </div>
-              </section>
-            )
-          : files.items.length > 0 && (
-              <section className="flex flex-col items-start gap-2.5">
-                <h2>{t("sets")}</h2>
-                <Copies
-                  label={t("sets")}
-                  value={drafts.sets ?? files.pieces ?? 1}
-                  onChange={(value) => changeCopies("sets", value)}
+                )}
+                <button
+                  type="button"
+                  className="text-link !text-[var(--muted)]"
+                  onClick={() => void remove(fileId)}
+                >
+                  {order("remove")}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        problem={
+          failed && (
+            <p>
+              {t("saveFailed")}{" "}
+              <a className="font-semibold underline" href={redirect}>
+                {t("reload")}
+              </a>
+            </p>
+          )
+        }
+        product={
+          products.length > 1 && (
+            <div className="flex flex-col gap-2.5">
+              <label className="flex flex-col gap-2.5">
+                <span className="text-xl font-bold leading-snug">
+                  {t("product")}
+                </span>
+                <select
+                  className="input"
+                  value={productId}
+                  disabled={busy}
+                  onChange={async ({ target: { value } }) => {
+                    // Nothing is in the bag yet, so simply open the other product.
+                    if (!known)
+                      return leaveTo(
+                        getPathname({
+                          locale,
+                          href: {
+                            pathname: "/order/item/[id]",
+                            params: { id },
+                            query: { productId: value },
+                          },
+                        }),
+                      );
+                    if (
+                      await save(
+                        switchProductAction(id, productId, value, view.cartId),
+                      )
+                    )
+                      setSwitched(true);
+                  }}
+                >
+                  {products.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name[locale]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {switched && <p role="status">{t("checkOptions")}</p>}
+            </div>
+          )
+        }
+        sizes={sizes.map((option) => {
+          const size = toSize(option.dimensions);
+          const price = each[size.id];
+          return {
+            ...size,
+            detail: price ? print("each", { price: money(price) }) : undefined,
+          };
+        })}
+        size={dimensions ? toSize(dimensions).id : ""}
+        onSize={(next) => {
+          const option = sizes.find(
+            (entry) => toSize(entry.dimensions).id === next,
+          );
+          if (!option) return;
+          if (known) void pickSize(option.dimensions);
+          else setEarly(option.dimensions);
+        }}
+        sizeExtra={
+          perPhoto &&
+          files.items.length > 0 &&
+          item.size &&
+          others.length > 0 && (
+            <MixSizes
+              view={view}
+              sizes={others}
+              bag={bag}
+              disabled={busy || !!error || failed}
+            />
+          )
+        }
+        options={
+          files.items.length > 0 && (
+            <Options
+              key={productId}
+              options={product.configuration}
+              values={item.configuration}
+              onChange={(value) =>
+                void save(
+                  saveCartItemConfigurationAction(
+                    id,
+                    productId,
+                    value,
+                    view.cartId,
+                  ),
+                )
+              }
+            />
+          )
+        }
+        copies={
+          perPhoto
+            ? files.items.length > 1 && (
+                <BatchCopies
+                  view={view}
+                  sync={sync}
+                  bag={bag}
+                  disabled={busy || !!error || failed}
                 />
-              </section>
-            )
-      }
-      account={
-        !authenticated &&
-        !busy &&
-        files.items.length > 0 && (
-          <Link
-            className="text-link self-start"
-            href={{ pathname: "/auth", query: { redirect } }}
+              )
+            : files.items.length > 0 && (
+                <section className="flex flex-col items-start gap-2.5">
+                  <h2>{t("sets")}</h2>
+                  <Copies
+                    label={t("sets")}
+                    value={drafts.sets ?? files.pieces ?? 1}
+                    onChange={(value) => changeCopies("sets", value)}
+                  />
+                </section>
+              )
+        }
+        count={t(perPhoto ? "printCount" : "setCount", { count })}
+        price={cents === null ? undefined : money(cents)}
+        priceError={
+          !error || !files.items.length
+            ? undefined
+            : error === "photos"
+              ? files.items.length < (product.files.min ?? 1)
+                ? t("minPhotos", { count: product.files.min ?? 1 })
+                : t("maxPhotos", { count: product.files.max ?? 0 })
+              : t(`errors.${error}`)
+        }
+        action={
+          <button
+            type="button"
+            className="btn btn-main shrink-0"
+            disabled={busy || !!error || failed}
+            onClick={() => leaveTo(bag)}
           >
-            {t("save")}
-          </Link>
-        )
-      }
-      count={t(perPhoto ? "printCount" : "setCount", { count })}
-      price={cents === null ? undefined : money(cents)}
-      priceError={
-        !error || !files.items.length
-          ? undefined
-          : error === "photos"
-            ? files.items.length < (product.files.min ?? 1)
-              ? t("minPhotos", { count: product.files.min ?? 1 })
-              : t("maxPhotos", { count: product.files.max ?? 0 })
-            : t(`errors.${error}`)
-      }
-      action={
-        <button
-          type="button"
-          className="btn btn-main shrink-0"
-          disabled={busy || !!error || failed}
-          onClick={() => leaveTo(bag)}
-        >
-          {t("continue")}
-        </button>
-      }
-    />
+            {t("continue")}
+          </button>
+        }
+      />
+    </>
   );
 }

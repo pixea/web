@@ -26,6 +26,15 @@ export function ownsUpload(cart: ActiveCart, key: string) {
   );
 }
 
+export function canViewPhoto(cart: ActiveCart, key: string) {
+  if (!cart.access) return ownsPhoto(cart, key);
+  return (
+    cart.content.items?.some((line) =>
+      line.files?.items.some((photo) => photo.s3Key === key),
+    ) === true
+  );
+}
+
 export function ownsPhoto(cart: ActiveCart, key: string) {
   return (
     ownsUpload(cart, key) ||

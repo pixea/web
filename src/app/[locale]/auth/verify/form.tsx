@@ -18,6 +18,7 @@ const VerifyForm = ({
   lastPath: string;
 }) => {
   const t = useTranslations("AuthVerify");
+  const editing = /^\/(en\/order|sk\/objednavka)([/?]|$)/.test(lastPath);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -69,7 +70,7 @@ const VerifyForm = ({
         }}
       >
         <Field
-          label={t("enterCode")}
+          label={t(editing ? "cartCode" : "enterCode")}
           type="text"
           name="token"
           onChange={() => setError(undefined)}
@@ -92,7 +93,7 @@ const VerifyForm = ({
           aria-busy={submitted}
           disabled={submitted || pending}
         >
-          {t("continue")}
+          {t(editing ? "openCart" : "continue")}
         </button>
       </form>
       <form

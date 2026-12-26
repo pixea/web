@@ -2,13 +2,10 @@ import { Button, Dialog, Flex, Text } from "@radix-ui/themes";
 import { RectangleStackIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { EditorView } from "@/hooks/useCart/editor";
-import {
-  mixSizesAction,
-  type PrintSelection,
-  type SizeQuote,
-} from "@/hooks/useCart/mix";
+import type { PrintSelection } from "@/hooks/useCart/mix";
+import { useQuote, ChangeSummary } from "./changes";
 import { leaveTo } from "@/lib/loading";
 import { photoFit } from "@/utils/photo-fit";
 
@@ -29,11 +26,6 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
   const [photos, setPhotos] = useState<string[]>([]);
   const [mode, setMode] = useState<PrintSelection["mode"]>("move");
   const [target, setTarget] = useState(sizes[0].dimensions.join("x"));
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{
-    request: PrintSelection;
-    quote: SizeQuote;
-  }>();
   const request = useMemo<PrintSelection>(() => {
     const [width, height] = target.split("x").map(Number);
     return {
@@ -44,36 +36,60 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
       size: { dimensions: [width, height] },
     };
   }, [saved, item.id, photos, mode, target]);
-  const quote = result?.request === request ? result.quote : undefined;
+  const { quote, saving, submit } = useQuote(
+    open && photos.length ? request : undefined,
+  );
+  const picked = item.files.items.filter((file) => photos.includes(file.id));
+  const copies = picked.reduce(
+    (sum, file) => sum + (file.pieces ?? item.files.pieces ?? 1),
+    0,
+  );
+  const first = picked[0];
   const sizeLabel = (dimensions: number[]) =>
     dimensions.map((n) => format.number(n / 10)).join(" × ") + " cm";
 
-  useEffect(() => {
-    if (!open || !photos.length) return;
-    let active = true;
-    const timer = setTimeout(async () => {
-      const quote = await mixSizesAction(request).catch(
-        () => ({ ok: false, error: "changed" }) as const,
-      );
-      if (active) setResult({ request, quote });
-    }, 200);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [request, open, photos.length]);
-
-  async function submit() {
-    if (!quote?.ok || saving) return;
-    setSaving(true);
-    try {
-      const confirmed = await mixSizesAction(request, quote.delta);
-      if (confirmed.ok) return leaveTo(bag);
-      setResult({ request, quote: confirmed });
-    } catch {
-      setResult({ request, quote: { ok: false, error: "changed" } });
-    }
-    setSaving(false);
+  function stack(dimensions: number[], count: number) {
+    const long = Math.max(...dimensions) / Math.min(...dimensions);
+    const portrait =
+      Number(first?.metadata?.height) > Number(first?.metadata?.width);
+    const ratio = portrait ? 1 / long : long;
+    return (
+      <div className="grid justify-items-center gap-2 text-xs font-semibold">
+        <div
+          className="relative my-1 grid place-items-center border-2 border-white bg-[var(--page)] shadow-md"
+          style={{ width: Math.min(96, 68 * ratio), aspectRatio: ratio }}
+        >
+          {count > 1 && (
+            <span
+              aria-hidden
+              className="absolute -inset-1 -z-10 -rotate-6 bg-white shadow-sm"
+            />
+          )}
+          {first?.hasThumbnail && (
+            <Image
+              fill
+              unoptimized
+              className="object-cover"
+              src={
+                first.crop
+                  ? "/api/s3/download?key=" + encodeURIComponent(first.s3Key)
+                  : `/api/s3/thumbnail/${first.s3Key}`
+              }
+              style={
+                first.crop
+                  ? { objectPosition: first.crop.x + "% " + first.crop.y + "%" }
+                  : undefined
+              }
+              alt=""
+            />
+          )}
+          <span className="absolute -right-2 -top-2 rounded-md bg-[var(--ink)] px-1.5 py-1 text-[var(--page)]">
+            {count}×
+          </span>
+        </div>
+        {sizeLabel(dimensions)}
+      </div>
+    );
   }
 
   return (
@@ -120,22 +136,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
               ))}
             </select>
           </label>
-          {(["move", "extra"] as const).map((choice) => (
-            <label
-              key={choice}
-              className="flex items-center gap-3 cursor-pointer text-sm min-h-7"
-            >
-              <input
-                type="radio"
-                name="mode"
-                className="size-5 shrink-0 accent-blue-9"
-                checked={mode === choice}
-                onChange={() => setMode(choice)}
-              />
-              {t(choice)}
-            </label>
-          ))}
-          <div className="max-h-[36dvh] overflow-y-auto overscroll-contain border-y border-gray-6 divide-y divide-gray-4">
+          <div className="max-h-[23dvh] overflow-y-auto overscroll-contain border-y border-gray-6 divide-y divide-gray-4">
             {item.files.items.map((file) => {
               const fit = photoFit(file.metadata, request.size.dimensions);
               const warnings = fit
@@ -145,7 +146,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
                   ]
                     .filter(Boolean)
                     .join(" · ")
-                : check("unknown");
+                : "";
               const selected = photos.includes(file.id);
               return (
                 <label
@@ -185,7 +186,10 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
                       })}
                     </Text>
                     {selected && warnings && (
-                      <Text size="2" className="font-medium text-[var(--danger)]">
+                      <Text
+                        size="2"
+                        className="font-medium text-[var(--danger)]"
+                      >
                         {warnings}
                       </Text>
                     )}
@@ -194,26 +198,35 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
               );
             })}
           </div>
-          <div aria-live="polite" className="grid gap-3">
-            {photos.length > 0 && (
-              <Text size="2" weight="medium">
-                {t("selected", { count: photos.length })}
-              </Text>
-            )}
-            {quote && !quote.ok && (
-              <Text size="2" color="red" highContrast role="alert">
-                {quote.error === "changed" ? (
-                  <>
-                    {t("changed")}{" "}
-                    <a className="underline" href={bag}>
-                      {t("bag")}
-                    </a>
-                  </>
-                ) : (
-                  t(`errors.${quote.error}`)
+          {(["move", "extra"] as const).map((choice) => (
+            <label
+              key={choice}
+              className="flex items-center gap-3 cursor-pointer text-sm min-h-11 rounded-xl border border-[var(--edge)] p-2.5 has-[:checked]:bg-[var(--tint)] has-[:checked]:border-[var(--link)]"
+            >
+              <input
+                type="radio"
+                name="mode"
+                className="size-5 shrink-0 accent-blue-9"
+                checked={mode === choice}
+                onChange={() => setMode(choice)}
+              />
+              {t(choice)}
+            </label>
+          ))}
+          <div className="grid gap-3">
+            {first && (
+              <div
+                className="isolate flex flex-wrap items-end justify-evenly gap-2 rounded-xl bg-[var(--surface)] p-3"
+                aria-label={t("after")}
+              >
+                {mode === "extra" && stack(item.size!.dimensions, copies)}
+                {stack(
+                  request.size.dimensions,
+                  mode === "move" ? copies : photos.length,
                 )}
-              </Text>
+              </div>
             )}
+            {photos.length > 0 && <ChangeSummary quote={quote} bag={bag} />}
             <Flex
               align="center"
               justify="between"
@@ -228,7 +241,9 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
               </Dialog.Close>
               <Button
                 size="3"
-                onClick={submit}
+                onClick={async () => {
+                  if (await submit()) leaveTo(bag);
+                }}
                 disabled={!quote?.ok}
                 loading={saving}
               >
