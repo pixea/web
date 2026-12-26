@@ -1,5 +1,65 @@
-import { ShopInfo } from "@/components/shop-info";
+import { EnvelopeIcon, PhoneIcon } from "@heroicons/react/24/outline";
+import { getLocale, getTranslations } from "next-intl/server";
+import Image from "next/image";
+import { PrintPair } from "@/components/print-pair";
+import type { Locales } from "@/i18n/locales";
+import { support, supportLinks } from "@/lib/support";
+import ContactForm from "./form";
+import styles from "./contact.module.css";
 
-export default function Page() {
-  return <ShopInfo page="contact" />;
+export default async function ContactPage() {
+  const locale = (await getLocale()) as Locales;
+  const t = await getTranslations("Contact");
+  const links = supportLinks(locale);
+  const preview = process.env.PIXEA_ENVIRONMENT !== "production";
+  return (
+    <article className={styles.card}>
+      <div className={styles.stamp} aria-hidden>
+        <div>
+          <Image
+            alt=""
+            src="/products/photo.jpg"
+            width={70}
+            height={86}
+            sizes="70px"
+          />
+        </div>
+        <svg
+          viewBox="0 0 92 44"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.55"
+        >
+          <path d="M2 9Q13 1 24 9T46 9T68 9T90 9M2 20Q13 12 24 20T46 20T68 20T90 20M2 31Q13 23 24 31T46 31T68 31T90 31" />
+        </svg>
+      </div>
+      <div className={styles.details}>
+        <h1>
+          {t("title")} <span className="block text-blue-11">{t("help")}</span>
+        </h1>
+        {links.map(({ label, href }) => {
+          const Icon = href.startsWith("tel:") ? PhoneIcon : EnvelopeIcon;
+          return (
+            <a
+              key={href}
+              href={href}
+              className="flex items-center gap-3 min-h-11 w-fit text-lg md:text-xl hover:underline underline-offset-4"
+            >
+              <Icon className="size-6 shrink-0 text-blue-11" aria-hidden />
+              {label}
+            </a>
+          );
+        })}
+        {!links.length && <p>{t("unavailable")}</p>}
+        <div className={styles.photos}>
+          <PrintPair />
+        </div>
+      </div>
+      {support.email && (
+        <section className={styles.message}>
+          <ContactForm preview={preview} />
+        </section>
+      )}
+    </article>
+  );
 }

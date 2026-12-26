@@ -32,6 +32,8 @@ const worker = { name: inventory.worker, id: "shared" };
 test("production and branch builds use distinct DB, R2, hosts and secret policy", () => {
   const prod = targetConfig(config, "production", ids.production, inventory);
   const preview = targetConfig(config, "preview", ids.preview, inventory);
+  assert.deepEqual(prod.ratelimits, config.ratelimits);
+  assert.equal(preview.previews.ratelimits, undefined);
   assert.equal(prod.name, "pixea-production");
   assert.equal(prod.d1_databases[0].database_id, ids.production);
   assert.equal(prod.r2_buckets[0].jurisdiction, "eu");
@@ -87,6 +89,7 @@ test("reject missing, swapped, overlapping and unrecognized bindings", () => {
     { vars: { ...config.vars, AUTH_RESEND_KEY: "example" } },
     { secrets: { required: ["AUTH_SECRET"] } },
     { r2_buckets: [] },
+    { ratelimits: [] },
     { d1_databases: [] },
   ]) {
     assert.throws(() =>

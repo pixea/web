@@ -417,6 +417,31 @@
     "retry": "Try again",
     "home": "Return home"
   },
+  "Contact": {
+    "title": "How can",
+    "help": "we help?",
+    "write": "Send us a message",
+    "email": "Your email",
+    "order": "Order number",
+    "optional": "(optional)",
+    "message": "Message",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Message sent",
+    "reply": "We’ll reply by email.",
+    "home": "Back to the shop",
+    "retry": "Try again",
+    "preview": "Preview only. No message will be sent.",
+    "invalid": "Check your email address, order number and message.",
+    "failed": "We couldn’t confirm delivery. Try again or contact us directly.",
+    "limited": "Please wait a minute before trying again.",
+    "errors": {
+      "email": "Enter a valid email address.",
+      "order": "Use up to 10 digits.",
+      "message": "Write a message."
+    },
+    "unavailable": "Contact details are currently unavailable."
+  },
   "Shop": {
     "about": "About Pixea",
     "contact": "Help and contact",
@@ -424,9 +449,7 @@
     "privacy": "Privacy policy",
     "terms": "Terms and conditions",
     "start": "Upload photos",
-    "contactOrder": "For help with an order, include your order number.",
     "unpublished": "This information hasn’t been published yet.",
-    "unavailable": "Contact details are currently unavailable.",
     "title": "Photo printing",
     "intro": "Print your photos in the sizes and quantities you want. Check the price without signing in.",
     "closed": "Online ordering is currently unavailable. Get in touch about your prints.",

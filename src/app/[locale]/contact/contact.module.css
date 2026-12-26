@@ -1,0 +1,196 @@
+.card {
+  width: min(100%, 1080px);
+  position: relative;
+  margin: clamp(38px, 7vh, 85px) auto 24px;
+  padding: 50px 0;
+  display: grid;
+  grid-template-columns: 47% 53%;
+  border: 1px solid var(--gray-6);
+  border-radius: 8px;
+  background: var(--color-panel-solid);
+  box-shadow:
+    0 12px 38px #1a2e5110,
+    0 2px 6px #15203906;
+}
+
+.details,
+.message {
+  padding: 0 clamp(32px, 4.2vw, 64px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.details {
+  display: flex;
+  flex-direction: column;
+  min-height: 475px;
+}
+.message {
+  border-left: 1px solid var(--gray-6);
+}
+.card h1,
+.card h2 {
+  font-weight: 710;
+  letter-spacing: -0.043em;
+  line-height: 1.08;
+}
+.card h1 {
+  font-size: clamp(36px, 3.55vw, 51px);
+  margin: 10px 0 25px;
+}
+.card h2 {
+  font-size: clamp(24px, 2.1vw, 30px);
+  margin: 12px 0 38px;
+  padding-right: 96px;
+}
+.photos {
+  max-width: 320px;
+  width: 100%;
+  margin-top: auto;
+}
+.card .photos img {
+  aspect-ratio: 3/2;
+  width: 65%;
+  height: auto;
+}
+.photos img:first-child {
+  top: 15%;
+  right: 0;
+  transform: rotate(8deg);
+}
+.photos img:last-child {
+  bottom: 2%;
+  left: 0;
+  transform: rotate(-8deg);
+}
+.stamp {
+  position: absolute;
+  right: 5%;
+  top: 30px;
+  transform: rotate(8deg);
+  filter: drop-shadow(0 1px 2px #151e3b46);
+  pointer-events: none;
+}
+.stamp div {
+  width: 70px;
+  height: 86px;
+  padding: 7px;
+  background: white;
+  mask:
+    linear-gradient(black 0 0) center / calc(100% - 6px) calc(100% - 6px)
+      no-repeat,
+    radial-gradient(circle at 0 0, transparent 1.8px, #000 2.2px) 0 0 / 7px
+      7.16px;
+}
+.stamp img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% center;
+}
+.stamp svg {
+  position: absolute;
+  top: 24px;
+  right: 40px;
+  width: 86px;
+  height: 44px;
+  color: var(--gray-12);
+  opacity: 0.72;
+  transform: rotate(-18deg);
+}
+.card label {
+  display: block;
+  font-weight: 550;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.card input,
+.card textarea {
+  display: block;
+  border-radius: 7px;
+  border: 1px solid var(--gray-9);
+  width: 100%;
+  padding: 10px 12px;
+  min-height: 46px;
+  background: var(--color-background);
+  font-size: 16px;
+}
+.card textarea {
+  resize: vertical;
+  min-height: 116px;
+}
+.card input:focus,
+.card textarea:focus {
+  border-color: var(--blue-9);
+  outline: 2px solid var(--blue-9);
+  outline-offset: 0;
+}
+.card [aria-invalid="true"] {
+  border-color: var(--red-11);
+}
+@media (max-width: 860px) {
+  .card {
+    display: block;
+    width: min(100%, 566px);
+    margin: 12px auto 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+  }
+  .details,
+  .message {
+    padding: 0;
+    min-height: 0;
+  }
+  .message {
+    margin-top: 18px;
+    border-left: 0;
+    border-top: 1px solid var(--gray-6);
+  }
+  .card h1 {
+    font-size: clamp(30px, 8.5vw, 40px);
+    margin: 0 0 14px;
+    padding-right: 94px;
+  }
+  .card h2 {
+    font-size: 25px;
+    margin: 23px 0 18px;
+    padding: 0;
+  }
+  .card textarea {
+    min-height: 106px;
+  }
+  .photos {
+    display: none;
+  }
+  .stamp {
+    top: 0;
+    right: 3%;
+    transform: rotate(9deg) scale(0.93);
+    transform-origin: top right;
+  }
+  .stamp svg {
+    right: 41px;
+    width: 64px;
+    top: 30px;
+  }
+  .card button {
+    width: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .stamp {
+    transform: rotate(8deg) scale(0.78);
+  }
+  .stamp svg {
+    width: 56px;
+  }
+  .card h1 {
+    padding-right: 84px;
+  }
+}
+
+.card [role="status"] h2 {
+  margin: 0;
+  padding: 0;
+}

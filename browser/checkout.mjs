@@ -236,6 +236,14 @@ for (const locale of ["en", "sk"]) {
       await page.waitForURL(origin + receipt);
       await main.getByText(new RegExp(accepted.reference)).first().waitFor();
       await page.reload();
+      const supportPhone = guest ? "+421 917 689 801" : "0917 689 801";
+      const call = 'a[href="tel:+421917689801"]';
+      const write =
+        'a[href="mailto:info@pixea.sk?subject=Pixea%20' +
+        accepted.reference +
+        '"]';
+      assert.equal(await main.locator(call).innerText(), supportPhone);
+      assert.equal(await main.locator(write).count(), 1);
       await capture("receipt");
       if (guest) {
         const pixels = await main.getByAltText("PAY by square").screenshot();
@@ -293,6 +301,9 @@ for (const locale of ["en", "sk"]) {
       );
       const letter = await viaMail.context().newPage();
       await letter.setContent(mail[0].html);
+      assert.equal(await letter.locator(call).innerText(), supportPhone);
+      assert.equal(await letter.locator(write).count(), 1);
+      assert.ok(mail[0].text.includes(supportPhone));
       assert.equal(
         await letter.locator("a[href^='https:']").getAttribute("href"),
         link.href,
