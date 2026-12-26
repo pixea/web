@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import { unzipSync } from "fflate";
 import { startShop } from "./local.mjs";
 
 async function upload(page, names) {
@@ -31,8 +32,8 @@ async function upload(page, names) {
   }, names);
 }
 
-async function setup(t) {
-  const shop = await startShop();
+async function setup(t, options) {
+  const shop = await startShop(options);
   t.after(shop.close);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -329,4 +330,277 @@ test("apply batch counts explicitly, keep overrides on new uploads and recover a
   await page.reload();
   await main.getByText("4 prints", { exact: true }).waitFor();
   assert.deepEqual(await read(), line);
+});
+
+async function mixedSizes(t, locale) {
+  const shop = await setup(t, { checkout: true });
+  const { page, db, origin } = shop;
+  const en = locale === "en";
+  await db
+    .prepare(
+      `UPDATE product SET
+    size='{"options":[{"dimensions":[100,150],"common":true},{"dimensions":[200,200]}]}',
+    pricing='{"formula":"files.totalPieces * size.width / 100"}'
+    WHERE id='sample'`,
+    )
+    .run();
+  await page.goto(origin + (en ? "/en/order" : "/sk/objednavka"));
+  const main = page.locator("main");
+  const dialog = page.getByRole("dialog");
+  const mix = main.getByRole("button", {
+    name: en ? "Mix print sizes" : "Kombinovať rozmery",
+    disabled: false,
+  });
+  const update = dialog.getByRole("button", {
+    name: en ? /Update bag/ : /Upraviť košík/,
+    disabled: false,
+  });
+  const edit = main.getByRole("link", {
+    name: en ? "Edit item" : "Upraviť položku",
+  });
+  const choose = async (names, extra = false) => {
+    await mix.click();
+    assert.equal(await dialog.getByRole("combobox").inputValue(), "200x200");
+    if (extra)
+      await dialog
+        .getByRole("radio", {
+          name: en ? /Keep this size/ : /Pridať jednu kópiu/,
+        })
+        .check();
+    for (const name of names)
+      await dialog.getByRole("checkbox", { name: new RegExp(name) }).check();
+    await update.waitFor();
+    assert.ok(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+  };
+  return { ...shop, main, dialog, edit, update, choose };
+}
+
+test("ten originals give eight small prints and three large prints through sign-in, checkout and production", async (t) => {
+  const {
+    page,
+    main,
+    dialog,
+    choose,
+    update,
+    edit,
+    db,
+    mf,
+    origin,
+    mail,
+    browser,
+  } = await mixedSizes(t, "en");
+  await upload(page, [
+    "one.jpg",
+    "two.jpg",
+    "portrait.jpg",
+    ...Array.from({ length: 7 }, (_, i) => `photo-${i}.jpg`),
+  ]);
+  await main.getByText("10 prints", { exact: true }).waitFor();
+  await choose(["one.jpg", "two.jpg"]);
+  assert.match(await update.innerText(), /\+€2\.00/);
+  await update.click();
+  const small = main.getByText("10 × 15 cm · 8 prints");
+  await small.waitFor();
+  await main.getByText("20 × 20 cm · 2 prints").waitFor();
+  await edit.first().click();
+  await choose(["portrait.jpg"], true);
+  await dialog.getByText("May look blurry · May crop edges").waitFor();
+  assert.match(await update.innerText(), /\+€2\.00/);
+  await update.click();
+  const large = main.getByText("20 × 20 cm · 3 prints");
+  await large.waitFor();
+  await page.reload();
+  await small.waitFor();
+  await large.waitFor();
+  assert.equal(
+    (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
+      .objects.length,
+    10,
+  );
+  await edit.last().click();
+  await main.getByRole("button", { name: "Open portrait.jpg" }).click();
+  await dialog.getByText(/127 PPI/).waitFor();
+  await dialog.getByText(/250 px/).waitFor();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await main.getByRole("link", { name: "Sign in to save this order" }).click();
+  await main.locator("input[type=email]").fill("prints@example.invalid");
+  const submit = main.locator("button[type=submit]");
+  await submit.click();
+  const token = main.locator("input[name=token]");
+  await token.waitFor();
+  await token.fill(
+    mail
+      .at(-1)
+      .text.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)[0]
+      .replace("-", ""),
+  );
+  await submit.click();
+  await main.getByText("3 prints", { exact: true }).waitFor();
+  await main.getByRole("button", { name: "Review order" }).click();
+  await small.waitFor();
+  await large.waitFor();
+  const form = main
+    .locator("form")
+    .filter({ has: page.locator("input[name=phone]") });
+  await form.locator("input[name=phone]").fill("+421 900 000 000");
+  await form.locator("input[value=zbox]").check();
+  await form.locator("select[name=point]").selectOption("Z001");
+  await main.getByRole("button", { name: "Review order" }).click();
+  await main.getByRole("button", { name: "Place order" }).click();
+  await page.waitForURL(/\/en\/receipt\//);
+  await page.reload();
+  assert.equal(await main.getByText("portrait.jpg × 1").count(), 2);
+  const { id, total, snapshot } = await db
+    .prepare('select id,total,snapshot from "order"')
+    .first();
+  const { lines } = JSON.parse(snapshot);
+  assert.deepEqual(
+    lines.map((line) => [line.quantity, line.cents]),
+    [
+      [8, 800],
+      [3, 600],
+    ],
+  );
+  assert.equal(total, 1650);
+  assert.equal(
+    new Set(
+      lines.flatMap((line) => line.item.files.items.map((file) => file.s3Key)),
+    ).size,
+    10,
+  );
+  const admin = await browser.newContext({ baseURL: origin });
+  const session = crypto.randomUUID();
+  await db
+    .prepare(
+      "INSERT INTO user(id,email,emailVerified,role) VALUES('admin','staff@example.invalid',?,'admin')",
+    )
+    .bind(Date.now())
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO session(sessionToken,userId,expires) VALUES(?,'admin',?)",
+    )
+    .bind(session, Date.now() + 300000)
+    .run();
+  await admin.addCookies([
+    { name: "authjs.session-token", value: session, url: origin },
+  ]);
+  const archive = await admin.request.get(
+    "/api/staff/orders/" + id + "?archive=1",
+  );
+  assert.equal(archive.status(), 200);
+  const entries = unzipSync(await archive.body());
+  const manifest = new TextDecoder().decode(entries["Pixea.txt"]);
+  assert.match(manifest, /100 × 150 mm[\s\S]*1\/1-portrait.jpg × 1/);
+  assert.match(manifest, /200 × 200 mm[\s\S]*2\/3-portrait.jpg × 1/);
+  assert.deepEqual(entries["1/1-portrait.jpg"], entries["2/3-portrait.jpg"]);
+});
+
+test("Slovak size changes retain existing copies, combine duplicates, and reject a changed price", async (t) => {
+  const { page, main, dialog, choose, update, edit, db } = await mixedSizes(
+    t,
+    "sk",
+  );
+  await upload(page, ["first.jpg"]);
+  await main.getByRole("textbox", { name: /first.jpg/ }).fill("4");
+  await main.getByText("4 výtlačky", { exact: true }).waitFor();
+  await choose(["first.jpg"], true);
+  await dialog.getByText("10 × 15 cm · 4 kópie").waitFor();
+  assert.match(await update.innerText(), /\+2,00/);
+  await update.click();
+  await main.getByText("10 × 15 cm · 4 výtlačky").waitFor();
+  await main.getByText("20 × 20 cm · 1 výtlačok").waitFor();
+  await edit.first().click();
+  await choose(["first.jpg"]);
+  assert.match(await update.innerText(), /\+4,00/);
+  await db
+    .prepare(
+      `UPDATE product SET pricing='{"formula":"files.totalPieces * size.width / 50"}'`,
+    )
+    .run();
+  await update.click();
+  await dialog.getByRole("alert").waitFor();
+  await page.reload();
+  await choose(["first.jpg"]);
+  assert.match(await update.innerText(), /\+8,00/);
+  await update.click();
+  await main.getByText("20 × 20 cm · 5 výtlačkov").waitFor();
+  assert.equal(await edit.count(), 1);
+  assert.equal(await main.getByText("first.jpg", { exact: true }).count(), 1);
+  await main.getByText("5 kópií").waitFor();
+});
+
+test("size groups keep finishes separate and a lost acknowledgement cannot duplicate the extra print", async (t) => {
+  const { page, main, dialog, choose, update, edit, db } = await mixedSizes(
+    t,
+    "en",
+  );
+  const finish = {
+    type: "radio-card",
+    id: "finish",
+    name: { en: "Finish", sk: "Povrch" },
+    default: "matte",
+    required: true,
+    options: ["Matte", "Gloss"].map((label) => ({
+      id: label.toLowerCase(),
+      name: { en: label, sk: label },
+      price: { type: "fixed", cost: 0, margin: 0 },
+    })),
+  };
+  await db
+    .prepare("UPDATE product SET configuration=? WHERE id='sample'")
+    .bind(JSON.stringify([finish]))
+    .run();
+  await page.reload();
+  await upload(page, ["one.jpg", "two.jpg"]);
+  await main.getByText("2 prints", { exact: true }).waitFor();
+  await choose(["one.jpg"]);
+  await update.click();
+  await edit.first().click();
+  await main.getByText("More options").click();
+  await main.getByRole("radio", { name: "Gloss" }).click();
+  await choose(["two.jpg"], true);
+  let interrupted = false;
+  await page.route("**/en/order/item/**", async (route) => {
+    if (!interrupted && route.request().postData()?.includes('"photos"')) {
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      interrupted = true;
+      return route.abort("connectionreset");
+    }
+    return route.fallback();
+  });
+  await update.click();
+  await dialog.getByRole("alert").waitFor();
+  assert.ok(interrupted);
+  await dialog.getByRole("checkbox", { name: /two.jpg/ }).uncheck();
+  await dialog.getByRole("checkbox", { name: /two.jpg/ }).check();
+  await dialog.getByRole("alert").waitFor();
+  await dialog.getByRole("link", { name: "View bag" }).click();
+  await edit.first().waitFor();
+  assert.equal(await edit.count(), 3);
+  assert.equal(await main.getByText("Finish · Matte").count(), 1);
+  assert.equal(await main.getByText("Finish · Gloss").count(), 2);
+  const items = JSON.parse(
+    await db
+      .prepare(
+        `select content from "guest-cart" where json_array_length(content,'$.items')>0`,
+      )
+      .first("content"),
+  ).items;
+  assert.deepEqual(
+    items.map((item) => [
+      item.size.dimensions[0],
+      item.configuration[0].value,
+      item.files.items[0].pieces,
+      item.price,
+    ]),
+    [
+      [100, "gloss", 1, 1],
+      [200, "matte", 1, 2],
+      [200, "gloss", 1, 2],
+    ],
+  );
 });

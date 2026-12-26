@@ -52,7 +52,7 @@ export async function personalOrder(id: string) {
     return order;
 }
 
-function options(product: Product, item: Line["item"], locale: "en" | "sk") {
+export function options(product: Product, item: Line["item"], locale: "en" | "sk") {
   return product.configuration.flatMap((option, i) => {
     const value = item.configuration[i]?.value;
     if (!value) return [];

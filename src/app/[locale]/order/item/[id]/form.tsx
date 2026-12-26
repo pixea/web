@@ -18,6 +18,7 @@ import type { Locales } from "@/i18n/locales";
 import FilesSkeleton from "./files/skeleton";
 import Configuration from "./configuration";
 import Quantity from "./quantity";
+import MixSizes from "./mixSizes";
 
 const Files = dynamic(() => import("./files/files"), {
   ssr: false,
@@ -40,6 +41,9 @@ export default function Form({ authenticated, initial, products }: Props) {
   const { id, productId, files } = item;
   const product = products.find((entry) => entry.id === productId)!;
   const perPhoto = product.files.piecePerFile !== false;
+  const otherSizes = product.size.options.filter(
+    ({ dimensions }) => dimensions.join() !== item.size?.dimensions.join(),
+  );
   const [batch, setBatch] = useState(files.pieces ?? 1);
   const [switched, setSwitched] = useState(false);
   const busy = saving || item.pendingUploads.length > 0;
@@ -81,7 +85,19 @@ export default function Form({ authenticated, initial, products }: Props) {
             sizes={product.size.options}
             isAuthenticated={authenticated}
             save={save}
-          />
+          >
+            {perPhoto &&
+              item.size &&
+              files.items.length > 0 &&
+              otherSizes.length > 0 && (
+                <MixSizes
+                  view={view}
+                  sizes={otherSizes}
+                  bag={bag}
+                  disabled={busy || !!error || failed}
+                />
+              )}
+          </Files>
           {failed && (
             <Text role="alert" color="red">
               {t("saveFailed")}{" "}

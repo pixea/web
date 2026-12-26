@@ -6,6 +6,7 @@ import type { ShoppingCartItem } from "@/db/validation";
 import type { Quote } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/routing";
+import { options } from "@/shop/orders";
 import Remove from "./remove";
 
 type Line = {
@@ -63,6 +64,18 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
                     count: quote.quantity,
                   })}
             </Text>
+            {product &&
+              quote.ok &&
+              options(product, quote.item, locale).map((option, i) => (
+                <Text
+                  key={i}
+                  size="2"
+                  color="gray"
+                  className="break-words [overflow-wrap:anywhere]"
+                >
+                  {option}
+                </Text>
+              ))}
             {product && !quote.ok && (
               <Text color="red" size="2">
                 {t(`errors.${quote.error}`)}
