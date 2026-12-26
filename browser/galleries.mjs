@@ -72,7 +72,7 @@ async function shot(page, name, mask = []) {
   if (process.env.GALLERY_SHOTS)
     await page.screenshot({
       path: process.env.GALLERY_SHOTS + "/" + name + ".png",
-      fullPage: true,
+      fullPage: !name.startsWith("viewer-") && name !== "confirm-remove",
       animations: "disabled",
       mask,
       maskColor: "#e9eaeb",
@@ -142,6 +142,10 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     .prepare("UPDATE product SET files=?")
     .bind(JSON.stringify({ piecePerFile: true, min: 2, max: 4 }))
     .run();
+  await admin.goto("/sk");
+  await admin.getByRole("button", { name: "Spravovať účet" }).click();
+  await admin.getByRole("menuitem", { name: "Používatelia" }).click();
+  await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");
   for (const id of ["Maya", "Lukas"]) {
     await button(access(id), "Approve").click();
@@ -201,6 +205,12 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await button(owner, "Retry").click();
   await owner.getByText("Private · 6 / 500").waitFor();
   await button(owner, "Remove").first().click();
+  const confirm = owner.getByRole("alertdialog");
+  await shot(owner, "confirm-remove");
+  await button(confirm, "Cancel").click();
+  assert.equal(await owner.locator("main li img").count(), 6);
+  await button(owner, "Remove").first().click();
+  await button(confirm, "Remove").click();
   await owner.getByText("Private · 5 / 500").waitFor();
   await button(owner, "Set cover").first().click();
   await owner
@@ -274,6 +284,19 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   };
   await archive(guest, all, files.slice(1));
   await shot(second, "delivery-1280");
+  const opener = second.locator("main li button[aria-haspopup]").first();
+  await opener.click();
+  const viewer = second.getByRole("dialog");
+  await viewer.getByText("1 / 5").waitFor();
+  await second.keyboard.press("ArrowRight");
+  await viewer.getByText("2 / 5").waitFor();
+  assert.equal(await viewer.locator("img").getAttribute("alt"), files[2].name);
+  await button(viewer, "Previous photo").click();
+  await second.keyboard.press("ArrowLeft");
+  await viewer.getByText("5 / 5").waitFor();
+  await shot(second, "viewer-1280");
+  await second.keyboard.press("Escape");
+  assert.ok(await opener.evaluate((el) => el === document.activeElement));
   await second.getByText(/Order prints/).click();
   await second.getByText("Maximum · 4").waitFor();
   const picks = second.locator("main li button[aria-pressed]");
@@ -310,7 +333,17 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await favourites.nth(3).click();
   await button(guest, "Only favourites").click();
   assert.equal(await favourites.count(), 2);
+  await guest.locator("main li button[aria-haspopup]").first().click();
+  const opened = guest.getByRole("dialog");
+  await button(opened, "Next photo").click();
+  await opened.getByText("2 / 2").waitFor();
+  await shot(guest, "viewer-390");
+  await opened.locator("button[aria-pressed]").click();
+  await opened.locator("img").waitFor();
+  assert.equal(await opened.locator("img").getAttribute("alt"), files[2].name);
+  await button(opened, "Close").click();
   await button(guest, "Show all").click();
+  await favourites.nth(3).click();
   await archive(guest, await download.getAttribute("href"), [
     files[2],
     files[4],
@@ -341,6 +374,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.equal((await guest.request.get(preserved)).status(), 200);
   assert.equal((await second.request.get(preserved)).status(), 404);
   await button(owner, "Stop sharing").click();
+  await button(confirm, "Stop sharing").click();
   await button(owner, "Create private link").waitFor();
   for (const url of [direct, all]) {
     assert.equal((await guest.request.get(url)).status(), 404);
@@ -473,6 +507,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await other
     .locator("main input[type=file][multiple]")
     .setInputFiles(files.slice(0, 2));
+  await other.getByText("Private · 2 / 500").waitFor();
   await button(other, "Create private link").click();
   const privateUrl = await other.locator("main input[readonly]").inputValue();
   assert.ok(

@@ -25,7 +25,7 @@ export default function Studio({
         {sk ? "Nastavenia štúdia" : "Studio settings"}
       </summary>
       <form action={submit} className="grid gap-4 mt-4">
-        <label className="grid gap-1">
+        <label className="grid gap-1 min-w-0">
           {sk ? "Názov štúdia" : "Studio name"}
           <TextField.Root
             name="name"
@@ -35,11 +35,11 @@ export default function Studio({
           />
         </label>
         {slug ? (
-          <p>
+          <p className="break-words">
             {slug}.{root}
           </p>
         ) : (
-          <label className="grid gap-1">
+          <label className="grid gap-1 min-w-0">
             {sk
               ? "Verejná adresa štúdia (nepovinné)"
               : "Public studio address (optional)"}
@@ -61,9 +61,14 @@ export default function Studio({
           />
           {sk ? "Farba štúdia" : "Accent colour"}
         </label>
-        <label className="grid gap-2">
+        <label className="grid gap-2 min-w-0">
           Logo · PNG, JPEG · 500 kB
-          <input type="file" name="logo" accept="image/png,image/jpeg" />
+          <input
+            className="min-w-0 w-full file:mr-3 file:cursor-pointer file:rounded-2 file:border-none file:bg-blue-3 file:text-blue-11 file:px-3 file:py-2"
+            type="file"
+            name="logo"
+            accept="image/png,image/jpeg"
+          />
         </label>
         {logo && (
           <label>

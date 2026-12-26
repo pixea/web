@@ -10,6 +10,7 @@ import { galleryPhotos } from "@/db/schema";
 import { capacity } from "@/studios/delivery";
 import { invitation, managedGallery, site } from "@/studios/server";
 import { manage } from "../../actions";
+import Confirm from "./confirm";
 import CopyLink from "./copy";
 import Upload from "./upload";
 
@@ -47,7 +48,7 @@ export default async function Manager({
         ← {sk ? "Moje galérie" : "My galleries"}
       </Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <Heading size="7" className="break-all">
+        <Heading as="h1" size="7">
           {gallery.title}
         </Heading>
         <span className="text-sm text-gray-11">
@@ -57,7 +58,7 @@ export default async function Manager({
       </div>
       {!key && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-sm text-blue-11">
+          <summary className="cursor-pointer py-1 text-sm text-blue-11">
             {sk ? "Premenovať" : "Rename"}
           </summary>
           <form className="mt-2 flex gap-2" action={change}>
@@ -89,24 +90,8 @@ export default async function Manager({
                 key
               }
             />
-            <form
-              action={change}
-              className="mt-4 flex flex-wrap items-center gap-3"
-            >
-              <Button
-                type="submit"
-                variant="soft"
-                color="red"
-                name="operation"
-                value="stop"
-              >
-                {sk ? "Ukončiť zdieľanie" : "Stop sharing"}
-              </Button>
-              <span className="text-sm text-gray-11">
-                {sk
-                  ? "Odkaz prestane fungovať. Stiahnuté súbory zostanú klientom."
-                  : "The link will stop working. Clients keep files already downloaded."}
-              </span>
+            <form action={change} id="stop-sharing" className="mt-4">
+              <Confirm sk={sk} form="stop-sharing" />
             </form>
           </>
         ) : (
@@ -159,7 +144,7 @@ export default async function Manager({
                 height={480}
                 src={`/api/gallery/${id}?owner=1&preview=1&photo=${photo.id}&v=${gallery.revision}`}
                 alt={photo.name}
-                className="aspect-[4/3] w-full rounded-2 bg-gray-3 object-contain"
+                className={`aspect-[4/3] w-full rounded-2 bg-gray-2 object-contain ${cover ? "ring-2 ring-blue-9 ring-offset-2 ring-offset-gray-1" : ""}`}
               />
               <p className="mt-2 truncate text-sm">
                 {i + 1}. {photo.name}
@@ -167,11 +152,12 @@ export default async function Manager({
               {!key && (
                 <form
                   action={change}
-                  className="mt-2 flex justify-between items-center gap-2"
+                  id={"edit-" + photo.id}
+                  className="mt-2 flex flex-wrap justify-between items-center gap-2"
                 >
                   <input type="hidden" name="photo" value={photo.id} />
                   {cover ? (
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-medium text-blue-11">
                       {sk ? "Titulná fotka" : "Cover"}
                     </span>
                   ) : (
@@ -184,15 +170,11 @@ export default async function Manager({
                       {sk ? "Použiť ako titulnú" : "Set cover"}
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    type="submit"
-                    name="operation"
-                    value="remove"
-                    color="red"
-                  >
-                    {sk ? "Odobrať" : "Remove"}
-                  </Button>
+                  <Confirm
+                    sk={sk}
+                    form={"edit-" + photo.id}
+                    photo={photo.name}
+                  />
                 </form>
               )}
             </li>

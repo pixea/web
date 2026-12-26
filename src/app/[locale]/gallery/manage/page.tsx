@@ -20,12 +20,14 @@ export default async function GalleriesPage() {
     .orderBy(desc(galleries.created));
   return (
     <Container size="2" className="w-full mt-6">
-      <Heading size="7">{sk ? "Moje galérie" : "My galleries"}</Heading>
+      <Heading as="h1" size="7">
+        {sk ? "Moje galérie" : "My galleries"}
+      </Heading>
       <form
         className="mt-6 flex flex-wrap items-end gap-3"
         action={createGallery}
       >
-        <label className="grid grow gap-2 font-medium">
+        <label className="grid min-w-0 grow gap-2 font-medium">
           {sk ? "Názov novej galérie" : "New gallery name"}
           <TextField.Root
             size="3"
@@ -51,7 +53,7 @@ export default async function GalleriesPage() {
               }}
               className="flex items-center justify-between gap-4 py-4"
             >
-              <span className="font-medium text-blue-11 break-all">
+              <span className="font-medium text-blue-11 min-w-0 break-words hover:underline">
                 {gallery.title}
               </span>
               <span className="shrink-0 text-sm text-gray-11">
