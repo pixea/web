@@ -66,15 +66,17 @@ export default async function OrderPage({
       )}
     </div>
   );
+  const liveCart = (
+    <LiveCart
+      saved={cart.content.saved}
+      shared={!!cart.access}
+      expires={share?.expires}
+      authenticated={cart.source === "user"}
+    />
+  );
   const list = <OrderItems lines={lines} />;
   return (
     <Container className="w-full" mt="4">
-      <LiveCart
-        saved={cart.content.saved}
-        shared={!!cart.access}
-        expires={share?.expires}
-        authenticated={cart.source === "user"}
-      />
       {first && !cart.access ? (
         <div className="mb-3">
           <Phone
@@ -104,9 +106,12 @@ export default async function OrderPage({
       {!cart.access &&
       lines.length > 0 &&
       lines.every(({ quote, item }) => quote.ok && !item.needsConfirmation) ? (
-        <Checkout header={header}>{list}</Checkout>
+        <Checkout header={header} liveCart={liveCart}>
+          {list}
+        </Checkout>
       ) : (
         <>
+          {liveCart}
           <Steps current={0} />
           {header}
           <div className="grid max-w-3xl gap-7">

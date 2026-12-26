@@ -114,6 +114,16 @@ export async function scenario({ page, context, browser }, options) {
         await visit(path);
         await page.getByRole("heading", { name: title, exact: true }).waitFor();
         check((await page.locator("html").getAttribute("lang")) === locale);
+        await page
+          .locator('main input[type="file"]')
+          .waitFor({ state: "attached" });
+        check(
+          (await page
+            .locator(
+              "main #settings, main textarea, main select, main [role=radio]",
+            )
+            .count()) === 0,
+        );
         check(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -127,7 +137,6 @@ export async function scenario({ page, context, browser }, options) {
       }
       step = "guest uploader";
       const input = page.locator('main input[type="file"]').first();
-      await input.waitFor({ state: "attached" });
       passed.push(step);
       if (screenshot && suite === "smoke") {
         image = (
