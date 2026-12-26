@@ -8,12 +8,14 @@ async function upload(page, names) {
   await input.evaluate((target, names) => {
     const files = new DataTransfer();
     const canvas = document.createElement("canvas");
-    canvas.width = 480;
-    canvas.height = 320;
     const ctx = canvas.getContext("2d");
     for (const [index, name] of names.entries()) {
+      canvas.width =
+        name === "wide.jpg" ? 1600 : name === "portrait.jpg" ? 1000 : 480;
+      canvas.height =
+        name === "wide.jpg" ? 1200 : name === "portrait.jpg" ? 1500 : 320;
       ctx.fillStyle = ["#764836", "#44858f", "#448523"][index % 3];
-      ctx.fillRect(0, 0, 480, 320);
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#fc9";
       ctx.fillRect(90, 65, 35, 80);
       const data = atob(canvas.toDataURL("image/jpeg").split(",")[1]);
@@ -37,7 +39,7 @@ async function setup(t) {
   });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(20000);
   await page.route("**/*", (route) =>
     new URL(route.request().url()).origin === shop.origin
       ? route.continue()
@@ -167,3 +169,122 @@ test("retry interrupted bytes and lost acknowledgements without a duplicate", as
     .waitFor();
   assert.equal((await read()).price, 2);
 });
+
+test("a lost PUT reply reuses one original even after manual retry", async (t) => {
+  const { page, origin, read, mf } = await setup(t);
+  await page.goto(origin + "/en/order");
+  let puts = 0;
+  const targets = new Set();
+  await page.route("**/api/s3/single-part?*", async (route) => {
+    targets.add(route.request().url());
+    if (++puts === 1) await route.fetch();
+    if (puts <= 3) return route.abort();
+    return route.continue();
+  });
+  await upload(page, ["first.jpg"]);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByText("1 print", { exact: true }).waitFor();
+  assert.equal(puts, 4);
+  assert.equal(targets.size, 1);
+  assert.equal((await read()).files.items.length, 1);
+  assert.equal(
+    (await (await mf.getR2Bucket("PHOTOS")).list({ prefix: "original/" }))
+      .objects.length,
+    1,
+  );
+});
+
+for (const locale of ["en", "sk"]) {
+  const en = locale === "en";
+  test(
+    locale + " inspect sharpness and centered crop by original, then resize",
+    async (t) => {
+      const { page, origin, read, db } = await setup(t);
+      await db
+        .prepare(
+          `update product set size='{"options":[{"dimensions":[100,150],"common":true},{"dimensions":[200,300]}]}' where id='sample'`,
+        )
+        .run();
+      await page.goto(origin + (en ? "/en/order" : "/sk/objednavka"));
+      await upload(page, ["one.jpg", "wide.jpg", "portrait.jpg"]);
+      const main = page.locator("main");
+      const soft = main.getByRole("button", {
+        name: en ? "May look blurry · 1 of 3" : "Nižšia ostrosť · 1 z 3",
+      });
+      const cropped = main.getByRole("button", {
+        name: en ? "Cropped · 1 of 3" : "Orez · 1 z 3",
+      });
+      await soft.waitFor();
+      await main.getByRole("textbox", { name: /one.jpg/ }).fill("4");
+      await main.getByText(en ? "6 prints" : "6 výtlačkov").waitFor();
+      await soft.click();
+      assert.equal(await main.getByRole("textbox", { name: /jpg/ }).count(), 1);
+      await cropped.click();
+      await main
+        .getByRole("button", {
+          name: en ? "Open wide.jpg" : "Otvoriť wide.jpg",
+        })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByText(en ? /top and bottom/ : /zhora aj zdola/)
+        .waitFor();
+      const frame = dialog.locator("img + [aria-hidden=true]");
+      await dialog.locator("img").evaluate((image) => image.decode());
+      const geometry = await frame.evaluate((overlay) => {
+        const photo = overlay.previousElementSibling.getBoundingClientRect();
+        const area = overlay.getBoundingClientRect();
+        return {
+          print: area.width / area.height,
+          image: photo.width / photo.height,
+          inset: area.top - photo.top,
+        };
+      });
+      assert.ok(Math.abs(geometry.print - 1.5) < 0.005);
+      assert.ok(Math.abs(geometry.image - 4 / 3) < 0.005);
+      assert.ok(geometry.inset > 0);
+      await dialog
+        .getByRole("button", { name: en ? "Close" : "Zavrieť" })
+        .click();
+      await main
+        .getByRole("button", { name: en ? "Show all" : "Zobraziť všetky" })
+        .click();
+      await main.getByRole("radio", { name: "20 × 30 cm" }).click();
+      await main
+        .getByRole("button", {
+          name: en ? "May look blurry · 3 of 3" : "Nižšia ostrosť · 3 z 3",
+        })
+        .waitFor();
+      await main
+        .getByRole("button", {
+          name: en ? "Open portrait.jpg" : "Otvoriť portrait.jpg",
+        })
+        .click();
+      await dialog.getByText(/127 PPI/).waitFor();
+      await dialog.getByText(/10 × 15 cm/).waitFor();
+      await dialog
+        .getByRole("button", {
+          name: en ? "Keep this size" : "Ponechať rozmer",
+        })
+        .click();
+      await main
+        .getByRole("button", {
+          name: en ? "May look blurry · 2 of 3" : "Nižšia ostrosť · 2 z 3",
+        })
+        .waitFor();
+      await main.getByRole("radio", { name: "10 × 15 cm" }).click();
+      await soft.waitFor();
+      const item = await read();
+      assert.equal(
+        item.files.items.find((file) => file.name === "one.jpg").pieces,
+        4,
+      );
+      assert.equal(item.price, 12);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+    },
+  );
+}

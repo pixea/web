@@ -82,7 +82,6 @@
     "edit": "Edit item",
     "checkOptions": "The product changed. Check the size and options.",
     "retry": "Retry",
-    "noPreview": "Original uploaded. No preview available.",
     "minPhotos": "{count, plural, one {Add a photo.} other {Add at least # photos.}}",
     "maxPhotos": "{count, plural, one {Keep one photo.} other {Keep up to # photos.}}",
     "errors": {
@@ -102,6 +101,20 @@
       "attach": "Could not add this file to your order.",
       "interrupted": "Upload interrupted. Remove this file and select it again."
     }
+  },
+  "PhotoCheck": {
+    "soft": "May look blurry",
+    "crop": "Check crop",
+    "softCount": "May look blurry · {count} of {total}",
+    "cropCount": "Cropped · {count} of {total}",
+    "all": "Show all",
+    "noPreview": "No preview available.",
+    "unknown": "Image quality could not be checked.",
+    "sides": "Estimated center crop, {pixels} px off the left and right edges.",
+    "ends": "Estimated center crop, {pixels} px off the top and bottom.",
+    "smaller": "For a sharper print, choose {size} for this batch or upload a larger original.",
+    "replace": "This photo may look blurry. A larger original will print more clearly.",
+    "keep": "Keep this size"
   },
   "Products": {
     "title": "Product administration",

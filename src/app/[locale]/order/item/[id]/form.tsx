@@ -78,6 +78,7 @@ export default function Form({ authenticated, initial, products }: Props) {
             item={item}
             perPhoto={perPhoto}
             limit={product.files.max}
+            sizes={product.size.options}
             isAuthenticated={authenticated}
             save={save}
           />
