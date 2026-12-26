@@ -31,6 +31,13 @@ export function checkPreviewBindings(env, targets, previewId) {
     OPENAI_API_KEY: { type: "secret_text" },
     OPENAI_ORDER_MODEL: { type: "secret_text" },
   };
+  if (env.ORDER_METRICS)
+    expected.ORDER_METRICS = {
+      type: "analytics_engine",
+      dataset: "pixea_orders_preview",
+    };
+  if (env.TIMING_LIMIT)
+    expected.TIMING_LIMIT = { type: "ratelimit", namespace_id: "2003" };
   if (env.ORDER_LIMIT)
     expected.ORDER_LIMIT = { type: "ratelimit", namespace_id: "2002" };
   for (const [name, binding] of Object.entries(env)) {

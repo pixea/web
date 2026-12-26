@@ -7,6 +7,7 @@ import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
 import { suggest, saveNote } from "@/hooks/useCart/instructions";
+import { afterPaint, type orderTiming } from "@/shop/instructions/timing";
 import type { Plan, Interpretation } from "@/shop/instructions/plan";
 
 type Props = { view: EditorView; sync: (next: EditorView) => void };
@@ -29,10 +30,12 @@ export function Instructions({
   view,
   sync,
   manual,
+  timing,
   photos,
   product,
   errors,
 }: Props & {
+  timing: ReturnType<typeof orderTiming>;
   manual: (fallback?: boolean) => void;
   photos: { id: string; src?: string; thumb?: string; name: string }[];
   product: PrintOptions;
@@ -70,10 +73,28 @@ export function Instructions({
   const stale = answer && answer.selection !== key;
   const ready = !!answer && !stale && !pendingUploads.length;
   const revision = view.saved;
+  const result =
+    stale || reason === "inputChanged" || reason === "changed"
+      ? "stale"
+      : current
+        ? answer?.decision.kind === "idea"
+          ? "idea"
+          : "offer"
+        : reason === "quantity" || reason === "clarify"
+          ? "clarification"
+          : reason === "unsupported"
+            ? "unavailable"
+            : reason === "failed"
+              ? "save_error"
+              : undefined;
+  useEffect(() => {
+    if (result) return afterPaint(() => timing.visible(result));
+  }, [result, timing]);
   useEffect(() => {
     if (!ready || !answer) return;
     let active = true;
     async function review(choices: Plan[]) {
+      const start = performance.now();
       const valid = [];
       for (const plan of choices) {
         if (!active) return;
@@ -86,6 +107,7 @@ export function Instructions({
         setReason("unsupported");
         return;
       }
+      timing.quote(start);
       setOffers(valid);
     }
     review(answer.decision.choices).catch(() => {
@@ -97,7 +119,7 @@ export function Instructions({
     return () => {
       active = false;
     };
-  }, [ready, answer, item.id, revision]);
+  }, [ready, answer, item.id, revision, timing]);
 
   function edit() {
     setIndex(0);
@@ -108,6 +130,7 @@ export function Instructions({
   }
   function leave() {
     controller.current?.abort();
+    timing.manual();
     manual();
   }
   async function submit() {
@@ -117,6 +140,7 @@ export function Instructions({
       return;
     }
     const signal = (controller.current = new AbortController()).signal;
+    timing.submit();
     setPending(true);
     setReason(undefined);
     let decision: Interpretation | undefined;
@@ -141,6 +165,8 @@ export function Instructions({
       if (response.ok) decision = await response.json();
     } catch {
       if (signal.aborted) return;
+    } finally {
+      if (!signal.aborted) timing.endpoint();
     }
 
     if (signal.aborted) return;
@@ -179,6 +205,7 @@ export function Instructions({
       );
       if (!result?.view) throw Error();
       sync(result.view);
+      timing.apply();
       manual();
     } catch {
       edit();
@@ -414,7 +441,10 @@ export function Instructions({
             <button
               className="text-link justify-self-center"
               disabled={applying}
-              onClick={edit}
+              onClick={() => {
+                timing.edit();
+                edit();
+              }}
             >
               {t("back")}
             </button>
