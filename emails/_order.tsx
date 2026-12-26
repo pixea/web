@@ -1,5 +1,6 @@
 import { Button, Link, Text } from "@react-email/components";
 import type { Locales } from "@/i18n/locales";
+import { supportLinks } from "../src/lib/support";
 import { copy } from "../src/shop/copy";
 import { Email, paragraph } from "./_layout";
 
@@ -28,13 +29,21 @@ export function OrderEmail({
       footer={
         <>
           {t.help}{" "}
-          <Link
-            className="support"
-            style={{ color: "#2859df", textDecoration: "underline" }}
-            href="mailto:info@pixea.sk"
-          >
-            info@pixea.sk
-          </Link>
+          {supportLinks(locale, reference).map(({ href, label }) => (
+            <Link
+              key={href}
+              className="support"
+              style={{
+                color: "#2859df",
+                textDecoration: "underline",
+                whiteSpace: "nowrap",
+                marginRight: 10,
+              }}
+              href={href}
+            >
+              {label}
+            </Link>
+          ))}
         </>
       }
     >

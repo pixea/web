@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import getDb from "@/db";
 import { createOrderLink } from "@/db/order-access";
 import { outbox } from "@/db/schema";
+import { support, supportLinks } from "@/lib/support";
 import { getResend } from "@/emails";
 import { copy, money } from "./copy";
 import { findOrder, type AcceptedOrder } from "./orders";
@@ -67,7 +68,7 @@ async function compose(order: AcceptedOrder, message: Message) {
   );
   return {
     from: "Pixea <no-reply@pixea.sk>",
-    replyTo: "info@pixea.sk",
+    replyTo: support.email ?? undefined,
     to,
     subject,
     html,
@@ -76,7 +77,7 @@ async function compose(order: AcceptedOrder, message: Message) {
       ...details,
       ...(amount ? [amount] : []),
       t.view + " " + href,
-      t.help + " info@pixea.sk",
+      [t.help, ...supportLinks(locale).map((link) => link.label)].join(" "),
     ].join("\n\n"),
   };
 }

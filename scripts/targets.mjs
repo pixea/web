@@ -59,6 +59,13 @@ export function targetConfig(config, env, id, inventory = targets) {
     !isDeepStrictEqual(config.r2_buckets, [
       { binding: "PHOTOS", bucket_name: inventory.preview.bucket },
     ]) ||
+    !isDeepStrictEqual(config.ratelimits, [
+      {
+        name: "CONTACT_LIMIT",
+        namespace_id: "1001",
+        simple: { limit: 5, period: 60 },
+      },
+    ]) ||
     config.secrets ||
     config.previews ||
     config.env
@@ -103,6 +110,7 @@ export function targetConfig(config, env, id, inventory = targets) {
     ? {
         ...worker,
         ...bindings,
+        ratelimits: config.ratelimits,
         secrets: { required: ["AUTH_SECRET", "AUTH_RESEND_KEY"] },
       }
     : { ...worker, previews: bindings };

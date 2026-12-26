@@ -276,7 +276,10 @@ export default async function Receipt({
         </section>
       </div>
       <p className="flex flex-wrap gap-x-2 gap-y-1 border-t border-gray-5 pt-5 text-sm text-gray-11">
-        {t.help} <SupportLinks orderId={reference} />
+        <span>{t.help}</span>
+        <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+          <SupportLinks orderId={reference} />
+        </span>
       </p>
     </article>
   );

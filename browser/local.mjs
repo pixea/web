@@ -6,6 +6,7 @@ export async function startShop({
   catalog = true,
   checkout = false,
   pricingTests = false,
+  preview = false,
   corrections = false,
   rejectMail,
   loseMailResponse,
@@ -30,11 +31,20 @@ export async function startShop({
       d1Databases: ["DB"],
       r2Buckets: ["PHOTOS"],
       images: { binding: "IMAGES" },
+      ratelimits: preview
+        ? {}
+        : Object.fromEntries(
+            config.ratelimits.map(({ name, ...config }) => [name, config]),
+          ),
       bindings: {
         AUTH_TRUST_HOST: "true",
         ...(corrections && { PIXEA_CORRECTIONS: "1" }),
         AUTH_SECRET: randomBytes(32).toString("hex"),
-        PIXEA_ENVIRONMENT: pricingTests ? "test" : "production",
+        PIXEA_ENVIRONMENT: preview
+          ? "preview"
+          : pricingTests
+            ? "test"
+            : "production",
         AUTH_RESEND_KEY: "local-test",
         ...(attentionHours && {
           PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),

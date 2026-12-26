@@ -22,7 +22,7 @@ export default async function Checkout({
     return (
       <>
         {children}
-        <p>
+        <p className="flex flex-wrap gap-x-3 gap-y-1">
           {t.paused} <SupportLinks />
         </p>
       </>

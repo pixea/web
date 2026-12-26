@@ -417,6 +417,31 @@
     "retry": "Skúsiť znova",
     "home": "Naspäť domov"
   },
+  "Contact": {
+    "title": "Ako vám",
+    "help": "pomôžeme?",
+    "write": "Napíšte nám",
+    "email": "Váš e-mail",
+    "order": "Číslo objednávky",
+    "optional": "(nepovinné)",
+    "message": "Správa",
+    "send": "Odoslať správu",
+    "sending": "Odosielame…",
+    "sent": "Správa odoslaná",
+    "reply": "Odpovieme vám e-mailom.",
+    "home": "Späť do obchodu",
+    "retry": "Skúsiť znova",
+    "preview": "V tejto ukážke sa správa neodošle.",
+    "invalid": "Skontrolujte e-mailovú adresu, číslo objednávky a správu.",
+    "failed": "Odoslanie sa nepodarilo potvrdiť. Skúste to znova alebo nás kontaktujte priamo.",
+    "limited": "Skúste to znova o minútu.",
+    "errors": {
+      "email": "Zadajte platnú e-mailovú adresu.",
+      "order": "Zadajte najviac 10 číslic.",
+      "message": "Napíšte správu."
+    },
+    "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii."
+  },
   "Shop": {
     "about": "O nás",
     "contact": "Pomoc a kontakt",
@@ -424,9 +449,7 @@
     "privacy": "Ochrana osobných údajov",
     "terms": "Obchodné podmienky",
     "start": "Nahrať fotografie",
-    "contactOrder": "Ak sa pýtate na objednávku, uveďte jej číslo.",
     "unpublished": "Tieto informácie zatiaľ nie sú zverejnené.",
-    "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii.",
     "title": "Tlač fotografií",
     "intro": "Vyberte si rozmer a počet výtlačkov pre každú fotografiu. Cenu uvidíte aj bez prihlásenia.",
     "closed": "Online objednávky momentálne neprijímame. S tlačou vám poradíme priamo.",
