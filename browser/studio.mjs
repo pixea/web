@@ -77,7 +77,9 @@ test("the public shop carries only the current studio identity through ordering"
       .bind(file, album, photo.length)
       .run();
     for (const prefix of ["original", "thumbnail"])
-      await bucket.put(prefix + "/gallery/" + album + "/" + file, photo);
+      await bucket.put(prefix + "/gallery/" + album + "/" + file, photo, {
+        customMetadata: { width: "640", height: "427" },
+      });
     const invitation = createHmac("sha256", AUTH_SECRET)
       .update(album + "." + host + "." + secret)
       .digest("base64url");
@@ -104,7 +106,11 @@ test("the public shop carries only the current studio identity through ordering"
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      if (process.env.GALLERY_SHOTS)
+      if (process.env.GALLERY_SHOTS) {
+        const height = await page.evaluate(
+          () => document.documentElement.scrollHeight,
+        );
+        await page.setViewportSize({ width, height });
         await page.screenshot({
           path:
             process.env.GALLERY_SHOTS +
@@ -116,6 +122,8 @@ test("the public shop carries only the current studio identity through ordering"
           fullPage: true,
           animations: "disabled",
         });
+        await page.setViewportSize({ width, height: 900 });
+      }
     }
     await page.setViewportSize({ width, height: 900 });
     await page.goto(shop);
@@ -149,6 +157,7 @@ test("the public shop carries only the current studio identity through ordering"
       exact: true,
     });
     await review.waitFor();
+    await page.locator("main img").first().waitFor();
     await capture("editor");
     await review.click();
     await page.locator("main input[name=phone]").waitFor();
