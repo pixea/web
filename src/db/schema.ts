@@ -1,3 +1,4 @@
+import type { MaterialRule, MaterialRecord } from "@/shop/materials";
 import type { Snapshot } from "@/shop/model";
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
@@ -164,6 +165,7 @@ export const products = sqliteTable(
       .default([])
       .$type<ProductPayload["configuration"]>(),
 
+    materialRules: json().$type<MaterialRule[]>(),
     pricing: json().notNull().default({}).$type<ProductPayload["pricing"]>(),
 
     ...timestamps(),
@@ -188,6 +190,8 @@ export const orders = sqliteTable(
     checkoutKey: text().unique(),
     owner: text(),
     total: integer(),
+    materialEstimates: json().$type<MaterialRecord[]>(),
+    materialActuals: json().$type<MaterialRecord[]>(),
     snapshot: json().$type<Snapshot>(),
     revision: integer().notNull().default(0),
     settledBy: text(),
@@ -212,6 +216,7 @@ export const orders = sqliteTable(
       "valid_order_status",
       sql`${table.status} in ('new','processed','prepared','delivery','delivered')`
     ),
+    index("orders_by_created").on(table.created, table.id),
     index("orders_by_user").on(table.userId),
     index("orders_by_email").on(table.email, table.created),
     index("orders_by_status").on(table.status, table.created, table.id),

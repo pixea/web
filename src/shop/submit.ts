@@ -1,3 +1,4 @@
+import { estimateMaterials } from "./materials.ts";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
 import type { Snapshot } from "./model";
@@ -11,6 +12,10 @@ export async function commitOrder(
   snapshot: Snapshot,
   products: Product[],
 ) {
+  const estimates = snapshot.lines.flatMap(({ item, quantity }) => {
+    const product = products.find((p) => p.id === item.productId);
+    return estimateMaterials(product?.materialRules, item, quantity) ?? [];
+  });
   const id = crypto.randomUUID();
   const reference = String(
     crypto.getRandomValues(new Uint32Array(1))[0],
@@ -23,12 +28,13 @@ export async function commitOrder(
   const insert = db
     .prepare(
       `
-    INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
+    INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress,materialEstimates)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
     AND NOT EXISTS (
       SELECT 1 FROM json_each(?) j LEFT JOIN product p ON p.id=json_extract(j.value,'$.id')
       WHERE p.id IS NULL OR p.status!='active' OR json(p.pricing)!=json_extract(j.value,'$.pricing')
       OR json(p.size)!=json_extract(j.value,'$.size') OR json(p.files)!=json_extract(j.value,'$.files')
+      OR json(p.materialRules) IS NOT json_extract(j.value,'$.materialRules')
       OR json(p.configuration)!=json_extract(j.value,'$.configuration') OR json(p.name)!=json_extract(j.value,'$.name')
     )`,
     )
@@ -48,17 +54,29 @@ export async function commitOrder(
         destination: snapshot.destination,
       }),
       JSON.stringify({ ...address, country: "SK" }),
+      JSON.stringify(estimates),
       account,
       JSON.stringify(cart.content),
       JSON.stringify(
-        products.map(({ id, pricing, size, files, configuration, name }) => ({
-          id,
-          pricing,
-          size,
-          files,
-          configuration,
-          name,
-        })),
+        products.map(
+          ({
+            id,
+            pricing,
+            size,
+            files,
+            configuration,
+            name,
+            materialRules,
+          }) => ({
+            id,
+            pricing,
+            size,
+            files,
+            configuration,
+            name,
+            materialRules,
+          }),
+        ),
       ),
     );
   const consume = user

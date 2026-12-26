@@ -143,3 +143,40 @@ test("reject unavailable choices, bad counts, unresolved uploads and missing pri
       "price",
     );
 });
+
+test("the total formula can explicitly require known materials without affecting standalone prices", () => {
+  const product = {
+    ...print,
+    pricing: { formula: "materialCost + 2" },
+    materialRules: [
+      {
+        name: "Paper",
+        unit: "sheet",
+        quantity: 1,
+        unitCost: 0.125,
+        dimensions: [100, 150],
+        choices: [{ id: "finish", value: "matte" }],
+      },
+    ],
+  };
+  const draft = line(2, 3);
+  const quote = quoteItem(product, draft);
+  assert.equal(quote.cents, 263);
+  assert.doesNotMatch(JSON.stringify(quote), /material|sheet|0\.125/);
+  const other = { ...draft, size: { dimensions: [150, 200] } };
+  assert.equal(quoteItem(product, other).error, "price");
+  assert.equal(quoteItem(print, other).cents, 150);
+  assert.equal(
+    quoteItem({ ...product, materialRules: null }, draft).error,
+    "price",
+  );
+  const set = { ...draft, files: { ...draft.files, pieces: 2 } };
+  assert.equal(
+    quoteItem({ ...product, files: { piecePerFile: false } }, set).cents,
+    225,
+  );
+  product.materialRules[0].unitCost = 0;
+  assert.equal(quoteItem(product, draft).cents, 200);
+  product.materialRules[0].choices[0].value = "gloss";
+  assert.equal(quoteItem(product, draft).error, "price");
+});

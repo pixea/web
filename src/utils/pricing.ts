@@ -1,3 +1,4 @@
+import { estimateMaterials } from "../shop/materials.ts";
 import type { Product } from "@/db/schema";
 import type { OrderItemPayload, ShoppingCartItem } from "@/db/validation";
 import * as ohm from "ohm-js";
@@ -176,7 +177,7 @@ export const buildPriceContext = (
   );
 
   return {
-    product,
+    product: { ...product, materialRules: undefined },
     item,
     size: { width, height, area },
     files: { count: filesCount, pieces, totalPieces },
@@ -312,8 +313,14 @@ export function quoteItem(
   const formula = product.pricing.formula;
   if (!formula?.trim()) return { ok: false, error: "price" };
   const context = buildPriceContext(product, item);
+  const materials = /\bmaterialCost\b/.test(formula)
+    ? estimateMaterials(product.materialRules, item, context.files.totalPieces)
+    : null;
   try {
-    const euros = evaluatePriceFormula(formula, context);
+    const euros = evaluatePriceFormula(formula, {
+      ...context,
+      materialCost: materials ? materials.cents / 100 : undefined,
+    });
     const cents = Math.round(
       euros * 100 + Math.abs(euros * 100) * Number.EPSILON,
     );
