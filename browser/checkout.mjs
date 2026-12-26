@@ -139,6 +139,19 @@ for (const locale of ["en", "sk"]) {
       const review = main.getByRole("button", {
         name: guest ? "Review order" : "Skontrolovať objednávku",
       });
+      if (!guest) {
+        const previous = page.viewportSize();
+        await page.setViewportSize({ width: 320, height: 680 });
+        const logo = page.locator("header img:visible").first();
+        assert.ok((await logo.boundingBox()).width >= 32);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await capture("narrow");
+        await page.setViewportSize(previous);
+      }
       await capture("details");
       const remove = main.getByRole("button", {
         name: guest ? "Remove item" : "Odstrániť položku",
