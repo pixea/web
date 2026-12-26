@@ -3,13 +3,14 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { auth, handlers } from "@/auth";
 import { readCart } from "@/db/cart";
-import { getOrderAddress } from "@/db/order-access";
+import { consumeOrderLink, getOrderAddress } from "@/db/order-access";
 import { getPathname } from "@/i18n/routing";
+import { accountOrder } from "@/shop/orders";
 
 const input = z.object({
   id: z.uuid(),
   locale: z.enum(["en", "sk"]),
-  key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  key: z.string().regex(/^[A-Za-z0-9_-]{43}$/).or(z.literal("")),
   confirmed: z.boolean(),
 });
 
@@ -24,9 +25,17 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return denied();
   const { id, locale, key, confirmed } = parsed.data;
   const token = `${locale}.${id}.${key}`;
+  const user = (await auth())?.user;
+  if (user?.verified) {
+    const receipt = await accountOrder(id, user);
+    if (!receipt) return new Response(null, { status: 403 });
+    if (key) await consumeOrderLink(receipt.email, token);
+    return new Response(null, { status: 204 });
+  }
+
+  if (!key) return denied();
   const order = await getOrderAddress(id, token);
   if (!order) return denied();
-  const user = (await auth())?.user;
   if (
     user &&
     (user.email?.toLowerCase() !== order.email ||

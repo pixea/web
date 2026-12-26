@@ -22,25 +22,31 @@ const LogIn = ({ email, google }: { email?: string; google?: string }) => {
   const editing = /^\/(en\/order|sk\/objednavka)([/?]|$)/.test(redirectUrl);
   const receipt = /^\/(en\/receipt|sk\/potvrdenie)\//.test(redirectUrl);
 
+  const recovery = receipt && params.get("error") === "OrderLink";
+  let title = t("title");
+  let hint = google ? t("access") : t("description");
+  if (recovery) {
+    title = t("orderLink.title");
+    hint = t("orderLink.recover");
+  } else if (receipt) {
+    hint = t("view");
+  } else if (editing) {
+    title = google ? t("resume") : device("email");
+    hint = google ? t("resumeHint") : t("savePrint");
+  }
+
   return (
     <>
-      <h1>{editing ? (google ? t("resume") : device("email")) : t("title")}</h1>
+      <h1>{title}</h1>
+      <p>{hint}</p>
 
-      <p>
-        {google
-          ? t(editing ? "resumeHint" : receipt ? "view" : "access")
-          : t(editing ? "savePrint" : receipt ? "view" : "description")}
-      </p>
-
-      <ErrorAlert
-        code={
-          state.result === "error"
-            ? state.message === "invalidEmail"
-              ? "InvalidEmail"
-              : "Default"
-            : undefined
-        }
-      />
+      {state.result === "error" ? (
+        <ErrorAlert
+          code={state.message === "invalidEmail" ? "InvalidEmail" : "Default"}
+        />
+      ) : (
+        !recovery && <ErrorAlert />
+      )}
 
       <form action={formAction}>
         <input type="hidden" name="lastPath" value={redirectUrl || ""} />

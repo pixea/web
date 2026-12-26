@@ -450,11 +450,12 @@
       "InvalidEmail": "Enter a valid email address.",
       "Verification": "This code is invalid or has expired. Check it or request a new one.",
       "Default": "Couldn’t sign you in. Please try again.",
-      "OrderLink": "This link is no longer valid. Sign in with the email you used for this order.",
       "Configuration": "We have encountered a configuration problem on our side. Please contact us if the problem persists.",
       "AccessDenied": "We have encountered an access problem on our side. Please contact us if the problem persists."
     },
     "orderLink": {
+      "title": "Open your order",
+      "recover": "This link is no longer valid. Enter the email you used for your order and we’ll send you a code.",
       "opening": "Opening your order…",
       "merge": "Sign in as {email} and save the photos in this bag to that account?",
       "continue": "Sign in and save photos",

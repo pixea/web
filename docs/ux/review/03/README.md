@@ -18,3 +18,10 @@ The sign-in screens show the local Worker at a simulated shop origin with Google
 Run `node --test browser/google.mjs browser/identity.mjs` after `npm run cf:check`. The browser tests substitute an isolated issuer, signing keys and Google callback. No customer accounts or inboxes are involved.
 
 For the live check, open [Pixea](https://pixea.sk/sk/auth) while signed out and choose Google with a customer account. Use the email code if the address already has a Pixea account. Sign out and choose the same account again. The second visit should open directly. Staff and addresses outside Gmail or Google Workspace can use email codes.
+
+## Order links · #82
+
+- [Confirmation email](order-links/sk-order-email.png) and [the same receipt after a second tap](order-links/sk-reopened.png) show the same order number and total. A verified owner keeps the existing session. A different account cannot use the link.
+- Signed-out customers with an old link can use an email code or Google. Compare [Slovak on a phone](order-links/sk-391-light.png), [320 px in dark mode](order-links/sk-320-dark.png), [English on desktop](order-links/en-1280-light.png) and [English in dark mode](order-links/en-393-dark.png).
+
+Run `node --test browser/identity.mjs browser/google.mjs browser/checkout.mjs` after the Worker build. The checkout test checks the default 24-hour lifetime and follows a local email twice. Recovery tests use an isolated mailbox and synthetic Google identities. The screenshots show the official Google button on a simulated shop origin.
