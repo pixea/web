@@ -42,7 +42,7 @@ Next.js reads `.env.local`. Wrangler loads local environment files when `.dev.va
 
 ### Checkout
 
-Apply `0001_accepted_orders.sql` once before checkout runs. It adds nullable order fields, a revision counter, the mail queue and private feedback. Old Workers can continue to use existing orders. Keep the migration in place if rolling back the Worker.
+Checkout requires `0001_accepted_orders.sql`. It adds nullable order fields, a revision counter, the mail queue and private feedback. Old Workers can continue to use existing orders. Keep the migration in place if rolling back the Worker.
 
 Set `PIXEA_SHIPPING` to JSON with one or both of `courier` and `zbox`. Each method needs an integer `fee` in euro cents. Add `collection` for the extra amount due for cash on delivery, including zero when free. Omit it to disallow collection. Z-BOX requires a `points` array of unique IDs and labels. Optional `suggestions` are Slovak street, postal code and city entries. See the synthetic fixture in [browser/local.mjs](browser/local.mjs). No method is offered without a valid payment option.
 
@@ -71,7 +71,7 @@ npm run test:cloudflare
 
 `cf:check` runs the Next.js and OpenNext builds and a Wrangler dry run. It writes the bundle under `.open-next/test-bundle` without publishing. Rebuild before testing code changes. The tests exercise that bundle in Miniflare using temporary D1, R2, Images and a simulated email service. They also check the preview configuration. No live account is required.
 
-For schema changes, edit `src/db/schema.ts`, run `npm run db:generate`, review the new SQL and metadata in `drizzle/d1/`, then run `npm run db:migrate` locally. Only the files in `drizzle/d1/` apply to D1. Earlier migrations are retained as history.
+For schema changes, edit `src/db/schema.ts`, run `npm run db:generate`, review the new SQL and metadata in `drizzle/d1/`, then run `npm run db:migrate` locally. Only the files in `drizzle/d1/` apply to D1. Earlier migrations are retained as history. Trusted main deployments apply [reviewed, backward-compatible production migrations](infra/README.md#production-migrations) before publishing the Worker.
 
 ## Dependency maintenance
 
