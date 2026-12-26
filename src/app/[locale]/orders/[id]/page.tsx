@@ -1,3 +1,4 @@
+import {printCrop} from "@/utils/photo-fit";
 import CorrectionPanel from "@/components/corrections/panel";
 import StaffHeading from "../heading";
 import {
@@ -126,6 +127,7 @@ export default async function OrderPage({
                   .filter((file) => file.line === i)
                   .map(({ key, copies, photo }) => {
                     const source = line.item.files.items[photo];
+                    const crop=printCrop(source,line.item.size.dimensions,locale);
                     const url = download + "?line=" + i + "&photo=" + photo;
                     return (
                       <li
@@ -146,6 +148,7 @@ export default async function OrderPage({
                           <p className="break-all text-sm font-medium">
                             {photo + 1}. {source.name}
                           </p>
+                          {crop && <p className="mt-1 text-sm font-semibold">{crop}</p>}
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
                             {line.perPhoto && (
                               <strong>

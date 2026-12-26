@@ -1,5 +1,6 @@
 import type { Locales } from "@/i18n/locales";
 import type { AcceptedOrder } from "@/shop/orders";
+import {printCrop} from "@/utils/photo-fit";
 import { photoFilename } from "@/shop/archive";
 import { getPhotos } from "@/utils/s3";
 import { staff } from "./labels";
@@ -21,6 +22,8 @@ export function printJob(order: AcceptedOrder, locale: Locales) {
         : line.quantity;
       const name = `${i + 1}/${j + 1}-${photoFilename(file.name)}`;
       instructions.push(name + (line.perPhoto ? " × " + copies : ""));
+      const crop=printCrop(file,line.item.size.dimensions,locale);
+      if(crop) instructions.push("  "+crop);
       return {
         name,
         key: file.s3Key,

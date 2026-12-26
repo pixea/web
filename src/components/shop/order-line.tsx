@@ -9,6 +9,7 @@ export type LinePhoto = {
   src?: string;
   /** Left out when all photos make one product. */
   copies?: number;
+  crop?: { x: number; y: number; ratio: number };
 };
 
 export function OrderLine({
@@ -30,14 +31,25 @@ export function OrderLine({
   actions: ReactNode;
 }) {
   const t = useTranslations("OrderItem");
-  const rows = photos.map(({ id, name, src, copies }) => (
+  const rows = photos.map(({ id, name, src, copies, crop }) => (
     <li key={id} className="flex items-center gap-3.5">
       {src ? (
         <Photo
           src={src}
           alt=""
           sizes="64px"
-          className="h-12 w-16 shrink-0 rounded-lg"
+          position={crop}
+          style={
+            crop
+              ? {
+                  width: Math.min(64, 48 * crop.ratio),
+                  aspectRatio: crop.ratio,
+                }
+              : undefined
+          }
+          className={
+            crop ? "shrink-0 rounded-sm" : "h-12 w-16 shrink-0 rounded-lg"
+          }
         />
       ) : (
         <span className="photo h-12 w-16 shrink-0 rounded-lg bg-[var(--surface)]">

@@ -20,7 +20,7 @@ export function OrderSteps({
             key={step}
             aria-current={index === current ? "step" : undefined}
             className={cn(
-              "flex flex-col gap-1.5 text-sm leading-tight",
+              "flex flex-col gap-1.5 text-xs min-[370px]:text-sm leading-tight",
               index === current ? "font-bold" : "text-[var(--muted)]",
             )}
           >

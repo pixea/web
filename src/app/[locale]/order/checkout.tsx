@@ -29,7 +29,7 @@ export default async function Checkout({
       </div>
     </>
   );
-  if (!cart?.content.items?.length) return waiting();
+  if (cart?.access || !cart?.content.items?.length) return waiting();
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const config = shipping();

@@ -14,14 +14,16 @@ export function Photo({
   className,
   style,
   imageClassName,
+  position,
   skeleton = true,
   ...props
 }: Omit<ImageProps, "src" | "fill" | "width" | "height" | "style"> & {
   src: string;
   style?: CSSProperties;
   imageClassName?: string;
+  position?: { x: number; y: number };
   skeleton?: boolean;
-  onReady?: (size: { width: number; height: number }) => void;
+  onReady?: (image: HTMLImageElement) => void;
 }) {
   const [result, setResult] = useState<{ src: string; ok: boolean }>();
   const state =
@@ -41,12 +43,14 @@ export function Photo({
         unoptimized={src.startsWith("blob:") || src.startsWith("/api/")}
         onLoad={({ currentTarget }) => {
           setResult({ src, ok: true });
-          onReady?.({
-            width: currentTarget.naturalWidth,
-            height: currentTarget.naturalHeight,
-          });
+          onReady?.(currentTarget);
         }}
         onError={() => setResult({ src, ok: false })}
+        style={
+          position
+            ? { objectPosition: position.x + "% " + position.y + "%" }
+            : undefined
+        }
         className={cn("object-cover", imageClassName)}
         {...props}
       />

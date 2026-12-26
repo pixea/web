@@ -240,7 +240,11 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   release();
   await page.waitForURL(/bag=1/);
   await bar("up");
-  // Links within the page and to other apps don't load anything.
+  await page.waitForLoadState("networkidle");
+  // Let the shop handle the click before suppressing the external mail app.
+  await page.evaluate(() => {
+    window.addEventListener("click", (event) => event.preventDefault(), { once: true });
+  });
   await page.locator('a[href^="mailto:"]').first().dispatchEvent("click");
   await page.waitForTimeout(300);
   await bar("up");

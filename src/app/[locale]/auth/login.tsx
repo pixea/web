@@ -11,6 +11,7 @@ import { ActionState } from "@/lib/utils";
 
 const LogIn = ({ email }: { email?: string }) => {
   const t = useTranslations("Auth");
+  const device = useTranslations("Phone");
   const [state, formAction, pending] = useActionState(
     sendCodeAction,
     {} as ActionState,
@@ -22,7 +23,7 @@ const LogIn = ({ email }: { email?: string }) => {
 
   return (
     <>
-      <h1>{t("title")}</h1>
+      <h1>{editing ? device("email") : t("title")}</h1>
 
       <p>{t(editing ? "savePrint" : receipt ? "view" : "description")}</p>
 
@@ -58,10 +59,7 @@ const LogIn = ({ email }: { email?: string }) => {
         </button>
       </form>
       {editing && (
-        <a
-          className="text-link justify-self-center"
-          href={redirectUrl}
-        >
+        <a className="text-link justify-self-center" href={redirectUrl}>
           {t("guest")}
         </a>
       )}

@@ -3,11 +3,11 @@ import { OrderLine } from "@/components/shop/order-line";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
+import { photoFit, cropArea } from "@/utils/photo-fit";
 import type { Quote } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { options } from "@/shop/orders";
-import { photoFit } from "@/utils/photo-fit";
 import Remove from "./remove";
 
 type Line = {
@@ -50,16 +50,27 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
         ].filter(Boolean)}
         error={product && !quote.ok ? t(`errors.${quote.error}`) : undefined}
         note={soft ? check("softPhotos", { count: soft }) : undefined}
-        photos={photos.map((photo) => ({
-          id: photo.id,
-          name: photo.name,
-          src: photo.hasThumbnail
-            ? "/api/s3/thumbnail/" + photo.s3Key
-            : undefined,
-          copies: perPhoto
-            ? (photo.pieces ?? item.files?.pieces ?? 1)
-            : undefined,
-        }))}
+        photos={photos.map((photo) => {
+          const fit =
+            dimensions && photo.crop && photoFit(photo.metadata, dimensions);
+          const area = fit && cropArea(fit, photo.crop);
+          return {
+            id: photo.id,
+            name: photo.name,
+            crop:
+              area && photo.crop
+                ? { ...photo.crop, ratio: area.width / area.height }
+                : undefined,
+            src: area
+              ? "/api/s3/download?key=" + encodeURIComponent(photo.s3Key)
+              : photo.hasThumbnail
+                ? "/api/s3/thumbnail/" + photo.s3Key
+                : undefined,
+            copies: perPhoto
+              ? (photo.pieces ?? item.files?.pieces ?? 1)
+              : undefined,
+          };
+        })}
         price={
           quote.ok
             ? format.number(quote.cents / 100, {

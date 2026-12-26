@@ -56,6 +56,7 @@ export async function placeOrder(
     )
       return { error: "invalid" } as const;
     const cart = await readCart();
+    if (cart?.access) return { error: "changed" } as const;
     const quote = cart && (await quoteCart(cart));
     if (!cart || !quote || quote.revision !== revision) {
       const completed = await previous();

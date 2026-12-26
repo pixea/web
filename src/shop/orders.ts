@@ -58,7 +58,11 @@ export async function personalOrder(id: string) {
     return order;
 }
 
-export function options(product: Product, item: Line["item"], locale: "en" | "sk") {
+export function options(
+  product: Product,
+  item: Line["item"],
+  locale: "en" | "sk",
+) {
   return product.configuration.flatMap((option, i) => {
     const value = item.configuration[i]?.value;
     if (!value) return [];
@@ -98,7 +102,7 @@ export async function quoteCart(cart: ActiveCart) {
     });
   }
   const award =
-    rewardTestsEnabled() && cart.source === "user"
+    rewardTestsEnabled() && cart.source === "user" && !cart.access
       ? await getDb()
           .$client.prepare(bestReward)
           .bind(cart.userId)

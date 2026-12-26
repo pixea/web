@@ -1,9 +1,9 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Button, Dialog } from "@radix-ui/themes";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { OrderItemFilePayload } from "@/db/validation";
-import { photoFit } from "@/utils/photo-fit";
+import { photoFit, cropArea, printCrop } from "@/utils/photo-fit";
 import { photoUrl, Thumbnail } from "./review";
 
 export default function Preview({
@@ -17,6 +17,7 @@ export default function Preview({
   size: number[];
   approve?: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations("Correction");
   const order = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
@@ -71,11 +72,7 @@ export default function Preview({
                 aria-hidden
                 className="absolute border-2 border-white pointer-events-none"
                 style={{
-                  inset:
-                    (100 * fit.trimY) / fit.height +
-                    "% " +
-                    (100 * fit.trimX) / fit.width +
-                    "%",
+                  inset: cropArea(fit, file.crop).inset,
                   boxShadow: "0 0 0 100vmax rgb(0 0 0 / 60%)",
                 }}
               />
@@ -84,7 +81,8 @@ export default function Preview({
         )}
         {fit && !!trim && !failed && (
           <p className="text-sm">
-            {check(fit.trimX ? "sides" : "ends", { pixels: trim })}
+            {printCrop(file, size, locale) ??
+              check(fit.trimX ? "sides" : "ends", { pixels: trim })}
           </p>
         )}
         <div className="mt-4 flex justify-end gap-2 flex-wrap">

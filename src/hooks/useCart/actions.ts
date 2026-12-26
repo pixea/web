@@ -7,18 +7,19 @@ import { editCart, readCart } from "@/db/cart";
 import { products, type Product } from "@/db/schema";
 import {
   copyCountSchema,
+  cropSchema,
   orderItemFileSchema,
   orderItemSchema,
   type OrderItemFilePayload,
   type OrderItemPayload,
   type ShoppingCartItem,
 } from "@/db/validation";
+import { photoFit, type Crop } from "@/utils/photo-fit";
 import { createThumbnail } from "@/utils/thumbnail";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { quoteItem, resolveOptions } from "@/utils/pricing";
 import { editorView } from "./editor";
-import { phoneLink } from "@/db/phone";
 
 export async function getCurrentCartItemCountAction() {
   return (await readCart())?.content.items?.length ?? 0;
@@ -36,6 +37,7 @@ async function changeItem(
   mutate: (item: ShoppingCartItem, product: Product) => void,
   expectedCartId?: string,
   previousProductId = productId,
+  expectedRevision?: string,
 ) {
   identifier.parse(id);
   const product = await getDb().query.products.findFirst({
@@ -48,6 +50,8 @@ async function changeItem(
   )
     throw new Error("Product unavailable");
   const cart = await editCart((cart) => {
+    if (expectedRevision && expectedRevision !== cart.saved)
+      throw new Error("Cart changed");
     const items = (cart.items ??= []);
     let item = items.find((entry) => entry.id === id);
     if (!item) {
@@ -64,31 +68,33 @@ async function changeItem(
     const quote = quoteItem(product, item);
     if (quote.ok) item.price = quote.item.price;
   }, expectedCartId);
-  return editorView(
-    cart.saved,
-    product,
-    cart.items!.find((item) => item.id === id)!,
-  );
+  return editorView(cart, product, cart.items!.find((item) => item.id === id)!);
 }
 
 export async function stageUploadsAction(
   id: string,
   productId: string,
   files: { id: string; name: string }[],
+  cartId: string,
 ) {
   const selected = z.array(pendingFile).min(1).parse(files);
-  return changeItem(id, productId, (item) => {
-    const pending = (item.pendingUploads ??= []);
-    const known = new Set(
-      item.uploadOrder ??
-        [...(item.files?.items ?? []), ...pending].map((file) => file.id),
-    );
-    for (const file of selected) {
-      if (!known.has(file.id)) pending.push(file);
-      known.add(file.id);
-    }
-    item.uploadOrder = Array.from(known);
-  });
+  return changeItem(
+    id,
+    productId,
+    (item) => {
+      const pending = (item.pendingUploads ??= []);
+      const known = new Set(
+        item.uploadOrder ??
+          [...(item.files?.items ?? []), ...pending].map((file) => file.id),
+      );
+      for (const file of selected) {
+        if (!known.has(file.id)) pending.push({ ...file, started: Date.now() });
+        known.add(file.id);
+      }
+      item.uploadOrder = Array.from(known);
+    },
+    identifier.parse(cartId),
+  );
 }
 
 export async function addFileToCartItemAction(
@@ -125,7 +131,10 @@ export async function addFileToCartItemAction(
   };
   if (!existing) {
     try {
-      file.metadata = await createThumbnail(file, cart.source === "user");
+      file.metadata = await createThumbnail(
+        file,
+        cart.source === "user" && !cart.access,
+      );
       file.hasThumbnail = true;
     } catch {
       // Originals without a preview remain available for printing.
@@ -171,57 +180,77 @@ export async function removeFileFromCartItemAction(
   cartItemId: string,
   productId: string,
   fileId: string,
+  cartId?: string,
 ) {
-  return changeItem(cartItemId, productId, (item) => {
-    if (item.files)
-      item.files.items = item.files.items.filter((file) => file.id !== fileId);
-    item.uploadOrder = item.uploadOrder?.filter((id) => id !== fileId);
-    item.pendingUploads = item.pendingUploads?.filter(
-      (file) => file.id !== fileId,
-    );
-  });
+  return changeItem(
+    cartItemId,
+    productId,
+    (item) => {
+      if (item.files)
+        item.files.items = item.files.items.filter(
+          (file) => file.id !== fileId,
+        );
+      item.uploadOrder = item.uploadOrder?.filter((id) => id !== fileId);
+      item.pendingUploads = item.pendingUploads?.filter(
+        (file) => file.id !== fileId,
+      );
+    },
+    cartId,
+  );
 }
 
 export async function saveCartItemConfigurationAction(
   cartItemId: string,
   productId: string,
   input: OrderItemPayload["configuration"][0],
+  cartId?: string,
 ) {
   const configuration =
     orderItemSchema.shape.configuration.element.parse(input);
-  return changeItem(cartItemId, productId, (item, product) => {
-    const option = product.configuration.find(
-      (entry) => entry.id === configuration.id,
-    );
-    if (
-      !option ||
-      (configuration.value &&
-        option.type === "radio-card" &&
-        !option.options.some(({ id }) => id === configuration.value))
-    )
-      throw new Error("Unknown option");
-    const entries = (item.configuration ??= []);
-    const index = entries.findIndex((entry) => entry.id === configuration.id);
-    if (index < 0) entries.push(configuration);
-    else entries[index] = configuration;
-  });
+  return changeItem(
+    cartItemId,
+    productId,
+    (item, product) => {
+      const option = product.configuration.find(
+        (entry) => entry.id === configuration.id,
+      );
+      if (
+        !option ||
+        (configuration.value &&
+          option.type === "radio-card" &&
+          !option.options.some(({ id }) => id === configuration.value))
+      )
+        throw new Error("Unknown option");
+      const entries = (item.configuration ??= []);
+      const index = entries.findIndex((entry) => entry.id === configuration.id);
+      if (index < 0) entries.push(configuration);
+      else entries[index] = configuration;
+    },
+    cartId,
+  );
 }
 
 export async function saveCartItemSizeAction(
   cartItemId: string,
   productId: string,
   input: OrderItemPayload["size"],
+  cartId?: string,
 ) {
   const size = orderItemSchema.shape.size.parse(input);
-  return changeItem(cartItemId, productId, (item, product) => {
-    if (
-      !product.size.options.some(
-        ({ dimensions }) => dimensions.join() === size.dimensions.join(),
+  return changeItem(
+    cartItemId,
+    productId,
+    (item, product) => {
+      if (
+        !product.size.options.some(
+          ({ dimensions }) => dimensions.join() === size.dimensions.join(),
+        )
       )
-    )
-      throw new Error("Unknown size");
-    item.size = size;
-  });
+        throw new Error("Unknown size");
+      item.size = size;
+    },
+    cartId,
+  );
 }
 
 export async function savePiecesAction(
@@ -229,38 +258,44 @@ export async function savePiecesAction(
   productId: string,
   pieces: number,
   fileId?: string,
+  cartId?: string,
 ) {
   copyCountSchema.parse(pieces);
-  return changeItem(cartItemId, productId, (item, product) => {
-    const files = (item.files ??= { pieces: 1, items: [] });
-    if (fileId !== undefined) {
-      const file = files.items.find((entry) => entry.id === fileId);
-      if (!file || product.files.piecePerFile === false)
-        throw new Error("Unknown photo");
-      file.pieces = pieces;
-    } else {
-      files.pieces = pieces;
-      if (product.files.piecePerFile !== false)
-        for (const file of files.items) file.pieces = pieces;
-    }
-  });
+  return changeItem(
+    cartItemId,
+    productId,
+    (item, product) => {
+      const files = (item.files ??= { pieces: 1, items: [] });
+      if (fileId !== undefined) {
+        const file = files.items.find((entry) => entry.id === fileId);
+        if (!file || product.files.piecePerFile === false)
+          throw new Error("Unknown photo");
+        file.pieces = pieces;
+      } else {
+        files.pieces = pieces;
+        if (product.files.piecePerFile !== false)
+          for (const file of files.items) file.pieces = pieces;
+      }
+    },
+    cartId,
+  );
 }
 
 export async function switchProductAction(
   id: string,
   from: string,
   productId: string,
+  cartId: string,
 ) {
   return changeItem(
     id,
     productId,
     (item) => {
       item.productId = productId;
-      delete item.phone;
       delete item.configuration;
       delete item.size;
     },
-    undefined,
+    cartId,
     from,
   );
 }
@@ -271,59 +306,36 @@ export async function removeCartItemAction(cartItemId: string) {
   });
 }
 
-export async function startPhoneAction(id: string, productId: string) {
-  const cart = await readCart();
-  if (!cart) throw new Error("Missing order");
-  const { token, session } = await phoneLink(cart);
-  const view = await changeItem(
+export async function saveCropAction(
+  id: string,
+  productId: string,
+  cartId: string,
+  saved: string,
+  fileId: string,
+  position: Crop,
+) {
+  const crop = cropSchema.parse(position);
+  return changeItem(
     id,
     productId,
-    (item) => {
-      item.phone = session;
+    (item, product) => {
+      const file = item.files?.items.find((entry) => entry.id === fileId);
+      const size = resolveOptions(product, item).size;
+      const fit = size && photoFit(file?.metadata, size.dimensions);
+      if (
+        !file ||
+        !fit ||
+        !(fit.trimX || fit.trimY) ||
+        product.files.piecePerFile === false
+      )
+        throw new Error("Crop unavailable");
+      if (!fit.trimX) crop.x = 50;
+      if (!fit.trimY) crop.y = 50;
+      if (crop.x === 50 && crop.y === 50) delete file.crop;
+      else file.crop = crop;
     },
-    cart.content.id,
+    identifier.parse(cartId),
+    productId,
+    identifier.parse(saved),
   );
-  return { token, view };
-}
-
-export async function stopPhoneAction(
-  id: string,
-  productId: string,
-  session: string,
-) {
-  const cart = await editCart((current) => {
-    const item = current.items?.find((line) => line.id === id);
-    if (!item || item.productId !== productId || item.phone?.id !== session)
-      throw new Error("Phone changed");
-    delete item.phone;
-    if (!item.files?.items.length && !item.pendingUploads?.length)
-      current.items = current.items?.filter((line) => line !== item);
-  });
-  const product = await getDb().query.products.findFirst({
-    where: eq(products.id, productId),
-  });
-  if (!product) throw new Error("Product unavailable");
-  return editorView(
-    cart.saved,
-    product,
-    cart.items?.find((line) => line.id === id) ?? { id, productId },
-  );
-}
-
-export async function phoneUpdatesAction(
-  id: string,
-  productId: string,
-  saved: string,
-) {
-  const cart = (await readCart())?.content;
-  const item = cart?.items?.find((line) => line.id === id);
-  if (!cart || !item || item.productId !== productId) return null;
-  if (item.phone && item.phone.expires <= Date.now())
-    return stopPhoneAction(id, productId, item.phone.id);
-  if (cart.saved === saved) return;
-  const product = await getDb().query.products.findFirst({
-    where: eq(products.id, productId),
-  });
-  if (!product || product.status !== "active") return null;
-  return editorView(cart.saved, product, item);
 }

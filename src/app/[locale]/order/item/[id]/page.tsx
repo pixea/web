@@ -1,5 +1,6 @@
 import { getLocale } from "next-intl/server";
-import { readCart, startCart } from "@/db/cart";
+import { AccessControl } from "../../shared-cart";
+import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import { activeProducts } from "@/hooks/useCart/editor";
 import type { Locales } from "@/i18n/locales";
 import OrderEditor from "./editor";
@@ -14,7 +15,14 @@ export default async function OrderItemPage({
   const { id } = await params;
   const { productId } = await searchParams;
   const locale = (await getLocale()) as Locales;
-  const cart = (await readCart()) ?? (await startCart());
+  const current = await readCart();
+  if (!current && (await hasSharedCart()))
+    return (
+      <div className="mx-auto max-w-lg p-6">
+        <AccessControl shared />
+      </div>
+    );
+  const cart = current ?? (await startCart());
   const item = cart.content.items?.find((line) => line.id === id);
   return (
     <OrderEditor

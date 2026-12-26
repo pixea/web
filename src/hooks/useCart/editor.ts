@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import getDb from "@/db";
 import { hasListing } from "@/lib/catalog";
 import { products, type Product } from "@/db/schema";
-import type { ShoppingCartItem } from "@/db/validation";
+import type { ShoppingCartItem, ShoppingCart } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 import { pricePerPrint, quoteItem, resolveOptions } from "@/utils/pricing";
 
@@ -49,7 +49,7 @@ export function printOptions(product: Product) {
 export type PrintOptions = ReturnType<typeof printOptions>;
 
 export function editorView(
-  saved: string,
+  cart: ShoppingCart,
   product: Product,
   item: ShoppingCartItem,
 ) {
@@ -61,22 +61,16 @@ export function editorView(
     size,
     configuration,
     pendingUploads: item.pendingUploads ?? [],
-    phone:
-      item.phone && item.phone.expires > Date.now()
-        ? {
-            id: item.phone.id,
-            expires: item.phone.expires,
-            paired: !!item.phone.device,
-          }
-        : undefined,
   };
   const quote = quoteItem(product, {
     ...draft,
-    phone: undefined,
     pendingUploads: [],
   });
   return {
-    saved,
+    saved: cart.saved,
+    cartId: cart.id,
+    stored: !!cart.items?.some((line) => line.id === item.id),
+    share: shareView(cart),
     item: draft,
     cents: quote.ok ? quote.cents : null,
     error: quote.ok ? null : quote.error,
@@ -90,3 +84,10 @@ export function editorView(
 }
 
 export type EditorView = ReturnType<typeof editorView>;
+
+export function shareView(cart: ShoppingCart) {
+  const grant = cart.share;
+  return grant && grant.expires > Date.now()
+    ? { id: grant.id, expires: grant.expires, joined: !!grant.device }
+    : undefined;
+}

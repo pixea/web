@@ -309,9 +309,14 @@ test("apply batch counts explicitly, keep overrides on new uploads and recover a
   const main = page.locator("main");
   await upload(page, ["a.jpg", "b.jpg"]);
   await main.getByText("2 prints", { exact: true }).waitFor();
-  await main.getByRole("textbox", { name: "Copies per photo" }).fill("2");
+  await main
+    .getByRole("button", { name: "Same quantity for all photos" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Copies per photo" }).fill("2");
+  await dialog.getByText("€8.00").waitFor();
   assert.equal((await read()).price, 4);
-  await main.getByRole("button", { name: "Apply to all" }).click();
+  await dialog.getByRole("button", { name: "Apply to all" }).click();
   await main.getByText("4 prints", { exact: true }).waitFor();
   await main.getByRole("textbox", { name: "Copies of b.jpg" }).fill("3");
   await main.getByText("5 prints", { exact: true }).waitFor();
@@ -429,8 +434,15 @@ test("ten originals give eight small prints and three large prints through sign-
   await edit.last().click();
   await main.getByRole("button", { name: "Open portrait.jpg" }).click();
   await dialog.getByText(/About 5 cm will be cut off/).waitFor();
+  await dialog.getByRole("button", { name: "Adjust crop" }).click();
+  await dialog.getByRole("slider").press("End");
+  await dialog.getByRole("button", { name: "Save crop" }).click();
+  await dialog.getByText(/cut off the top and 0 cm off the bottom/).waitFor();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await main.getByRole("link", { name: "Sign in to save this order" }).click();
+  await main
+    .getByRole("button", { name: "Open on another device" })
+    .click();
+  await dialog.getByRole("link", { name: "Confirm your email" }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
@@ -445,9 +457,6 @@ test("ten originals give eight small prints and three large prints through sign-
       .replace("-", ""),
   );
   await submit.click();
-  await main.getByText("3 prints", { exact: true }).waitFor();
-  await main.getByRole("button", { name: "Continue" }).click();
-  await main.getByText("3 photos may look blurry").waitFor();
   await small.waitFor();
   await large.waitFor();
   const form = main
@@ -507,6 +516,11 @@ test("ten originals give eight small prints and three large prints through sign-
   const manifest = new TextDecoder().decode(entries["Pixea.txt"]);
   assert.match(manifest, /100 × 150 mm[\s\S]*1\/1-portrait.jpg × 1/);
   assert.match(manifest, /200 × 200 mm[\s\S]*2\/3-portrait.jpg × 1/);
+  assert.match(
+    manifest,
+    /2\/3-portrait.jpg × 1\s+Crop from left 0 px, top 500 px · print area 1000 × 1000 px/,
+  );
+  assert.equal(manifest.match(/Crop from left/g).length, 1);
   assert.deepEqual(entries["1/1-portrait.jpg"], entries["2/3-portrait.jpg"]);
 });
 
@@ -646,3 +660,187 @@ test("keyboard shortcuts reach print settings and change copies on a narrow phon
     ),
   );
 });
+
+for (const locale of ["sk", "en"]) {
+  const en = locale === "en";
+  test(
+    locale +
+      " preview and undo bulk quantities and resize only the low-resolution original",
+    async (t) => {
+      const { page, origin, read, db } = await setup(t, { checkout: true });
+      await page.setViewportSize(
+        en ? { width: 1280, height: 940 } : { width: 390, height: 844 },
+      );
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const capture = async (name) => {
+        if (!process.env.PIXEA_REVIEW_EVIDENCE) return;
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({
+          path: "docs/ux/review/02/" + locale + "-" + name + ".png",
+          animations: "disabled",
+        });
+      };
+      await db
+        .prepare(
+          `UPDATE product SET size='{"options":[{"dimensions":[100,150],"common":true},{"dimensions":[200,300]},{"dimensions":[100,100]},{"dimensions":[200,200]}]}',pricing='{"formula":"files.totalPieces * size.width / 50"}' WHERE id='sample'`,
+        )
+        .run();
+      await page.goto(origin + (en ? "/en/order" : "/sk/objednavka"));
+      const main = page.locator("main"),
+        dialog = page.getByRole("dialog");
+      const button = (target, name) =>
+        target.getByRole("button", { name, disabled: false });
+      const ready = button(main, en ? "Continue" : "Pokračovať");
+      await main
+        .locator("input[type=file]")
+        .setInputFiles([
+          "public/design/butterfly.jpg",
+          "public/products/canvas.jpg",
+        ]);
+      await ready.waitFor();
+      assert.doesNotMatch(await main.innerText(), /sharp|ostrá|PPI/i);
+      await main.getByRole("textbox", { name: /butterfly.jpg/ }).fill("4");
+      await main.getByRole("textbox", { name: /canvas.jpg/ }).fill("3");
+      await main
+        .getByText(en ? "7 prints" : "7 výtlačkov", { exact: true })
+        .waitFor();
+      await ready.waitFor();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture("editor");
+      const batch = button(
+        main,
+        en ? "Same quantity for all photos" : "Rovnaký počet pre všetky fotky",
+      );
+      const undo = button(main, en ? "Undo" : "Vrátiť späť");
+      const apply = button(dialog, en ? "Apply to all" : "Použiť na všetky");
+      await batch.click();
+      assert.equal(await dialog.locator("[aria-pressed=true]").count(), 0);
+      await button(dialog, "2").click();
+      await apply.waitFor();
+      await dialog
+        .getByText(en ? "4 prints" : "4 výtlačky", { exact: true })
+        .waitFor();
+      assert.deepEqual(
+        (await read()).files.items.map((f) => f.pieces),
+        [4, 3],
+      );
+      await capture("copies");
+      await button(dialog, en ? "Cancel" : "Zrušiť").click();
+      await batch.click();
+      await button(dialog, "2").click();
+      await apply.click();
+      await undo.waitFor();
+      assert.deepEqual(
+        (await read()).files.items.map((f) => f.pieces),
+        [2, 2],
+      );
+      await undo.click();
+      await main
+        .getByText(en ? "7 prints" : "7 výtlačkov", { exact: true })
+        .waitFor();
+      assert.deepEqual(
+        (await read()).files.items.map((f) => f.pieces),
+        [4, 3],
+      );
+      await main.getByRole("radio", { name: "10 × 10 cm" }).click();
+      await main
+        .getByRole("radio", { name: "10 × 10 cm", checked: true })
+        .waitFor();
+      const openPhoto = button(
+        main,
+        en ? /Open butterfly.jpg/ : /Otvoriť butterfly.jpg/,
+      );
+      const adjust = button(dialog, en ? "Adjust crop" : "Upraviť orez");
+      const saveCrop = button(dialog, en ? "Save crop" : "Uložiť orez");
+      const close = button(dialog, en ? "Close" : "Zavrieť");
+      const slider = dialog.getByRole("slider");
+      await openPhoto.click();
+      await dialog.locator("img").evaluate((img) => img.decode());
+      assert.doesNotMatch(await dialog.innerText(), /PPI|ostrá|sharp/i);
+      if (process.env.PIXEA_REVIEW_EVIDENCE)
+        await dialog.screenshot({
+          path: "docs/ux/review/02/" + locale + "-crop.png",
+          animations: "disabled",
+        });
+      await adjust.click();
+      await slider.press("End");
+      await button(dialog, en ? "Center" : "Na stred").click();
+      assert.equal(await slider.inputValue(), "50");
+      await slider.press("Home");
+      await button(dialog, en ? "Cancel" : "Zrušiť").click();
+      assert.equal((await read()).files.items[0].crop, undefined);
+      await adjust.click();
+      const img = dialog.locator("img");
+      await img.evaluate((img) => img.decode());
+      const box = await img.boundingBox();
+      await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.5);
+      await page.mouse.down();
+      await page.mouse.move(
+        box.x + box.width * 0.48,
+        box.y + box.height * 0.5,
+        { steps: 10 },
+      );
+      await page.mouse.up();
+      const offset = Number(await slider.inputValue());
+      assert.ok(offset > 80 && offset < 90);
+      await capture("reposition");
+      await saveCrop.click();
+      await adjust.waitFor();
+      const cropped = (await read()).files.items[0];
+      assert.deepEqual(cropped.crop, { x: offset, y: 50 });
+      await close.click();
+      await page.reload();
+      await openPhoto.click();
+      await adjust.click();
+      assert.equal(Number(await slider.inputValue()), offset);
+      await button(dialog, en ? "Cancel" : "Zrušiť").click();
+      await close.click();
+      await main.getByRole("radio", { name: "10 × 15 cm" }).click();
+      await main
+        .getByRole("radio", { name: "10 × 15 cm", checked: true })
+        .waitFor();
+      await button(main, en ? "Another size for some photos" : "Iný rozmer pre niektoré fotky").click();
+      await dialog.getByRole("combobox").selectOption("200x200");
+      await dialog.getByRole("checkbox", { name: /butterfly.jpg/ }).check();
+      await button(dialog, en ? /Update bag/ : /Upraviť košík/).waitFor();
+      assert.ok(await dialog.getByRole("radio").first().isChecked());
+      await capture("sizes");
+      await button(dialog, en ? "Cancel" : "Zrušiť").click();
+      await main.getByRole("radio", { name: "20 × 20 cm" }).click();
+      await main
+        .getByRole("radio", { name: "20 × 20 cm", checked: true })
+        .waitFor();
+      await button(
+        main,
+        en ? /Open butterfly.jpg/ : /Otvoriť butterfly.jpg/,
+      ).click();
+      const change = button(dialog, /10 × 10 cm/);
+      await change.waitFor();
+      await dialog.getByText(en ? "€20.00" : /20,00/).waitFor();
+      assert.doesNotMatch(await dialog.innerText(), /10 × 15 cm/);
+      await dialog.locator("img").evaluate((img) => img.decode());
+      await capture("resolution");
+      await change.click();
+      await main
+        .getByText(en ? "20 × 20 cm · 3 prints" : "20 × 20 cm · 3 výtlačky")
+        .waitFor();
+      await main
+        .getByText(en ? "10 × 10 cm · 4 prints" : "10 × 10 cm · 4 výtlačky")
+        .waitFor();
+      await capture("bag");
+      assert.equal(
+        await main.locator('img[style*="object-position"]').count(),
+        1,
+      );
+      await undo.click();
+      await main
+        .getByText(en ? "20 × 20 cm · 7 prints" : "20 × 20 cm · 7 výtlačkov")
+        .waitFor();
+      assert.equal((await read()).files.items[0].crop.x, offset);
+      assert.deepEqual(
+        (await read()).files.items.map((f) => f.pieces),
+        [4, 3],
+      );
+    },
+  );
+}
