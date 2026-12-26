@@ -40,6 +40,16 @@ The look is defined once, in `src/components/shop`. `shop.css` holds the colours
 
 Next.js reads `.env.local`. Wrangler loads local environment files when `.dev.vars` is absent. If you prefer `.dev.vars`, put the same local runtime values there for Wrangler and keep `.env.local` for Next.js. Keep both files out of Git. The tests generate temporary credentials and capture email in memory.
 
+### Checkout
+
+Apply `0001_accepted_orders.sql` once before checkout runs. It adds nullable order fields, a revision counter, the mail queue and private feedback. Old Workers can continue to use existing orders. Keep the migration in place if rolling back the Worker.
+
+Set `PIXEA_SHIPPING` to JSON with one or both of `courier` and `zbox`. Each method needs an integer `fee` in euro cents. Add `collection` for the extra amount due for cash on delivery, including zero when free. Omit it to disallow collection. Z-BOX requires a `points` array of unique IDs and labels. Optional `suggestions` are Slovak street, postal code and city entries. See the synthetic fixture in [browser/local.mjs](browser/local.mjs). No method is offered without a valid payment option.
+
+For transfers set `PIXEA_IBAN` and `PIXEA_BENEFICIARY` together. Confirm the account and scan a test code with the shop before accepting orders. Use only approved rates and destinations. The fixture never contacts a carrier or bank.
+
+Set `PIXEA_MAIL_ORIGIN` to the canonical HTTPS origin without a trailing slash and `PIXEA_STAFF_EMAIL` to the shop inbox. Order links expire after 24 hours unless `PIXEA_LINK_HOURS` is set. Branch previews leave order mail queued. Test delivery and retries in the local mailbox with `node --test browser/checkout.mjs` after the [browser setup](browser/README.md).
+
 ### Storage and uploads
 
 | Binding | Use |

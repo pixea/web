@@ -32,9 +32,29 @@ export const routing = defineRouting({
       en: "/products",
       sk: "/produkty",
     },
+    "/products/[id]": {
+      en: "/products/[id]",
+      sk: "/produkty/[id]",
+    },
     "/product/[slug]": {
       en: "/product/[slug]",
       sk: "/produkt/[slug]",
+    },
+    "/receipt/[id]": {
+      en: "/receipt/[id]",
+      sk: "/potvrdenie/[id]",
+    },
+    "/delivery": {
+      en: "/delivery",
+      sk: "/doprava-a-platba",
+    },
+    "/terms": {
+      en: "/terms",
+      sk: "/obchodne-podmienky",
+    },
+    "/privacy": {
+      en: "/privacy",
+      sk: "/ochrana-osobnych-udajov",
     },
     "/about": {
       en: "/about",
@@ -52,10 +72,26 @@ export const routing = defineRouting({
       en: "/auth/verify",
       sk: "/auth/verify",
     },
+    "/gallery": { en: "/gallery", sk: "/galeria" },
+    "/gallery/[id]": { en: "/gallery/[id]", sk: "/galeria/[id]" },
+    "/gallery/manage": { en: "/gallery/manage", sk: "/galeria/sprava" },
+    "/gallery/manage/[id]": {
+      en: "/gallery/manage/[id]",
+      sk: "/galeria/sprava/[id]",
+    },
+    "/rewards": { en: "/rewards", sk: "/odmeny" },
+    "/margin": { en: "/margin", sk: "/marza" },
+    "/orders/transfers": { en: "/orders/transfers", sk: "/objednavky/prevody" },
+    "/orders/attention": {
+      en: "/orders/attention",
+      sk: "/objednavky/pozornost",
+    },
+    "/orders/[id]": { en: "/orders/[id]", sk: "/objednavky/[id]" },
     "/orders": {
       en: "/orders",
       sk: "/objednavky",
     },
+    "/users/[id]": { en: "/users/[id]", sk: "/pouzivatelia/[id]" },
     "/users": {
       en: "/users",
       sk: "/pouzivatelia",

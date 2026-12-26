@@ -5,14 +5,15 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { Link } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, productLink } from "@/lib/catalog";
-import { supportLinks } from "@/lib/support";
+import { PolicyLinks, readPage, SupportLinks } from "@/components/shop-info";
 
 export default async function Footer() {
-  const [locale, t, header, products] = await Promise.all([
+  const [locale, t, header, products, about] = await Promise.all([
     getLocale() as Promise<Locales>,
     getTranslations("Shop"),
     getTranslations("Header"),
     getCatalog(),
+    readPage("about"),
   ]);
   return (
     <footer className="mt-10 border-t border-gray-6 bg-gray-2 px-4 pb-5 pt-9 text-gray-11">
@@ -63,16 +64,14 @@ export default async function Footer() {
             >
               {header("accountItems.orders")}
             </Link>
+            {about && <Link href="/about">{t("about")}</Link>}
+            <PolicyLinks />
           </div>
           <div className="flex flex-col items-start gap-1 [@media(pointer:coarse)]:gap-0">
             <Link className="font-semibold text-gray-12" href="/contact">
               {t("contact")}
             </Link>
-            {supportLinks(locale).map(({ label, href }) => (
-              <a key={href} href={href} className="whitespace-nowrap underline">
-                {label}
-              </a>
-            ))}
+            <SupportLinks />
           </div>
         </div>
         <div className="mt-8 flex items-center justify-between gap-4 border-t border-[var(--line)] pt-4">

@@ -19,6 +19,7 @@ import MobileAccountMenu from "./account";
 export default function MobileMenu({
   session,
   products,
+  hasAbout,
 }: NavigationProps) {
   const t = useTranslations("Header");
   const authUrl = useAuthUrl();
@@ -55,6 +56,11 @@ export default function MobileMenu({
                 {name}
               </Link>
             ))}
+            {hasAbout && (
+              <Link href="/about" onClick={close}>
+                {t("items.about")}
+              </Link>
+            )}
             <Link href="/contact" onClick={close}>
               {t("items.contact")}
             </Link>

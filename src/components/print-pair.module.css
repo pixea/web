@@ -1,14 +1,38 @@
-.pair {
+.pair,
+.small {
   position: relative;
   aspect-ratio: 1.36;
   width: 100%;
   isolation: isolate;
 }
-.pair > span {
+.pair > span,
+.small > span {
   position: absolute;
   border: 5px solid white;
   box-shadow:
     0 1px 2px #22160035,
     0 6px 12px #5039141c,
     0 16px 27px -8px #50391438;
+}
+/* The receipt has no layout of its own for these. */
+.small {
+  width: 7rem;
+  flex-shrink: 0;
+}
+.small > span {
+  width: 56%;
+  aspect-ratio: 1.2;
+  right: 0;
+  top: 0;
+  border-width: 3px;
+  rotate: 7deg;
+}
+.small > span:last-child {
+  width: 66%;
+  aspect-ratio: 1.5;
+  right: auto;
+  left: 0;
+  top: auto;
+  bottom: 0;
+  rotate: -6deg;
 }

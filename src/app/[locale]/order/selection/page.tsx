@@ -1,39 +1,52 @@
-import { Container } from "@radix-ui/themes";
-import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
-import { getTiles } from "@/lib/tiles";
-import ProductChoice from "./product";
+import { Button, Flex, Heading, Container } from "@radix-ui/themes";
+import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
+import ProductList from "@/components/product-list";
+import { getTranslations } from "next-intl/server";
+import { getCatalog } from "@/lib/catalog";
 
-export default async function OrderItemSelectionPage() {
-  const [t, help, products] = await Promise.all([
-    getTranslations("OrderItemSelection"),
-    getTranslations("OrderItem"),
-    getTiles(),
-  ]);
+const OrderItemSelectionPage = async () => {
+  const t = await getTranslations("OrderItemSelection");
+
+  const products = await getCatalog();
+  const item = await getTranslations("OrderItem");
 
   return (
     <Container className="w-full" mt="4">
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <h1>{t("title")}</h1>
-        <Link href="/order" className="text-link justify-end">
-          {t("back")}
-        </Link>
-      </div>
+      <Flex
+        direction="row"
+        justify="between"
+        align="center"
+        gap="4"
+        wrap="wrap"
+        mb="5"
+      >
+        <Heading as="h1" size="7">
+          {t("title")}
+        </Heading>
+
+        <Button asChild color="gray" variant="ghost">
+          <Link
+            href={{ pathname: "/order", query: { bag: 1 } }}
+            className="flex items-center"
+          >
+            <ArrowUturnLeftIcon className="size-4" />
+            {t("back")}
+          </Link>
+        </Button>
+      </Flex>
+
       {!products.length && (
-        <p>
-          {help("unavailable")}{" "}
-          <Link href="/contact" className="text-link">
-            {help("contact")}
+        <p className="mt-4">
+          {item("unavailable")}{" "}
+          <Link href="/contact" className="underline">
+            {item("contact")}
           </Link>
         </p>
       )}
-      <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 md:grid-cols-3">
-        {products.map(({ id, name, description, image, price }) => (
-          <li key={id} className="min-w-0">
-            <ProductChoice id={id} tile={{ name, description, image, price }} />
-          </li>
-        ))}
-      </ul>
+      <ProductList products={products} select />
     </Container>
   );
-}
+};
+
+export default OrderItemSelectionPage;

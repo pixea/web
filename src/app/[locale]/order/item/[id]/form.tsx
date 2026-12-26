@@ -1,295 +1,303 @@
 "use client";
 
-import type { Session } from "next-auth";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { debounce } from "radash";
-import { useCallback, useMemo, useState } from "react";
-import { toSize } from "@/components/shop/print";
-import { PrintEditor, type EditorPhoto } from "@/components/shop/print-editor";
-import type { Product } from "@/db/schema";
-import type { OrderItemPayload, ShoppingCart } from "@/db/validation";
-import useCart from "@/hooks/useCart/useCart";
-import type { Locales } from "@/i18n/locales";
-import { Link, useRouter } from "@/i18n/routing";
+import { Button, Container, Flex, Heading, Text } from "@radix-ui/themes";
 import {
-  formatFileSize,
-  SUPPORTED_FILE_TYPES,
-  UNSUPPORTED_PREVIEW_EXTENSIONS,
-} from "@/utils/file";
-import { calculateItemPrice } from "@/utils/pricing";
-import RadioCard from "./configuration/radio-card";
-import Textarea from "./configuration/textarea";
-import { FileDetails } from "./file-details";
-import { useUploads } from "./use-uploads";
+  AdjustmentsHorizontalIcon,
+  ArrowRightIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ShoppingBagIcon,
+} from "@heroicons/react/24/outline";
+import BottomBar from "@/components/bottomBar";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import useCart from "@/hooks/useCart/useCart";
+import {
+  saveCartItemConfigurationAction,
+  saveCartItemSizeAction,
+  savePiecesAction,
+  switchProductAction,
+} from "@/hooks/useCart/actions";
+import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
+import { getPathname, Link } from "@/i18n/routing";
+import type { Locales } from "@/i18n/locales";
+import FilesSkeleton from "./files/skeleton";
+import Configuration from "./configuration";
+import Quantity from "./quantity";
+import MixSizes from "./mixSizes";
 
-type Setting = OrderItemPayload["configuration"][0];
-type StoredFile = OrderItemPayload["files"]["items"][0];
+const Files = dynamic(() => import("./files/files"), {
+  ssr: false,
+  loading: () => <FilesSkeleton />,
+});
 
-/** Bigger originals would be slow to open just for a preview. */
-const PREVIEW_LIMIT = 8 * 1024 * 1024;
-const extension = (name: string) =>
-  name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : "";
-
-function storedPhoto(file: StoredFile, localUrl?: string): EditorPhoto {
-  const type = extension(file.name);
-  const thumb = file.hasThumbnail
-    ? "/api/s3/thumbnail/" + file.s3Key
-    : undefined;
-  const sharp =
-    thumb &&
-    file.size <= PREVIEW_LIMIT &&
-    !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(type.toLowerCase());
-  return {
-    id: file.id,
-    name: file.name,
-    type: type.toUpperCase(),
-    thumb: localUrl ?? thumb,
-    src:
-      localUrl ??
-      (sharp
-        ? "/api/s3/download?key=" + encodeURIComponent(file.s3Key)
-        : thumb),
-    width: file.metadata?.width as number | undefined,
-    height: file.metadata?.height as number | undefined,
-  };
+interface Props {
+  authenticated: boolean;
+  initial: EditorView;
+  products: PrintOptions[];
 }
 
-/** Price of a single print, when every print really costs the same. */
-function pricePerPrint(
-  product: Product,
-  size: [number, number],
-  configuration: Setting[],
-) {
-  const price = (count: number, pieces: number) =>
-    calculateItemPrice(product, {
-      size: { dimensions: size },
-      configuration,
-      files: { items: Array(count).fill({}), pieces },
-    });
-  const one = price(1, 1);
-  const same = (value: number, times: number) =>
-    Math.abs(value - one * times) < 0.005;
-  return one > 0 && same(price(1, 20), 20) && same(price(20, 1), 20)
-    ? one
-    : null;
-}
-
-export default function Form({
-  session,
-  initialCart,
-  itemId,
-  product,
-}: {
-  session?: Session | null;
-  initialCart: ShoppingCart;
-  itemId: string;
-  product: Product;
-}) {
+export default function Form({ authenticated, initial, products }: Props) {
   const t = useTranslations("OrderItem");
-  const print = useTranslations("Print");
+  const order = useTranslations("Order");
   const locale = useLocale() as Locales;
   const format = useFormatter();
-  const router = useRouter();
-  const {
-    cart,
-    addFileToCartItem,
-    removeFileFromCartItem,
-    saveCartItemConfiguration,
-    saveCartItemSize,
-    savePieces,
-  } = useCart(initialCart, { product });
-  const item = cart.items?.find(({ id }) => id === itemId);
-
-  const [copies, setCopies] = useState(item?.files?.pieces || 1);
-  const sizes = product.size.options.map(
-    ({ dimensions }) => dimensions as [number, number],
+  const { view, save, sync, saving, failed } = useCart(initial);
+  const { item, cents, error } = view;
+  const { id, productId, files } = item;
+  const product = products.find((entry) => entry.id === productId)!;
+  const perPhoto = product.files.piecePerFile !== false;
+  const otherSizes = product.size.options.filter(
+    ({ dimensions }) => dimensions.join() !== item.size?.dimensions.join(),
   );
-  const [size, setSize] = useState(item?.size?.dimensions ?? sizes[0]);
-  // Preselected options count from the start, so the price is never a surprise.
-  const [configuration, setConfiguration] = useState<Setting[]>(() =>
-    product.configuration.flatMap(({ id, default: preset }) => {
-      const value =
-        item?.configuration?.find((setting) => setting.id === id)?.value ??
-        preset;
-      return value ? [{ id, value }] : [];
-    }),
-  );
-  const [failed, setFailed] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-
-  const attempt = useCallback(async (change: Promise<unknown>) => {
-    setFailed(false);
-    try {
-      await change;
-    } catch (error) {
-      console.error(error);
-      setFailed(true);
-    }
-  }, []);
-
-  const { uploads, failed: refused, add, remove, limit } = useUploads({
-    cartId: cart.id,
-    itemId,
-    isAuthenticated: !!session?.user,
-    onUploaded: (file) =>
-      addFileToCartItem(itemId, { ...file, pieces: copies }),
+  const [batch, setBatch] = useState(files.pieces ?? 1);
+  const [switched, setSwitched] = useState(false);
+  const busy = saving || item.pendingUploads.length > 0;
+  const count = perPhoto
+    ? files.items.reduce(
+        (sum, photo) => sum + (photo.pieces ?? files.pieces ?? 1),
+        0,
+      )
+    : (files.pieces ?? 1);
+  const bag = getPathname({
+    locale,
+    href: { pathname: "/order", query: { bag: 1 } },
   });
-  const stored = item?.files?.items ?? [];
-  const uploading = uploads.filter(
-    ({ id }) => !stored.some((file) => file.id === id),
-  );
-  const photos: EditorPhoto[] = [
-    ...stored.map((file) =>
-      storedPhoto(file, uploads.find(({ id }) => id === file.id)?.url),
-    ),
-    ...uploading.map(({ id, name, url, progress }) => ({
-      id,
-      name,
-      type: extension(name).toUpperCase(),
-      src: url,
-      thumb: url,
-      progress,
-    })),
-  ];
-
-  const saveCopies = useMemo(
-    () =>
-      debounce({ delay: 1000 }, (value: number) =>
-        attempt(savePieces(itemId, value)),
-      ),
-    [attempt, itemId, savePieces],
-  );
-  const configure = useCallback(
-    (setting: Setting) => {
-      setConfiguration((current) => [
-        ...current.filter(({ id }) => id !== setting.id),
-        setting,
-      ]);
-      void attempt(saveCartItemConfiguration(itemId, setting));
-    },
-    [attempt, itemId, saveCartItemConfiguration],
-  );
-
-  /** Saves whatever was never clicked, such as a preselected size. */
-  const finish = async () => {
-    saveCopies.cancel();
-    setLeaving(true);
-    setFailed(false);
-    try {
-      if (item?.size?.dimensions.join() !== size.join())
-        await saveCartItemSize(itemId, { dimensions: size });
-      for (const setting of configuration)
-        if (
-          item?.configuration?.find(({ id }) => id === setting.id)?.value !==
-          setting.value
-        )
-          await saveCartItemConfiguration(itemId, setting);
-      if (item?.files?.pieces !== copies) await savePieces(itemId, copies);
-      router.push("/order");
-    } catch (error) {
-      console.error(error);
-      setFailed(true);
-      setLeaving(false);
-    }
-  };
-
-  const total = calculateItemPrice(product, {
-    ...item,
-    size: { dimensions: size },
-    configuration,
-    files: {
-      // Photos still on their way already count towards the price.
-      items: [...stored, ...uploading.map(() => ({}) as StoredFile)],
-      pieces: copies,
+  const redirect = getPathname({
+    locale,
+    href: {
+      pathname: "/order/item/[id]",
+      params: { id },
+      query: { productId },
     },
   });
 
   return (
-    <PrintEditor
-      title={product.name[locale]}
-      back={
-        <Link href="/order" className="text-link shrink-0 justify-end">
-          {t("back")}
-        </Link>
-      }
-      hint={print("limits", { size: formatFileSize(limit) })}
-      photos={photos}
-      accept={SUPPORTED_FILE_TYPES.join(",")}
-      onAdd={(files) => void add(files)}
-      onRemove={(id) => {
-        remove(id);
-        if (stored.some((file) => file.id === id))
-          void attempt(removeFileFromCartItem(itemId, id));
-      }}
-      photoAction={(id) => {
-        const file = stored.find((entry) => entry.id === id);
-        return file && <FileDetails file={file} />;
-      }}
-      problem={
-        (refused.length > 0 || failed) && (
-          <>
-            {failed && <p>{t("failed")}</p>}
-            {refused.length > 0 && (
-              <p>
-                {print("failed")} {refused.join(", ")}
-              </p>
-            )}
-          </>
-        )
-      }
-      sizes={sizes.map((dimensions) => {
-        const price = pricePerPrint(product, dimensions, configuration);
-        return {
-          ...toSize(dimensions),
-          detail:
-            price === null
-              ? undefined
-              : print("each", {
-                  price: format.number(price, {
-                    style: "currency",
-                    currency: "EUR",
-                  }),
-                }),
-        };
-      })}
-      size={toSize(size).id}
-      onSize={(id) => {
-        const dimensions = sizes.find((option) => toSize(option).id === id);
-        if (!dimensions) return;
-        setSize(dimensions);
-        void attempt(saveCartItemSize(itemId, { dimensions }));
-      }}
-      options={product.configuration.map((config) => {
-        const value = configuration.find(({ id }) => id === config.id)?.value;
-        const onChange = (next: string) =>
-          configure({ id: config.id, value: next });
-        return (
-          <section key={config.id}>
-            <h2 className="mb-2.5">{config.name[locale]}</h2>
-            {config.type === "radio-card" ? (
-              <RadioCard config={config} value={value} onChange={onChange} />
-            ) : (
-              <Textarea config={config} value={value} onChange={onChange} />
-            )}
-          </section>
-        );
-      })}
-      copies={copies}
-      onCopies={(value) => {
-        setCopies(value);
-        saveCopies(value);
-      }}
-      total={total}
-      action={
-        <button
-          type="button"
-          className="btn btn-main"
-          disabled={!stored.length || uploading.length > 0 || leaving}
-          onClick={() => void finish()}
+    <Container className="w-full" mt="4">
+      <Flex justify="between" align="center" mb="5" gap="3" wrap="wrap">
+        <Heading as="h1" size="7">
+          {order("title")}
+        </Heading>
+        <Button asChild variant="ghost" disabled={saving}>
+          <a href={saving ? undefined : bag}>
+            <ShoppingBagIcon aria-hidden className="size-5" />
+            {t("bag")}
+          </a>
+        </Button>
+      </Flex>
+      <Flex
+        direction={{ initial: "column", md: "row" }}
+        gap={{ initial: "5", md: "7" }}
+        align="start"
+      >
+        <Flex
+          id="photos"
+          tabIndex={-1}
+          direction="column"
+          gap="4"
+          className="w-full min-w-0 md:flex-1 scroll-mt-24"
         >
-          {t("continue")}
-        </button>
-      }
-    />
+          {!!files.items.length && (
+            <Flex align="center" justify="between" gap="2">
+              <Heading as="h2" size="5">
+                {t("photoCount", { count: files.items.length })}
+              </Heading>
+              <a
+                href="#settings"
+                className="flex items-center gap-1 py-2 text-sm text-blue-11 md:hidden"
+              >
+                {t("settings")}
+                <ArrowDownIcon aria-hidden className="size-4" />
+              </a>
+            </Flex>
+          )}
+          <Files
+            view={view}
+            sync={sync}
+            perPhoto={perPhoto}
+            limit={product.files.max}
+            sizes={product.size.options}
+            isAuthenticated={authenticated}
+            save={save}
+          />
+          {failed && (
+            <Text role="alert" color="red" highContrast>
+              {t("saveFailed")}{" "}
+              <a className="underline" href={redirect}>
+                {t("reload")}
+              </a>
+            </Text>
+          )}
+        </Flex>
+
+        {files.items.length > 0 && (
+          <Flex
+            id="settings"
+            tabIndex={-1}
+            direction="column"
+            gap="5"
+            className="w-full scroll-mt-24 md:w-80 lg:w-96 md:border-l border-gray-5 md:pl-8"
+          >
+            <Flex align="center" justify="between" gap="2">
+              <Heading as="h2" size="5" className="flex items-center gap-2">
+                <AdjustmentsHorizontalIcon
+                  className="size-5 shrink-0"
+                  aria-hidden
+                />
+                {products.length === 1 ? product.name[locale] : t("settings")}
+              </Heading>
+              <a
+                href="#photos"
+                className="flex items-center gap-1 py-2 text-sm text-blue-11 md:hidden"
+              >
+                {t("photos")}
+                <ArrowUpIcon aria-hidden className="size-4" />
+              </a>
+            </Flex>
+            {products.length > 1 && (
+              <label className="flex flex-col gap-2 font-medium">
+                {t("product")}
+                <select
+                  className="bg-panel-solid border border-gray-7 rounded-2 p-2.5 min-w-0"
+                  value={productId}
+                  disabled={busy}
+                  onChange={async (event) => {
+                    if (
+                      await save(
+                        switchProductAction(id, productId, event.target.value),
+                      )
+                    )
+                      setSwitched(true);
+                  }}
+                >
+                  {products.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name[locale]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {switched && (
+              <Text role="status" size="2">
+                {t("checkOptions")}
+              </Text>
+            )}
+            <Configuration
+              key={productId}
+              product={product}
+              size={item.size}
+              onSizeChange={(size) =>
+                save(saveCartItemSizeAction(id, productId, size))
+              }
+              values={item.configuration}
+              onChange={(value) =>
+                save(saveCartItemConfigurationAction(id, productId, value))
+              }
+            >
+              {perPhoto && item.size && otherSizes.length > 0 && (
+                <MixSizes
+                  view={view}
+                  sizes={otherSizes}
+                  bag={bag}
+                  disabled={busy || !!error || failed}
+                />
+              )}
+            </Configuration>
+            {perPhoto ? (
+              files.items.length > 1 && (
+                <Flex
+                  direction="column"
+                  gap="3"
+                  className="border-t border-gray-5 pt-5"
+                >
+                  <Text weight="medium">{t("batch")}</Text>
+                  <Flex gap="3" align="center" wrap="wrap">
+                    <Quantity
+                      label={t("batch")}
+                      value={batch}
+                      onChange={setBatch}
+                    />
+                    <Button
+                      variant="soft"
+                      size="3"
+                      disabled={
+                        busy ||
+                        files.items.every(
+                          (photo) => (photo.pieces ?? files.pieces) === batch,
+                        )
+                      }
+                      onClick={() =>
+                        save(savePiecesAction(id, productId, batch))
+                      }
+                    >
+                      {t("applyAll")}
+                    </Button>
+                  </Flex>
+                </Flex>
+              )
+            ) : (
+              <Flex direction="column" gap="2">
+                <Text weight="medium">{t("sets")}</Text>
+                <Quantity
+                  label={t("sets")}
+                  value={files.pieces ?? 1}
+                  onChange={(pieces) =>
+                    save(savePiecesAction(id, productId, pieces))
+                  }
+                />
+              </Flex>
+            )}
+            {!authenticated && !busy && (
+              <Link
+                className="text-sm text-blue-11 underline underline-offset-4 py-1 self-start"
+                href={{ pathname: "/auth", query: { redirect } }}
+              >
+                {t("save")}
+              </Link>
+            )}
+          </Flex>
+        )}
+      </Flex>
+
+      {files.items.length > 0 && (
+        <BottomBar gap="3" mt="6" className="z-10">
+          <Flex
+            direction="column"
+            aria-live="polite"
+            className="min-w-0 tabular-nums"
+          >
+            <Text size="2">
+              {t(perPhoto ? "printCount" : "setCount", { count })}
+            </Text>
+            {error ? (
+              <Text color="red" highContrast size="2">
+                {error === "photos"
+                  ? files.items.length < (product.files.min ?? 1)
+                    ? t("minPhotos", { count: product.files.min ?? 1 })
+                    : t("maxPhotos", { count: product.files.max ?? 0 })
+                  : t(`errors.${error}`)}
+              </Text>
+            ) : (
+              <Text size="5" weight="bold">
+                {format.number(cents! / 100, {
+                  style: "currency",
+                  currency: "EUR",
+                })}
+              </Text>
+            )}
+          </Flex>
+          <Button
+            size="3"
+            disabled={busy || !!error || failed}
+            onClick={() => window.location.assign(bag)}
+          >
+            {t("continue")}
+            <ArrowRightIcon aria-hidden className="hidden xs:block size-4" />
+          </Button>
+        </BottomBar>
+      )}
+    </Container>
   );
 }

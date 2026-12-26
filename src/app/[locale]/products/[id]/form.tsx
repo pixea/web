@@ -1,13 +1,27 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import { Button, Callout, Flex, Text, TextArea, TextField } from "@radix-ui/themes";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  useTransition,
+} from "react";
+import {
+  Button,
+  Callout,
+  Flex,
+  Text,
+  TextArea,
+  SegmentedControl,
+} from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
-import { ExclamationCircleIcon, SparklesIcon } from "@heroicons/react/24/solid";
+import { ExclamationCircleIcon } from "@heroicons/react/24/solid";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
-import BottomBar from "@/components/bottomBar";
-import { ActionToasts } from "@/components/actionToasts";
+import { draftMaterial, readMaterial } from "@/components/material-fields";
+import type { MaterialRule } from "@/shop/materials";
+import Materials from "./materials";
+import Settings from "./settings";
 import { productSchema } from "@/db/validation";
 
 import {
@@ -19,14 +33,28 @@ import MonacoInput from "@/components/monaco";
 
 const ProductForm = ({
   id,
+  enableDrafts,
   schema,
   value,
+  rules,
+  updated,
 }: {
   id?: string;
+  enableDrafts: boolean;
   schema: ZodStandardJSONSchemaPayload<typeof productSchema>;
   value: string;
+  rules: MaterialRule[];
+  updated?: string;
 }) => {
   const t = useTranslations("Products");
+  const labels = useTranslations("Settings");
+  const materials = useTranslations("Materials");
+  const [tab, setTab] = useState("settings");
+  const advanced = tab === "json";
+  const [monaco, setMonaco] = useState(false);
+  const [drafts, setDrafts] = useState(() => rules.map(draftMaterial));
+  const [editedJson, setEditedJson] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [editorValue, setEditorValue] = useState(value);
   const [aiState, setAiState] = useState({} as GenerateProductDraftState);
@@ -35,101 +63,205 @@ const ProductForm = ({
 
   const [actionState, action, actionPending] = useActionState(
     saveProductAction,
-    { message: "" }
+    { message: "" },
   );
 
-  const actionEditorValue = aiState.values ?? editorValue;
-  const aiEditorKey = aiState.values ? `ai-${aiState.values}` : "base";
+  const saved = !changed && !actionPending && actionState.result === "success";
+
+  function edit(value: string) {
+    setChanged(true);
+    setEditorValue(value);
+    if (advanced) setEditedJson(true);
+  }
 
   return (
     <Flex direction="column" gap="4">
-      <form
-        action={(formData) => {
-          startGenerating(async () => {
-            const nextState = await generateProductDraftAction(undefined, formData);
-            setAiState(nextState);
-
-            if (nextState.result === "success" && nextState.values) {
-              setEditorValue(nextState.values);
-            }
-          });
-        }}
-      >
-        <Flex direction="column" gap="3">
-          <Text as="label" size="2" weight="medium">
-            {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
-          </Text>
-
-          <TextArea
-            name="prompt"
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            placeholder={t("aiPromptPlaceholder")}
-            rows={4}
-          />
-
-          <input type="hidden" name="mode" value={mode} />
-          <input type="hidden" name="currentValues" value={actionEditorValue} />
-
-          <Flex justify="between" align="center" gap="3" wrap="wrap">
-            <Text size="2" color="gray">
-              {t("aiHelp")}
-            </Text>
-
-            <Button
-              type="submit"
-              variant="soft"
-              loading={isGenerating}
-              disabled={!prompt.trim()}
-            >
-              <SparklesIcon className="size-4" />
-              {mode === "create" ? t("generateDraft") : t("applyAiUpdate")}
-            </Button>
-          </Flex>
-        </Flex>
-      </form>
-
-      {aiState.result === "error" ? (
-        <Callout.Root variant="surface" color="red" role="alert">
-          <Callout.Icon>
-            <ExclamationCircleIcon className="size-4" />
-          </Callout.Icon>
-          <Callout.Text>
-            {aiState.message}
-            {aiState.issues?.length ? ` (${aiState.issues.join(", ")})` : ""}
-          </Callout.Text>
-        </Callout.Root>
-      ) : null}
-
-      <form action={action}>
-        <TextField.Root
-          type="hidden"
-          name="id"
-          className="hidden"
-          value={id === "new" ? "" : id}
-        />
-
-        <MonacoInput
-          key={aiEditorKey}
-          name="values"
-          defaultValue={actionEditorValue}
-          onChangeValue={setEditorValue}
-          schema={schema}
-        />
-
-        <BottomBar justify="end">
+      <div className="sticky top-[72px] z-[1] mb-1 mt-2 border-b border-gray-6 bg-panel-solid py-3 md:top-[75px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SegmentedControl.Root
+            className="min-w-0 !max-w-full flex-1 max-[375px]:basis-full xs:flex-none max-xs:[&_.rt-SegmentedControlItemLabel]:!px-1"
+            value={tab}
+            onValueChange={setTab}
+          >
+            <SegmentedControl.Item value="settings">
+              {labels("settings")}
+            </SegmentedControl.Item>
+            {mode === "update" && (
+              <SegmentedControl.Item value="materials">
+                {materials("tab")}
+              </SegmentedControl.Item>
+            )}
+            <SegmentedControl.Item value="json">
+              <span className="sm:hidden">JSON</span>
+              <span className="hidden sm:inline">{labels("advanced")}</span>
+            </SegmentedControl.Item>
+          </SegmentedControl.Root>
           <Button
             type="submit"
-            variant="solid"
+            form="save-product"
             size="3"
-            className="font-semibold"
+            className="ml-auto font-semibold"
             loading={actionPending}
+            disabled={isGenerating || saved}
           >
-            {t("save")}
+            <span aria-live="polite">
+              {saved ? labels("saved") : t("save")}
+            </span>
           </Button>
-        </BottomBar>
+        </div>
+        {!changed && !actionPending && actionState.result === "error" && (
+          <Text as="p" mt="2" color="red" highContrast role="alert">
+            {labels(actionState.message)}
+          </Text>
+        )}
+      </div>
+      {advanced && enableDrafts && (
+        <>
+          <form
+            action={(formData) => {
+              startGenerating(async () => {
+                const nextState = await generateProductDraftAction(
+                  undefined,
+                  formData,
+                );
+                setAiState(nextState);
 
-        <ActionToasts state={actionState} />
+                if (nextState.result === "success" && nextState.values) {
+                  edit(nextState.values);
+                }
+              });
+            }}
+          >
+            <Flex direction="column" gap="3">
+              <Text as="label" htmlFor="prompt" size="2" weight="medium">
+                {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
+              </Text>
+
+              <TextArea
+                id="prompt"
+                name="prompt"
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder={t("aiPromptPlaceholder")}
+                rows={4}
+              />
+
+              <input type="hidden" name="mode" value={mode} />
+              <input type="hidden" name="currentValues" value={editorValue} />
+
+              <Flex justify="between" align="center" gap="3" wrap="wrap">
+                <Text size="1" color="gray">
+                  {t("aiHelp")}
+                </Text>
+
+                <Button
+                  type="submit"
+                  variant="soft"
+                  loading={isGenerating}
+                  disabled={!prompt.trim()}
+                >
+                  {mode === "create" ? t("generateDraft") : t("applyAiUpdate")}
+                </Button>
+              </Flex>
+            </Flex>
+          </form>
+
+          {aiState.result === "error" ? (
+            <Callout.Root
+              variant="surface"
+              color="red"
+              highContrast
+              role="alert"
+            >
+              <Callout.Icon>
+                <ExclamationCircleIcon className="size-4" />
+              </Callout.Icon>
+              <Callout.Text>
+                {aiState.message}
+                {aiState.issues?.length
+                  ? ` (${aiState.issues.join(", ")})`
+                  : ""}
+              </Callout.Text>
+            </Callout.Root>
+          ) : null}
+        </>
+      )}
+      <form
+        id="save-product"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setChanged(false);
+          startTransition(() => action(data));
+        }}
+      >
+        <input type="hidden" name="id" value={id === "new" ? "" : id} />
+        <input type="hidden" name="updated" value={updated} />
+        <input
+          type="hidden"
+          name="materialRules"
+          value={JSON.stringify(drafts.map(readMaterial))}
+        />
+        <input
+          type="hidden"
+          name="settingsOnly"
+          value={String(!editedJson && mode === "update")}
+        />
+        {advanced ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold">{t("definition")}</h2>
+              <Button
+                type="button"
+                color="gray"
+                variant="soft"
+                onClick={() => setMonaco(!monaco)}
+              >
+                {t(monaco ? "plain" : "monaco")}
+              </Button>
+            </div>
+            {monaco ? (
+              <MonacoInput
+                name="values"
+                defaultValue={editorValue}
+                value={editorValue}
+                onChangeValue={edit}
+                schema={schema}
+              />
+            ) : (
+              <textarea
+                aria-label={t("definition")}
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                className="h-[55vh] w-full rounded-3 border border-gray-7 bg-gray-2 p-4 font-mono text-sm leading-6"
+                name="values"
+                value={editorValue}
+                onChange={(event) => edit(event.target.value)}
+              />
+            )}
+          </div>
+        ) : (
+          <fieldset disabled={actionPending}>
+            <input type="hidden" name="values" value={editorValue} />
+            {tab === "materials" ? (
+              <Materials
+                value={editorValue}
+                drafts={drafts}
+                change={(next) => {
+                  setDrafts(next);
+                  setChanged(true);
+                }}
+              />
+            ) : (
+              <Settings
+                value={editorValue}
+                onChange={edit}
+                creating={mode === "create"}
+              />
+            )}
+          </fieldset>
+        )}
       </form>
     </Flex>
   );

@@ -1,39 +1,69 @@
 import { cookies } from "next/headers";
-import { Container } from "@radix-ui/themes";
+import { Badge } from "@radix-ui/themes";
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
+import { photographer } from "@/studios/server";
+import { Link } from "@/i18n/routing";
 import LogIn from "./login";
 import Profile from "./account";
+import History from "./history";
+import OrderLink from "./order-link";
+import { uuidV4 } from "@/utils/uuid";
+import Access from "./access";
 
-const AuthPage = async () => {
+const AuthPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; order?: string }>;
+}) => {
+  const { tab, order } = await searchParams;
   const t = await getTranslations("Auth");
 
   const cookieStore = await cookies();
 
   const session = await auth();
 
+  if (typeof order === "string" && uuidV4.test(order))
+    return <OrderLink id={order} signedIn={!!session} />;
+
   if (!session)
     return (
-      <div className="flex w-full max-w-md flex-col gap-4 py-6 sm:py-12">
+      <Access>
         <LogIn email={cookieStore.get("email")?.value} />
-      </div>
+      </Access>
     );
 
+  const { name, email, role } = session.user;
+
   return (
-    <Container className="w-full" mt="4">
-      <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
-        {t("my")} Pixea{" "}
-        {session.user.role === "admin" && (
-          <span className="rounded-full bg-[var(--tint)] px-2.5 py-0.5 font-semibold text-[var(--link)]">
-            Admin
-          </span>
+    <section className="my-5 w-full max-w-3xl sm:my-10">
+      <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {name || t("my") + " Pixea"}
+            {role === "admin" && (
+              <Badge color="yellow" className="ml-3 align-middle">
+                Admin
+              </Badge>
+            )}
+          </h1>
+          <p className="mt-1 text-gray-11">{email}</p>
+        </div>
+        {(await photographer()) && (
+          <Link
+            href="/gallery/manage"
+            className="py-2 text-blue-11 hover:underline"
+          >
+            {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
+          </Link>
         )}
-      </p>
-      <h1 className="mb-5 break-words">{session.user.name}</h1>
-      <Profile session={session} />
-    </Container>
+      </header>
+      <Profile session={session}>
+        {tab === "orders" && <History user={session.user} />}
+      </Profile>
+    </section>
   );
 };
 

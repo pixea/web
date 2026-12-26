@@ -1,75 +1,95 @@
-"use client";
+import { useTranslations } from "next-intl";
+import {
+  CheckCircleIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  TruckIcon,
+} from "@heroicons/react/24/outline";
+import type { Order } from "@/db/schema";
+import type { Locales } from "@/i18n/locales";
+import { Link } from "@/i18n/routing";
+import { copy, money } from "@/shop/copy";
+import type { Payment } from "@/shop/model";
+import { staff } from "./labels";
 
-import { useActionState } from "react";
-import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
-import { Button, Flex, Table } from "@radix-ui/themes";
-import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
-import { TimeAgo } from "@/components/time-ago";
+type Row = Pick<
+  Order,
+  "id" | "reference" | "total" | "status" | "created" | "paid"
+> & { payment: Payment; correction: "waiting" | "submitted" | null };
 
-import { Order } from "@/db/schema";
-import { Locales } from "@/i18n/locales";
-import { ActionToasts } from "@/components/actionToasts";
-
-import { deleteOrderAction } from "./actions";
-import { ActionState } from "@/lib/utils";
-
-const OrderTable = ({ orders }: { orders: Order[] }) => {
-  const t = useTranslations("Orders");
-  const locale = useLocale() as Locales;
-
-  const [deleteState, deleteAction, deletePending] = useActionState(
-    deleteOrderAction,
-    {} as ActionState
-  );
-
+export default function OrdersTable({
+  rows,
+  locale,
+}: {
+  rows: Row[];
+  locale: Locales;
+}) {
+  const t = staff[locale];
+  const correctionLabel = useTranslations("Correction");
+  const labels = copy[locale];
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Bratislava",
+  });
   return (
-    <>
-      <Table.Root>
-        <Table.Header>
-          <Table.Row align="center">
-            <Table.ColumnHeaderCell>{t("email")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("created")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("updated")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("actions")}</Table.ColumnHeaderCell>
-          </Table.Row>
-        </Table.Header>
-
-        <Table.Body>
-          {orders.map((order) => (
-            <Table.Row key={order.id} align="center">
-              <Table.Cell>{order.email}</Table.Cell>
-              <Table.Cell>
-                <TimeAgo date={order.created} />
-              </Table.Cell>
-              <Table.Cell>
-                <TimeAgo date={order.updated} />
-              </Table.Cell>
-              <Table.Cell>
-                <Flex gap="2">
-                  <Button variant="soft" asChild>
-                    <Link href={`/${locale}/orders/${order.id}`}>
-                      <PencilIcon className="size-4" /> {t("edit")}
-                    </Link>
-                  </Button>
-
-                  <form action={deleteAction}>
-                    <input type="hidden" name="id" value={order.id} />
-
-                    <Button type="submit" variant="soft" color="red" loading={deletePending}>
-                      <TrashIcon className="size-3" /> {t("delete")}
-                    </Button>
-                  </form>
-                </Flex>
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table.Root>
-
-      <ActionToasts state={deleteState} />
-    </>
+    <ol className="mb-5">
+      {rows.map(
+        (
+          { id, reference, total, status, paid, payment, created, correction },
+          index,
+        ) => (
+          <li key={id}>
+            {rows[index - 1]?.status !== status && (
+              <h2 className="mb-1 mt-6 text-lg font-semibold">
+                {labels.status[status]}
+              </h2>
+            )}
+            <Link
+              href={{ pathname: "/orders/[id]", params: { id } }}
+              prefetch={false}
+              className="group grid grid-cols-[1fr_1fr_auto] items-center gap-x-2 gap-y-1.5 border-b border-gray-6 py-3.5 hover:bg-blue-2 sm:grid-cols-[1fr_1.2fr_1.5fr_6rem_auto] sm:gap-x-5 sm:px-2"
+            >
+              <span className="font-semibold tabular-nums text-blue-11 group-hover:underline">
+                #{reference}
+                {correction && (
+                  <span className="block text-xs font-medium text-gray-11">
+                    {correctionLabel(correction)}
+                  </span>
+                )}
+              </span>
+              <time
+                className="row-start-2 text-sm text-gray-11 sm:row-auto"
+                dateTime={created}
+              >
+                {date.format(new Date(created))}
+              </time>
+              <span className="row-start-2 flex items-center justify-end gap-1.5 text-right text-sm sm:row-auto sm:justify-start sm:text-left">
+                {paid ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-green-11">
+                    <CheckCircleIcon className="size-[18px] shrink-0" />
+                    {labels.received}
+                  </span>
+                ) : payment === "collection" ? (
+                  <>
+                    <TruckIcon className="size-[18px] shrink-0 text-gray-11" />{" "}
+                    {t.collect}
+                  </>
+                ) : (
+                  <>
+                    <ClockIcon className="size-[18px] shrink-0 text-yellow-11" />{" "}
+                    {t.waiting}
+                  </>
+                )}
+              </span>
+              <span className="text-right font-semibold tabular-nums">
+                {money(total!, locale)}
+              </span>
+              <ChevronRightIcon className="col-start-3 row-span-2 row-start-1 size-4 text-gray-10 group-hover:text-blue-11 sm:col-auto sm:row-auto" />
+            </Link>
+          </li>
+        ),
+      )}
+    </ol>
   );
-};
-
-export default OrderTable;
+}

@@ -4,8 +4,13 @@ import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
 
 export async function startShop({
   catalog = true,
+  checkout = false,
+  pricingTests = false,
   preview = false,
+  corrections = false,
+  rejectMail,
   loseMailResponse,
+  attentionHours,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
   const mail = [];
@@ -33,9 +38,33 @@ export async function startShop({
           ),
       bindings: {
         AUTH_TRUST_HOST: "true",
+        ...(corrections && { PIXEA_CORRECTIONS: "1" }),
         AUTH_SECRET: randomBytes(32).toString("hex"),
-        PIXEA_ENVIRONMENT: preview ? "preview" : "production",
+        PIXEA_ENVIRONMENT: preview
+          ? "preview"
+          : pricingTests
+            ? "test"
+            : "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(attentionHours && {
+          PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),
+        }),
+        ...(checkout && {
+          PIXEA_SHIPPING: JSON.stringify({
+            courier: { fee: 350, collection: 120 },
+            zbox: { fee: 250 },
+            points: [
+              { id: "Z001", label: "Z-BOX 01, Testovacia 1, Bratislava" },
+            ],
+            suggestions: [
+              { street: "Testovacia 1", zip: "811 01", city: "Bratislava" },
+            ],
+          }),
+          PIXEA_IBAN: "SK5000000000000000000001",
+          PIXEA_BENEFICIARY: "Test Print",
+          PIXEA_MAIL_ORIGIN: "https://shop.example.invalid",
+          PIXEA_STAFF_EMAIL: "staff@example.invalid",
+        }),
       },
       outboundService: async (request) => {
         if (
@@ -44,6 +73,11 @@ export async function startShop({
         )
           return new Response(null, { status: 502 });
         const message = await request.json();
+        if (rejectMail?.(message))
+          return Response.json(
+            { message: "Local delivery error" },
+            { status: 503 },
+          );
         const key = request.headers.get("idempotency-key");
         if (key && deliveries.has(key)) {
           if (deliveries.get(key) !== JSON.stringify(message))

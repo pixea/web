@@ -1,22 +1,38 @@
 import { cookies } from "next/headers";
-import { getTranslations } from "next-intl/server";
-import { Link } from "@/i18n/routing";
+import { Heading } from "@radix-ui/themes";
+import { getLocale, getTranslations } from "next-intl/server";
+import Access from "../access";
 import VerifyForm from "./form";
+import { destination } from "../destination";
+import { redirect } from "next/navigation";
 
-const AuthVerifyPage = async () => {
+const AuthVerifyPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect?: string }>;
+}) => {
   const t = await getTranslations("AuthVerify");
-  const cookieStore = await cookies();
+  const email = (await cookies()).get("email")?.value;
+  const locale = await getLocale();
+  const path = destination((await searchParams).redirect, locale);
+  if (!email)
+    redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
 
-  const email = cookieStore.get("email")?.value;
   return (
-    <div className="flex w-full max-w-md flex-col gap-4 py-6 sm:py-12">
-      <h1>{t("title")}</h1>
-      <p className="break-words">{t("description", { email: email || "" })}</p>
-      <VerifyForm email={email} lastPath={cookieStore.get("lastPath")?.value} />
-      <Link href="/auth" className="text-link self-start">
-        {t("back")}
-      </Link>
-    </div>
+    <Access>
+      <Heading as="h1" size="8" className="tracking-tight">
+        {t("title")}
+      </Heading>
+      <p className="text-lg text-gray-11 [overflow-wrap:anywhere]">
+        {t.rich("description", {
+          email,
+          address: (value) => (
+            <strong className="font-medium text-gray-12">{value}</strong>
+          ),
+        })}
+      </p>
+      <VerifyForm email={email} lastPath={path} />
+    </Access>
   );
 };
 

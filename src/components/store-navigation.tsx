@@ -34,6 +34,9 @@ export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
       case "/":
       case "/about":
       case "/contact":
+      case "/terms":
+      case "/privacy":
+      case "/delivery":
       case "/auth":
       case "/auth/verify":
       case "/order/selection":

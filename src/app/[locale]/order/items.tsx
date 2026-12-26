@@ -1,127 +1,126 @@
-"use client";
-
-import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
-import { Alert } from "@/components/shop/alert";
-import { OrderLine } from "@/components/shop/order-line";
-import { OrderSummary } from "@/components/shop/order-summary";
-import { toSize } from "@/components/shop/print";
+import { PencilSquareIcon, PhotoIcon } from "@heroicons/react/24/outline";
+import Image from "next/image";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { Flex, Text, Heading } from "@radix-ui/themes";
 import type { Product } from "@/db/schema";
-import type { ShoppingCart } from "@/db/validation";
-import useCart from "@/hooks/useCart/useCart";
+import type { ShoppingCartItem } from "@/db/validation";
+import type { Quote } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/routing";
-import { calculateItemPrice } from "@/utils/pricing";
+import { options } from "@/shop/orders";
+import Remove from "./remove";
 
-export default function OrderItems({
-  cart: initialCart,
-  products,
-  canOrder,
-}: {
-  cart: ShoppingCart;
-  products: Product[];
-  canOrder: boolean;
-}) {
-  const t = useTranslations("Order");
-  const print = useTranslations("Print");
-  const help = useTranslations("OrderItem");
-  const locale = useLocale() as Locales;
-  const { cart, removeCartItem, isPending } = useCart(initialCart);
-  const [failed, setFailed] = useState(false);
+type Line = {
+  item: ShoppingCartItem;
+  product?: Product;
+  quote: Quote;
+};
 
-  const lines = (cart.items ?? []).map((item) => {
-    const product = products.find(({ id }) => id === item.productId);
-    const files = item.files?.items ?? [];
-    return {
-      id: item.id!,
-      name: product?.name[locale] ?? "",
-      size: item.size ? toSize(item.size.dimensions) : undefined,
-      photos: files.map(({ id, s3Key, hasThumbnail }) => ({
-        id,
-        src: hasThumbnail ? "/api/s3/thumbnail/" + s3Key : undefined,
-      })),
-      copies: item.files?.pieces || 1,
-      price: item.price ?? (product ? calculateItemPrice(product, item) : 0),
-    };
-  });
+export default async function OrderItems({ lines }: { lines: Line[] }) {
+  const t = await getTranslations("OrderItem");
+  const locale = (await getLocale()) as Locales;
+  const format = await getFormatter();
 
-  const closed = !canOrder && (
-    <p>
-      {help("unavailable")}{" "}
-      <Link href="/contact" className="text-link">
-        {help("contact")}
-      </Link>
-    </p>
-  );
-  if (!lines.length)
-    return (
-      closed || (
-        <div className="panel mt-4 flex flex-col items-start gap-4">
-          <p>{t("empty")}</p>
-          <Link href="/order/selection" className="btn btn-main">
-            {t("choose")}
-          </Link>
-        </div>
-      )
-    );
-
-  return (
-    <div className="grid items-start gap-x-14 gap-y-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="min-w-0">
-        <ul>
-          {lines.map(({ id, ...line }) => (
-            <OrderLine
-              key={id}
-              {...line}
-              actions={
-                <>
-                  <Link
-                    href={{ pathname: "/order/item/[id]", params: { id } }}
-                    aria-label={`${print("edit")}: ${line.name}`}
-                    className="text-link"
-                  >
-                    {print("edit")}
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    aria-label={`${print("remove")}: ${line.name}`}
-                    className="text-link !text-[var(--muted)]"
-                    onClick={() => {
-                      setFailed(false);
-                      removeCartItem(id).catch(() => setFailed(true));
-                    }}
-                  >
-                    {print("remove")}
-                  </button>
-                </>
-              }
-            />
-          ))}
-        </ul>
-        {failed && (
-          <div className="mt-3">
-            <Alert>{t("removeFailed")}</Alert>
+  return lines.map(({ item, product, quote }) => {
+    const photos = item.files?.items ?? [];
+    const rows = photos.map((photo) => (
+      <li key={photo.id} className="flex items-center gap-3 sm:gap-4">
+        {photo.hasThumbnail ? (
+          <Image
+            unoptimized
+            src={`/api/s3/thumbnail/${photo.s3Key}`}
+            width={96}
+            height={96}
+            alt=""
+            className="size-16 shrink-0 rounded-lg bg-gray-3 object-cover sm:size-20"
+          />
+        ) : (
+          <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-gray-3 text-gray-11 sm:size-20">
+            <PhotoIcon className="size-6" />
           </div>
         )}
-        {closed || (
-          <Link
-            href="/order/selection"
-            className="text-link mt-3 font-semibold"
-          >
-            {print("another")}
-          </Link>
+        <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
+          {photo.name}
+        </span>
+        {product?.files.piecePerFile !== false && (
+          <span className="shrink-0 text-sm font-medium tabular-nums">
+            {t("copyCount", { count: photo.pieces ?? item.files?.pieces ?? 1 })}
+          </span>
         )}
-      </div>
-      <OrderSummary
-        prints={lines.reduce((sum, l) => sum + l.photos.length * l.copies, 0)}
-        total={lines.reduce((sum, { price }) => sum + price, 0)}
+      </li>
+    ));
+    const dimensions = quote.ok
+      ? quote.item.size.dimensions
+      : item.size?.dimensions;
+    return (
+      <section
+        key={item.id}
+        className="border-b border-gray-5 pb-5 [overflow-wrap:anywhere]"
       >
-        <p className="text-sm text-[var(--muted)]">{t("checkout")}</p>
-        <Link href="/contact" className="btn btn-main">
-          {t("contact")}
-        </Link>
-      </OrderSummary>
-    </div>
-  );
+        <Flex justify="between" gap="3" align="start" mb="4">
+          <Flex direction="column" gap="1">
+            <Heading as="h2" size="5">
+              {product?.name[locale] ?? t("errors.product")}
+            </Heading>
+            <Text size="2" color="gray">
+              {dimensions &&
+                dimensions.map((n) => format.number(n / 10)).join(" × ") +
+                  " cm"}
+              {quote.ok &&
+                " · " +
+                  t(quote.perPhoto ? "printCount" : "setCount", {
+                    count: quote.quantity,
+                  })}
+            </Text>
+            {product &&
+              quote.ok &&
+              options(product, quote.item, locale).map((option, i) => (
+                <Text
+                  key={i}
+                  size="2"
+                  color="gray"
+                  className="break-words [overflow-wrap:anywhere]"
+                >
+                  {option}
+                </Text>
+              ))}
+            {product && !quote.ok && (
+              <Text color="red" size="2">
+                {t(`errors.${quote.error}`)}
+              </Text>
+            )}
+          </Flex>
+          {quote.ok && (
+            <Text size="5" weight="bold" className="shrink-0 tabular-nums">
+              {format.number(quote.cents / 100, {
+                style: "currency",
+                currency: "EUR",
+              })}
+            </Text>
+          )}
+        </Flex>
+        <ul className="grid gap-3">{rows.slice(0, 4)}</ul>
+        {rows.length > 4 && (
+          <details>
+            <summary className="cursor-pointer py-3 text-sm text-blue-11">
+              {t("showMore", { count: rows.length - 4 })}
+            </summary>
+            <ul className="grid gap-3">{rows.slice(4)}</ul>
+          </details>
+        )}
+        <Flex gap="4" mt="4" align="center" wrap="wrap">
+          {product && (
+            <Link
+              href={{ pathname: "/order/item/[id]", params: { id: item.id! } }}
+              className="flex items-center gap-2 min-h-10 text-blue-11 font-medium hover:underline"
+            >
+              <PencilSquareIcon className="size-5" />
+              {t("edit")}
+            </Link>
+          )}
+          <Remove id={item.id!} count={photos.length} />
+        </Flex>
+      </section>
+    );
+  });
 }

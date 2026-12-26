@@ -1,15 +1,29 @@
 "use client";
 
+import { ExclamationCircleIcon } from "@heroicons/react/24/solid";
+import { Callout } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Alert } from "@/components/shop/alert";
 
-const known = ["Configuration", "AccessDenied", "Verification"] as const;
-
-export default function ErrorAlert({ code }: { code?: "Default" }) {
+const ErrorAlert = ({ code }: { code?: string }) => {
   const t = useTranslations("Auth");
-  const fromUrl = useSearchParams().get("error");
-  if (!code && !fromUrl) return null;
-  const key = known.find((name) => name === fromUrl) ?? "Default";
-  return <Alert>{t(`error.${code ?? key}`)}</Alert>;
-}
+  const searchParams = useSearchParams();
+
+  const errorCode = code || searchParams.get("error");
+  if (!errorCode) return null;
+
+  return (
+    <Callout.Root variant="surface" color="red" role="alert">
+      <Callout.Icon>
+        <ExclamationCircleIcon className="size-4" />
+      </Callout.Icon>
+      <Callout.Text>
+        {t(
+          t.has(`error.${errorCode}`) ? `error.${errorCode}` : "error.Default"
+        )}
+      </Callout.Text>
+    </Callout.Root>
+  );
+};
+
+export default ErrorAlert;

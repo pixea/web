@@ -1,0 +1,77 @@
+import { cookies } from "next/headers";
+import type { AdapterSession } from "next-auth/adapters";
+import getDb from "@/db";
+import { sessions } from "./schema";
+import { guestCartId } from "./cart";
+import type { ShoppingCart } from "./validation";
+
+function combine(
+  account: ShoppingCart | null,
+  guest: ShoppingCart
+): ShoppingCart {
+  const items = [...(guest.items ?? [])];
+  const ids = new Set(items.map((item) => item.id));
+  for (const item of account?.items ?? []) {
+    items.push(ids.has(item.id) ? { ...item, id: crypto.randomUUID() } : item);
+  }
+  const previous = Math.max(
+    Date.parse(guest.saved),
+    Date.parse(account?.saved ?? guest.saved)
+  );
+  return {
+    ...account,
+    ...guest,
+    id: account?.id ?? crypto.randomUUID(),
+    saved: new Date(Math.max(Date.now(), previous + 1)).toISOString(),
+    items,
+  };
+}
+
+export async function createSession(session: AdapterSession) {
+  const db = getDb();
+  const id = await guestCartId();
+  if (!id) return db.insert(sessions).values(session).returning().get();
+
+  const d1 = db.$client;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const row = await d1
+      .prepare(
+        'SELECT g.content, u.cart FROM "guest-cart" g, "user" u WHERE g.id=? AND u.id=?'
+      )
+      .bind(id, session.userId)
+      .first<{ content: string; cart: string | null }>();
+    if (!row) return db.insert(sessions).values(session).returning().get();
+    const merged = combine(
+      row.cart && JSON.parse(row.cart),
+      JSON.parse(row.content)
+    );
+
+    // D1 executes the batch atomically. Each write depends on the one before it.
+    const [, , insert] = await d1.batch([
+      d1
+        .prepare(
+          'UPDATE "user" SET cart=? WHERE id=? AND cart IS ? AND EXISTS (SELECT 1 FROM "guest-cart" WHERE id=? AND content=?)'
+        )
+        .bind(
+          JSON.stringify(merged),
+          session.userId,
+          row.cart,
+          id,
+          row.content
+        ),
+      d1
+        .prepare('DELETE FROM "guest-cart" WHERE id=? AND changes()=1')
+        .bind(id),
+      d1
+        .prepare(
+          "INSERT INTO session (sessionToken, userId, expires) SELECT ?, ?, ? WHERE changes()=1"
+        )
+        .bind(session.sessionToken, session.userId, session.expires.getTime()),
+    ]);
+    if (insert.meta.changes === 1) {
+      (await cookies()).delete("cartId");
+      return session;
+    }
+  }
+  throw new Error("Cart changed during sign-in");
+}

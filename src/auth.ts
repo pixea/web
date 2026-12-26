@@ -11,7 +11,8 @@ import {
   verificationTokens,
 } from "./db/schema";
 import { Address } from "./db/address";
-import { ShoppingCart } from "./db/validation";
+import { createSession } from "./db/sign-in";
+import { cookies } from "next/headers";
 
 declare module "next-auth" {
   interface Session {
@@ -23,7 +24,7 @@ declare module "next-auth" {
       vatId?: string;
       phone?: string;
       address?: Partial<Address>;
-      cart?: ShoppingCart;
+      verified: boolean;
     } & DefaultSession["user"];
   }
 
@@ -35,19 +36,21 @@ declare module "next-auth" {
     vatId?: string;
     phone?: string;
     address?: Partial<Address>;
-    cart?: ShoppingCart;
   }
 }
 
 export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
   () => ({
-    adapter: DrizzleAdapter(getDb(), {
-      accountsTable: accounts,
-      usersTable: users,
-      authenticatorsTable: authenticators,
-      sessionsTable: sessions,
-      verificationTokensTable: verificationTokens,
-    }),
+    adapter: {
+      ...DrizzleAdapter(getDb(), {
+        accountsTable: accounts,
+        usersTable: users,
+        authenticatorsTable: authenticators,
+        sessionsTable: sessions,
+        verificationTokensTable: verificationTokens,
+      }),
+      createSession,
+    },
     providers: [Resend(resendConfig)],
     pages: {
       signIn: "/auth",
@@ -56,16 +59,41 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
       verifyRequest: "/auth/verify",
     },
     callbacks: {
+      async signIn({ user, email }) {
+        if (!user.email) return false;
+        const jar = await cookies();
+        if (email?.verificationRequest) {
+          jar.set("email", user.email, {
+            httpOnly: true,
+            sameSite: "lax",
+            path: "/",
+            maxAge: 3600,
+          });
+          return true;
+        }
+        // Only a code requested here may transfer this browser's photos.
+        if (jar.get("email")?.value !== user.email) return false;
+        jar.delete("email");
+        return true;
+      },
       session({ session, user }) {
-        session.user.role = user.role;
-        session.user.company = user.company;
-        session.user.companyId = user.companyId;
-        session.user.taxId = user.taxId;
-        session.user.vatId = user.vatId;
-        session.user.phone = user.phone;
-        session.user.address = user.address;
-        session.user.cart = user.cart;
-        return session;
+        return {
+          expires: session.expires,
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            image: user.image,
+            verified: !!user.emailVerified,
+            role: user.role,
+            company: user.company,
+            companyId: user.companyId,
+            taxId: user.taxId,
+            vatId: user.vatId,
+            phone: user.phone,
+            address: user.address,
+          },
+        };
       },
     },
   })

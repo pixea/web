@@ -3,17 +3,16 @@
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
-import { UserPayload } from "@/db/validation";
-import { error, noChanges, success } from "@/lib/utils";
-import { eq } from "drizzle-orm";
+import { userSchema } from "@/db/validation";
+import { error, success } from "@/lib/utils";
+import { and, eq, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirect } from "next/navigation";
 
 export const saveUserAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const session = await auth();
   const locale = await getLocale();
@@ -22,39 +21,51 @@ export const saveUserAction = async (
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/users`)}`);
   }
 
-  const id = formData.get("id") as string;
-  const valuesString = formData.get("values") as string;
-
-  if (!valuesString) {
-    return noChanges();
-  }
-
-  if (!id || id === "new") {
-    redirect("/users");
-  }
-
-  const values = {
-    ...(JSON.parse(valuesString) as UserPayload),
-    // Would wreak havoc
-    emailVerified: undefined,
-  };
-
+  const id = formData.get("id");
+  const updated = formData.get("updated");
+  if (typeof id !== "string" || typeof updated !== "string")
+    return error("invalid");
+  const read = (key: string) => String(formData.get(key) ?? "").trim() || null;
+  const address = Object.fromEntries(
+    ["street", "additional", "city", "zip", "country"]
+      .map((key) => [key, read(key)])
+      .filter(([, value]) => value),
+  );
+  const parsed = userSchema.omit({ emailVerified: true }).safeParse({
+    name: read("name"),
+    role: read("role"),
+    email: read("email"),
+    phone: read("phone"),
+    company: read("company"),
+    companyId: read("companyId"),
+    taxId: read("taxId"),
+    vatId: read("vatId"),
+    image: read("image"),
+    address,
+  });
+  if (!parsed.success) return error("invalid");
   try {
-    await getDb().update(users).set(values).where(eq(users.id, id));
-  } catch (e) {
-    if (isRedirectError(e)) {
-      throw e;
-    }
-
-    return error("error", e);
+    const saved = await getDb()
+      .update(users)
+      .set({
+        ...parsed.data,
+        address: Object.keys(address).length ? parsed.data.address : null,
+        emailVerified: sql`case when ${users.email}=${parsed.data.email} then ${users.emailVerified} end`,
+      })
+      .where(and(eq(users.id, id), eq(users.updated, updated)))
+      .returning({ id: users.id });
+    if (!saved.length) return error("stale");
+  } catch {
+    return error("failure");
   }
 
+  revalidatePath("/[locale]/users", "layout");
   return success();
 };
 
 export const deleteUserAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const locale = await getLocale();
   const session = await auth();
@@ -70,7 +81,7 @@ export const deleteUserAction = async (
     return error("error", e);
   }
 
-  revalidatePath(`/${locale}/users/${id}`);
+  revalidatePath("/[locale]/users", "layout");
 
   return success();
 };

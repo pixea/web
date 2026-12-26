@@ -50,6 +50,11 @@ export default function DesktopNavigation(props: NavigationProps) {
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         )}
+        {props.hasAbout && (
+          <Link className="flex min-h-11 items-center hover:underline" href="/about">
+            {t("items.about")}
+          </Link>
+        )}
         <Link className="flex min-h-11 items-center hover:underline" href="/contact">
           {t("items.contact")}
         </Link>

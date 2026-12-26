@@ -1,246 +1,244 @@
 "use client";
 
+import { Button, TextField, Tabs, Switch } from "@radix-ui/themes";
+import type { Session } from "next-auth";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeftEndOnRectangleIcon,
-  ExclamationTriangleIcon,
+  ShoppingBagIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
-import { Select, Switch, Tabs } from "@radix-ui/themes";
-import type { Session } from "next-auth";
-import { useTranslations } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { ActionToasts } from "@/components/actionToasts";
-import { Field } from "@/components/shop/field";
-import { Link } from "@/i18n/routing";
+import { useActionState, useState } from "react";
+import { Link, useRouter } from "@/i18n/routing";
+import { useSearchParams } from "next/navigation";
 import type { ActionState } from "@/lib/utils";
 import { logoutAction, saveAccountAction } from "./actions";
 
 const countries = [
-  "at", "be", "bg", "hr", "cy", "dk", "ee", "fi", "fr", "de", "gr", "hu",
-  "ie", "im", "it", "lv", "lt", "lu", "mt", "mc", "nl", "pl", "pt", "ro",
-  "si", "es", "se",
-] as const;
+  "at",
+  "be",
+  "bg",
+  "hr",
+  "cy",
+  "dk",
+  "ee",
+  "fi",
+  "fr",
+  "de",
+  "gr",
+  "hu",
+  "ie",
+  "im",
+  "it",
+  "lv",
+  "lt",
+  "lu",
+  "mt",
+  "mc",
+  "nl",
+  "pl",
+  "pt",
+  "ro",
+  "si",
+  "es",
+  "se",
+];
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4">
-      <h2>{title}</h2>
-      {children}
-    </section>
-  );
-}
-const grid = "grid gap-4 sm:grid-cols-2";
-
-export default function Account({ session }: { session: Session }) {
-  const t = useTranslations("Auth");
+const Account = ({
+  session,
+  children,
+}: {
+  session: Session;
+  children: React.ReactNode;
+}) => {
+  const searchParams = useSearchParams();
   const router = useRouter();
-  const tab = useSearchParams().get("tab") || "account";
-  const { user } = session;
-  const { name, address } = user;
 
-  // New accounts start at the one field we need.
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (!name)
-      form.current?.querySelector<HTMLElement>("[name=name]")?.focus();
-  }, [name]);
+  const t = useTranslations("Auth");
 
+  const tab = searchParams.get("tab") === "orders" ? "orders" : "account";
+  const handleTab = (next: string) => {
+    router.push({ pathname: "/auth", query: { tab: next } }, { scroll: false });
+  };
+
+  const locale = useLocale();
+  const user = session.user;
+  const { address } = user;
   const [company, setCompany] = useState(
     Boolean(user.company || user.companyId || user.taxId || user.vatId),
   );
-  const options = countries
-    .map((code) => ({ code, label: t(`address.country.${code}`) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  const [saveState, saveAction, saving] = useActionState(
+  const [state, save, pending] = useActionState(
     saveAccountAction,
     {} as ActionState,
   );
+  const [edited, setEdited] = useState(false);
+  const options = countries
+    .map((code) => ({ code, label: t(`address.country.${code}`) }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
+  const savedCountry = address?.country;
+  const knownCountry = ["sk", "cz", ...countries].includes(savedCountry ?? "");
+
+  function field(
+    name: string,
+    label: string,
+    value?: string | null,
+    autoComplete?: string,
+  ) {
+    return (
+      <label className="grid gap-1.5 text-sm font-medium">
+        {label}
+        <TextField.Root
+          size="3"
+          name={name}
+          type={name === "phone" ? "tel" : "text"}
+          required={name === "name"}
+          autoComplete={autoComplete}
+          defaultValue={value ?? ""}
+        />
+      </label>
+    );
+  }
 
   return (
-    <>
-      <Tabs.Root
-        value={tab}
-        onValueChange={(next) => router.push(`/auth/?tab=${next}`)}
-      >
-        <Tabs.List size="2">
-          <Tabs.Trigger value="orders">{t("orders.tab")}</Tabs.Trigger>
-          <Tabs.Trigger value="account">{t("account")}</Tabs.Trigger>
-        </Tabs.List>
-
-        <Tabs.Content value="orders" className="pt-6">
-          {user.role === "admin" && (
-            <div className="mb-4 flex gap-2.5 rounded-[0.875rem] bg-[var(--tint)] px-4 py-3">
-              <ExclamationTriangleIcon
-                aria-hidden
-                className="mt-0.5 size-5 shrink-0"
-              />
-              <p>
-                <strong>{t("orders.adminWarning.bold")}</strong>{" "}
-                {t("orders.adminWarning.desc")}{" "}
-                <Link href="/orders" className="text-link">
-                  {t("orders.adminWarning.link")}
-                </Link>
-              </p>
+    <Tabs.Root value={tab} onValueChange={handleTab}>
+      <Tabs.List>
+        <Tabs.Trigger value="orders">
+          <ShoppingBagIcon className="mr-2 size-4" /> {t("orders.tab")}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="account">
+          <UserIcon className="mr-2 size-4" /> {t("account")}
+        </Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="orders">
+        {user.role === "admin" && (
+          <Link
+            href="/orders"
+            className="mt-3 inline-block py-2 text-blue-11 hover:underline"
+          >
+            {t("orders.manage")} →
+          </Link>
+        )}
+        {children}
+      </Tabs.Content>
+      <Tabs.Content value="account">
+        <form
+          action={save}
+          onSubmit={() => setEdited(false)}
+          onChange={() => setEdited(true)}
+          className="grid gap-8 py-7"
+        >
+          <fieldset>
+            <legend className="mb-4 text-xl font-semibold">
+              {t("contact")}
+            </legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field("name", t("name"), user.name, "name")}
+              {field("phone", t("phone"), user.phone, "tel")}
             </div>
-          )}
-          <p className="panel">{t("orders.empty")}</p>
-        </Tabs.Content>
-
-        <Tabs.Content value="account" className="pt-6">
-          <form ref={form} action={saveAction} className="flex flex-col gap-8">
-            <Group title={t("basic")}>
-              <div className={grid}>
-                <Field
-                  label={t("name")}
-                  name="name"
-                  autoComplete="name"
-                  required
-                  defaultValue={name ?? ""}
-                  error={name ? undefined : t("nameHint")}
-                />
-              </div>
-              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3">
-                <Switch
-                  size="3"
-                  checked={company}
-                  onCheckedChange={setCompany}
-                />
-                {t("company.switch")}
-              </label>
-              {company && (
-                <div className={grid}>
-                  <Field
-                    label={t("company.name")}
-                    name="company"
-                    autoComplete="organization"
-                    defaultValue={user.company}
-                  />
-                  <Field
-                    label={t("company.id")}
-                    name="companyId"
-                    defaultValue={user.companyId}
-                  />
-                  <Field
-                    label={t("company.taxId")}
-                    name="taxId"
-                    defaultValue={user.taxId}
-                  />
-                  <Field
-                    label={t("company.vatId")}
-                    name="vatId"
-                    defaultValue={user.vatId}
-                  />
-                </div>
+          </fieldset>
+          <fieldset>
+            <legend className="mb-4 text-xl font-semibold">
+              {t("address.title")}
+            </legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field(
+                "street",
+                t("address.street"),
+                address?.street,
+                "address-line1",
               )}
-            </Group>
-
-            <Group title={t("contact")}>
-              <div className={grid}>
-                <Field
-                  label={t("phone")}
-                  name="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  defaultValue={user.phone}
-                />
-                <Field
-                  label={t("email")}
-                  type="email"
-                  readOnly
-                  defaultValue={user.email ?? ""}
-                />
+              {field(
+                "additional",
+                t("address.additional"),
+                address?.additional,
+                "address-line2",
+              )}
+              <div className="grid grid-cols-[6rem_1fr] gap-3">
+                {field("zip", t("address.zip"), address?.zip, "postal-code")}
+                {field(
+                  "city",
+                  t("address.city"),
+                  address?.city,
+                  "address-level2",
+                )}
               </div>
-            </Group>
-
-            <Group title={t("address.title")}>
-              <div className={grid}>
-                <Field
-                  label={t("address.street")}
-                  name="street"
-                  autoComplete="address-line1"
-                  defaultValue={address?.street}
-                />
-                <Field
-                  label={`${t("address.additional")} (${t("optional")})`}
-                  name="additional"
-                  autoComplete="address-line2"
-                  defaultValue={address?.additional}
-                />
-                <Field
-                  label={t("address.zip")}
-                  name="zip"
-                  autoComplete="postal-code"
-                  defaultValue={address?.zip}
-                />
-                <Field
-                  label={t("address.city")}
-                  name="city"
-                  autoComplete="address-level2"
-                  defaultValue={address?.city}
-                />
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="country" className="text-sm font-semibold">
-                    {t("address.country.title")}
-                  </label>
-                  <Select.Root
-                    size="3"
-                    defaultValue={address?.country || undefined}
-                    name="country"
-                  >
-                    <Select.Trigger
-                      id="country"
-                      placeholder={t("address.selectCountry")}
-                    />
-                    <Select.Content>
-                      <Select.Item value="none">
-                        {t("address.country.none")}
-                      </Select.Item>
-                      <Select.Separator />
-                      <Select.Item value="sk">
-                        {t("address.country.sk")}
-                      </Select.Item>
-                      <Select.Item value="cz">
-                        {t("address.country.cz")}
-                      </Select.Item>
-                      <Select.Separator />
-                      {options.map(({ code, label }) => (
-                        <Select.Item key={code} value={label}>
-                          {label}
-                        </Select.Item>
-                      ))}
-                    </Select.Content>
-                  </Select.Root>
-                </div>
+              <label className="grid gap-1.5 text-sm font-medium">
+                {t("address.country.title")}
+                <select
+                  className="h-10 w-full rounded-lg border border-gray-7 bg-panel-solid px-2 text-base font-normal"
+                  name="country"
+                  autoComplete="country"
+                  defaultValue={savedCountry || "none"}
+                >
+                  <option value="none">{t("address.selectCountry")}</option>
+                  {savedCountry && !knownCountry && (
+                    <option value={savedCountry}>{savedCountry}</option>
+                  )}
+                  <option value="sk">{t("address.country.sk")}</option>
+                  <option value="cz">{t("address.country.cz")}</option>
+                  {options.map(({ code, label }) => (
+                    <option key={code} value={code}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <div>
+            <label className="inline-flex items-center gap-3 font-medium">
+              <Switch
+                checked={company}
+                onCheckedChange={(checked) => {
+                  setCompany(checked);
+                  setEdited(true);
+                }}
+              />
+              {t("company.switch")}
+            </label>
+            <fieldset disabled={!company} hidden={!company}>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {field(
+                  "company",
+                  t("company.name"),
+                  user.company,
+                  "organization",
+                )}
+                {field("companyId", t("company.id"), user.companyId)}
+                {field("taxId", t("company.taxId"), user.taxId)}
+                {field("vatId", t("company.vatId"), user.vatId)}
               </div>
-            </Group>
-
-            <button
+            </fieldset>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button
+              size="3"
               type="submit"
-              className="btn btn-main sm:self-start"
-              disabled={saving}
+              className="w-full sm:w-auto sm:px-8"
+              loading={pending}
             >
               {t("save")}
-            </button>
-          </form>
-
-          <form
-            action={logoutAction}
-            className="mt-8 border-t border-[var(--line)] pt-4"
-          >
-            <button type="submit" className="text-link gap-2 !text-[var(--danger)]">
-              <ArrowLeftEndOnRectangleIcon aria-hidden className="size-5" />
-              {t("logout")}
-            </button>
-          </form>
-        </Tabs.Content>
-      </Tabs.Root>
-      <ActionToasts state={saveState} />
-    </>
+            </Button>
+            {!pending && !edited && state.result === "success" && (
+              <p role="status" className="text-green-11">
+                {t("saved")}
+              </p>
+            )}
+            {!pending && !edited && state.result === "error" && (
+              <p role="alert" className="text-red-11">
+                {t("saveFailed")}
+              </p>
+            )}
+          </div>
+        </form>
+        <form action={logoutAction} className="border-t border-gray-5 pt-4">
+          <Button size="3" type="submit" variant="ghost" color="gray">
+            <ArrowLeftEndOnRectangleIcon className="size-4" /> {t("logout")}
+          </Button>
+        </form>
+      </Tabs.Content>
+    </Tabs.Root>
   );
-}
+};
+
+export default Account;

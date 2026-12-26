@@ -5,48 +5,52 @@ import getDb from "@/db";
 import { users } from "@/db/schema";
 import { error, success } from "@/lib/utils";
 import { eq } from "drizzle-orm";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { getLocale } from "next-intl/server";
+import { destination } from "./destination";
+import { z } from "zod";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+async function requestCode(formData: FormData) {
+  const address = z.string().trim().email().safeParse(formData.get("email"));
+  if (!address.success) return error("invalidEmail");
+  const locale = await getLocale();
+  const path = destination(formData.get("lastPath"), locale);
+  try {
+    await signIn("resend", {
+      email: address.data,
+      redirect: false,
+      redirectTo: path,
+    });
+  } catch {
+    return error("error");
+  }
+  return { locale, path };
+}
+
+export async function resendCodeAction(
+  _prevState: unknown,
+  formData: FormData,
+) {
+  const state = await requestCode(formData);
+  return "path" in state ? success() : state;
+}
+
 export const sendCodeAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
-  const cookieStore = await cookies();
-  cookieStore.set({
-    name: "email",
-    value: formData.get("email") as string,
-    maxAge: 60 * 60 * 24 * 31,
-    httpOnly: true,
-    path: "/",
-    sameSite: "lax",
-  });
-  cookieStore.set({
-    name: "lastPath",
-    value: formData.get("lastPath") as string,
-    maxAge: 60 * 60 * 24,
-    httpOnly: true,
-    path: "/",
-    sameSite: "lax",
-  });
-
-  try {
-    await signIn("resend", formData);
-  } catch (e) {
-    if (isRedirectError(e)) {
-      throw e;
-    }
-
-    return error("error", e);
-  }
-
-  return success();
+  const state = await requestCode(formData);
+  if (!("path" in state)) return state;
+  redirect(
+    `/${state.locale}/auth/verify?` +
+      new URLSearchParams({ redirect: state.path }),
+  );
 };
 
 export const saveAccountAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const session = await auth();
 
