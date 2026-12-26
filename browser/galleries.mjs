@@ -1,0 +1,499 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { unzipSync } from "fflate";
+import { startShop } from "./local.mjs";
+
+async function pictures(page) {
+  const files = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 480;
+    const c = canvas.getContext("2d");
+    return [
+      "#d9b279",
+      "#f99673",
+      "#89bfa8",
+      "#6597c6",
+      "#996697",
+      "#cc989c",
+    ].map((shade, k) => {
+      const gradient = c.createLinearGradient(0, 0, 0, 480);
+      gradient.addColorStop(0, shade);
+      gradient.addColorStop(0.8, "#ffefd1");
+      c.fillStyle = gradient;
+      c.fillRect(0, 0, 720, 480);
+      c.fillStyle = "#fff6d5";
+      c.beginPath();
+      c.arc(150 + ((k * 235) % 420), 105 + k * 15, 60, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#123443";
+      for (let i = 0; i < 5; i++) {
+        c.globalAlpha = 0.16 + i * 0.18;
+        c.beginPath();
+        c.moveTo(0, 480);
+        for (let x = 0; x <= 720; x++) {
+          c.lineTo(
+            x,
+            180 +
+              45 * i +
+              38 * Math.sin(x / 90 + k + i) +
+              24 * Math.cos(x / 44 + k - i) +
+              7 * Math.cos(x / 21 + i),
+          );
+        }
+        c.lineTo(720, 480);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      return canvas.toDataURL("image/jpeg").split(",")[1];
+    });
+  });
+  return files.map((bytes, i) => ({
+    name: i < 2 ? "Tatras.jpg" : "Trail-" + i + ".jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(bytes, "base64"),
+  }));
+}
+
+async function shot(page, name, mask = []) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      [...document.querySelectorAll("main img")].map((image) => image.decode()),
+    );
+  });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (process.env.GALLERY_SHOTS)
+    await page.screenshot({
+      path: process.env.GALLERY_SHOTS + "/" + name + ".png",
+      fullPage: true,
+      animations: "disabled",
+      mask,
+      maskColor: "#e9eaeb",
+    });
+}
+
+test("private gallery preparation, invitation, favourites and free delivery", async (t) => {
+  const { db, mf, origin, mail, close } = await startShop({ checkout: true });
+  t.after(close);
+  const photos = await mf.getR2Bucket("PHOTOS");
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  async function visit(id, width = 1280) {
+    const context = await browser.newContext({
+      baseURL: origin,
+      viewport: { width, height: 900 },
+    });
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      return url.origin === origin ||
+        (url.hostname.endsWith(".localhost") &&
+          url.port === new URL(origin).port)
+        ? route.continue()
+        : route.abort();
+    });
+    if (id) {
+      const token = crypto.randomUUID();
+      await db
+        .prepare(
+          "INSERT INTO user(id,email,emailVerified,name,role) VALUES(?,?,?,?,?)",
+        )
+        .bind(
+          id,
+          id + "@example.invalid",
+          Date.now(),
+          id,
+          id === "admin" ? "admin" : "customer",
+        )
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO session(sessionToken,userId,expires) VALUES (?,?,?)",
+        )
+        .bind(token, id, Date.now() + 600000)
+        .run();
+      await context.addCookies([
+        { name: "authjs.session-token", value: token, url: origin },
+      ]);
+    }
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    return page;
+  }
+  const admin = await visit("admin");
+  const owner = await visit("Maya");
+  const other = await visit("Lukas");
+  const guest = await visit(null, 390);
+  const second = await visit(null);
+  const outsider = await visit("Alex");
+  const button = (page, name) =>
+    page.getByRole("button", { name, exact: true });
+  const access = (id) =>
+    admin.getByRole("row").filter({ hasText: id + "@example.invalid" });
+  await db
+    .prepare("UPDATE product SET files=?")
+    .bind(JSON.stringify({ piecePerFile: true, min: 2, max: 4 }))
+    .run();
+  await admin.goto("/en/users");
+  for (const id of ["Maya", "Lukas"]) {
+    await button(access(id), "Approve").click();
+    await button(access(id), "Revoke access").waitFor();
+  }
+  await shot(admin, "approval");
+  await owner.goto("/en/auth");
+  await owner.getByRole("link", { name: /My galleries/ }).click();
+  await owner.locator("main input[name=title]").fill("High Tatras");
+  await button(owner, "Create gallery").click();
+  await owner.waitForURL(/\/en\/gallery\/manage\/[^/]+$/);
+  const path = new URL(owner.url()).pathname;
+  const id = path.split("/").pop();
+  const fileInput = owner.locator("main input[type=file]");
+  const files = await pictures(owner);
+  const actions = JSON.parse(
+    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+  );
+  async function reserve(page, id, files) {
+    const [action] = Object.entries(actions.node).find(
+      ([, v]) => v.exportedName === "reservePhotos",
+    );
+    const result = await page.request.post(path, {
+      headers: {
+        "next-action": action,
+        "content-type": "text/plain;charset=UTF-8",
+        accept: "text/x-component",
+        origin,
+      },
+      data: JSON.stringify([
+        id,
+        files.map((file) => ({ name: file.name, size: file.buffer.length })),
+      ]),
+    });
+    assert.equal(result.status(), 200);
+    const body = await result.text();
+    return body.match(/^\w+:(\["[\da-f-]{36}"(?:,"[\da-f-]{36}")*\])$/m)?.[1];
+  }
+  for (const page of [other, guest, outsider]) {
+    const html = await (await page.request.get(path)).text();
+    assert.ok(!html.includes("High Tatras"));
+    assert.equal(await reserve(page, id, [files[0]]), undefined);
+  }
+  await shot(owner, "empty");
+  let offline = true;
+  await owner.route("**/api/gallery/*", (route) => {
+    if (offline && route.request().method() === "PUT") {
+      offline = false;
+      return route.abort();
+    }
+    return route.fallback();
+  });
+  await fileInput.setInputFiles(files);
+  await button(owner, "Retry").waitFor();
+  await owner.getByText("Private · 5 / 500").waitFor();
+  await shot(owner, "retry");
+  await button(owner, "Retry").click();
+  await owner.getByText("Private · 6 / 500").waitFor();
+  await button(owner, "Remove").first().click();
+  await owner.getByText("Private · 5 / 500").waitFor();
+  await button(owner, "Set cover").first().click();
+  await owner
+    .locator("main li")
+    .nth(1)
+    .getByText("Cover", { exact: true })
+    .waitFor();
+  await shot(owner, "prepare");
+  const source = await owner.locator("main li img").first().getAttribute("src");
+  assert.equal((await guest.request.get(source)).status(), 404);
+  assert.equal((await other.request.get(source)).status(), 404);
+  const objects = await photos.list();
+  assert.equal(objects.objects.length, 12);
+  const ready = async (id) =>
+    (
+      await db
+        .prepare(
+          "SELECT id,name,size FROM galleryPhoto WHERE galleryId=? AND ready=1 ORDER BY created,id",
+        )
+        .bind(id)
+        .all()
+    ).results;
+  const rows = await ready(id);
+  assert.deepEqual(
+    rows.map((file) => file.name),
+    files.slice(1).map((file) => file.name),
+  );
+  const share = async () => {
+    await button(owner, "Create private link").click();
+    const field = owner.locator("main input[readonly]");
+    await field.waitFor();
+    return field.inputValue();
+  };
+  const link = await share();
+  assert.ok(link.startsWith(origin + "/en/gallery#"));
+  await owner.getByText("Add a message").click();
+  await owner
+    .locator("main textarea")
+    .fill("Your mountain photographs are ready.");
+  await shot(owner, "share", [owner.locator("main input[readonly]")]);
+  const open = async (page, invitation) => {
+    await page.goto(invitation);
+    await page.getByText("High Tatras", { exact: true }).waitFor();
+    assert.ok(!page.url().includes("#"));
+  };
+  await open(guest, link);
+  await open(second, link);
+  const original = guest.locator("main li a[download]").first();
+  const direct = await original.getAttribute("href");
+  const originalResponse = await guest.request.get(direct);
+  assert.equal(originalResponse.status(), 200);
+  assert.equal(
+    originalResponse.headers()["cache-control"],
+    "private, no-store",
+  );
+  assert.deepEqual(await originalResponse.body(), files[1].buffer);
+  const download = guest.locator("main a[download]").first();
+  const all = await download.getAttribute("href");
+  const archive = async (page, href, expected) => {
+    const raw = await page.evaluate(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Missing archive");
+      return Array.from(new Uint8Array(await response.arrayBuffer()));
+    }, href);
+    const entries = unzipSync(Uint8Array.from(raw));
+    assert.equal(Object.keys(entries).length, expected.length);
+    for (const [index, name] of Object.keys(entries).entries()) {
+      assert.ok(name.endsWith(expected[index].name));
+      assert.deepEqual(Buffer.from(entries[name]), expected[index].buffer);
+    }
+  };
+  await archive(guest, all, files.slice(1));
+  await shot(second, "delivery-1280");
+  await second.getByText(/Order prints/).click();
+  await second.getByText("Maximum · 4").waitFor();
+  const picks = second.locator("main li button[aria-pressed]");
+  await picks.first().click();
+  await second.getByText("Minimum · 2").waitFor();
+  await picks.nth(1).click();
+  await button(second, "Open editor").waitFor();
+  await picks.nth(2).click();
+  await picks.nth(3).click();
+  await button(second, "Open editor").waitFor();
+  await db.prepare("UPDATE product SET status='draft'").run();
+  await button(second, "Open editor").click();
+  await second.getByRole("alert").waitFor();
+  await second.reload();
+  await second.getByText("Favourites · 4").waitFor();
+  assert.equal(await second.getByText(/Order prints/).count(), 0);
+  await archive(second, all, files.slice(1));
+  await db.prepare("UPDATE product SET status='active'").run();
+  await button(second, "Clear").click();
+  await second.getByText("Favourites · 0").waitFor();
+  assert.equal((await second.request.get(all + "&only=9")).status(), 404);
+  assert.equal((await second.request.get(all + "&only=1,1")).status(), 404);
+  const lost = "original/gallery/" + id + "/" + rows[0].id;
+  await photos.delete(lost);
+  assert.equal((await second.request.get(all)).status(), 409);
+  await photos.put(lost, files[1].buffer);
+  await shot(guest, "delivery-390");
+  const favourites = guest.locator("main li button[aria-pressed]");
+  await favourites.nth(1).click();
+  assert.deepEqual(
+    await (await guest.request.get(await download.getAttribute("href"))).body(),
+    files[2].buffer,
+  );
+  await favourites.nth(3).click();
+  await button(guest, "Only favourites").click();
+  assert.equal(await favourites.count(), 2);
+  await button(guest, "Show all").click();
+  await archive(guest, await download.getAttribute("href"), [
+    files[2],
+    files[4],
+  ]);
+  await guest.getByRole("link", { name: "Slovenčina" }).click();
+  await guest.getByText("Obľúbené · 2").waitFor();
+  await shot(guest, "favourites-390");
+  await guest.getByText(/Objednať tlač/).click();
+  await shot(guest, "print-390");
+  await button(guest, "Upraviť").click();
+  await guest.waitForURL(/\/sk\/objednavka\/polozka\//);
+  const cartId = (await guest.context().cookies()).find(
+    (c) => c.name === "cartId",
+  ).value;
+  const cart = JSON.parse(
+    await db
+      .prepare('SELECT content FROM "guest-cart" WHERE id=?')
+      .bind(cartId)
+      .first("content"),
+  );
+  assert.deepEqual(
+    cart.items[0].files.items.map((file) => file.id),
+    [rows[1].id, rows[3].id],
+  );
+  assert.equal((await photos.list()).objects.length, 12);
+  const sourceKey = cart.items[0].files.items[0].s3Key;
+  const preserved = "/api/s3/download?key=" + encodeURIComponent(sourceKey);
+  assert.equal((await guest.request.get(preserved)).status(), 200);
+  assert.equal((await second.request.get(preserved)).status(), 404);
+  await button(owner, "Stop sharing").click();
+  await button(owner, "Create private link").waitFor();
+  for (const url of [direct, all]) {
+    assert.equal((await guest.request.get(url)).status(), 404);
+    assert.equal((await second.request.get(url)).status(), 404);
+  }
+  assert.equal((await guest.request.get(preserved)).status(), 200);
+  const newLink = await share();
+  assert.ok(newLink !== link);
+  await second.goto(link);
+  await second.getByText(/link is unavailable/).waitFor();
+  await open(second, newLink);
+  admin.once("dialog", (dialog) => dialog.accept());
+  await button(access("Maya"), "Revoke access").click();
+  await button(access("Maya"), "Approve").waitFor();
+  assert.equal(
+    (
+      await second.request.get(
+        await second.locator("main a[download]").first().getAttribute("href"),
+      )
+    ).status(),
+    404,
+  );
+  assert.equal(await reserve(owner, id, [files[0]]), undefined);
+  assert.ok(
+    !(await (await owner.request.get(path)).text()).includes("High Tatras"),
+  );
+  const edge = crypto.randomUUID();
+  await db
+    .prepare(
+      "INSERT INTO gallery (id,photographerId,title) VALUES (?,'Lukas','Full album')",
+    )
+    .bind(edge)
+    .run();
+  await db
+    .prepare(
+      "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<499) INSERT INTO galleryPhoto (id,galleryId,name,size,ready) SELECT 'edge-'||n,?,'sample.jpg',100,1 FROM seq",
+    )
+    .bind(edge)
+    .run();
+  assert.equal(await reserve(other, edge, files.slice(0, 2)), undefined);
+  const winners = (
+    await Promise.all([
+      reserve(other, edge, [files[0]]),
+      reserve(other, edge, [files[0]]),
+    ])
+  ).filter(Boolean);
+  assert.equal(winners.length, 1);
+  const [last] = JSON.parse(winners[0]);
+  const finalPut = () =>
+    other.request.put("/api/gallery/" + edge + "?photo=" + last, {
+      headers: { origin, "content-type": "image/jpeg" },
+      data: files[0].buffer,
+    });
+  assert.equal((await finalPut()).status(), 204);
+  assert.equal((await finalPut()).status(), 204);
+  assert.equal((await ready(edge)).length, 500);
+  assert.equal(await reserve(other, edge, [files[0]]), undefined);
+
+  const lookup = "/api/gallery/inventory";
+  assert.equal((await outsider.request.get(lookup)).status(), 404);
+  const inventory = await (await admin.request.get(lookup)).json();
+  assert.equal(
+    inventory.objects.filter((row) => row.state === "gallery").length,
+    12,
+  );
+  assert.equal(
+    inventory.objects.filter((row) => row.state === "recent").length,
+    2,
+  );
+  assert.equal((await photos.list()).objects.length, 14);
+  await db
+    .prepare("DELETE FROM galleryPhoto WHERE galleryId=? AND id=?")
+    .bind(id, rows[1].id)
+    .run();
+  const saved = "gallery/" + id + "/" + crypto.randomUUID();
+  const ordered = "gallery/" + id + "/" + crypto.randomUUID();
+  const pending = crypto.randomUUID();
+  const stored = (s3Key) =>
+    JSON.stringify({ items: [{ files: { items: [{ s3Key }] } }] });
+  await db
+    .prepare("UPDATE user SET cart=? WHERE id='Alex'")
+    .bind(stored(saved))
+    .run();
+  await db
+    .prepare('INSERT INTO "order" (id,email,snapshot) VALUES (?,?,?)')
+    .bind(crypto.randomUUID(), "client@example.invalid", stored(ordered))
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO galleryPhoto (id,galleryId,name,size) VALUES (?,?,'partial.jpg',4)",
+    )
+    .bind(pending, id)
+    .run();
+  for (const key of [
+    saved,
+    ordered,
+    "gallery/" + id + "/" + pending,
+    "unknown",
+  ]) {
+    await photos.put("original/" + key, new Uint8Array(4));
+  }
+  const audit = await (await admin.request.get(lookup)).json();
+  for (const [state, count] of [
+    ["cart", 3],
+    ["order", 1],
+    ["pending", 1],
+    ["uncertain", 1],
+  ]) {
+    assert.equal(
+      audit.objects.filter((row) => row.state === state).length,
+      count,
+    );
+  }
+  assert.equal((await photos.list()).objects.length, 18);
+  await other.goto("/en/gallery/manage");
+  await other.getByText("Studio settings").click();
+  const form = other.locator("main details form");
+  await form.locator("input[name=name]").fill("Blue Hill");
+  await form.locator("input[name=slug]").fill("admin");
+  await button(form, "Save").click();
+  await other.getByText("Choose a different studio address.").waitFor();
+  await form.locator("input[name=name]").fill("Blue Hill");
+  await form.locator("input[name=slug]").fill("blue-hill");
+  await form.locator("input[name=logo]").setInputFiles(files[0]);
+  await button(form, "Save").click();
+  await other.getByText("Saved", { exact: true }).waitFor();
+  await shot(other, "studio");
+  await other.locator("main input[name=title]").fill("Mountain road");
+  await button(other, "Create gallery").click();
+  await other
+    .locator("main input[type=file][multiple]")
+    .setInputFiles(files.slice(0, 2));
+  await button(other, "Create private link").click();
+  const privateUrl = await other.locator("main input[readonly]").inputValue();
+  assert.ok(
+    privateUrl.startsWith(origin.replace("localhost", "blue-hill.localhost")),
+  );
+  await second.goto(privateUrl.replace("blue-hill.localhost", "localhost"));
+  await second.getByText(/link is unavailable/).waitFor();
+  await second.goto(privateUrl);
+  await second.getByText("Mountain road", { exact: true }).waitFor();
+  await second.getByText("Blue Hill", { exact: true }).waitFor();
+  await shot(second, "branded");
+  assert.equal(await second.locator("main li img").count(), 2);
+  const delivery = await second
+    .locator("main a[download]")
+    .first()
+    .getAttribute("href");
+  await archive(
+    second,
+    privateUrl.split("/en/")[0] + delivery,
+    files.slice(0, 2),
+  );
+  assert.equal((await second.request.get(delivery)).status(), 404);
+  assert.deepEqual(mail, []);
+});

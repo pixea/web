@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { Card, Container, Flex, Heading, Text, Badge } from "@radix-ui/themes";
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
+import { photographer } from "@/studios/server";
+import { Link } from "@/i18n/routing";
 import LogIn from "./login";
 import Profile from "./account";
 import History from "./history";
@@ -54,6 +56,14 @@ const AuthPage = async ({
         <Heading size="7" className="break-all">
           {name || session.user.email}
         </Heading>
+        {(await photographer()) && (
+          <Link
+            href="/gallery/manage"
+            className="self-start mt-3 text-blue-11 hover:underline"
+          >
+            {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
+          </Link>
+        )}
       </Flex>
       <Card className="w-full mt-10" style={{ contain: "none" }}>
         <Flex direction="column" gap="4" className="pb-3.5 px-3">
