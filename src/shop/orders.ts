@@ -1,0 +1,121 @@
+import { createHash } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
+import { auth } from "@/auth";
+import getDb from "@/db";
+import { guestCartId, type ActiveCart } from "@/db/cart";
+import { orders, products, type Order, type Product } from "@/db/schema";
+import { quoteItem } from "@/utils/pricing";
+import { getPhotos, ownsPhoto } from "@/utils/s3";
+import type { Line, Snapshot } from "./model";
+
+export function digest(value: unknown) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+export async function buyer() {
+  const user = (await auth())?.user;
+  if (user?.id)
+    return { account: user.id, owner: digest(["user", user.id]), user };
+  const guest = await guestCartId();
+  if (guest)
+    return { account: guest, owner: digest(["guest", guest]), user: undefined };
+}
+
+export type AcceptedOrder = Order & {
+  snapshot: Snapshot;
+  reference: string;
+  total: number;
+};
+
+export async function findOrder(id: string) {
+  const order = await getDb().query.orders.findFirst({
+    where: eq(orders.id, id),
+  });
+  if (order?.snapshot && order.reference && order.total != null)
+    return order as AcceptedOrder;
+}
+
+export async function personalOrder(id: string) {
+  const session = await buyer();
+  if (!session) return;
+  const order = await findOrder(id);
+  if (!order) return;
+  const { user } = session;
+  if (!user)
+    return !order.userId && order.owner === session.owner ? order : undefined;
+  if (
+    user.verified &&
+    (order.userId
+      ? order.userId === user.id
+      : order.email === user.email?.toLowerCase())
+  )
+    return order;
+}
+
+function options(product: Product, item: Line["item"], locale: "en" | "sk") {
+  return product.configuration.flatMap((option, i) => {
+    const value = item.configuration[i]?.value;
+    if (!value) return [];
+    const label =
+      option.type === "radio-card"
+        ? option.options.find((o) => o.id === value)?.name[locale]
+        : value;
+    return [option.name[locale] + " · " + label];
+  });
+}
+
+export async function quoteCart(cart: ActiveCart) {
+  const items = cart.content.items;
+  if (!items?.length) return;
+  const ids = [...new Set(items.map((item) => item.productId ?? ""))];
+  const catalog = await getDb()
+    .select()
+    .from(products)
+    .where(inArray(products.id, ids));
+  const lines: Line[] = [];
+  for (const entry of items) {
+    const product = catalog.find((p) => p.id === entry.productId);
+    if (!product) return;
+    const q = quoteItem(product, entry);
+    if (!q.ok) return;
+    const { item, quantity, cents, perPhoto } = q;
+    lines.push({
+      item,
+      quantity,
+      cents,
+      perPhoto,
+      name: product.name,
+      options: {
+        en: options(product, item, "en"),
+        sk: options(product, item, "sk"),
+      },
+    });
+  }
+  const subtotal = lines.reduce((sum, line) => sum + line.cents, 0);
+  if (!Number.isSafeInteger(subtotal)) return;
+  const revision = digest([
+    cart.source,
+    cart.content.id,
+    cart.content.saved,
+    lines,
+  ]);
+  return { catalog, lines, subtotal, revision };
+}
+
+export async function originalsPresent(cart: ActiveCart, lines: Line[]) {
+  const photos = lines.flatMap((line) => line.item.files.items);
+  const bucket = getPhotos();
+  for (let i = 0; i < photos.length; i += 8) {
+    const checked = await Promise.all(
+      photos
+        .slice(i, i + 8)
+        .map(
+          async (file) =>
+            ownsPhoto(cart, file.s3Key) &&
+            (await bucket.head("original/" + file.s3Key))?.size === file.size,
+        ),
+    );
+    if (checked.includes(false)) return false;
+  }
+  return true;
+}
