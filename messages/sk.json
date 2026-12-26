@@ -420,5 +420,42 @@
     "invalid": "Vyberte platné obdobie.",
     "unsold": "Bez predaja v období",
     "legacy": "Položky objednané pred zavedením odhadov · {count}"
+  },
+  "Rewards": {
+    "title": "Odmeny za hodnotenie",
+    "mode": "Odmena za nové hodnotenie",
+    "off": "Vypnutá",
+    "fixed": "Pevná zľava",
+    "random": "Náhodná zľava",
+    "rate": "Zľava (%)",
+    "rates": "Zľavy (%)",
+    "draw": "Celé percentá oddeľte čiarkami. Každé má rovnakú šancu.",
+    "minimum": "Minimálna suma objednávky (€)",
+    "basis": "Pri odoslaní hodnotenia sa počíta suma vrátane dopravy a poplatku za platbu.",
+    "terms": "Už udelené odmeny zostávajú v platnosti. Pri každej objednávke sa uplatní najvyššia zľava na produkty bez zľavy z galérie. Poplatky sa nemenia.",
+    "save": "Uložiť",
+    "saved": "Uložené",
+    "invalid": "Zadajte celé percentá od 1 do 99. Pri náhodnej zľave zadajte aspoň dve rôzne hodnoty. Skontrolujte minimálnu sumu objednávky.",
+    "stale": "Nastavenia sa zmenili. Pred uložením obnovte stránku.",
+    "forbidden": "Odmeny môže meniť len personál.",
+    "retry": "Nastavenia sa nepodarilo uložiť. Skúste to znova.",
+    "saving": "Zľava za hodnotenie · {percent} % zo sumy {eligible}",
+    "earned": "Získali ste zľavu {percent} %. Pri ďalšej objednávke sa prihláste do tohto účtu. Najvyššia dostupná odmena sa automaticky uplatní na produkty bez zľavy z galérie.",
+    "redeemed": "Zľavu {percent} % ste už využili."
+  },
+  "Comparison": {
+    "title": "Porovnať zákaznícke ceny a ceny v galérii",
+    "scope": "Náhľad sa neukladá. Zľava z galérie sa počíta po zákazníckej zľave len pri oprávnených fotografiách. Poplatky a odmeny za hodnotenie sú vynechané.",
+    "price": "Predajná cena (€)",
+    "cost": "Základné náklady (€)",
+    "reduction": "Zníženie pre zákazníka (%)",
+    "gallery": "Zľava z galérie (%)",
+    "method": "Znížiť",
+    "customer": "Zákazník",
+    "eligible": "Galéria",
+    "amount": "Prirážku",
+    "rate": "Mieru marže",
+    "missing": "Zadajte predajnú cenu a známe náklady. Percentá zadajte ako celé čísla.",
+    "noRate": "Pri tejto miere neexistuje kladná cena"
   }
 }

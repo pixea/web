@@ -11,6 +11,7 @@ import { findOrder } from "@/shop/orders";
 import { fitsZip } from "@/shop/archive";
 import { staff } from "../labels";
 import { missingPhotos, printJob } from "../photos";
+import RewardLine from "@/components/reward-line";
 import Materials from "./materials";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
@@ -130,7 +131,7 @@ export default async function OrderPage({
               {i + 1}. {line.name[locale]}
             </Heading>
             <strong className="whitespace-nowrap">
-              {money(line.cents, locale)}
+              {money(line.beforeReward ?? line.cents, locale)}
             </strong>
           </div>
           <p className="mb-3 mt-1 break-words text-sm text-gray-11">
@@ -196,6 +197,11 @@ export default async function OrderPage({
           </ul>
         </section>
       ))}
+      {order.snapshot.reward && (
+        <div className="ml-auto mt-4 max-w-md">
+          <RewardLine reward={order.snapshot.reward} locale={locale} />
+        </div>
+      )}
       <dl className="ml-auto mt-4 grid max-w-sm grid-cols-[1fr_auto] gap-2 text-right">
         <dt>{labels.delivery}</dt>
         <dd>{money(deliveryFee, locale)}</dd>

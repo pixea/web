@@ -8,6 +8,7 @@ import { orders } from "@/db/schema";
 import { getPathname, Link } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import type { Payment } from "@/shop/model";
+import { rewardTestsEnabled } from "@/shop/rewards";
 import { staff } from "./labels";
 import OrdersTable from "./table";
 
@@ -24,6 +25,7 @@ export default async function OrdersPage({
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }
   const t = staff[locale];
+  const rewards = await getTranslations("Rewards");
   const margin = await getTranslations("Margin");
   const query = await searchParams;
   const history = query.history === "1";
@@ -76,12 +78,25 @@ export default async function OrdersPage({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <Heading size="7">{t.title}</Heading>
         <div className="flex gap-4 flex-wrap">
-          <Link prefetch={false} href="/margin" className="py-2 text-blue-11 hover:underline">
+          <Link
+            prefetch={false}
+            href="/margin"
+            className="py-2 text-blue-11 hover:underline"
+          >
             {margin("title")}
           </Link>
-          <Link prefetch={false} href="/orders/attention" className="py-2 text-blue-11 hover:underline">
+          <Link
+            prefetch={false}
+            href="/orders/attention"
+            className="py-2 text-blue-11 hover:underline"
+          >
             {locale === "sk" ? "Na riešenie" : "Needs attention"} →
           </Link>
+          {rewardTestsEnabled() && (
+            <Link prefetch={false} href="/rewards" className="hover:underline">
+              {rewards("title")}
+            </Link>
+          )}
         </div>
       </div>
       <nav className="mt-5 flex gap-6 border-b border-gray-6">

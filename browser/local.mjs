@@ -5,6 +5,7 @@ import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
 export async function startShop({
   catalog = true,
   checkout = false,
+  pricingTests = false,
   rejectMail,
   loseMailResponse,
   attentionHours,
@@ -31,7 +32,7 @@ export async function startShop({
       bindings: {
         AUTH_TRUST_HOST: "true",
         AUTH_SECRET: randomBytes(32).toString("hex"),
-        PIXEA_ENVIRONMENT: "production",
+        PIXEA_ENVIRONMENT: pricingTests ? "test" : "production",
         AUTH_RESEND_KEY: "local-test",
         ...(attentionHours && {
           PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),

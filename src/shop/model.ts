@@ -26,7 +26,14 @@ export type Details = {
   point: string;
   address: Address;
 };
+export type Saving = {
+  percent: number;
+  eligible: number;
+  cents: number;
+};
 export type Line = {
+  beforeReward?: number;
+  galleryDiscountCents?: number;
   item: OrderItemPayload;
   name: Record<Locales, string>;
   options: Record<Locales, string[]>;
@@ -38,6 +45,7 @@ export type Bank = { name: string; iban: string };
 export type Snapshot = {
   locale: Locales;
   lines: Line[];
+  reward?: Saving;
   checkout: Details;
   destination: string;
   deliveryFee: number;

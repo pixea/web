@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import Image from "next/image";
 import { Button, TextArea } from "@radix-ui/themes";
@@ -14,6 +14,8 @@ import { personalOrder } from "@/shop/orders";
 import Transfer from "./transfer";
 import { payCode } from "@/shop/payment";
 import { PrintPair } from "@/components/print-pair";
+import RewardLine from "@/components/reward-line";
+import { rewardTestsEnabled, saveResponse } from "@/shop/rewards";
 import { SupportLinks } from "@/components/shop-info";
 
 async function checkPayment(id: string) {
@@ -28,6 +30,7 @@ async function respond(id: string, form: FormData) {
   const response = form.get("response");
   if (
     !user?.verified ||
+    !user.id ||
     typeof response !== "string" ||
     !response.trim() ||
     response.length > 2000
@@ -35,10 +38,7 @@ async function respond(id: string, form: FormData) {
     return;
   const order = await personalOrder(id);
   if (order?.status !== "delivered") return;
-  await getDb()
-    .insert(feedback)
-    .values({ orderId: id, response: response.trim() })
-    .onConflictDoNothing();
+  await saveResponse(getDb().$client, id, user.id, response);
   revalidatePath("/[locale]/receipt/[id]", "page");
 }
 
@@ -50,6 +50,7 @@ export default async function Receipt({
   const { id } = await params;
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
+  const rewards = await getTranslations("Rewards");
   const order = await personalOrder(id);
   const redirect = getPathname({
     locale,
@@ -75,11 +76,12 @@ export default async function Receipt({
         })
       : null;
   const complete = status === "delivered";
-  const verified = complete && (await auth())?.user.verified;
+  const viewer = complete ? (await auth())?.user : undefined;
+  const verified = viewer?.verified;
   const answered =
     verified &&
     (await getDb().query.feedback.findFirst({
-      columns: { orderId: true },
+      columns: { userId: true, percent: true, redeemedBy: true },
       where: eq(feedback.orderId, id),
     }));
   return (
@@ -96,7 +98,18 @@ export default async function Receipt({
       </header>
       {complete &&
         (answered ? (
-          <p role="status">{t.thanks}</p>
+          <div role="status" className="space-y-2">
+            <p>{t.thanks}</p>
+            {rewardTestsEnabled() &&
+              answered.percent &&
+              answered.userId === viewer?.id && (
+                <p className="font-medium text-green-11">
+                  {rewards(answered.redeemedBy ? "redeemed" : "earned", {
+                    percent: answered.percent,
+                  })}
+                </p>
+              )}
+          </div>
         ) : verified ? (
           <form className="grid gap-3" action={respond.bind(null, id)}>
             <label className="grid gap-2">
@@ -134,7 +147,7 @@ export default async function Receipt({
           {qr && bank && (
             <>
               <p className="my-3">{t.instructions}</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dl className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 {[
                   [t.payee, bank.name],
                   ["IBAN", bank.iban],
@@ -143,7 +156,7 @@ export default async function Receipt({
                 ].map(([key, value]) => (
                   <div className="contents" key={key}>
                     <dt className="text-gray-11">{key}</dt>
-                    <dd className="break-all select-all tabular-nums">
+                    <dd className="break-all select-all tabular-nums mb-2 sm:mb-0">
                       {value}
                     </dd>
                   </div>
@@ -159,28 +172,41 @@ export default async function Receipt({
         <p>{snapshot.destination}</p>
       </div>
       <section className="space-y-3">
-        {lines.map(({ item, name, options, quantity, perPhoto, cents }) => (
-          <div key={item.id}>
-            <p className="flex justify-between gap-4 font-semibold">
-              <span>
-                {name[locale]} · {quantity} {perPhoto ? t.pieces : t.sets}
-              </span>
-              <span>{money(cents, locale)}</span>
-            </p>
-            <p>
-              {item.size.dimensions.join(" × ")} mm{" "}
-              {options[locale].join(" · ")}
-            </p>
-            <ul className="text-sm text-gray-11">
-              {item.files.items.map((file) => (
-                <li className="break-all" key={file.id}>
-                  {file.name}
-                  {perPhoto && " × " + file.pieces}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {lines.map(
+          ({
+            item,
+            name,
+            options,
+            quantity,
+            perPhoto,
+            cents,
+            beforeReward,
+          }) => (
+            <div key={item.id}>
+              <p className="flex justify-between gap-4 font-semibold">
+                <span>
+                  {name[locale]} · {quantity} {perPhoto ? t.pieces : t.sets}
+                </span>
+                <span>{money(beforeReward ?? cents, locale)}</span>
+              </p>
+              <p>
+                {item.size.dimensions.join(" × ")} mm{" "}
+                {options[locale].join(" · ")}
+              </p>
+              <ul className="text-sm text-gray-11">
+                {item.files.items.map((file) => (
+                  <li className="break-all" key={file.id}>
+                    {file.name}
+                    {perPhoto && " × " + file.pieces}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+        )}
+        {snapshot.reward && (
+          <RewardLine reward={snapshot.reward} locale={locale} />
+        )}
         <p className="flex justify-between">
           {t.delivery}
           <span>{money(snapshot.deliveryFee, locale)}</span>

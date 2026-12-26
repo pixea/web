@@ -29,6 +29,7 @@ export default async function Checkout() {
       config={config}
       bankRevision={digest([config, merchant()])}
       subtotal={quote.subtotal}
+      reward={quote.reward}
       revision={quote.revision}
       itemId={quote.lines[0].item.id}
       email={user?.email ?? ""}

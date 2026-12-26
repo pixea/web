@@ -420,5 +420,42 @@
     "invalid": "Choose a valid date range.",
     "unsold": "No sales in period",
     "legacy": "Items ordered before estimates were available · {count}"
+  },
+  "Rewards": {
+    "title": "Feedback rewards",
+    "mode": "Reward for a new response",
+    "off": "Off",
+    "fixed": "Fixed discount",
+    "random": "Random discount",
+    "rate": "Discount (%)",
+    "rates": "Discounts (%)",
+    "draw": "Separate whole percentages with commas. Each has the same chance.",
+    "minimum": "Minimum order total (€)",
+    "basis": "At feedback time, the order total includes delivery and payment fees.",
+    "terms": "Existing rewards stay valid. The largest applies once per order to prints without a gallery discount. Fees stay the same.",
+    "save": "Save",
+    "saved": "Saved",
+    "invalid": "Use whole percentages from 1 to 99. A random discount needs at least two distinct values. Check the minimum order total.",
+    "stale": "Settings changed. Reload before saving.",
+    "forbidden": "Only staff can change rewards.",
+    "retry": "Couldn’t save. Try again.",
+    "saving": "Feedback discount · {percent}% of {eligible}",
+    "earned": "You earned {percent}% off. Sign in with this account for your next order. The highest available discount applies automatically to prints without a gallery discount.",
+    "redeemed": "Your {percent}% discount has been used."
+  },
+  "Comparison": {
+    "title": "Compare customer and gallery prices",
+    "scope": "This preview saves nothing. Gallery discounts apply after the customer reduction on eligible photos only. Fees and feedback rewards are excluded.",
+    "price": "Selling price (€)",
+    "cost": "Base cost (€)",
+    "reduction": "Customer reduction (%)",
+    "gallery": "Gallery discount (%)",
+    "method": "Reduce",
+    "customer": "Customer",
+    "eligible": "Gallery",
+    "amount": "Markup",
+    "rate": "Margin rate",
+    "missing": "Enter a selling price and known cost. Use whole percentages.",
+    "noRate": "No positive price at this rate"
   }
 }
