@@ -1,0 +1,45 @@
+"use server";
+
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { getResend } from "@/emails";
+import { support } from "@/lib/support";
+
+const inquiry = z.object({
+  email: z.email().max(254),
+  order: z.string().regex(/^\d{0,10}$/),
+  message: z.string().trim().min(1).max(3000),
+  id: z.uuidv4(),
+});
+
+export async function sendInquiry(data: FormData) {
+  const result = inquiry.safeParse(Object.fromEntries(data));
+  if (!result.success) return "invalid";
+  if (process.env.PIXEA_ENVIRONMENT !== "production") return "preview";
+  if (!support.email) return "failed";
+
+  const { email, order, message, id } = result.data;
+  try {
+    const { CONTACT_LIMIT } = getCloudflareContext().env;
+    if (!CONTACT_LIMIT) return "failed";
+    const ip = (await headers()).get("cf-connecting-ip") ?? "local";
+    const limit = await CONTACT_LIMIT.limit({ key: ip });
+    if (!limit.success) return "limited";
+    const { data: sent } = await getResend().emails.send(
+      {
+        from: "Pixea <no-reply@pixea.sk>",
+        to: support.email,
+        replyTo: email,
+        subject: order
+          ? "Pixea · Otázka k objednávke " + order
+          : "Pixea · Kontakt",
+        text: email + "\n\n" + message,
+      },
+      { idempotencyKey: "contact-" + id },
+    );
+    return sent?.id ? "sent" : "failed";
+  } catch {
+    return "failed";
+  }
+}

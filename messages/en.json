@@ -15,11 +15,7 @@
     "openOrder": "Order",
     "menu": "Menu",
     "items": {
-      "photo": "Photo Print",
-      "panel": "Photo Panels",
-      "canvas": "Canvas Print",
-      "other": "Other",
-      "magnets": "Photo Magnets",
+      "products": "Products",
       "about": "About",
       "contact": "Contact"
     },
@@ -31,7 +27,9 @@
       "products": "Products",
       "users": "Users"
     },
-    "logout": "Log out"
+    "logout": "Log out",
+    "skip": "Skip to content",
+    "close": "Close menu"
   },
   "Home": {
     "title": "Touch your memories",
@@ -137,7 +135,9 @@
     "configuration": "Choose options",
     "total": "Total",
     "save": "Save",
-    "continue": "Continue"
+    "continue": "Continue",
+    "unavailable": "Ordering is currently unavailable.",
+    "contact": "Contact the shop"
   },
   "Products": {
     "title": "Product administration",
@@ -304,9 +304,50 @@
     "rights": "All rights reserved."
   },
   "404": {
-    "code": "404",
     "title": "Page not found",
-    "description": "You either entered in a wrong URL or the page does not exist.",
+    "description": "Check the link or return to the homepage.",
     "action": "Return home"
+  },
+  "Contact": {
+    "title": "How can",
+    "help": "we help?",
+    "write": "Send us a message",
+    "email": "Your email",
+    "order": "Order number",
+    "optional": "(optional)",
+    "message": "Message",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Message sent",
+    "reply": "We’ll reply by email.",
+    "home": "Back to the shop",
+    "retry": "Try again",
+    "preview": "Preview only. No message will be sent.",
+    "invalid": "Check your email address, order number and message.",
+    "failed": "We couldn’t confirm delivery. Try again or contact us directly.",
+    "limited": "Please wait a minute before trying again.",
+    "errors": {
+      "email": "Enter a valid email address.",
+      "order": "Use up to 10 digits.",
+      "message": "Write a message."
+    },
+    "unavailable": "Contact details are currently unavailable."
+  },
+  "Shop": {
+    "contact": "Help and contact",
+    "start": "Upload photos",
+    "title": "Photo printing",
+    "closed": "Online ordering is currently unavailable. Get in touch about your prints.",
+    "products": "Products",
+    "related": "Other products",
+    "sizes": "Sizes",
+    "quote": "Upload your photos and choose your options to see the price.",
+    "notForSale": "This product is currently unavailable.",
+    "from": "From {price}"
+  },
+  "ErrorPage": {
+    "title": "This page couldn’t load",
+    "retry": "Try again",
+    "home": "Return home"
   }
 }

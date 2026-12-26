@@ -4,7 +4,7 @@ import OrderItems from "./items";
 import { PlusIcon } from "@heroicons/react/24/solid";
 import { getTranslations } from "next-intl/server";
 import { getCurrentCartContentAction } from "@/hooks/useCart/actions";
-import Checkout from "./checkout";
+import { getCatalog } from "@/lib/catalog";
 import { inArray } from "drizzle-orm";
 import getDb from "@/db";
 import { products as productsSchema } from "@/db/schema";
@@ -12,6 +12,8 @@ import { products as productsSchema } from "@/db/schema";
 export default async function OrderPage() {
   const t = await getTranslations("Order");
   const cart = await getCurrentCartContentAction();
+  const catalog = await getCatalog();
+  const help = await getTranslations("OrderItem");
 
   const relevantProductIds = cart.content?.items
     ?.map((item) => item.productId)
@@ -33,20 +35,32 @@ export default async function OrderPage() {
         gap="4"
         wrap="wrap"
       >
-        <Heading size="8">{t("title")}</Heading>
+        <Heading as="h1" size="8">
+          {t("title")}
+        </Heading>
 
-        <Button asChild color="blue" variant="solid" size="3">
-          <Link href="/order/selection" className="flex items-center gap-1.5">
-            <PlusIcon className="size-4" />
-            {t("add")} <Text className="hidden xs:block">{t("item")}</Text>
-          </Link>
-        </Button>
+        {catalog.length > 0 && (
+          <Button asChild color="blue" variant="solid" size="3">
+            <Link href="/order/selection" className="flex items-center gap-1.5">
+              <PlusIcon className="size-4" />
+              {t("add")} <Text className="hidden xs:block">{t("item")}</Text>
+            </Link>
+          </Button>
+        )}
       </Flex>
 
       <Flex direction="column" gap="6" align="center" width="full" mt="6">
-        <OrderItems cart={cart.content} products={products} />
-
-        <Checkout />
+        {catalog.length > 0 || cart.content.items?.length ? (
+          <OrderItems cart={cart.content} products={products} />
+        ) : null}
+        {!catalog.length && (
+          <p>
+            {help("unavailable")}{" "}
+            <Link href="/contact" className="underline">
+              {help("contact")}
+            </Link>
+          </p>
+        )}
       </Flex>
     </Container>
   );

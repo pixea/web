@@ -26,9 +26,7 @@ const MobileAccountMenu = ({
   const t = useTranslations("Header");
   const [open, setOpen] = useState(false);
 
-  const items = useAccountItems(session, false);
-
-  const iconSize = 4;
+  const items = useAccountItems(session);
 
   const name = session?.user?.name;
   const role = session?.user.role;
@@ -43,8 +41,8 @@ const MobileAccountMenu = ({
           className="gap-1.5 w-full"
         >
           <UserCircleIcon className="size-6" />
-          <Text size="4" className="font-semibold">
-            {name}
+          <Text size="4" className="font-semibold truncate">
+            {name || t("manageAccount")}
           </Text>
           {open ? (
             <ChevronUpIcon className="size-5" />
@@ -61,18 +59,18 @@ const MobileAccountMenu = ({
               <li key={subItem.name}>
                 <Button
                   variant="ghost"
-                  color={"color" in subItem ? subItem.color : "gray"}
+                  color="gray"
+                  highContrast
                   className="py-2 w-full justify-start"
                   asChild
                 >
                   <Link
-                    // @ts-expect-error Dynamic path - one day...
                     href={subItem.href}
                     onClick={onInteraction}
                     className="gap-1.5"
                   >
                     {subItem.icon ? (
-                      <subItem.icon className={`size-${iconSize}`} />
+                      <subItem.icon className="size-4" aria-hidden />
                     ) : null}{" "}
                     <Text size="4">{t(subItem.name)}</Text>
                   </Link>
@@ -80,7 +78,9 @@ const MobileAccountMenu = ({
               </li>
             ))}
 
-            <Separator orientation="horizontal" className="w-full" />
+            <li aria-hidden>
+              <Separator orientation="horizontal" className="w-full" />
+            </li>
 
             <li>
               <form action={logoutAction}>
@@ -91,7 +91,7 @@ const MobileAccountMenu = ({
                   onClick={onInteraction}
                   type="submit"
                 >
-                  <ArrowLeftEndOnRectangleIcon className={`size-${iconSize}`} />
+                  <ArrowLeftEndOnRectangleIcon className="size-4" aria-hidden />
                   <Text size="4">{t("logout")}</Text>
                 </Button>
               </form>

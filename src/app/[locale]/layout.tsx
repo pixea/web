@@ -31,13 +31,10 @@ export default async function RootLayout({
 }) {
   const { locale } = (await params) as { locale: Locales };
 
-  // Ensure that the incoming `locale` is valid
   if (!routing.locales.includes(locale)) {
     notFound();
   }
 
-  // Providing all messages to the client
-  // side is the easiest way to get started
   const messages = await getMessages();
 
   return (
@@ -50,6 +47,12 @@ export default async function RootLayout({
         <ThemeProvider attribute="class">
           <Theme {...themeConfig} className="flex flex-col">
             <NextIntlClientProvider messages={messages}>
+              <a
+                href="#main"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
+              >
+                {messages.Header.skip}
+              </a>
               <Header />
 
               <Flex
@@ -60,7 +63,13 @@ export default async function RootLayout({
                 className="flex-1"
                 asChild
               >
-                <main>{children}</main>
+                <main
+                  id="main"
+                  tabIndex={-1}
+                  className="min-w-0 focus:outline-none"
+                >
+                  {children}
+                </main>
               </Flex>
 
               <Footer />

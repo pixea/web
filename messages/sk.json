@@ -15,11 +15,7 @@
     "openOrder": "Objednávka",
     "menu": "Menu",
     "items": {
-      "photo": "Tlač fotografií",
-      "panel": "Fotopanely",
-      "canvas": "Fotoplátna",
-      "other": "Iné",
-      "magnets": "Fotomagnetky",
+      "products": "Produkty",
       "about": "O nás",
       "contact": "Kontakt"
     },
@@ -31,7 +27,9 @@
       "products": "Produkty",
       "users": "Používatelia"
     },
-    "logout": "Odhlásiť sa"
+    "logout": "Odhlásiť sa",
+    "skip": "Prejsť na obsah",
+    "close": "Zavrieť menu"
   },
   "Home": {
     "title": "Dotknite sa spomienok",
@@ -137,7 +135,9 @@
     "configuration": "Zvoľte možnosti",
     "total": "Celkom",
     "save": "Uložiť",
-    "continue": "Pokračovať"
+    "continue": "Pokračovať",
+    "unavailable": "Objednávanie momentálne nie je dostupné.",
+    "contact": "Kontaktujte nás"
   },
   "Products": {
     "title": "Administrácia produktov",
@@ -304,9 +304,50 @@
     "rights": "Všetky práva vyhradené."
   },
   "404": {
-    "code": "404",
     "title": "Stránka nebola nájdená",
-    "description": "Buď zle zadali zlú URL alebo daná stránka neexistuje.",
+    "description": "Skontrolujte odkaz alebo sa vráťte na úvodnú stránku.",
     "action": "Naspäť domov"
+  },
+  "Contact": {
+    "title": "Ako vám",
+    "help": "pomôžeme?",
+    "write": "Napíšte nám",
+    "email": "Váš e-mail",
+    "order": "Číslo objednávky",
+    "optional": "(nepovinné)",
+    "message": "Správa",
+    "send": "Odoslať správu",
+    "sending": "Odosielame…",
+    "sent": "Správa odoslaná",
+    "reply": "Odpovieme vám e-mailom.",
+    "home": "Späť do obchodu",
+    "retry": "Skúsiť znova",
+    "preview": "V tejto ukážke sa správa neodošle.",
+    "invalid": "Skontrolujte e-mailovú adresu, číslo objednávky a správu.",
+    "failed": "Odoslanie sa nepodarilo potvrdiť. Skúste to znova alebo nás kontaktujte priamo.",
+    "limited": "Skúste to znova o minútu.",
+    "errors": {
+      "email": "Zadajte platnú e-mailovú adresu.",
+      "order": "Zadajte najviac 10 číslic.",
+      "message": "Napíšte správu."
+    },
+    "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii."
+  },
+  "Shop": {
+    "contact": "Pomoc a kontakt",
+    "start": "Nahrať fotografie",
+    "title": "Tlač fotografií",
+    "closed": "Online objednávky momentálne neprijímame. S tlačou vám poradíme priamo.",
+    "products": "Produkty",
+    "related": "Ďalšie produkty",
+    "sizes": "Rozmery",
+    "quote": "Cenu uvidíte po nahratí fotografií a výbere možností.",
+    "notForSale": "Tento produkt si momentálne nemôžete objednať.",
+    "from": "Od {price}"
+  },
+  "ErrorPage": {
+    "title": "Stránku sa nepodarilo načítať",
+    "retry": "Skúsiť znova",
+    "home": "Naspäť domov"
   }
 }
