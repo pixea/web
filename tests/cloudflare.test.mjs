@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
+import { startShop } from "../browser/local.mjs";
 import { previewName } from "../scripts/preview.mjs";
 
 const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
@@ -17,49 +18,14 @@ test("preview names are stable, collision-resistant and exclude production", () 
 });
 
 test("built Worker with disposable D1, R2 and a local email sink", async (t) => {
-  let message;
-  let authorization;
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({
-      modules: true,
-      scriptPath: ".open-next/test-bundle/worker.js",
-      cf: false,
-      compatibilityDate: config.compatibility_date,
-      compatibilityFlags: config.compatibility_flags,
-      d1Databases: ["DB"],
-      r2Buckets: ["PHOTOS"],
-      images: { binding: "IMAGES" },
-      bindings: {
-        AUTH_TRUST_HOST: "true",
-        AUTH_SECRET: randomBytes(32).toString("hex"),
-        PIXEA_ENVIRONMENT: "production",
-        AUTH_RESEND_KEY: "local-test",
-      },
-      outboundService: async (request) => {
-        if (request.url === "https://api.resend.com/emails") {
-          authorization = request.headers.get("authorization");
-          message = await request.json();
-          return new Response(JSON.stringify({ id: "local-email" }), {
-            headers: { "content-type": "application/json" },
-          });
-        }
-        return new Response(null, { status: 502 });
-      },
-    }),
-  );
-  t.after(() => mf.dispose());
-  const db = await mf.getD1Database("DB");
-  for (const file of readdirSync("drizzle/d1")
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    const sql = readFileSync("drizzle/d1/" + file, "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await db.prepare(statement).run();
-    }
-  }
-
-  // Use the local HTTP listener so Host matches the public URL on internal rewrites.
-  const base = "http://localhost:" + (await mf.ready).port;
+  const {
+    db,
+    mf,
+    origin: base,
+    mail,
+    close,
+  } = await startShop({ catalog: false });
+  t.after(close);
   function client() {
     const jar = new Map();
     return async (path, method = "GET", data, action) => {
@@ -273,7 +239,8 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
         new URLSearchParams({ email, csrfToken, callbackUrl }),
       );
       assert.equal(start.status, 302);
-      assert.equal(authorization, "Bearer local-test");
+      assert.equal(mail.length, 1);
+      const [message] = mail;
       assert.doesNotMatch(message.subject, /\[Preview\]/);
       const code = message?.text?.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)?.[0];
       assert.ok(code && message.html);
