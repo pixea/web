@@ -1,0 +1,25 @@
+.frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--control);
+  overflow: clip;
+  border-radius: 0.875rem;
+  color-scheme: only light;
+}
+
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--edge);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.frame:is(:focus-within, [data-focused]) {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
