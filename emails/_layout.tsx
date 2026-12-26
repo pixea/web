@@ -26,6 +26,7 @@ export function Email({
   return (
     <Html lang={locale}>
       <Head>
+        <title>{title}</title>
         <meta name="color-scheme" content="light dark" />
         <style>{`
           @media (prefers-color-scheme: dark) {
