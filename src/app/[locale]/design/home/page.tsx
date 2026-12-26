@@ -14,12 +14,14 @@ const heading = "mb-5 !text-2xl md:!text-[1.75rem] !tracking-[-.03em]";
 export default function HomeScreen() {
   const { t, money } = useCopy();
   const { startProduct } = useDesign();
-  // Opens on the smallest print, then steps back once to the largest.
+  const [ready, setReady] = useState(false);
+  // Opens on the smallest print. Once the photo is in, steps back to the largest.
   const [size, setSize] = useState<string>();
   useEffect(() => {
+    if (!ready) return;
     const timer = setTimeout(() => setSize((now) => now ?? "60x90"), 900);
     return () => clearTimeout(timer);
-  }, []);
+  }, [ready]);
   const shown = size ?? "10x15";
 
   return (
@@ -27,6 +29,7 @@ export default function HomeScreen() {
       <section className="relative overflow-hidden rounded-[1.5rem] md:h-[34rem]">
         <PrintRoom
           priority
+          onReady={() => setReady(true)}
           src={samplePhotos[1].src}
           alt={t.home.photo}
           scale={t.photos.scale}

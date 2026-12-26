@@ -19,6 +19,8 @@
   --wall: #e3e7ee;
   --wall-light: #f6f8fb;
   --glow: 0.42;
+  --bone: #d5dae4;
+  --bone-light: #eaedf3;
 }
 .dark .radix-themes:has(.shop) {
   --ink: #f3f4f7;
@@ -38,6 +40,8 @@
   --wall: #1d2027;
   --wall-light: #2b2f39;
   --glow: 0.5;
+  --bone: #2b2f39;
+  --bone-light: #3a3f4b;
 }
 /* Radix parts read these, so they follow the same tokens. */
 .radix-themes:has(.shop) {
@@ -220,6 +224,60 @@
   outline-offset: 2px;
 }
 
+/* Photos keep their place with a skeleton and fade in once loaded. */
+.photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.photo img {
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+}
+.photo[data-state="ready"] img {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo .tile-image {
+    transition:
+      opacity 0.4s ease-out,
+      transform 0.7s ease-out;
+  }
+  .group:hover .tile-image {
+    transform: scale(1.04);
+  }
+}
+.skeleton {
+  display: block;
+  background-color: var(--bone);
+}
+.skeleton:not(.photo),
+.photo.skeleton[data-state="loading"] {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--bone-light) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+.photo-missing {
+  position: absolute;
+  inset: 0;
+  width: min(2.5rem, 50%);
+  margin: auto;
+  color: var(--muted);
+}
+@keyframes shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -25% 0;
+  }
+}
+
 /* The room. --span is how many centimetres of wall fit across, so animating
    it moves the camera while everything stays to scale. */
 @property --span {
@@ -255,14 +313,13 @@
     --w 0.9s cubic-bezier(0.22, 0.8, 0.24, 1),
     --h 0.9s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
-.room-glow {
+.room-view .room-glow {
   position: absolute;
   left: var(--x, 50%);
   top: var(--y, 50%);
   width: calc(var(--cm) * (var(--w) + 34));
   height: calc(var(--cm) * (var(--h) + 34));
   transform: translate(-50%, -50%);
-  object-fit: cover;
   filter: blur(48px) saturate(1.5);
   opacity: var(--glow);
 }
@@ -321,12 +378,8 @@
   font-weight: 650;
   letter-spacing: -0.03em;
 }
-/* Each new photo is hung with a small settle. */
 @media (prefers-reduced-motion: no-preference) {
-  .room-print img {
-    animation: hang 0.5s cubic-bezier(0.22, 0.8, 0.24, 1);
-  }
-  .pile img {
+  .pile .photo {
     animation: drop 0.55s calc(var(--i) * 90ms) cubic-bezier(0.22, 0.8, 0.24, 1)
       backwards;
   }
@@ -334,12 +387,6 @@
 @media (prefers-reduced-motion: reduce) {
   .room-view {
     transition: none;
-  }
-}
-@keyframes hang {
-  from {
-    opacity: 0;
-    transform: scale(1.04);
   }
 }
 @keyframes drop {

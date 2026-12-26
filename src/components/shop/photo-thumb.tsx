@@ -1,8 +1,8 @@
 "use client";
 
 import { XMarkIcon } from "@heroicons/react/24/solid";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { Photo } from "./photo";
 
 export function PhotoThumb({
   src,
@@ -29,14 +29,7 @@ export function PhotoThumb({
           selected && "ring-[3px] ring-[var(--link)] ring-offset-2 ring-offset-[var(--page)]",
         )}
       >
-        <Image
-          src={src}
-          alt=""
-          fill
-          sizes="160px"
-          unoptimized={src.startsWith("blob:")}
-          className="object-cover"
-        />
+        <Photo src={src} alt="" sizes="160px" className="size-full" />
       </button>
       <button
         type="button"

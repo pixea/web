@@ -49,12 +49,16 @@ export default function PhotosScreen() {
   const input = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string>();
   const [failed, setFailed] = useState<string[]>([]);
+  const [opening, setOpening] = useState(0);
 
   const photo = draft.photos.find(({ id }) => id === selected) ?? draft.photos[0];
   const rating = photo && quality(photo, draft.size);
 
   const addFiles = async (files: File[]) => {
+    setFailed([]);
+    setOpening(files.length);
     const results = await Promise.allSettled(files.map(readPhoto));
+    setOpening(0);
     const added = results.flatMap((r) =>
       r.status === "fulfilled" ? [r.value] : [],
     );
@@ -122,9 +126,16 @@ export default function PhotosScreen() {
                   }
                 />
               ))}
+              {Array.from({ length: opening }, (_, index) => (
+                <li
+                  key={"opening" + index}
+                  className="skeleton size-[5.25rem] rounded-[0.875rem]"
+                />
+              ))}
               <li className="h-[5.25rem]">
                 <button
                   type="button"
+                  disabled={opening > 0}
                   onClick={() => input.current?.click()}
                   className="flex h-full items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]"
                 >
