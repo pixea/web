@@ -27,7 +27,10 @@ function harness(change = () => {}) {
       "workers/repository_url": "https://github.com/pixea/web",
       "workers/tag": "aaaaaaa",
     },
-    urls: ["https://abcdef01-pixea-production.duras.workers.dev"],
+    urls: [
+      "https://abcdef01.pixea.sk",
+      "https://abcdef01-pixea-production.duras.workers.dev",
+    ],
     env: {
       DB: { database_id: "test-db" },
       PHOTOS: { bucket_name: "pixea-photos-preview" },
@@ -148,7 +151,7 @@ test("never delete outside the synthetic guest photo prefix", async () => {
     runPreview(
       async (op) => {
         const reply = await api(op);
-        if (op.query?.prefix.startsWith("original/"))
+        if (op.query?.prefix?.startsWith("original/"))
           reply.result = [{ key: "original/unrelated" }];
         return reply;
       },
@@ -157,7 +160,7 @@ test("never delete outside the synthetic guest photo prefix", async () => {
     ),
     /cleanup/,
   );
-  assert.ok(calls.some((c) => c.query?.prefix.startsWith("thumbnail/")));
+  assert.ok(calls.some((c) => c.query?.prefix?.startsWith("thumbnail/")));
   assert.ok(
     !calls.some((c) => c.method === "DELETE" && c.path.includes("buckets")),
   );
@@ -178,8 +181,14 @@ test("connector plan is self contained and free of operator credentials", async 
         },
       },
     );
-  for (const branch of ["main", "dependabot/example", "refs/pull/42/head"])
+  for (const branch of [
+    "production",
+    "dependabot/example",
+    "refs/pull/42/head",
+  ])
     assert.throws(() => cli(branch));
+  assert.ok(cli("main").includes('"name":"dev"'));
+  assert.ok(cli("dev").includes('"name":"dev-'));
   const code = cli("test");
   assert.ok(!code.includes("private-test-key"));
   const { api } = harness();

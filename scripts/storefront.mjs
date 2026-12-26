@@ -12,6 +12,7 @@ export function checkMainVersion(version, sha, productionId) {
     AUTH_SECRET: { type: "secret_text" },
     AUTH_RESEND_KEY: { type: "secret_text" },
     ASSETS: { type: "assets" },
+    CONTACT_LIMIT: { type: "ratelimit", namespace_id: "1001" },
     IMAGES: { type: "images" },
     AUTH_TRUST_HOST: { type: "plain_text", text: "true" },
     AUTH_URL: { type: "plain_text", text: "https://pixea.sk" },
@@ -60,7 +61,7 @@ export async function privateStorefront(
           d.hostname !== hostname ||
           d.service !== "pixea-production" ||
           d.enabled !== true ||
-          d.previews_enabled !== false,
+          typeof d.previews_enabled !== "boolean",
       )
     )
       throw new Error("Review existing Worker domains");
