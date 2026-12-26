@@ -7,6 +7,7 @@ import {
   text,
   integer,
   primaryKey,
+  uniqueIndex,
   check,
   index,
 } from "drizzle-orm/sqlite-core";
@@ -246,7 +247,20 @@ export const feedback = sqliteTable("feedback", {
   orderId: text().primaryKey().references(() => orders.id),
   response: text().notNull(),
   created: text().notNull().default(now),
-});
+  userId: text().references(() => users.id, { onDelete: "set null" }),
+  percent: integer(),
+  redeemedBy: text().references(() => orders.id),
+}, (table) => [
+  index("available_rewards").on(table.userId, table.redeemedBy, table.percent),
+  uniqueIndex("reward_redemption").on(table.redeemedBy),
+]);
+
+export const feedbackPolicy = sqliteTable("feedbackPolicy", {
+  id: integer().primaryKey(),
+  revision: integer().notNull(),
+  rates: json().$type<number[]>().notNull().default([]),
+  minimum: integer().notNull().default(0),
+}, (table) => [check("single_policy", sql`${table.id} = 1`)]);
 
 export const photographers = sqliteTable("photographer", {
   userId: text().primaryKey().references(() => users.id),
