@@ -6,7 +6,6 @@ import {
   PlusIcon,
 } from "@heroicons/react/24/outline";
 import { useRef, useState } from "react";
-import { Bump } from "@/components/shop/bump";
 import { Copies } from "@/components/shop/copies";
 import { PhotoThumb } from "@/components/shop/photo-thumb";
 import { PrintRoom } from "@/components/shop/print-room";
@@ -202,7 +201,7 @@ export default function PhotosScreen() {
                 {prints(printCount(draft))}
               </span>
               <strong className="text-2xl leading-tight tabular-nums">
-                <Bump value={linePrice(draft)}>{money(linePrice(draft))}</Bump>
+                {money(linePrice(draft))}
               </strong>
             </p>
             <button

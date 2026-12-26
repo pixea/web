@@ -184,20 +184,16 @@
 }
 .bump-up,
 .bump-down {
-  --from: 0.4em;
-  animation: bump 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  --from: 0.15em;
+  animation: bump 0.2s ease-out;
 }
 .bump-down {
-  --from: -0.4em;
+  --from: -0.15em;
 }
 @keyframes bump {
   from {
-    opacity: 0.3;
-    transform: translateY(var(--from)) scale(0.9);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(1.16);
+    opacity: 0.6;
+    transform: translateY(var(--from));
   }
 }
 
