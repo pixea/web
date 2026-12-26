@@ -593,28 +593,80 @@
     "title": "Dotknite sa spomienok",
     "lead": "Premeňte fotky z mobilu na výtlačky, ktoré môžete chytiť do ruky. Účet nepotrebujete.",
     "start": "Vybrať fotky",
-    "try": "Vyskúšajte rozmer",
-    "photo": "Ukážková fotka v skutočnom rozmere",
+    "photo": "Rodinná fotka vytlačená na doske, vedľa nej tá istá fotka v mobile",
     "products": "Čo si chcete vyrobiť?",
+    "productsText": "Na každom obrázku je skutočný výtlačok odfotený zblízka.",
+    "stories": {
+      "more": "Pozrieť zblízka",
+      "paper": {
+        "title": "Farby, ktoré vystupujú z papiera",
+        "text": "Klasická fotka do albumu, rámika aj na chladničku."
+      },
+      "canvas": {
+        "title": "Štruktúra, ktorej sa chcete dotknúť",
+        "text": "Vaša fotka na plátne. Obraz pokračuje aj na hranách, takže nepotrebuje rám."
+      },
+      "panel": {
+        "title": "Fotka, ktorú neprehliadnete",
+        "text": "Vaša fotka na pevnej doske. Vďaka čistej hrane vystúpi zo steny."
+      }
+    },
+    "try": "Pozrite si skutočnú veľkosť vopred",
+    "tryText": "Vyberte rozmer a porovnajte ho s bežným hárkom A4. Najlepšie rovno s vlastnou fotkou.",
     "how": "Tri kroky a hotovo",
     "stepText": {
       "photos": "Ešte pred objednaním uvidíte, aký veľký výtlačok naozaj bude.",
-      "delivery": "Domov, na výdajné miesto alebo k nám na pobočku.",
+      "delivery": "Kuriérom domov v rámci Slovenska alebo do Z-BOXu.",
       "check": "Jedna jasná cena a môžeme tlačiť."
     },
-    "trust": {
+    "delivery": {
+      "title": "Od našej tlačiarne až k vám",
+      "text": "Kuriér vám zásielku prinesie domov kdekoľvek na Slovensku alebo si ju vyzdvihnete v Z-BOXe od Packety, kedy sa vám to hodí."
+    },
+    "visit": {
+      "title": "Alebo sa porozprávajte s nami",
+      "text": "Sme tlačiareň, kam môžete prísť alebo zavolať. Nájdete tu aj DPD Pickup a Balíkovo."
+    },
+    "promises": {
+      "title": "Na čo sa môžete spoľahnúť",
       "private": {
-        "title": "Vaše fotky zostanú súkromné",
-        "text": "Originály mažeme po 30 dňoch, náhľady po 6 mesiacoch. Dodržiavame GDPR."
+        "big": "30 dní",
+        "title": "Potom originály vymažeme",
+        "text": "Náhľady mažeme po 6 mesiacoch. Dodržiavame GDPR."
       },
       "experience": {
-        "title": "10+ rokov skúseností",
-        "text": "Skutočná tlačiareň, kam môžete prísť alebo zavolať."
+        "big": "10+ rokov",
+        "title": "Skúseností s tlačou",
+        "text": "O vaše fotky sa starajú skutoční ľudia."
       },
-      "delivery": {
-        "title": "Doručenie podľa vás",
-        "text": "DPD Pickup a Balíkovo aj na našej pobočke: Dukelská 57/64, Giraltovce."
+      "sharp": {
+        "big": "0 prekvapení",
+        "title": "Na nižšiu ostrosť vás upozorníme",
+        "text": "Rozmer, orez aj cenu vidíte ešte pred objednaním."
       }
+    },
+    "questions": {
+      "title": "Dobré vedieť",
+      "account": {
+        "q": "Potrebujem účet?",
+        "a": "Nie. Vyberte fotky, vyplňte údaje na doručenie a objednávku odošlite."
+      },
+      "blurry": {
+        "q": "Bude moja fotka vyzerať dobre aj vo veľkom?",
+        "a": "Každú fotku porovnáme s rozmerom, ktorý si vyberiete. Ak by mohla byť menej ostrá, upozorníme vás a môžete zvoliť menší rozmer."
+      },
+      "sizes": {
+        "q": "Môžem si naraz objednať rôzne rozmery?",
+        "a": "Áno. Rozmery môžete kombinovať a pri každej fotke nastaviť počet kusov."
+      },
+      "private": {
+        "q": "Čo sa stane s mojimi fotkami?",
+        "a": "Použijeme ich na výrobu vašej objednávky. Originály vymažeme po 30 dňoch a náhľady po 6 mesiacoch."
+      }
+    },
+    "closing": {
+      "title": "Vaša najkrajšia fotka je stále v mobile",
+      "text": "Dajte jej miesto, kde ju uvidíte každý deň."
     },
     "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme"
   },
@@ -681,5 +733,16 @@
     "total": "Zatiaľ spolu",
     "copiesOf": "Počet kópií súboru {name}",
     "settings": "Nastavenia tlače"
+  },
+  "Try": {
+    "size": "Rozmer výtlačku",
+    "example": "Ukážková fotka v skutočnom rozmere",
+    "own": "Vaša fotka v skutočnom rozmere",
+    "choose": "Vyskúšať vlastnú fotku",
+    "another": "Vyskúšať inú fotku",
+    "private": "Vaša fotka zostane v tomto zariadení.",
+    "sharp": "V tomto rozmere bude fotka ostrá.",
+    "soft": "V tomto rozmere môže byť fotka menej ostrá.",
+    "failed": "Tento súbor sa nepodarilo otvoriť. Skúste fotku vo formáte JPG alebo PNG."
   }
 }

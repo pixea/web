@@ -1,0 +1,114 @@
+/* Prints with real edges. --depth is how thick the material is. Everything
+   turns through transforms alone, so nothing is laid out or painted again. */
+.tilt {
+  --px: 0;
+  --py: 0;
+  perspective: 1400px;
+}
+.p3 {
+  --depth: 0px;
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+}
+.p3[data-material="canvas"] {
+  --depth: 24px;
+}
+.p3[data-material="panel"] {
+  --depth: 18px;
+}
+.p3-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateZ(calc(var(--depth) / 2));
+}
+.p3[data-material="paper"] .p3-front {
+  padding: clamp(5px, 2.2%, 12px);
+  background: #fff;
+}
+.p3-side {
+  position: absolute;
+  overflow: hidden;
+  background: #e9e7e2;
+}
+.p3-left,
+.p3-right {
+  top: 0;
+  width: var(--depth);
+  height: 100%;
+  margin-left: calc(var(--depth) / -2);
+}
+.p3-left {
+  left: 0;
+  transform: rotateY(-90deg);
+}
+.p3-right {
+  left: 100%;
+  transform: rotateY(90deg);
+}
+.p3-top,
+.p3-bottom {
+  left: 0;
+  width: 100%;
+  height: var(--depth);
+  margin-top: calc(var(--depth) / -2);
+}
+.p3-top {
+  top: 0;
+  transform: rotateX(90deg);
+}
+.p3-bottom {
+  top: 100%;
+  transform: rotateX(-90deg);
+}
+/* The wrapped photo continues around the edge, in shade. */
+.p3-left img {
+  object-position: left;
+}
+.p3-right img {
+  object-position: right;
+}
+.p3-top img {
+  object-position: top;
+}
+.p3-bottom img {
+  object-position: bottom;
+}
+.p3-side::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0b1020;
+  opacity: 0.16;
+}
+.p3[data-material="canvas"] .p3-side::after {
+  opacity: 0.34;
+}
+.p3-shadow {
+  position: absolute;
+  inset: 14% 8% 6%;
+  border-radius: 1rem;
+  box-shadow: 0 1.5rem 3.25rem 1rem #0b1020;
+  opacity: 0.42;
+  transform: translateZ(calc(var(--depth) / -2 - 1px));
+}
+.dark .p3-shadow {
+  opacity: 0.8;
+}
+/* Light slides over the surface as the print turns. */
+.p3-light {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    #ffffff52 49%,
+    #ffffff1f 54%,
+    transparent 62%
+  );
+  transform: translate(calc(var(--px, 0) * -34%), calc(var(--py, 0) * -12%));
+}
+.p3[data-material="canvas"] .p3-light {
+  opacity: 0.35;
+}

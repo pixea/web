@@ -1,12 +1,16 @@
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
+import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
-import { brandColors } from "./color-strip";
 import { HomeHero } from "./home-hero";
+import { Photo } from "./photo";
 import type { Size } from "./print";
-import { ProductTiles, type Tile } from "./product-tiles";
-import { stepIds } from "./steps";
+import { HowItWorks } from "./how-it-works";
+import { ProductStories } from "./product-stories";
+import type { Tile } from "./product-tiles";
+import { SizeTry } from "./size-try";
+import { supportLinks } from "@/lib/support";
 
 const carriers = [
   ["Packeta", "packeta", 102],
@@ -16,7 +20,8 @@ const carriers = [
   ["Balíkovo", "balikovo", 40],
 ] as const;
 const themed = ["dpd", "sps"];
-const trust = ["private", "experience", "delivery"] as const;
+const promises = ["private", "experience", "sharp"] as const;
+const questions = ["account", "blurry", "sizes", "private"] as const;
 const exampleSizes: Size[] = [
   { id: "10x15", short: 10, long: 15 },
   { id: "13x18", short: 13, long: 18 },
@@ -26,10 +31,13 @@ const exampleSizes: Size[] = [
 
 /** At most four sizes, spread from the smallest to the largest. */
 function pickSizes(sizes: Size[]) {
-  const unique = [...new Map(sizes.map((s) => [s.short + "x" + s.long, s])).values()]
-    .sort((a, b) => a.short * a.long - b.short * b.long);
+  const unique = [
+    ...new Map(sizes.map((s) => [s.short + "x" + s.long, s])).values(),
+  ].sort((a, b) => a.short * a.long - b.short * b.long);
   if (unique.length <= 4) return unique.length ? unique : exampleSizes;
-  return [0, 1, 2, 3].map((n) => unique[Math.round((n * (unique.length - 1)) / 3)]);
+  return [0, 1, 2, 3].map(
+    (n) => unique[Math.round((n * (unique.length - 1)) / 3)],
+  );
 }
 
 /** The home page. The shop and the design preview both render this. */
@@ -43,93 +51,151 @@ export function HomeView({
   start: ComponentProps<typeof Link>["href"];
 }) {
   const t = useTranslations("Home");
-  const print = useTranslations("Print");
   const shop = useTranslations("Shop");
+  const locale = useLocale() as Locales;
   const open = products.length > 0;
+  const action = (
+    <Link
+      prefetch={false}
+      href={open ? start : "/contact"}
+      className="btn btn-main"
+    >
+      {open ? t("start") : shop("contact")}
+    </Link>
+  );
   return (
-    <div className="flex w-full flex-col gap-14 md:gap-20">
-      <HomeHero sizes={pickSizes(sizes)}>
+    <div className="flex w-full flex-col gap-16 md:gap-28">
+      <HomeHero>
         <h1 className="display">{t("title")}</h1>
-        <p className="max-w-[21rem] text-pretty text-lg leading-normal">
+        <p className="max-w-[23rem] text-pretty text-lg leading-normal">
           {open ? t("lead") : shop("closed")}
         </p>
-        <Link
-          prefetch={false}
-          href={open ? start : "/contact"}
-          className="btn btn-main"
-        >
-          {open ? t("start") : shop("contact")}
-        </Link>
+        {action}
       </HomeHero>
 
       {open && (
         <>
-          <section>
-            <h2 className="section">{t("products")}</h2>
-            <ProductTiles products={products} />
+          <section className="reveal">
+            <header className="home-head">
+              <h2>{t("products")}</h2>
+              <p>{t("productsText")}</p>
+            </header>
+            <ProductStories products={products} />
           </section>
-          <section>
-            <h2 className="section">{t("how")}</h2>
-            <ol className="grid gap-6 sm:grid-cols-3 sm:gap-5">
-              {stepIds.map((step, index) => (
-                <li key={step} className="flex flex-col gap-1">
-                  <span
-                    aria-hidden
-                    className="mb-2 h-1 rounded-full"
-                    style={{ background: brandColors[index] }}
-                  />
-                  <h3 className="text-lg font-bold leading-snug">
-                    {index + 1}. {print(`steps.${step}`)}
-                  </h3>
-                  <p className="text-pretty text-[var(--muted)]">
-                    {t(`stepText.${step}`)}
-                  </p>
-                </li>
-              ))}
-            </ol>
+
+          <section className="reveal">
+            <header className="home-head">
+              <h2>{t("try")}</h2>
+              <p>{t("tryText")}</p>
+            </header>
+            <SizeTry sizes={pickSizes(sizes)} />
+          </section>
+
+          <section className="reveal">
+            <header className="home-head">
+              <h2>{t("how")}</h2>
+            </header>
+            <HowItWorks />
           </section>
         </>
       )}
 
-      <section className="border-t border-[var(--line)] pt-8">
-        <div className="grid gap-5 sm:grid-cols-3">
-          {trust.map((id) => (
-            <div key={id}>
-              <h3 className="font-bold">{t(`trust.${id}.title`)}</h3>
-              <p className="text-pretty text-[var(--muted)]">
-                {t(`trust.${id}.text`)}
-              </p>
-            </div>
-          ))}
+      <section className="reveal grid gap-8 md:grid-cols-2 md:gap-16">
+        <div>
+          <header className="home-head">
+            <h2>{t("delivery.title")}</h2>
+            <p>{t("delivery.text")}</p>
+          </header>
+          <ul
+            aria-label={t("carriers")}
+            className="flex flex-wrap items-center gap-x-8 gap-y-5"
+          >
+            {carriers.map(([name, file, width]) => (
+              <li key={file}>
+                {(themed.includes(file) ? ["_light", "_dark"] : [""]).map(
+                  (theme) => (
+                    <Image
+                      key={theme}
+                      src={`/other/delivery/${file}${theme}.svg`}
+                      width={width}
+                      height={40}
+                      alt={name}
+                      className={
+                        theme === "_light"
+                          ? "h-8 w-auto dark:hidden"
+                          : theme === "_dark"
+                            ? "hidden h-8 w-auto dark:block"
+                            : "h-8 w-auto"
+                      }
+                    />
+                  ),
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul
-          aria-label={t("carriers")}
-          className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4"
-        >
-          {carriers.map(([name, file, width]) => (
-            <li key={file}>
-              {(themed.includes(file) ? ["_light", "_dark"] : [""]).map(
-                (theme) => (
-                  <Image
-                    key={theme}
-                    src={`/other/delivery/${file}${theme}.svg`}
-                    width={width}
-                    height={40}
-                    alt={name}
-                    className={
-                      theme === "_light"
-                        ? "h-8 w-auto dark:hidden"
-                        : theme === "_dark"
-                          ? "hidden h-8 w-auto dark:block"
-                          : "h-8 w-auto"
-                    }
-                  />
-                ),
-              )}
+        <address className="panel flex flex-col items-start gap-1 not-italic md:p-8">
+          <h3 className="text-lg font-bold">{t("visit.title")}</h3>
+          <p className="text-pretty text-[var(--muted)]">{t("visit.text")}</p>
+          <p className="mt-3 font-semibold">Dukelská 57/64, Giraltovce</p>
+          <div className="flex flex-wrap gap-x-5">
+            {supportLinks(locale).map(({ label, href }) => (
+              <a key={href} href={href} className="text-link">
+                {label}
+              </a>
+            ))}
+          </div>
+        </address>
+      </section>
+
+      <section className="reveal">
+        <h2 className="sr-only">{t("promises.title")}</h2>
+        <ul className="promises">
+          {promises.map((id) => (
+            <li key={id}>
+              <strong>{t(`promises.${id}.big`)}</strong>
+              <h3 className="font-bold">{t(`promises.${id}.title`)}</h3>
+              <p className="text-pretty text-[var(--muted)]">
+                {t(`promises.${id}.text`)}
+              </p>
             </li>
           ))}
         </ul>
       </section>
+
+      {open && (
+        <>
+          <section className="reveal grid gap-x-16 md:grid-cols-[1fr_1.6fr]">
+            <header className="home-head">
+              <h2>{t("questions.title")}</h2>
+            </header>
+            <div className="border-t border-[var(--line)]">
+              {questions.map((id) => (
+                <details key={id} className="question">
+                  <summary>{t(`questions.${id}.q`)}</summary>
+                  <p>{t(`questions.${id}.a`)}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section className="closing">
+            <Photo
+              src="/family.jpg"
+              alt=""
+              sizes="640px"
+              className="closing-photo"
+            />
+            <div className="flex flex-col items-start gap-4 p-6 sm:p-10 md:p-14">
+              <h2 className="closing-title">{t("closing.title")}</h2>
+              <p className="max-w-[24rem] text-pretty text-lg">
+                {t("closing.text")}
+              </p>
+              {action}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

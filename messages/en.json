@@ -593,28 +593,80 @@
     "title": "Touch your memories",
     "lead": "Turn the photos on your phone into prints you can hold. No account needed.",
     "start": "Choose your photos",
-    "try": "Try a print size",
-    "photo": "Example photo at its printed size",
+    "photo": "A family photo printed on a board, next to the same photo on a phone",
     "products": "What would you like to make?",
+    "productsText": "Every picture here is a real print, photographed up close.",
+    "stories": {
+      "more": "Take a closer look",
+      "paper": {
+        "title": "Colours that jump off the paper",
+        "text": "The classic print for albums, frames and the fridge door."
+      },
+      "canvas": {
+        "title": "Texture you’ll want to touch",
+        "text": "Your photo on canvas. The picture carries on around the edges, so it needs no frame."
+      },
+      "panel": {
+        "title": "A photo with real presence",
+        "text": "Your photo on a solid board. Its clean edge lifts the picture off the wall."
+      }
+    },
+    "try": "See the real size before you buy",
+    "tryText": "Pick a size and see it next to an ordinary A4 sheet. Even better, try it with your own photo.",
     "how": "Three steps and you’re done",
     "stepText": {
       "photos": "See how big each print really is before you order.",
-      "delivery": "To your door, a pickup point or our counter.",
+      "delivery": "By courier to your door in Slovakia, or to a Z-BOX.",
       "check": "One clear price, then we start printing."
     },
-    "trust": {
+    "delivery": {
+      "title": "From our printer to your hands",
+      "text": "A courier brings it to your door anywhere in Slovakia, or you pick it up from a Packeta Z-BOX whenever it suits you."
+    },
+    "visit": {
+      "title": "Or talk to a real person",
+      "text": "We’re a print shop you can visit or call. DPD Pickup and Balíkovo parcels are here too."
+    },
+    "promises": {
+      "title": "What you can count on",
       "private": {
-        "title": "Your photos stay private",
-        "text": "Originals are deleted after 30 days, previews after 6 months. We follow GDPR."
+        "big": "30 days",
+        "title": "Then your originals are deleted",
+        "text": "Previews go after 6 months. We follow GDPR."
       },
       "experience": {
-        "title": "10+ years of experience",
-        "text": "A real print shop you can visit or call."
+        "big": "10+ years",
+        "title": "Of printing experience",
+        "text": "Real people who look after your photos."
       },
-      "delivery": {
-        "title": "Delivered your way",
-        "text": "DPD Pickup and Balikovo also at our branch: Dukelská 57/64, Giraltovce."
+      "sharp": {
+        "big": "0 surprises",
+        "title": "We warn you before it prints blurry",
+        "text": "You see the size, the crop and the price before you order."
       }
+    },
+    "questions": {
+      "title": "Good to know",
+      "account": {
+        "q": "Do I need an account?",
+        "a": "No. Choose your photos, fill in the delivery details and send the order."
+      },
+      "blurry": {
+        "q": "Will my photo look good when it’s big?",
+        "a": "We check every photo against the size you choose. If it could look blurry, we tell you and you can pick a smaller size."
+      },
+      "sizes": {
+        "q": "Can I order different sizes at once?",
+        "a": "Yes. You can mix sizes and set the number of copies for each photo."
+      },
+      "private": {
+        "q": "What happens to my photos?",
+        "a": "We use them to make your order. Originals are deleted after 30 days and previews after 6 months."
+      }
+    },
+    "closing": {
+      "title": "Your best photo is still in your phone",
+      "text": "Give it a place where you’ll see it every day."
     },
     "carriers": "Delivery companies we work with"
   },
@@ -681,5 +733,16 @@
     "total": "Total so far",
     "copiesOf": "Copies of {name}",
     "settings": "Print settings"
+  },
+  "Try": {
+    "size": "Print size",
+    "example": "Example photo at its printed size",
+    "own": "Your photo at its printed size",
+    "choose": "Try your own photo",
+    "another": "Try another photo",
+    "private": "Your photo stays on this device.",
+    "sharp": "This photo will look sharp at this size.",
+    "soft": "This photo may look blurry at this size.",
+    "failed": "We couldn’t open this file. Try a JPG or PNG photo."
   }
 }

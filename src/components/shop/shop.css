@@ -263,7 +263,8 @@ textarea.input {
 .shop .choice:hover {
   background: var(--surface);
 }
-.shop .choice:is([data-state="checked"], :has(> :checked)) {
+.shop
+  .choice:is([data-state="checked"], [aria-pressed="true"], :has(> :checked)) {
   background: var(--tint);
   box-shadow: inset 0 0 0 2px var(--link);
 }
