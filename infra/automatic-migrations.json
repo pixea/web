@@ -1,0 +1,8 @@
+{
+  "0001_accepted_orders.sql": "60fefcb0dc8c72c43b6f903ce4058f7710aa478982fed1d4cc8a3ff38b5df769",
+  "0002_private_galleries.sql": "e0c5306af7bd15a3132a7392ebdfac9befc4de49fecb4ff4760f50d800aefcab",
+  "0003_material_costs.sql": "e25d97b25b5ed39b6b0ddd84c0209555707cd5fe1ab779a065db7c2484296bd6",
+  "0004_feedback_rewards.sql": "745d35c4872286c460d7a75c5e07a87ea04c9cb61260de339450c53d7b823b27",
+  "0005_incoming_transfers.sql": "3116f24e3c2742e72802d06c53f5d5e33047b9f399a0f05b7ac34ca8d7ce3da9",
+  "0006_order_corrections.sql": "51e38f91111da17d48e08d3b238d9aedd12873e4f5ca36f7dcf6d04ddd18fa24"
+}
