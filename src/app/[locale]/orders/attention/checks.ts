@@ -1,4 +1,5 @@
 import { and, inArray, isNotNull, sql } from "drizzle-orm";
+import { enabled } from "@/shop/corrections/records";
 import getDb from "@/db";
 import { reason } from "../transfers/reason";
 import { orders } from "@/db/schema";
@@ -121,6 +122,31 @@ async function bankReview(
   }));
 }
 
+async function corrections(locale: Locales): Promise<AttentionItem[]> {
+  const { results } = await getDb()
+    .$client.prepare(
+      `
+    SELECT c.orderId,o.reference,c.requestedAt,c.submittedAt FROM orderCorrection c
+    JOIN "order" o ON o.id=c.orderId
+    WHERE o.status!='delivered' AND o.reference IS NOT NULL AND
+      c.version=(SELECT max(p.version) FROM orderCorrection p WHERE p.orderId=c.orderId)
+  `,
+    )
+    .all<{
+      orderId: string;
+      reference: string;
+      requestedAt: string;
+      submittedAt: string | null;
+    }>();
+  return results.map((c) => ({
+    orderId: c.orderId,
+    reference: c.reference,
+    reason: c.submittedAt ? "review" : "customer",
+    since: c.submittedAt ?? c.requestedAt,
+    href: href(locale, c.orderId),
+  }));
+}
+
 export async function checks(locale: Locales) {
   const now = Date.now();
   const setting = process.env.PIXEA_ATTENTION_HOURS;
@@ -134,7 +160,9 @@ export async function checks(locale: Locales) {
     orders,
     bank: await bankReview(locale).catch(() => undefined),
     invoices: undefined,
-    corrections: undefined,
+    corrections: enabled()
+      ? await corrections(locale).catch(() => undefined)
+      : undefined,
   };
   return { now, sources, configured: !!setting };
 }

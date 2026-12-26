@@ -209,6 +209,16 @@ for (const locale of ["en", "sk"]) {
       await staff.goto(queue);
       await main.getByText(waiting, { exact: true }).waitFor();
       await capture(staff, "desktop-02-waiting");
+      const attention = en
+        ? "/en/orders/attention"
+        : "/sk/objednavky/pozornost";
+      await staff.goto(attention);
+      await main
+        .locator("p")
+        .filter({ hasText: en ? "Waiting for customer" : "Čaká na zákazníka" })
+        .first()
+        .waitFor();
+      await capture(staff, "desktop-02-attention");
       const link = new URL(
         mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
       );
@@ -331,6 +341,14 @@ for (const locale of ["en", "sk"]) {
         .waitFor();
       await customer.evaluate(() => window.scrollTo(0, 0));
       await capture(customer, "mobile-05-submitted");
+      await staff.goto(attention);
+      await main
+        .locator("p")
+        .filter({
+          hasText: en ? "Ready for staff review" : "Pripravené na kontrolu",
+        })
+        .first()
+        .waitFor();
       await staff.goto(queue);
       await main.getByText(submitted, { exact: true }).click();
       await main.locator("summary").filter({ hasText: submitted }).waitFor();
