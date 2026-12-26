@@ -57,6 +57,12 @@ npm run test:cloudflare
 
 For schema changes, edit `src/db/schema.ts`, run `npm run db:generate`, review the new SQL and metadata in `drizzle/d1/`, then run `npm run db:migrate` locally. Only the files in `drizzle/d1/` apply to D1. Earlier migrations are retained as history.
 
+## Dependency maintenance
+
+Keep GitHub vulnerability alerts enabled. Automatic Dependabot pull requests are disabled for this repository. For a refresh, run `npm outdated` and `npm audit` on Node 24. Review the affected packages and update the manifest and lockfile together in one branch. Check the transitive overrides with `npm ls terser dompurify domutils esbuild` and remove each pin when the parent accepts a patched version.
+
+Run `npm ci`, `npm audit`, `npm run infra:check`, `npm run lint`, `npm run cf:check` and `npm run test:cloudflare`. Review install scripts and the lockfile before pushing a trusted branch. Check the protected preview and the subsequent main deployment.
+
 ## Remote branch previews
 
 Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on the **Previews Base** tab of `pixea-production`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.

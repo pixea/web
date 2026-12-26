@@ -11,6 +11,19 @@ export async function inspect(request, targets) {
     });
   }
   const workers = await get("/workers/workers");
+  // The retired Worker and the active preview database have the same name.
+  // Check routing and builds without changing either resource.
+  const legacy = workers.find((w) => w.name === "pixea-preview");
+  if (legacy) {
+    if (
+      !legacy.id ||
+      legacy.subdomain?.enabled !== false ||
+      legacy.subdomain?.previews_enabled !== false ||
+      (await get("/workers/domains")).some((d) => d.service === legacy.name) ||
+      (await get("/builds/workers/" + legacy.id + "/triggers")).length !== 0
+    )
+      throw new Error("Review retired pixea-preview Worker routing and builds");
+  }
   const databases = await get("/d1/database");
   const standard = (await get("/r2/buckets")).buckets;
   const eu = (await get("/r2/buckets", "eu")).buckets;
