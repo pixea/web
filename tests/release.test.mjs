@@ -149,3 +149,148 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   apps[1].policies[0].decision = "bypass";
   await assert.rejects(run(), /allowlist/);
 });
+
+import { spawnSync } from "node:child_process";
+import {
+  previewTrigger,
+  trustedBuilds,
+  upstreamGuard,
+} from "../scripts/triggers.mjs";
+import { checkTrustedBuild, checkLogin } from "../scripts/preview.mjs";
+import { planBuilds } from "../scripts/builds.mjs";
+import config from "../infra/builds.json" with { type: "json" };
+import targets from "../infra/cloudflare.json" with { type: "json" };
+
+test("repository push guard rejects forks, stale commits and pull request refs before npm", () => {
+  const shell =
+    'git() { if test "$1" = rev-parse; then echo "$HEAD_SHA"; else printf "%s\\trefs/heads/%s\\n" "$UPSTREAM" "$WORKERS_CI_BRANCH"; fi; }; ';
+  const sha = "a".repeat(40);
+  const vars = {
+    WORKERS_CI: "1",
+    WORKERS_CI_BRANCH: "codex/normal",
+    WORKERS_CI_COMMIT_SHA: sha,
+    UPSTREAM: sha,
+    HEAD_SHA: sha,
+  };
+  const guard = (overrides) =>
+    spawnSync("sh", ["-c", shell + upstreamGuard + "; echo pass"], {
+      env: { ...vars, ...overrides },
+      encoding: "utf8",
+    }).stdout.trim();
+  assert.equal(guard({}), "pass");
+  assert.match(upstreamGuard, /https:\/\/github\.com\/pixea\/web\.git/);
+  for (const delta of [
+    { HEAD_SHA: "c".repeat(40) },
+    { UPSTREAM: "b".repeat(40) },
+    { UPSTREAM: "" },
+    { WORKERS_CI: "0" },
+  ])
+    assert.equal(guard(delta), "");
+  checkTrustedBuild(vars);
+  for (const branch of [
+    "main",
+    "refs/pull/23/head",
+    "dependabot/npm",
+    "renovate/npm",
+    "HEAD",
+  ]) {
+    assert.equal(guard({ WORKERS_CI_BRANCH: branch }), "");
+    assert.throws(() =>
+      checkTrustedBuild({ ...vars, WORKERS_CI_BRANCH: branch }),
+    );
+  }
+  assert.throws(() =>
+    checkTrustedBuild({ ...vars, PIXEA_PRODUCTION_D1_ID: "bad" }),
+  );
+});
+
+test("preview must redirect an anonymous visitor to Access", async () => {
+  const host = "branch-pixea-production.test.workers.dev";
+  const send = (status, location) => async () =>
+    new Response(null, { status, headers: { location } });
+  const probe = (...args) => checkLogin("https://" + host, send(...args));
+  await probe(
+    302,
+    "https://team.cloudflareaccess.com/cdn-cgi/access/login/" +
+      host +
+      "?redirect_url=/",
+  );
+  await assert.rejects(probe(200, "/"));
+  await assert.rejects(
+    probe(302, "https://wrong.example.org/cdn-cgi/access/login/" + host),
+  );
+  await assert.rejects(
+    probe(302, "https://team.cloudflareaccess.com/cdn-cgi/access/login/other"),
+  );
+});
+
+test("independent pushes are scoped to the connected repo and cannot deploy main", async () => {
+  const worker = { id: "worker", name: targets.worker };
+  const repo = config.git_repository;
+  const connection = { ...repo, repo_connection_uuid: "repo" };
+  const triggers = [];
+  const data = {};
+  const request = async ({ path, body, method }) => {
+    if (path === "/builds/tokens")
+      return ["preview", "production"].map((build_token_uuid) => ({
+        build_token_uuid,
+      }));
+    if (path === "/workers/workers/" + worker.name) return worker;
+    if (path === "/workers/scripts/" + worker.name + "/settings")
+      return {
+        bindings: [
+          { name: "PIXEA_ENVIRONMENT", text: "production" },
+          { name: "DB", database_id: "prod" },
+          {
+            name: "PHOTOS",
+            bucket_name: targets.production.bucket,
+            jurisdiction: "eu",
+          },
+          { name: "AUTH_SECRET", type: "secret_text" },
+          { name: "AUTH_RESEND_KEY", type: "secret_text" },
+        ],
+      };
+    if (path === "/builds/workers/worker/triggers") return triggers;
+    if (path === "/builds/triggers") {
+      const id = "id" + triggers.length;
+      data[id] = {};
+      triggers.push({ ...body, trigger_uuid: id, repo_connection: connection });
+      return;
+    }
+    if (path.endsWith("/environment_variables")) {
+      const id = path.split("/")[3];
+      if (method === "PATCH") data[id] = body;
+      return data[id];
+    }
+    throw Error(path);
+  };
+  const branch = (apply) =>
+    trustedBuilds(request, worker, repo, "test-db", "preview", "repo", apply);
+  const prod = (token) =>
+    planBuilds(request, targets, config, { production: "prod" }, token);
+  assert.equal((await branch(false)).length, 1);
+  assert.equal(triggers.length, 0);
+  assert.deepEqual(await branch(true), []);
+  assert.deepEqual(await branch(false), []);
+  assert.deepEqual(triggers[0].branch_excludes, ["main"]);
+  assert.ok(triggers[0].build_command.startsWith(upstreamGuard + "; npm ci"));
+  assert.ok(triggers[0].deploy_command.startsWith(upstreamGuard));
+  assert.equal(data.id0.SKIP_DEPENDENCY_INSTALL.value, "1");
+  assert.equal(data.id0.PIXEA_PRODUCTION_D1_ID, undefined);
+  assert.deepEqual((await prod()).blocked, [
+    "dedicated production build token",
+  ]);
+  await assert.rejects(prod("preview"), /different/);
+  const create = (await prod("production")).ops[0];
+  assert.deepEqual(create.body.branch_includes, ["main"]);
+  await request(create);
+  await request((await prod("production")).ops[0]);
+  assert.deepEqual(await prod("production"), { ops: [], blocked: [] });
+  assert.equal(data.id1.PIXEA_PREVIEW_D1_ID, undefined);
+  triggers[0].deploy_command = "npx wrangler deploy";
+  await assert.rejects(branch(false), /trigger/);
+  await assert.rejects(prod("production"), /trigger/);
+  assert.throws(() =>
+    previewTrigger(worker, { ...repo, repo_name: "fork" }, "repo", "preview"),
+  );
+});

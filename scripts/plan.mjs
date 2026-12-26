@@ -8,7 +8,7 @@ import targets from "../infra/cloudflare.json" with { type: "json" };
 import { trustedBuilds } from "./triggers.mjs";
 import { protectMain } from "./main.mjs";
 import { request } from "./cloudflare.mjs";
-import { previewAccess, previewRouting } from "./access.mjs";
+import { previewAccess, previewRouting, storefrontAccess } from "./access.mjs";
 const emails = process.env.PIXEA_PREVIEW_EMAILS;
 const setupAccess = process.argv[2] === "--configure-access";
 const setupRouting = process.argv[2] === "--enable-preview-urls";
@@ -160,6 +160,8 @@ if (apply) {
           : "update main settings",
     ),
   );
+  if (connect && !(await storefrontAccess(request, emails)).verified)
+    throw new Error("Verify private storefront Access before connecting main");
   if (connect && (await protectMain()).create)
     throw new Error("Protect main before configuring production builds");
   if (configure) {

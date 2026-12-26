@@ -4,7 +4,7 @@ One Worker, `pixea-production`, owns production and all new [branch Previews](ht
 
 | Target | D1 | Private R2 | Delivery |
 | --- | --- | --- | --- |
-| Shared test | `pixea-preview` | `pixea-photos-preview` | Trusted branches via `npm run cf:branch` |
+| Shared test | `pixea-preview` | `pixea-photos-preview` | Verified upstream pushes or manual `npm run cf:branch` |
 | Production | `pixea-production` | `pixea-photos-production` (EU) | Reviewed `main` via `npm run cf:production` |
 
 Both databases have EU jurisdiction. The existing preview bucket uses the default jurisdiction. All previews share test storage. No deployment copies data. The production Worker serves the current release privately on `pixea.sk`. The apex has a dedicated Access application. Its workers.dev production hostname stays disabled. The preview switch also enables Worker version URLs behind Access. Public ordering is a separate release.
@@ -43,13 +43,23 @@ Previews Base is a template for new previews under that Worker. The generated `p
 ### Prepare a trusted preview
 
 1. Run `npm run infra:plan` and review missing bindings. Then run `npm run infra:plan -- --configure-preview-base` with Workers write access. It fills absent preview bindings and generates a new authentication secret only when missing. A conflicting binding stops the operation. Enter the separate Resend key through the dashboard. The plan reports any outstanding prerequisites even after a successful partial setup.
-2. Keep **Enable Preview Builds** off. Every new Preview can receive these secrets. Review the code and dependencies before deployment. Tests use synthetic records and an in-memory email sink.
+2. Keep the extra **Enable Preview Builds** switch off. The filtered trigger below already publishes branch Previews. Every new Preview can receive the shared test secrets. Tests use synthetic records and an in-memory email sink.
 3. Complete [Zero Trust setup](https://developers.cloudflare.com/cloudflare-one/setup/). In the operator shell set `PIXEA_PREVIEW_EMAILS` to the approved comma-separated email addresses. Never commit this list. Include Workers, Access organization, identity provider and application/policy read permissions. Use the same read permissions plus preview deployment rights for `cf:branch`.
 4. Run `npm run infra:plan`, then `npm run infra:plan -- --configure-access` with Access application and policy write permission. If no one-time PIN provider exists, initial setup also needs identity provider write permission. This adopts exact matching [preview-only Access policies](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) or provisions missing ones. The old Worker gets its own policy while it exists. Conflicting coverage, extra rules and changed email lists require review. The planner never overwrites an existing policy.
 5. Check the plan again. Use `npm run infra:plan -- --enable-preview-urls` with Workers write permission to enable just the shared Worker’s previews. This verifies the live policy first and reads the route back. Production deploys preserve the current preview flag and leave the production workers.dev endpoint off. Keep the root Wrangler defaults off.
 6. Follow the [branch instructions](../README.md#remote-branch-previews). Check branch and deployment URLs, a direct asset, version URLs and legacy demos signed out. Expect the appropriate Access login. Use only a **branch Preview** to test the shop with an approved inbox. [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) use production bindings. Check preview D1, private R2 and mail secret names before any test. Never use live payment data.
 
 If a URL serves content signed out, immediately disable preview URLs on that Worker, leave production workers.dev off, and recheck anonymously. Resolve policy drift before running the enable step again. Disabling routing does not remove deployments or data.
+
+### Trusted branch pushes
+
+Workers Builds listens to branch pushes in `pixea/web`. A separate trigger includes `*` and excludes `main`. It runs `wrangler preview` through the repository script. The trigger command is stored outside the checkout. It compares the checked-out SHA and the event SHA with the exact branch ref returned by `git ls-remote` from the canonical public GitHub repository. The command rejects pull refs, Dependabot and Renovate branches, stale pushes and missing upstream refs. `SKIP_DEPENDENCY_INSTALL=1` makes the trigger run this check before `npm ci`. It repeats the check before deployment.
+
+A fork pull request is not a trusted push. Keep outside contributions on their forks through review. Anyone who can push code to this repository can run code with the preview deployment credential and preview bindings. Limit write access accordingly. Access protects HTTP requests. It does not sandbox deployed code. Never publish unreviewed code by copying it onto a repository branch.
+
+For initial setup, verify the existing GitHub connection for repository ID `274494272` and set `PIXEA_REPO_CONNECTION_UUID` and `PIXEA_PREVIEW_BUILD_TOKEN_UUID` in the operator shell. Use the same Access and inventory checks as above. Plan with `npm run infra:plan`, then use `npm run infra:plan -- --configure-trusted` with Workers Builds write permission. The script can adopt the exact existing trigger and read its IDs on later runs. Review any conflicts before changing commands. CI receives the test database ID, Node version and install switch. It does not require the tester list or either mail key at build time.
+
+The first preview must be published manually. Keep at least one verified preview as a signed-out login check for subsequent deployments. Inspect the branch URL, immutable deployment and binding names after the first push. To pause branch deployments, exclude all paths on the trusted trigger and review the reported drift before restoring it.
 
 ### Protect main
 
@@ -69,7 +79,7 @@ The operator owns the apex separately from the branch preview policy. Use the sa
 ### Connect main
 
 - After merging the configuration and protecting `main`, use the existing GitHub authorization for `pixea/web`. Use a separate user-owned production deploy credential under **Settings → Builds → API token**. Workers Builds needs a credential even when an operator already has access to deploy a snapshot. Keeping the legacy build credential separate is Pixea policy. If the dashboard only offers token creation while connecting Git, verify the production and preview commands and keep automatic preview builds disabled before saving. Keep infrastructure writes, migrations, billing and DNS outside routine deploys.
-- Supply `PIXEA_PRODUCTION_BUILD_TOKEN_UUID` and `PIXEA_PREVIEW_BUILD_TOKEN_UUID` to the operator script for initial connection. Use distinct registered UUIDs from [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/). The existing preview token can supply the second UUID. Cloudflare holds the credential values. The disabled preview build template stops before deployment.
+- Supply `PIXEA_PRODUCTION_BUILD_TOKEN_UUID` to the operator script. The trusted trigger provides the existing preview token UUID. Use distinct registered UUIDs from [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/). Cloudflare holds the credential values. The operator adds a separate main-only trigger with production bindings and verifies its variables before a push. Do not enable a second preview mechanism.
 - Review `npm run infra:plan`, then use `npm run infra:plan -- --configure-builds`. The initial connection includes Node 24, the production D1 UUID, main commands and disabled automatic previews. Repeat the plan and inspect the first build and runtime bindings before adding routes.
 - Before enabling public traffic, run #56. Check both locales for noindex, verify test Access coverage, inspect direct object access, and test sign-in and a private upload on each configured surface. Noindex is not access control. Use synthetic data for previews. To give the first administrator access, wait for the intended owner to verify the exact email in the appropriate environment. Confirm the verified user ID and update only that record via authorized D1 administration. Verify the role after sign-in and that another account stays a customer. Never automatically grant the first visitor administrative rights.
 

@@ -47,7 +47,7 @@ export function previewTrigger(worker, repo, connectionId, token) {
     path_excludes: [],
     build_command:
       upstreamGuard +
-      "; npm run infra:check && npm run lint && npm run cf:check && npm run test:cloudflare",
+      "; npm ci && npm run infra:check && npm run lint && npm run cf:check && npm run test:cloudflare",
     deploy_command: upstreamGuard + "; npm run cf:branch -- --trusted",
   };
 }
@@ -100,6 +100,7 @@ export async function trustedBuilds(
   )
     throw new Error("Review preview token and database");
   const variables = {
+    SKIP_DEPENDENCY_INSTALL: { value: "1", is_secret: false },
     NODE_VERSION: { value: "24", is_secret: false },
     PIXEA_PREVIEW_D1_ID: { value: previewId, is_secret: false },
   };
