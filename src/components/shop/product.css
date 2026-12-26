@@ -1,0 +1,264 @@
+/* A product's own page. The print turns through --ry and --rx, set by
+   turn-print.tsx. */
+.product-hero {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(90% 90% at 12% 0%, var(--wall-light), transparent 75%),
+    var(--wall);
+  isolation: isolate;
+}
+.product-hero .product-glow {
+  position: absolute;
+  z-index: -1;
+  right: -14%;
+  bottom: -16%;
+  width: 76%;
+  height: 92%;
+  filter: blur(70px) saturate(1.6);
+  opacity: var(--glow);
+}
+.product-intro {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.125rem;
+  padding: 2rem 1.5rem 0;
+  overflow-wrap: anywhere;
+}
+.turn {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding-bottom: 1.25rem;
+}
+.turn-stage {
+  --ry: -26deg;
+  --rx: 6deg;
+  --px: -0.52;
+  --py: -0.2;
+  display: grid;
+  height: 21rem;
+  container-type: inline-size;
+  place-items: center;
+  perspective: 1500px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.turn-stage[data-held] {
+  cursor: grabbing;
+}
+.turn-stage img {
+  pointer-events: none;
+}
+.turn-in {
+  transform-style: preserve-3d;
+}
+.turn-print {
+  position: relative;
+  width: min(76cqw, 15rem * var(--ratio));
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+}
+.turn-print .p3 {
+  aspect-ratio: var(--ratio);
+}
+.turn-print .p3[data-material="canvas"] {
+  --depth: 34px;
+}
+.turn-print .p3[data-material="panel"] {
+  --depth: 22px;
+}
+/* A real print carries the photo to its edge. */
+.turn-print .p3[data-material="paper"] .p3-front {
+  padding: 0;
+}
+.turn-behind {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translate3d(5%, -9%, -70px) rotateZ(5deg);
+}
+.turn-last {
+  transform: translate3d(-5%, -13%, -140px) rotateZ(-6deg);
+}
+.turn-controls {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.75rem;
+  padding: 0.25rem;
+  border-radius: 99px;
+  background: var(--page);
+  font-weight: 550;
+}
+.turn-button {
+  display: grid;
+  width: var(--control);
+  height: var(--control);
+  place-items: center;
+  border-radius: 99px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.turn-button:hover {
+  background: var(--surface);
+}
+.turn-button[aria-disabled="true"] {
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+@media (min-width: 1024px) {
+  .product-hero {
+    grid-template-columns: 27rem 1fr;
+    align-items: center;
+    min-height: 36rem;
+  }
+  .product-intro {
+    padding: 2.5rem 0 2.5rem 3rem;
+  }
+  .turn {
+    padding-bottom: 1.5rem;
+  }
+  .turn-stage {
+    height: 30rem;
+  }
+  .turn-print {
+    width: min(76cqw, 22rem * var(--ratio));
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .turn-stage {
+    height: 27rem;
+  }
+  .turn-print {
+    width: min(76cqw, 20rem * var(--ratio));
+  }
+}
+
+.product-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4rem;
+  padding-block: 4rem 1.5rem;
+}
+@media (min-width: 768px) {
+  .product-body {
+    gap: 7rem;
+    padding-block: 7rem 3rem;
+  }
+}
+
+/* The real thing, large, with its story laid over a corner. */
+.close-up {
+  position: relative;
+}
+.close-up-photo {
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 1.5rem;
+}
+.close-up-text {
+  position: relative;
+  max-width: 27rem;
+  margin: -2.5rem 0 0;
+  padding: 1.5rem 1.5rem 0 0;
+  border-radius: 0 1.5rem 0 0;
+  background: var(--page);
+}
+.shop .close-up-text h2 {
+  font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.5rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.close-up-text p {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+@media (min-width: 768px) {
+  .close-up-photo {
+    aspect-ratio: 2 / 1;
+  }
+  .close-up-text {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    padding: 2rem 2.5rem 0 0;
+  }
+  /* These photos have their quiet corner on the other side. */
+  .close-up[data-material="panel"] .close-up-text {
+    right: 0;
+    left: auto;
+    padding: 2rem 0 0 2.5rem;
+    border-radius: 1.5rem 0 0;
+  }
+}
+
+.product-options {
+  display: grid;
+  gap: 2rem;
+}
+.product-options dt {
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.product-options ul {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.product-options li {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.product-options li span {
+  color: var(--muted);
+}
+
+.product-bar {
+  position: sticky;
+  z-index: 5;
+  bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.625rem 0.625rem 0.625rem 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--page);
+  box-shadow: 0 12px 32px -10px #0b102059;
+  line-height: 1.3;
+}
+.product-bar .btn {
+  flex: none;
+}
+@media (min-width: 768px) {
+  .product-bar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turn-in {
+    animation: present 1.3s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  }
+}
+@keyframes present {
+  from {
+    transform: translateY(1.5rem) rotateY(-48deg) scale(0.88);
+  }
+}

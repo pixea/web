@@ -744,5 +744,31 @@
     "sharp": "V tomto rozmere bude fotka ostrá.",
     "soft": "V tomto rozmere môže byť fotka menej ostrá.",
     "failed": "Tento súbor sa nepodarilo otvoriť. Skúste fotku vo formáte JPG alebo PNG."
+  },
+  "Product": {
+    "example": "Ukážková fotka ako hotový výtlačok",
+    "turn": "Otočiť výtlačok",
+    "turnLeft": "Otočiť doľava",
+    "turnRight": "Otočiť doprava",
+    "drag": "Potiahnutím otočíte",
+    "story": {
+      "paper": {
+        "title": "Fotka, ktorú chytíte do ruky",
+        "text": "Žiadna obrazovka ani posúvanie prstom. Toto je skutočný výtlačok odfotený zblízka, s farbami, ktoré zachytávajú svetlo."
+      },
+      "canvas": {
+        "title": "Fotka nekončí na okraji",
+        "text": "Pokračuje aj po bokoch a v rohoch je úhľadne zložená. Zblízka vidíte štruktúru plátna."
+      },
+      "panel": {
+        "title": "Hrúbka, ktorá vynikne",
+        "text": "Vaša fotka je na pevnej doske. Pri pohľade zboku uvidíte jej čistú a rovnú hranu."
+      }
+    },
+    "sizes": "Nájdite správny rozmer",
+    "sizesText": "Všetko je v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
+    "sizeText": "Pozrite si ho v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
+    "options": "Upravte si ho podľa seba",
+    "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
   }
 }

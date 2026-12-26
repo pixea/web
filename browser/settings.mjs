@@ -192,8 +192,17 @@ test("staff settings persist for one print and feed the customer editor", async 
 
   await page.context().clearCookies();
   await page.goto("/en/product/photo-print");
-  await main.getByText("Glossy, Matte").waitFor();
-  await main.locator('a[href*="?productId="]').click();
+  await main
+    .getByRole("listitem")
+    .filter({ hasText: /^Glossy/ })
+    .waitFor();
+  await main
+    .getByRole("listitem")
+    .filter({ hasText: /^Matte/ })
+    .waitFor();
+  await main.locator('a[href*="?productId="]').first().click();
+  // The product page has a file input of its own for trying a size.
+  await page.waitForURL(/\?productId=/);
   const photo = await page.evaluate(
     () =>
       document.createElement("canvas").toDataURL("image/jpeg").split(",")[1],

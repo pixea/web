@@ -744,5 +744,31 @@
     "sharp": "This photo will look sharp at this size.",
     "soft": "This photo may look blurry at this size.",
     "failed": "We couldn’t open this file. Try a JPG or PNG photo."
+  },
+  "Product": {
+    "example": "Example photo as a finished print",
+    "turn": "Turn the print",
+    "turnLeft": "Turn left",
+    "turnRight": "Turn right",
+    "drag": "Drag to turn",
+    "story": {
+      "paper": {
+        "title": "A photo you can hold",
+        "text": "No screen, no swiping. This is a real print, photographed up close, with colours that catch the light."
+      },
+      "canvas": {
+        "title": "The photo doesn’t stop at the edge",
+        "text": "It wraps around the sides, folded neatly at the corners. Up close you can see the weave of the canvas."
+      },
+      "panel": {
+        "title": "Thick enough to stand out",
+        "text": "Your photo sits on a solid board. Look at it from the side and you’ll see its clean, straight edge."
+      }
+    },
+    "sizes": "Find the right size",
+    "sizesText": "Everything is to scale with an ordinary A4 sheet. Try it with your own photo.",
+    "sizeText": "See it to scale with an ordinary A4 sheet. Try it with your own photo.",
+    "options": "Make it yours",
+    "optionsText": "You’ll choose these when you order."
   }
 }
