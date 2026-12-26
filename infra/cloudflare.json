@@ -7,6 +7,7 @@
   },
   "production": {
     "database": "pixea-production",
+    "googleClientId": "463282894649-q11s67d60pg8bqs5nl4jmsl00f7708p2.apps.googleusercontent.com",
     "bucket": "pixea-photos-production",
     "jurisdiction": "eu",
     "databaseFingerprint": "a450a222fe32b97f8a0184f57969f795a7405869a24514c2e64f024e118d308b"

@@ -2,6 +2,7 @@
 
 import { Field } from "@/components/shop/field";
 import { sendCodeAction } from "./actions";
+import GoogleButton from "./google-button";
 import ErrorAlert from "./error-alert";
 import { useLocale, useTranslations } from "next-intl";
 import { useActionState } from "react";
@@ -9,7 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { destination } from "./destination";
 import { ActionState } from "@/lib/utils";
 
-const LogIn = ({ email }: { email?: string }) => {
+const LogIn = ({ email, google }: { email?: string; google?: string }) => {
   const t = useTranslations("Auth");
   const device = useTranslations("Phone");
   const [state, formAction, pending] = useActionState(
@@ -23,9 +24,13 @@ const LogIn = ({ email }: { email?: string }) => {
 
   return (
     <>
-      <h1>{editing ? device("email") : t("title")}</h1>
+      <h1>{editing ? (google ? t("resume") : device("email")) : t("title")}</h1>
 
-      <p>{t(editing ? "savePrint" : receipt ? "view" : "description")}</p>
+      <p>
+        {google
+          ? t(editing ? "resumeHint" : receipt ? "view" : "access")
+          : t(editing ? "savePrint" : receipt ? "view" : "description")}
+      </p>
 
       <ErrorAlert
         code={
@@ -58,6 +63,7 @@ const LogIn = ({ email }: { email?: string }) => {
           {t("continue")}
         </button>
       </form>
+      {google && <GoogleButton client={google} path={redirectUrl} />}
       {editing && (
         <a className="text-link justify-self-center" href={redirectUrl}>
           {t("guest")}

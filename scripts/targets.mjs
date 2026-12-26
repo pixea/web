@@ -101,7 +101,10 @@ export function targetConfig(config, env, id, inventory = targets) {
     vars: {
       AUTH_TRUST_HOST: "true",
       PIXEA_ENVIRONMENT: env,
-      ...(production && { AUTH_URL: "https://pixea.sk" }),
+      ...(production && {
+        AUTH_URL: "https://pixea.sk",
+        PIXEA_GOOGLE_CLIENT_ID: target.googleClientId,
+      }),
     },
     d1_databases: [
       {

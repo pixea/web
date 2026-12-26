@@ -1,3 +1,4 @@
+import targets from "../infra/cloudflare.json" with { type: "json" };
 import { previewRouting, storefrontAccess } from "./access.mjs";
 
 // The first promotion is explicit. Never select "latest" as a release target.
@@ -22,6 +23,7 @@ export function checkMainVersion(version, sha, productionId) {
     IMAGES: { type: "images" },
     AUTH_TRUST_HOST: { type: "plain_text", text: "true" },
     AUTH_URL: { type: "plain_text", text: "https://pixea.sk" },
+    PIXEA_GOOGLE_CLIENT_ID: { type: "plain_text", text: targets.production.googleClientId },
     PIXEA_ENVIRONMENT: { type: "plain_text", text: "production" },
     DB: { type: "d1", database_id: productionId },
     PHOTOS: {

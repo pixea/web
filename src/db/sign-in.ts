@@ -5,6 +5,8 @@ import { sessions } from "./schema";
 import { guestCartId, storedCart } from "./cart";
 import type { ShoppingCart } from "./validation";
 
+export const sessionAge = 30 * 24 * 60 * 60;
+
 function combine(
   account: ShoppingCart | null,
   guest: ShoppingCart,

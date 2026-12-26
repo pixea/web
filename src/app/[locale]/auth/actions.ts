@@ -2,6 +2,7 @@
 
 import { auth, signIn, signOut, unstable_update } from "@/auth";
 import getDb from "@/db";
+import { googleLinkCookie } from "@/db/google";
 import { users } from "@/db/schema";
 import { error, success } from "@/lib/utils";
 import { eq } from "drizzle-orm";
@@ -40,6 +41,9 @@ export const sendCodeAction = async (
   _prevState: unknown,
   formData: FormData,
 ) => {
+  const jar = await cookies();
+  const name = googleLinkCookie();
+  if (jar.has(name)) jar.delete({ name, path: "/", secure: name.startsWith("__Host-") });
   const state = await requestCode(formData);
   if (!("path" in state)) return state;
   redirect(

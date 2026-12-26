@@ -463,6 +463,11 @@
       "failed": "Odkaz sa nepodarilo otvoriť. Skúste to znova alebo sa prihláste e-mailom.",
       "profile": "Prejsť na účet"
     },
+    "access": "Otvorte si uložené fotky a objednávky.",
+    "resume": "Pokračovať inde",
+    "resumeHint": "S rovnakým e-mailom otvoríte celý košík aj na inom zariadení.",
+    "or": "alebo",
+    "googleError": "Prihlásenie cez Google sa nepodarilo. Skúste to znova alebo použite e-mail.",
     "savePrint": "Pošleme vám overovací kód. S rovnakým e-mailom otvoríte celý košík aj na inom zariadení.",
     "guest": "Pokračovať bez prihlásenia",
     "view": "Zadajte e-mail z objednávky a skontrolujte jej stav.",
@@ -471,6 +476,7 @@
     "nameHint": "Prosím vyplňte svoje meno, aby sme vás vedeli ľahko identifikovať."
   },
   "AuthVerify": {
+    "linkGoogle": "Na <address>{email}</address> sme poslali kód. Zadajte ho a nabudúce sa prihlásite priamo cez Google.",
     "title": "Zadajte kód",
     "description": "Kód sme poslali na adresu <address>{email}</address>.",
     "enterCode": "Prihlasovací kód",

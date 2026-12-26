@@ -6,6 +6,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { photographer } from "@/studios/server";
 import { Link } from "@/i18n/navigation";
+import { googleClient } from "@/lib/google";
 import LogIn from "./login";
 import Profile from "./account";
 import History from "./history";
@@ -31,7 +32,10 @@ const AuthPage = async ({
   if (!session)
     return (
       <Access>
-        <LogIn email={cookieStore.get("email")?.value} />
+        <LogIn
+          google={(await googleClient())?.client}
+          email={cookieStore.get("email")?.value}
+        />
       </Access>
     );
 
