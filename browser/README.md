@@ -40,3 +40,9 @@ node browser/cli.mjs local upload
 ```
 
 Use `CHROMIUM_PATH` for an existing Chromium executable. Local smoke and upload use disposable local data and leave a failure screenshot and Playwright trace in `.wrangler/browser/`. Keep them private. Run `node --test tests/browser.test.mjs` to validate the infrastructure guards with no account access.
+
+## Rehearse locally
+
+Use Node 24, run `npm ci` at the root and `npm ci --prefix browser`, then install Chromium with `npx --prefix browser playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run cf:check`, `npm run test:cloudflare` and `npm run test:journey` in that order. The browser cases run serially against fresh local shops. Keep this shell free of production secrets. Use `node --test browser/journey.mjs` for the short guest upload check.
+
+Run `npm run check:shop` against local D1 and local runtime settings. The command reports missing fields by name. It expects both payment methods for the first-order rehearsal. A pass cannot establish sender verification, legal approval, complete material coverage, remote access controls or readiness to launch. See [release checks](../docs/release-checks.md).

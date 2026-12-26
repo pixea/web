@@ -20,6 +20,18 @@ SELECT
     OR coalesce(trim(json_extract(name,'$.en')),'')='') incomplete
 FROM product WHERE status='active'`;
 
+export function storefrontChecks(read) {
+  const missing = [];
+  for (const locale of ["en", "sk"]) {
+    const pages = read(locale);
+    for (const page of ["about", ...policies])
+      if (!approvedPage(pages[page])) missing.push(locale + "." + page);
+  }
+  for (const [field, value] of Object.entries(contactDetails(read("contact"))))
+    if (!value) missing.push("contact." + field);
+  return missing;
+}
+
 export function preflight(data, read) {
   const missing = [];
   if (!data) missing.push("local D1");
@@ -28,13 +40,7 @@ export function preflight(data, read) {
     if (!data.products || data.incomplete)
       missing.push("active bilingual catalog");
   }
-  for (const locale of ["en", "sk"]) {
-    const pages = read(locale);
-    for (const page of ["about", ...policies])
-      if (!approvedPage(pages[page])) missing.push(locale + "." + page);
-  }
-  for (const [field, value] of Object.entries(contactDetails(read("contact"))))
-    if (!value) missing.push("contact." + field);
+  missing.push(...storefrontChecks(read));
   const env = process.env;
   if (!/^https:\/\/[a-z\d.-]+$/i.test(env.PIXEA_MAIL_ORIGIN ?? ""))
     missing.push("PIXEA_MAIL_ORIGIN");

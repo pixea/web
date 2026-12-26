@@ -21,9 +21,10 @@
     "infra:check": "node --test tests/infrastructure.test.mjs tests/release.test.mjs",
     "cf:production": "node scripts/production.mjs",
     "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run",
-    "test:journey": "node --test browser/journey.mjs",
+    "test:journey": "node --test --test-concurrency=1 browser/journey.mjs browser/storefront.mjs browser/editor.mjs browser/example.mjs browser/phone.mjs browser/settings.mjs browser/identity.mjs browser/design.mjs browser/checkout.mjs browser/staff.mjs browser/corrections.mjs browser/galleries.mjs browser/gallery-volume.mjs browser/studio.mjs browser/materials.mjs browser/rewards.mjs browser/attention.mjs browser/bank.mjs",
     "test:baseline": "node browser/baseline.mjs",
-    "check:storefront": "node scripts/check-storefront.mjs"
+    "check:storefront": "node scripts/check-storefront.mjs",
+    "check:shop": "node --env-file-if-exists=.env.local scripts/shop-preflight.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.156",
