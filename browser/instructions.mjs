@@ -335,6 +335,9 @@ test("accepting one quote leaves other items unconfirmed and invalidates older q
     async () => ({ kind: "direct", choices: [print] }),
     390,
   );
+  const newItem = () =>
+    "/en/order/item/" + crypto.randomUUID() + "?productId=sample";
+  await page.goto(newItem());
   await upload(["public/family.jpg", "README.md"]);
   const refusal = main.getByRole("alert").filter({ hasText: "README.md" });
   await request.waitFor();
@@ -352,9 +355,7 @@ test("accepting one quote leaves other items unconfirmed and invalidates older q
   await apply.waitFor();
 
   const other = await page.context().newPage();
-  await other.goto(
-    "/en/order/item/" + crypto.randomUUID() + "?productId=sample",
-  );
+  await other.goto(newItem());
   await other
     .locator("main input[type=file]")
     .setInputFiles("public/design/butterfly.jpg");
