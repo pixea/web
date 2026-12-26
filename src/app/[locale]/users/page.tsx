@@ -1,4 +1,5 @@
-import { Container, Flex, Heading } from "@radix-ui/themes";
+import StaffHeading from "../orders/heading";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import UsersTable from "./table";
 import getDb from "@/db";
@@ -34,11 +35,8 @@ const UsersPage = async () => {
 
   return (
     <Container className="w-full" mt="5">
-      <Flex direction="column" gap="4" mt="4">
-        <Heading size="7">{t("title")}</Heading>
-
-        <UsersTable users={users} />
-      </Flex>
+      <StaffHeading title={t("title")} />
+      <UsersTable users={users} />
     </Container>
   );
 };

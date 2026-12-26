@@ -1,11 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
-import { Badge, Button, Flex, Table } from "@radix-ui/themes";
+import { Records, RecordActions, RecordDates } from "../orders/records";
+import { Badge, Button } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
-import { DateTime } from "luxon";
 
 import { User } from "@/db/schema";
 import { Locales } from "@/i18n/locales";
@@ -32,106 +30,88 @@ const UsersTable = ({ users }: { users: Row[] }) => {
 
   return (
     <>
-      <Table.Root>
-        <Table.Header>
-          <Table.Row align="center">
-            <Table.ColumnHeaderCell>{t("name")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("company")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("email")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("role")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>
-              {locale === "sk" ? "Fotograf" : "Photographer"}
-            </Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("created")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("updated")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("actions")}</Table.ColumnHeaderCell>
-          </Table.Row>
-        </Table.Header>
-
-        <Table.Body>
-          {users.map((user) => (
-            <Table.Row key={user.id} align="center">
-              <Table.Cell>{user.name}</Table.Cell>
-              <Table.Cell>{user.company}</Table.Cell>
-              <Table.Cell>{user.email}</Table.Cell>
-              <Table.Cell>
-                {user.role === "admin" && (
-                  <Badge color="yellow">{t("admin")}</Badge>
-                )}
-                {user.role === "customer" && (
-                  <Badge color="gray">{t("customer")}</Badge>
-                )}
-              </Table.Cell>
-              <Table.Cell>
-                {user.verified ? (
-                  <form
-                    action={setPhotographer.bind(
-                      null,
-                      user.id,
-                      !user.photographer,
-                    )}
-                  >
-                    <Button
-                      variant="soft"
-                      type="submit"
-                      onClick={(event) => {
-                        if (
-                          user.photographer &&
-                          !window.confirm(
-                            locale === "sk"
-                              ? "Odobrať prístup a zrušiť všetky odkazy na galérie?"
-                              : "Revoke access and disable every shared gallery link?",
-                          )
+      <Records
+        items={users}
+        search={(user) =>
+          [user.name, user.email, user.company, t(user.role)].join(" ")
+        }
+        columns={[
+          t("name"),
+          t("role"),
+          t("photographer"),
+          t("updated"),
+          t("actions"),
+        ]}
+      >
+        {(user) => (
+          <>
+            <td className="break-words [overflow-wrap:anywhere]">
+              <strong className="text-base font-semibold">
+                {user.name || user.email || user.id}
+              </strong>
+              {user.name && user.email && (
+                <span className="block text-gray-11">{user.email}</span>
+              )}
+              {user.company && (
+                <span className="block text-gray-11">{user.company}</span>
+              )}
+            </td>
+            <td className="text-right sm:text-left">
+              <Badge size="2" color={user.role === "admin" ? "blue" : "gray"}>
+                {t(user.role)}
+              </Badge>
+            </td>
+            <td className="col-span-2 flex items-center justify-between gap-2 sm:table-cell">
+              <span className="font-medium sm:hidden">{t("photographer")}</span>
+              {user.verified ? (
+                <form
+                  action={setPhotographer.bind(
+                    null,
+                    user.id,
+                    !user.photographer,
+                  )}
+                >
+                  <Button
+                    variant="soft"
+                    size={{ initial: "3", sm: "2" }}
+                    type="submit"
+                    onClick={(event) => {
+                      if (
+                        user.photographer &&
+                        !window.confirm(
+                          locale === "sk"
+                            ? "Odobrať prístup a zrušiť všetky odkazy na galérie?"
+                            : "Revoke access and disable every shared gallery link?",
                         )
-                          event.preventDefault();
-                      }}
-                      color={user.photographer ? "red" : "blue"}
-                    >
-                      {user.photographer
-                        ? locale === "sk"
-                          ? "Odobrať prístup"
-                          : "Revoke access"
-                        : locale === "sk"
-                          ? "Povoliť"
-                          : "Approve"}
-                    </Button>
-                  </form>
-                ) : (
-                  "—"
-                )}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(user.created, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(user.updated, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                <Flex gap="2">
-                  <Button asChild>
-                    <Link href={`/${locale}/users/${user.id}`}>
-                      <PencilIcon className="size-4" /> {t("edit")}
-                    </Link>
+                      )
+                        event.preventDefault();
+                    }}
+                    color={user.photographer ? "red" : "blue"}
+                    highContrast={!!user.photographer}
+                  >
+                    {user.photographer
+                      ? locale === "sk"
+                        ? "Odobrať prístup"
+                        : "Revoke access"
+                      : locale === "sk"
+                        ? "Povoliť"
+                        : "Approve"}
                   </Button>
-
-                  <form action={deleteAction}>
-                    <input type="hidden" name="id" value={user.id} />
-
-                    <Button type="submit" color="red" loading={deletePending}>
-                      <TrashIcon className="size-3" /> {t("delete")}
-                    </Button>
-                  </form>
-                </Flex>
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table.Root>
-
+                </form>
+              ) : (
+                <span className="text-gray-11">{t("unverified")}</span>
+              )}
+            </td>
+            <RecordDates created={user.created} updated={user.updated} />
+            <RecordActions
+              name={user.name || user.email || user.id}
+              href={{ pathname: "/users/[id]", params: { id: user.id } }}
+              remove={deleteAction}
+              pending={deletePending}
+            />
+          </>
+        )}
+      </Records>
       <ActionToasts state={deleteState} />
     </>
   );

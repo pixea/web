@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
+import { purchase } from "./purchase.mjs";
 
 test("staff settings persist for one print and feed the customer editor", async (t) => {
   const { db, origin, close, mail } = await startShop();
@@ -215,4 +216,151 @@ test("staff settings persist for one print and feed the customer editor", async 
   assert.equal(await field("Šírka (mm)").inputValue(), "200");
   assert.deepEqual(errors, []);
   assert.deepEqual(mail, []);
+});
+
+test("staff find, edit and remove records on narrow and wide layouts", async (t) => {
+  const { db, admin, customer, errors, shot } = await purchase(
+    t,
+    process.env.SETTINGS_SHOTS,
+  );
+  const main = admin.locator("main");
+  const user = () =>
+    db.prepare("SELECT * FROM user WHERE id='customer'").first();
+  const search = main.getByRole("searchbox");
+  const modal = admin.getByRole("alertdialog");
+  const capture = async (name) => {
+    await shot(admin, name);
+    await shot(admin, name, 390);
+  };
+  await db
+    .prepare(
+      `UPDATE user SET name='Maya Nová',company='Foto štúdio',
+    address='{"city":"Košice","country":"sk"}',cart='{"items":[]}' WHERE id='customer'`,
+    )
+    .run();
+  await db
+    .prepare("UPDATE user SET name='Martin Biely' WHERE id='admin'")
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO user(id,email,name) VALUES ('guest','guest@example.invalid','Lena Malá')`,
+    )
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO product (id, name, slug, size, status, files, pricing, image)
+    VALUES ('panel','{"en":"Photo panel","sk":"Fotopanel"}','{"en":"panel","sk":"panel"}',
+    '{"options":[{"dimensions":[200,300]}]}','draft','{"piecePerFile":false}',
+    '{"formula":"files.totalPieces * 3"}','panel.jpg')`,
+    )
+    .run();
+  await admin.goto("/en/products");
+  await capture("products");
+  await search.fill("panel");
+  assert.equal(await main.locator("tbody tr").count(), 1);
+  const remove = main.getByRole("button", { name: "Delete", exact: true });
+  await remove.click();
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await modal.waitFor({ state: "hidden" });
+  assert.ok(await remove.evaluate((el) => document.activeElement === el));
+  await remove.press("Enter");
+  await shot(admin, "confirm", 390);
+  await modal.getByRole("button", { name: "Delete" }).click();
+  await modal.waitFor({ state: "hidden" });
+  await main.getByText("No matches.").waitFor();
+  assert.equal(
+    await db.prepare("SELECT count(*) FROM product").first("count(*)"),
+    1,
+  );
+  await main.getByRole("link", { name: "Add", exact: true }).click();
+  await main.getByLabel("Name (EN)").fill("Print on canvas");
+  await main.getByLabel("Name (SK)").fill("Fotoplátno");
+  await main.getByLabel("Width (mm)").fill("200");
+  await main.getByLabel("Height (mm)").fill("300");
+  assert.equal(
+    await main.getByLabel("URL slug (SK)").inputValue(),
+    "fotoplatno",
+  );
+  await capture("create");
+  await main.getByRole("radio", { name: /JSON/ }).click();
+  const json = main.getByLabel("Product JSON");
+  const draft = JSON.parse(await json.inputValue());
+  assert.equal(draft.slug.en, "print-on-canvas");
+  assert.deepEqual(draft.size.options[0].dimensions, [200, 300]);
+  draft.pricing.formula = "files.totalPieces * 9";
+  await json.fill(JSON.stringify(draft, null, 2));
+  await capture("json");
+  await main.getByRole("button", { name: "Save" }).click();
+  await main.getByRole("heading", { name: draft.name.en }).waitFor();
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) FROM product WHERE status='draft'")
+      .first("count(*)"),
+    1,
+  );
+  await admin.goto("/sk/pouzivatelia");
+  const access = main
+    .getByRole("row")
+    .filter({ hasText: "customer@example.invalid" });
+  await access.getByRole("button", { name: "Povoliť" }).click();
+  await access.getByRole("button", { name: "Odobrať prístup" }).waitFor();
+  await capture("users-sk");
+  await admin.setViewportSize({ width: 320, height: 780 });
+  assert.equal(
+    await admin.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+    0,
+  );
+  await admin.setViewportSize({ width: 390, height: 900 });
+  await search.fill("MAYA");
+  const edit = main.getByRole("link", { name: "Upraviť" });
+  await edit.click();
+  await admin.waitForURL("**/sk/pouzivatelia/customer");
+  await capture("account-sk");
+  const before = await user();
+  await admin.goto("/en/users/customer");
+  await main.getByLabel("City", { exact: true }).fill("Bratislava");
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  const saved = main.getByRole("button", { name: "Saved", exact: true });
+  await saved.waitFor();
+  const after = await user();
+  assert.deepEqual(JSON.parse(after.address), {
+    city: "Bratislava",
+    country: "sk",
+  });
+  assert.equal(after.cart, before.cart);
+  assert.equal(after.emailVerified, before.emailVerified);
+  await main.locator('[name="email"]').fill("maya@example.invalid");
+  admin.once("dialog", (dialog) => dialog.accept());
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  await saved.waitFor();
+  assert.equal((await user()).emailVerified, null);
+  await db
+    .prepare(
+      "UPDATE user SET updated=strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 second'), name='Maya' WHERE id='customer'",
+    )
+    .run();
+  await main.getByLabel("City", { exact: true }).fill("Nitra");
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  await main.getByRole("alert").waitFor();
+  assert.equal((await user()).name, "Maya");
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await admin.goto("/en/users");
+  await main
+    .getByRole("row")
+    .filter({ hasText: "guest@example.invalid" })
+    .waitFor();
+  await capture("users-dark");
+  await search.fill("guest@");
+  await remove.click();
+  await modal.getByRole("button", { name: "Delete" }).click();
+  await modal.waitFor({ state: "hidden" });
+  assert.equal(
+    await db.prepare("SELECT count(*) FROM user").first("count(*)"),
+    2,
+  );
+  await customer.goto("/en/users/admin");
+  assert.equal(await customer.locator('select[name="role"]').count(), 0);
+  assert.deepEqual(errors, []);
 });

@@ -217,6 +217,18 @@
     "replace": "This photo may look blurry. A larger original will print more clearly.",
     "keep": "Keep this size"
   },
+  "Records": {
+    "search": "Search",
+    "noMatches": "No matches.",
+    "empty": "No entries yet.",
+    "created": "Created",
+    "updated": "Updated",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm": "Delete {name}?",
+    "permanent": "This cannot be undone.",
+    "cancel": "Cancel"
+  },
   "Products": {
     "title": "Product administration",
     "name": "Name",
@@ -234,10 +246,16 @@
     "save": "Save",
     "aiPromptCreate": "Describe the product you want to create",
     "aiPromptUpdate": "Describe what should be changed on this product",
-    "aiPromptPlaceholder": "Example: Canvas, 30x40 and 40x60 sizes, configuration including ...",
+    "aiPromptPlaceholder": "Canvas prints in 30 × 40 and 40 × 60 cm",
     "aiHelp": "AI creates a draft JSON. Review it in the editor before saving.",
     "generateDraft": "Generate draft",
-    "applyAiUpdate": "Apply AI update"
+    "applyAiUpdate": "Apply AI update",
+    "new": "New product",
+    "slug": "URL slug",
+    "perFile": "Set quantities per photo",
+    "definition": "Product JSON",
+    "monaco": "Open in Monaco",
+    "plain": "Use plain text"
   },
   "Users": {
     "title": "User administration",
@@ -253,7 +271,15 @@
     "edit": "Edit",
     "delete": "Delete",
     "back": "Back",
-    "save": "Save"
+    "save": "Save",
+    "photographer": "Photographer access",
+    "unverified": "Email unverified",
+    "saved": "Saved",
+    "image": "Profile image",
+    "changeEmail": "Change the sign-in email? The new address will need verification.",
+    "invalid": "Check the email and account details.",
+    "failure": "Couldn’t save. Check whether the email is already in use.",
+    "stale": "This account changed since you opened it. Reload before saving."
   },
   "Auth": {
     "title": "Sign in",

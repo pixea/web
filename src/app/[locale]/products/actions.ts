@@ -239,7 +239,7 @@ export const deleteProductAction = async (
     return error("error", e);
   }
 
-  revalidatePath(`/${locale}/products/${id}`);
+  revalidatePath("/[locale]", "layout");
 
   return success();
 };

@@ -19,7 +19,8 @@ import { parseProduct } from "../validation";
 import type { Product } from "@/db/schema";
 
 type Draft = MaterialDraft & Pick<MaterialRule, "dimensions" | "choices">;
-const selectClass = "rounded border border-gray-7 bg-panel-solid p-1.5";
+const selectClass =
+  "h-10 min-w-0 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal";
 
 export default function Materials({
   value,
@@ -53,7 +54,10 @@ export default function Materials({
             )
           : null;
         return (
-          <fieldset key={i} className="space-y-3 border-t border-gray-6 pt-4">
+          <fieldset
+            key={i}
+            className="min-w-0 space-y-4 rounded-4 border border-gray-6 p-4"
+          >
             <legend className="sr-only">
               {t("name")} {i + 1}
             </legend>
@@ -63,8 +67,8 @@ export default function Materials({
               remove={() => change(drafts.filter((_, idx) => idx !== i))}
               usage={t(product.files.piecePerFile ? "perCopy" : "perSet")}
             />
-            <div className="grid grid-cols-2 gap-3 text-sm font-medium sm:grid-cols-3">
-              <label className="grid gap-1">
+            <div className="grid gap-3 xs:grid-cols-2 text-sm font-medium sm:grid-cols-3">
+              <label className="grid min-w-0 gap-1.5">
                 {settings("size")}
                 <select
                   className={selectClass}
@@ -106,7 +110,7 @@ export default function Materials({
                   ? options.findIndex((o) => o.id === choice.value)
                   : null;
                 return (
-                  <label key={field.id} className="grid gap-1">
+                  <label key={field.id} className="grid min-w-0 gap-1.5">
                     {field.name[locale]}
                     <select
                       className={selectClass}
@@ -144,6 +148,7 @@ export default function Materials({
                 type="button"
                 variant="outline"
                 color="red"
+                highContrast
                 onClick={() =>
                   edit({
                     ...draft,
@@ -240,21 +245,24 @@ function Preview({ product }: { product: Product }) {
       const quote = quoteItem(product, item);
       return (
         <tr className="border-b border-gray-6" key={offset + i}>
-          <th scope="row" className="py-2 pr-2 text-left font-normal">
+          <th
+            scope="row"
+            className="py-3 pr-2 text-left font-medium [overflow-wrap:anywhere]"
+          >
             {labels.join(" · ")}
           </th>
           <td className="pr-3">
             {estimate ? (
               money(estimate.cents, locale)
             ) : (
-              <span className="text-amber-11">{t("missing")}</span>
+              <span className="text-yellow-11">{t("missing")}</span>
             )}
           </td>
           <td>
             {quote.ok ? (
               money(quote.cents, locale)
             ) : (
-              <span className="text-red-11">{t("blocked")}</span>
+              <span className="text-red-12">{t("blocked")}</span>
             )}
           </td>
         </tr>
@@ -268,6 +276,7 @@ function Preview({ product }: { product: Product }) {
         <label className="flex items-center gap-2 text-sm">
           {t(product.files.piecePerFile ? "copies" : "sets")}
           <TextField.Root
+            size="3"
             className="w-20"
             type="number"
             value={sample}
@@ -278,8 +287,8 @@ function Preview({ product }: { product: Product }) {
         </label>
       </div>
       {quantity >= min && Number.isInteger(quantity) && quantity <= 999 && (
-        <table className="w-full text-right text-sm tabular-nums">
-          <thead className="text-gray-11">
+        <table className="w-full text-right text-sm tabular-nums [&_th]:pb-3">
+          <thead className="bg-gray-2 text-gray-11 [&_th]:pt-3">
             <tr>
               <th className="text-left">{t("variant")}</th>
               <th className="pr-3">{t("estimate")}</th>
