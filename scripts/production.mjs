@@ -1,8 +1,10 @@
+import { migrateProduction } from "./migrations.mjs";
 import { request } from "./cloudflare.mjs";
 import {
   baseConfig,
   checkBuild,
   runWrangler,
+  runWranglerCommand,
   targetConfig,
 } from "./targets.mjs";
 
@@ -25,5 +27,16 @@ if (!dryRun) {
   if (route.enabled !== false || typeof route.previews_enabled !== "boolean")
     throw new Error("Review production workers.dev routing");
   config.preview_urls = route.previews_enabled;
+  const [database] = config.d1_databases;
+  await migrateProduction(request, database.database_id, () =>
+    runWranglerCommand({ d1_databases: [database] }, [
+      "d1",
+      "migrations",
+      "apply",
+      database.binding,
+      "--remote",
+      "--force",
+    ]),
+  );
 }
 runWrangler(config, dryRun);

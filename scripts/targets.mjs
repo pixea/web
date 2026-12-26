@@ -147,7 +147,6 @@ export function runWrangler(config, dryRun, name, testBundle = false) {
   // Wrangler preview has no --dry-run. Validate its effective bindings via deploy --dry-run.
   const { previews, ...worker } = config;
   const effective = dryRun && previews ? { ...worker, ...previews } : config;
-  const path = ".wrangler-target-" + process.pid + ".json";
   const command = dryRun
     ? [
         "deploy",
@@ -157,7 +156,12 @@ export function runWrangler(config, dryRun, name, testBundle = false) {
     : previews
       ? ["preview", "--name", name]
       : ["deploy"];
-  writeFileSync(path, JSON.stringify(effective), { flag: "wx", mode: 0o600 });
+  runWranglerCommand(effective, command);
+}
+
+export function runWranglerCommand(config, command) {
+  const path = ".wrangler-target-" + process.pid + ".json";
+  writeFileSync(path, JSON.stringify(config), { flag: "wx", mode: 0o600 });
   try {
     execFileSync(
       process.execPath,
