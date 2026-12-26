@@ -1,0 +1,81 @@
+import { Zip, ZipPassThrough } from "fflate";
+
+type Entry = { name: string } & (
+  | { data: Uint8Array }
+  | { key: string; size: number }
+);
+
+export function fitsZip(entries: Entry[]) {
+  // ZIP32 stores offsets in four bytes. Count both headers and the data descriptor.
+  const encoder = new TextEncoder();
+  const bytes = entries.reduce(
+    (sum, entry) =>
+      sum +
+      92 +
+      2 * encoder.encode(entry.name).length +
+      ("data" in entry ? entry.data.length : entry.size),
+    22
+  );
+  return entries.length < 65535 && bytes < 0xffffffff;
+}
+
+export function streamArchive(
+  entries: Entry[],
+  open: (key: string) => Promise<ReadableStream<Uint8Array> | undefined>
+) {
+  let index = 0;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let file: ZipPassThrough;
+  let zip: Zip;
+  let remaining = 0;
+  let cancelled = false;
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      zip = new Zip((error, chunk, done) => {
+        if (error) throw error;
+        if (chunk.length) controller.enqueue(chunk);
+        if (done) controller.close();
+      });
+    },
+    async pull() {
+      if (!reader) {
+        const entry = entries[index++];
+        if (!entry) {
+          zip.end();
+          return;
+        }
+        file = new ZipPassThrough(entry.name);
+        zip.add(file);
+        if ("data" in entry) {
+          file.push(entry.data, true);
+          return;
+        }
+        remaining = entry.size;
+        const body = await open(entry.key);
+        if (!body) throw new Error("Missing original");
+        if (cancelled) return body.cancel();
+        reader = body.getReader();
+      }
+      const { value, done } = await reader.read();
+      if (cancelled) return;
+      if (done) {
+        reader = undefined;
+        if (remaining !== 0) throw new Error("Incomplete original");
+        file.push(new Uint8Array(), true);
+      } else {
+        remaining -= value.length;
+        if (remaining < 0) {
+          await reader.cancel();
+          throw new Error("Unexpected original size");
+        }
+        file.push(value);
+      }
+    },
+    cancel() {
+      cancelled = true;
+      zip.terminate();
+      return reader?.cancel();
+    },
+  });
+}
