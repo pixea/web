@@ -1,40 +1,58 @@
 import { cookies } from "next/headers";
 import { and, eq, isNull } from "drizzle-orm";
+import { openGrant, shareCookie, type Grant } from "./phone";
 import { auth } from "@/auth";
 import { uuidV4 } from "@/utils/uuid";
 import getDb from "@/db";
 import { guestCarts, users } from "./schema";
 import type { ShoppingCart } from "./validation";
 
-export type ActiveCart =
+export type ActiveCart = { access?: Grant } & (
   | { content: ShoppingCart; source: "user"; userId: string }
-  | { content: ShoppingCart; source: "guest" };
+  | { content: ShoppingCart; source: "guest" }
+);
 
 export async function guestCartId() {
   const id = (await cookies()).get("cartId")?.value;
   return id && uuidV4.test(id) ? id : undefined;
 }
 
+function allowed(content: ShoppingCart, access: Grant) {
+  return (
+    content.id === access.cart &&
+    content.share?.device === access.id &&
+    content.share.expires > Date.now()
+  );
+}
+
+export async function hasSharedCart() {
+  return (await cookies()).has(shareCookie);
+}
+
 export async function readCart(): Promise<ActiveCart | undefined> {
-  const userId = (await auth())?.user?.id;
-  if (userId) {
-    const user = await getDb().query.users.findFirst({
-      columns: { cart: true },
-      where: eq(users.id, userId),
-    });
-    if (user?.cart) return { content: user.cart, source: "user", userId };
-    return;
+  const token = (await cookies()).get(shareCookie);
+  if (token) {
+    const access = await openGrant(token.value, "access");
+    if (!access) return;
+    const { source, account } = access;
+    const content = await storedCart(source, account);
+    if (!content || !allowed(content, access)) return;
+    return source === "user"
+      ? { source, content, access, userId: account }
+      : { source, content, access };
   }
-  const id = await guestCartId();
-  if (!id) return;
-  const guest = await getDb().query.guestCarts.findFirst({
-    columns: { content: true },
-    where: eq(guestCarts.id, id),
-  });
-  if (guest) return { content: guest.content, source: "guest" };
+  const userId = (await auth())?.user?.id;
+  const account = userId ?? (await guestCartId());
+  if (!account) return;
+  const content = await storedCart(userId ? "user" : "guest", account);
+  if (content)
+    return userId
+      ? { content, source: "user", userId }
+      : { content, source: "guest" };
 }
 
 export async function startCart(): Promise<ActiveCart> {
+  if (await hasSharedCart()) throw new CartExpired();
   const userId = (await auth())?.user?.id;
   // A reused guest cookie must never recreate a previous photo namespace.
   const content = { id: crypto.randomUUID(), saved: new Date().toISOString() };
@@ -59,50 +77,72 @@ export async function startCart(): Promise<ActiveCart> {
 // complete JSON snapshot in the UPDATE and replay only the local edit on
 // contention. Uploads and thumbnail generation stay outside the retry loop.
 export async function editCart(
-  mutate: (cart: ShoppingCart) => Promise<void> | void,
-  expectedCartId?: string
+  mutate: (
+    cart: ShoppingCart,
+    undo?: ShoppingCart["undo"],
+  ) => Promise<void> | void,
+  expectedCartId?: string,
 ): Promise<ShoppingCart> {
   const active = await readCart();
   if (!active || (expectedCartId && active.content.id !== expectedCartId)) {
     throw new Error("Cart changed or expired");
   }
-  const id = active.source === "user" ? active.userId : await guestCartId();
+  const id =
+    active.access?.account ??
+    (active.source === "user" ? active.userId : await guestCartId());
   if (!id) throw new Error("Missing cart cookie");
-  return updateStoredCart(active.source, id, active.content.id, mutate);
+  return updateStoredCart(
+    active.source,
+    id,
+    active.content.id,
+    (content, undo) => {
+      if (active.access && !allowed(content, active.access))
+        throw new CartExpired();
+      return mutate(content, undo);
+    },
+  );
 }
 
 export class CartExpired extends Error {}
+
+async function storedCart(source: ActiveCart["source"], id: string) {
+  const db = getDb();
+  return source === "user"
+    ? (
+        await db
+          .select({ cart: users.cart })
+          .from(users)
+          .where(eq(users.id, id))
+          .get()
+      )?.cart
+    : (
+        await db
+          .select({ cart: guestCarts.content })
+          .from(guestCarts)
+          .where(eq(guestCarts.id, id))
+          .get()
+      )?.cart;
+}
 
 export async function updateStoredCart(
   source: ActiveCart["source"],
   id: string,
   cartId: string,
-  mutate: (cart: ShoppingCart) => Promise<void> | void
+  mutate: (
+    cart: ShoppingCart,
+    undo?: ShoppingCart["undo"],
+  ) => Promise<void> | void,
 ): Promise<ShoppingCart> {
   const db = getDb();
   for (let attempt = 0; attempt < 8; attempt++) {
-    const previous =
-      source === "user"
-        ? (
-            await db
-              .select({ cart: users.cart })
-              .from(users)
-              .where(eq(users.id, id))
-              .get()
-          )?.cart
-        : (
-            await db
-              .select({ cart: guestCarts.content })
-              .from(guestCarts)
-              .where(eq(guestCarts.id, id))
-              .get()
-          )?.cart;
+    const previous = await storedCart(source, id);
     if (!previous || previous.id !== cartId)
       throw new CartExpired("Cart expired");
     const cart = structuredClone(previous);
-    await mutate(cart);
+    delete cart.undo;
+    await mutate(cart, previous.undo);
     cart.saved = new Date(
-      Math.max(Date.now(), Date.parse(previous.saved) + 1)
+      Math.max(Date.now(), Date.parse(previous.saved) + 1),
     ).toISOString();
     const result =
       source === "user"

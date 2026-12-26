@@ -156,7 +156,8 @@ export async function reviewCorrection(
       if (!source || !entry.id || seen.has(entry.id))
         return { error: "invalid" } as const;
       seen.add(entry.id);
-      files.push({ ...source, id: entry.id, pieces: entry.pieces });
+      const previous=original.lines.find(line=>line.item.id===input.id)?.item.files.items.find(file=>file.id===entry.id && file.s3Key===source.s3Key);
+      files.push({ ...source, id: entry.id, pieces: entry.pieces,crop:previous?.crop });
     }
     const candidate = { ...input, files: { ...input.files, items: files } };
     const accepted = original.lines.find((line) => line.item.id === input.id);

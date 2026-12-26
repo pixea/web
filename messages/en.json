@@ -60,26 +60,34 @@
     "select": "Select"
   },
   "Phone": {
-    "remaining": "Time left",
-    "title": "Upload from phone",
-    "scan": "Scan with one phone. You have 10 minutes to add photos to this item.",
-    "code": "QR code for adding photos",
-    "connected": "Phone connected",
-    "waiting": "Waiting for phone",
-    "stop": "End session",
-    "failed": "Upload failed",
-    "choose": "Choose photos",
-    "max": "Up to {size} MB each. Keep this page open while uploading.",
-    "connecting": "Connecting to your order…",
-    "ended": "This link has ended. Scan a new code on your computer to add more photos.",
-    "offline": "Could not connect. Check your connection and try again.",
-    "retry": "Retry",
-    "count": "Uploaded {count} of {total}",
-    "queued": "Waiting",
-    "sent": "Uploaded",
-    "unsent": "Not uploaded",
-    "invalid": "Check type or size",
-    "limit": "Photo limit reached"
+    "title": "Continue on another device",
+    "scan": "Scan on your other device. Anyone with the link can see all photos and edit your entire bag for 24 hours.",
+    "code": "QR code to open your bag",
+    "shared": "Access on another device",
+    "waiting": "Link active",
+    "stop": "Revoke access",
+    "failed": "Please try again.",
+    "ended": "This link is no longer active. Get a new code on the original device.",
+    "offline": "Updates paused. Reconnecting…",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "close": "Close",
+    "scope": "View every photo and edit the whole bag. Changes appear on both devices.",
+    "open": "Open bag",
+    "own": "My bag",
+    "leave": "End access",
+    "uploading": "Uploading on another device",
+    "owner": "Complete checkout on the original device.",
+    "privacy": "Your own bag stays separate.",
+    "once": "Single use · valid for 10 minutes",
+    "email": "Confirm your email",
+    "benefit": "For secure access to your whole bag, confirm the same email address on each device.",
+    "account": "Confirm the same email address on your other device to open your whole bag.",
+    "qr": "Show QR code",
+    "qrHint": "24-hour access without email.",
+    "here": "Continue on this device",
+    "back": "Back",
+    "expiry": "24-hour access"
   },
   "Correction": {
     "request": "Request corrections",
@@ -159,7 +167,6 @@
     "upload": "Choose photos or drop them here",
     "size": "Print size",
     "product": "Product",
-    "save": "Sign in to save this order",
     "continue": "Review order",
     "reload": "Reload item",
     "saveFailed": "Could not save your changes. Check the product and try again.",
@@ -199,7 +206,16 @@
       "interrupted": "Upload interrupted. Remove this file and select it again."
     },
     "back": "Back",
-    "failed": "Your changes could not be saved. Please try again."
+    "failed": "Your changes could not be saved. Please try again.",
+    "batchTitle": "Same quantity for all photos",
+    "before": "Now",
+    "after": "After",
+    "total": "Bag total",
+    "undo": "Undo",
+    "updated": "Copy counts updated.",
+    "resized": "Print sizes updated.",
+    "pending": "Calculating price…",
+    "customCount": "Other"
   },
   "PhotoCheck": {
     "soft": "May look blurry",
@@ -208,12 +224,21 @@
     "cropCount": "Cropped · {count} of {total}",
     "all": "Show all",
     "noPreview": "No preview available.",
-    "unknown": "Image quality could not be checked.",
     "sides": "Estimated center crop, {pixels} px off the left and right edges.",
     "ends": "Estimated center crop, {pixels} px off the top and bottom.",
-    "smaller": "For a sharper print, choose {size} for this batch or upload a larger original.",
+    "smaller": "This photo may look blurry. A smaller print keeps the same framing.",
     "replace": "This photo may look blurry. A larger original will print more clearly.",
-    "keep": "Keep this size"
+    "keep": "Keep this size",
+    "change": "Change to {size}",
+    "editCrop": "Adjust crop",
+    "saveCrop": "Save crop",
+    "resetCrop": "Center",
+    "dragX": "Drag the photo left or right.",
+    "dragY": "Drag the photo up or down.",
+    "position": "Crop position",
+    "leftRight": "Crop removes {start} px on the left and {end} px on the right.",
+    "topBottom": "Crop removes {start} px at the top and {end} px at the bottom.",
+    "stale": "Could not save this crop. Check the photo and try again."
   },
   "Records": {
     "search": "Search",
@@ -381,7 +406,7 @@
       "failed": "Couldn’t open the link. Try again or sign in with your email.",
       "profile": "Go to account"
     },
-    "savePrint": "Sign in to save your photos and finish this order on any device.",
+    "savePrint": "We’ll send you a code. Confirm the same email address on another device to open your whole bag.",
     "guest": "Continue as a guest",
     "view": "Use the email from your order to see its status.",
     "saved": "Changes saved.",
@@ -395,7 +420,9 @@
     "continue": "Sign in",
     "back": "Back",
     "resend": "Send a new code",
-    "sent": "New code sent."
+    "sent": "New code sent.",
+    "cartCode": "Verification code",
+    "openCart": "Open bag"
   },
   "VerificationEmail": {
     "subject": "Sign in to Pixea",
@@ -645,9 +672,9 @@
   "Print": {
     "progress": "Order progress",
     "steps": {
-      "photos": "Photos and size",
+      "photos": "Selection",
       "delivery": "Delivery",
-      "check": "Check and send"
+      "check": "Review"
     },
     "photos": "Your photos",
     "add": "Add photos",
@@ -665,7 +692,6 @@
     "a4": "next to an A4 sheet",
     "scale": "to scale",
     "quality": {
-      "sharp": "Sharp at this size",
       "soft": "May look blurry"
     },
     "details": "File details",

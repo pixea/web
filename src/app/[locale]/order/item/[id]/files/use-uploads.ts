@@ -130,10 +130,17 @@ export function useUploads({
     setUploads((all) => ({
       ...all,
       ...Object.fromEntries(
-        checked.map(({ id, file, error }) => [id, { file, error, progress: 0 }]),
+        checked.map(({ id, file, error }) => [
+          id,
+          { file, error, progress: 0 },
+        ]),
       ),
     }));
-    if (!(await save(retry(() => stageUploadsAction(id, productId, staged))))) {
+    if (
+      !(await save(
+        retry(() => stageUploadsAction(id, productId, staged, view.cartId)),
+      ))
+    ) {
       setUploads((all) => ({
         ...all,
         ...Object.fromEntries(batch.map(({ id }) => [id, undefined])),
@@ -147,7 +154,9 @@ export function useUploads({
   async function remove(fileId: string) {
     setUploads((all) => ({ ...all, [fileId]: undefined }));
     (await uploader.current?.catch(() => null))?.removeFile(fileId);
-    await save(removeFileFromCartItemAction(id, productId, fileId));
+    await save(
+      removeFileFromCartItemAction(id, productId, fileId, view.cartId),
+    );
   }
 
   function again(fileId: string) {

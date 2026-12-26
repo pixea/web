@@ -3,10 +3,18 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import getDb from "@/db";
-import { editCart, readCart } from "@/db/cart";
+import { editCart, readCart, type ActiveCart } from "@/db/cart";
 import { products } from "@/db/schema";
-import { orderItemSchema, type OrderItemPayload } from "@/db/validation";
+import {
+  copyCountSchema,
+  orderItemSchema,
+  type ShoppingCartItem,
+  type OrderItemPayload,
+} from "@/db/validation";
 import { quoteItem, resolveOptions, type Quote } from "@/utils/pricing";
+
+import { quoteCart } from "@/shop/orders";
+import { editorView } from "./editor";
 
 const selection = z.object({
   saved: z.string(),
@@ -18,18 +26,30 @@ const selection = z.object({
 
 export type PrintSelection = z.infer<typeof selection>;
 export type SizeQuote =
-  | { ok: true; delta: number }
+  | {
+      ok: true;
+      delta: number;
+      total: number;
+      prints: number;
+      previousPrints: number;
+      before: number;
+      saved?: string;
+      undo?: string;
+      view?: ReturnType<typeof editorView>;
+    }
   | { ok: false; error: Extract<Quote, { ok: false }>["error"] | "changed" };
 
 const changed = { ok: false, error: "changed" } as const;
 
 export async function mixSizesAction(
   input: PrintSelection,
-  confirmedDelta?: number,
+  confirmed?: SizeQuote,
 ): Promise<SizeQuote> {
   const { saved, id, photos, size, mode } = selection.parse(input);
-  const cart = (await readCart())?.content;
-  const items = cart?.items;
+  const active = await readCart();
+  if (!active) return changed;
+  const cart = active.content;
+  const items = cart.items?.slice();
   const line = items?.find((item) => item.id === id);
   if (!items || cart?.saved !== saved || !line?.productId) return changed;
 
@@ -54,6 +74,17 @@ export async function mixSizesAction(
   const options = JSON.stringify(source.item.configuration);
   const target = items.find((item) => {
     if (item.productId !== product.id || item === line) return false;
+    if (
+      item.files?.items.some((existing) =>
+        picked.some(
+          (file) =>
+            file.s3Key === existing.s3Key &&
+            (file.crop?.x !== existing.crop?.x ||
+              file.crop?.y !== existing.crop?.y),
+        ),
+      )
+    )
+      return false;
     const resolved = resolveOptions(product, item);
     return (
       resolved.size?.dimensions.join() === dimensions &&
@@ -83,26 +114,113 @@ export async function mixSizesAction(
   }
   const next = quoteItem(product, destination);
   if (!next.ok) return next;
-  let delta = next.cents - (existing?.cents ?? 0);
+
   if (mode === "move") {
-    delta -= source.cents;
     if (remaining.length) {
       source.item.files.items = remaining;
       const reduced = quoteItem(product, source.item);
       if (!reduced.ok) return reduced;
-      delta += reduced.cents;
+
       items[items.indexOf(line)] = reduced.item;
     } else items.splice(items.indexOf(line), 1);
   }
   if (target) items[items.indexOf(target)] = next.item;
   else items.push(next.item);
 
-  if (confirmedDelta !== undefined) {
-    if (confirmedDelta !== delta) return changed;
-    await editCart((current) => {
-      if (current.saved !== saved) throw new Error("Cart changed");
-      current.items = items;
-    }, cart.id);
-  }
-  return { ok: true, delta };
+  return reviewChange(active, items, [id, next.item.id], "sizes", confirmed);
+}
+
+export async function batchCopiesAction(
+  id: string,
+  saved: string,
+  quantity: number,
+  confirmed?: SizeQuote,
+): Promise<SizeQuote> {
+  const count = copyCountSchema.parse(quantity);
+  const active = await readCart();
+  if (!active || active.content.saved !== saved) return changed;
+  const items = active.content.items?.slice();
+  const line = items?.find((item) => item.id === id);
+  if (!items || !line?.productId || !line.files?.items.length) return changed;
+  const product = await getDb().query.products.findFirst({
+    where: eq(products.id, line.productId),
+  });
+  if (!product || product.files.piecePerFile === false)
+    return { ok: false, error: "product" } as const;
+  const next = quoteItem(product, {
+    ...line,
+    files: {
+      pieces: count,
+      items: line.files.items.map((file) => ({ ...file, pieces: count })),
+    },
+  });
+  if (!next.ok) return next;
+  items[items.indexOf(line)] = next.item;
+  const quote = await reviewChange(active, items, [id], "copies", confirmed);
+  if (confirmed && quote.ok && quote.saved)
+    return {
+      ...quote,
+      view: editorView(
+        { ...active.content, saved: quote.saved },
+        product,
+        next.item,
+      ),
+    };
+  return quote;
+}
+
+async function reviewChange(
+  active: ActiveCart,
+  items: ShoppingCartItem[],
+  replaced: string[],
+  kind: "sizes" | "copies",
+  confirmed?: SizeQuote,
+): Promise<SizeQuote> {
+  const { content } = active;
+  const [before, after] = await Promise.all([
+    quoteCart(active),
+    quoteCart({ ...active, content: { ...content, items } }),
+  ]);
+  if (!before || !after) return changed;
+  const quote = {
+    ok: true as const,
+    delta: after.subtotal - before.subtotal,
+    total: after.subtotal,
+    previousPrints: before.lines.reduce((sum, line) => sum + line.quantity, 0),
+    prints: after.lines.reduce((sum, line) => sum + line.quantity, 0),
+    before: before.subtotal,
+  };
+  if (!confirmed) return quote;
+  if (
+    !confirmed.ok ||
+    confirmed.delta !== quote.delta ||
+    confirmed.total !== quote.total ||
+    confirmed.prints !== quote.prints
+  )
+    return changed;
+  const saved = await editCart((current) => {
+    if (current.saved !== content.saved) throw new Error("Cart changed");
+    current.undo = {
+      id: crypto.randomUUID(),
+      kind,
+      replaced,
+      before: current.items!.flatMap((line, index) =>
+        replaced.includes(line.id!) ? [{ index, line }] : [],
+      ),
+    };
+    current.items = items;
+  }, content.id);
+  return { ...quote, saved: saved.saved, undo: saved.undo?.id };
+}
+
+export async function undoPrintAction(id: string) {
+  await editCart((current, undo) => {
+    if (!undo || undo.id !== id || !current.items)
+      throw new Error("Cart changed");
+    current.items = current.items.filter(
+      (line) => !undo.replaced.includes(line.id!),
+    );
+    for (const { index, line } of undo.before)
+      current.items.splice(index, 0, line);
+  });
 }

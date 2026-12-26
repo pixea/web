@@ -1,5 +1,5 @@
 import { readCart } from "@/db/cart";
-import { getPhotos, ownsPhoto } from "@/utils/s3";
+import { getPhotos, canViewPhoto } from "@/utils/s3";
 
 export async function GET(
   _request: Request,
@@ -7,7 +7,7 @@ export async function GET(
 ) {
   const key = (await params).key.join("/");
   const cart = await readCart();
-  if (!cart || !ownsPhoto(cart, key))
+  if (!cart || !canViewPhoto(cart, key))
     return new Response(null, { status: 404 });
   const thumbnail = await getPhotos().get("thumbnail/" + key);
   if (!thumbnail) return new Response(null, { status: 404 });

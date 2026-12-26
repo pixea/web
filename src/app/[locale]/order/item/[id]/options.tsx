@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { RadioCards } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import type { OrderItemPayload } from "@/db/validation";
@@ -17,6 +18,7 @@ export default function Options({
 }) {
   const t = useTranslations("OrderItem");
   const locale = useLocale() as Locales;
+  const [draft, setDraft] = useState<{ id: string; value: string }>();
   const needed = options.filter(({ required, ...o }) => required && !o.default);
   const extra = options.filter((option) => !needed.includes(option));
 
@@ -42,10 +44,12 @@ export default function Options({
             className="input"
             aria-label={label}
             required={option.required}
-            defaultValue={value}
+            value={draft?.id === id ? draft.value : value}
+            onChange={(event) => setDraft({ id, value: event.target.value })}
             onBlur={(event) => {
-              if (value !== event.target.value)
+              if (draft?.id === id && value !== event.target.value)
                 onChange({ id, value: event.target.value });
+              setDraft(undefined);
             }}
           />
         ) : (

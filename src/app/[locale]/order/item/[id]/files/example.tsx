@@ -7,15 +7,18 @@ import styles from "./example.module.css";
 
 function FramedPhoto({
   photo,
+  crop,
   dimensions,
 }: {
   photo: File;
+  crop?: { x: number; y: number };
   dimensions: number[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [result, setResult] = useState<"ready" | "failed">();
   const sk = useLocale() === "sk";
   const [width, height] = dimensions;
+  const { x = 50, y = 50 } = crop ?? {};
 
   useEffect(() => {
     let active = true;
@@ -40,7 +43,13 @@ function FramedPhoto({
           );
           const w = scale * image.width,
             h = scale * image.height;
-          ctx.drawImage(image, (el.width - w) / 2, (el.height - h) / 2, w, h);
+          ctx.drawImage(
+            image,
+            ((el.width - w) * x) / 100,
+            ((el.height - h) * y) / 100,
+            w,
+            h,
+          );
           setResult("ready");
         } finally {
           image.close();
@@ -53,7 +62,7 @@ function FramedPhoto({
     return () => {
       active = false;
     };
-  }, [photo, width, height]);
+  }, [photo, width, height, x, y]);
 
   return (
     <>
@@ -87,9 +96,11 @@ function FramedPhoto({
 
 export default function Example({
   photo,
+  crop,
   dimensions,
 }: {
   photo: File;
+  crop?: { x: number; y: number };
   dimensions: number[];
 }) {
   const sk = useLocale() === "sk";
@@ -106,10 +117,9 @@ export default function Example({
           {sk ? "Ukážka fotografie" : "Print example"}
         </Dialog.Title>
         <p className="text-sm text-gray-11 break-all mb-4">
-          {photo.name} ·{" "}
-          {sizeLabel(toSize(dimensions), sk ? "sk" : "en")} cm
+          {photo.name} · {sizeLabel(toSize(dimensions), sk ? "sk" : "en")} cm
         </p>
-        <FramedPhoto photo={photo} dimensions={dimensions} />
+        <FramedPhoto crop={crop} photo={photo} dimensions={dimensions} />
         <Dialog.Close>
           <Button type="button" size="3" className="mt-4 float-right">
             {sk ? "Späť k objednávke" : "Back to order"}

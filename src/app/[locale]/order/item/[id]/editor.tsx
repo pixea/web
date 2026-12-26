@@ -51,8 +51,9 @@ export default async function OrderEditor({
     <Container className="w-full" mt="4">
       <Form
         key={item.id}
-        authenticated={cart.source === "user"}
-        initial={editorView(cart.content.saved, product, item)}
+        authenticated={cart.source === "user" && !cart.access}
+        shared={!!cart.access}
+        initial={editorView(cart.content, product, item)}
         products={products.map(printOptions)}
       />
     </Container>

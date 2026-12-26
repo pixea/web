@@ -28,7 +28,7 @@ export default async function Layout({
     <html lang={locale} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class">
-          <Theme {...theme}>
+          <Theme {...theme} className="shop">
             <NextIntlClientProvider locale={locale} messages={{ Phone }}>
               <main className="mx-auto w-full max-w-md px-5 py-8">
                 {children}

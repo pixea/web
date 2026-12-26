@@ -34,6 +34,8 @@ export type EditorPhoto = {
   width?: number;
   height?: number;
   copies?: number;
+  soft?: boolean;
+  crop?: { x: number; y: number };
 };
 
 /** Choosing photos, size and copies. The shop and the design preview both
@@ -126,10 +128,11 @@ export function PrintEditor({
   // The picture itself knows its orientation best, camera files may be turned.
   const shape =
     natural && natural.src === shownPhoto?.src ? natural : (shownPhoto ?? {});
-  const rating =
-    photo?.width && photo.height
-      ? quality({ width: photo.width, height: photo.height }, shown)
-      : undefined;
+  const soft =
+    photo?.soft ??
+    (photo?.width && photo.height
+      ? quality({ width: photo.width, height: photo.height }, shown) === "soft"
+      : false);
   const started = photos.length > 0 || arriving.length > 0;
   const field = (
     <input
@@ -162,6 +165,7 @@ export function PrintEditor({
             <figure className="flex flex-col gap-1">
               <PrintRoom
                 src={shownPhoto.src}
+                crop={photo?.crop}
                 alt={shownPhoto.name}
                 type={shownPhoto.type}
                 onReady={(pixels) =>
@@ -175,16 +179,9 @@ export function PrintEditor({
                 <span>
                   <strong>{sizeLabel(shown, locale)} cm</strong> {t("a4")}
                 </span>
-                {rating && (
-                  <span
-                    className={cn(
-                      "font-semibold",
-                      rating === "soft"
-                        ? "text-[var(--danger)]"
-                        : "text-[var(--ok)]",
-                    )}
-                  >
-                    {t(`quality.${rating}`)}
+                {soft && (
+                  <span className="font-semibold text-[var(--danger)]">
+                    {t("quality.soft")}
                   </span>
                 )}
                 {photoAction}

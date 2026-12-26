@@ -14,12 +14,14 @@ export function Photo({
   className,
   style,
   imageClassName,
+  position,
   skeleton = true,
   ...props
 }: Omit<ImageProps, "src" | "fill" | "width" | "height" | "style"> & {
   src: string;
   style?: CSSProperties;
   imageClassName?: string;
+  position?: { x: number; y: number };
   skeleton?: boolean;
   onReady?: (size: { width: number; height: number }) => void;
 }) {
@@ -47,6 +49,11 @@ export function Photo({
           });
         }}
         onError={() => setResult({ src, ok: false })}
+        style={
+          position
+            ? { objectPosition: position.x + "% " + position.y + "%" }
+            : undefined
+        }
         className={cn("object-cover", imageClassName)}
         {...props}
       />

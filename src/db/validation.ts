@@ -159,7 +159,10 @@ export const userSchema = z.object({
 
 export const copyCountSchema = z.number().int().min(1).max(999);
 
+const position = z.number().min(0).max(100);
+export const cropSchema = z.object({ x: position, y: position });
 export const orderItemFileSchema = z.object({
+  crop: cropSchema.optional(),
   id: z.string(),
   name: z.string(),
   size: z.number(),
@@ -253,14 +256,8 @@ export type OrderItemPayload = z.infer<typeof orderItemSchema>;
 export type OrderPayload = z.infer<typeof orderSchema>;
 
 export type ShoppingCartItem = Partial<OrderItemPayload> & {
-  pendingUploads?: { id: string; name: string }[];
+  pendingUploads?: { id: string; name: string; started?: number }[];
   uploadOrder?: string[];
-  phone?: {
-    id: string;
-    expires: number;
-    device?: string;
-    files: Record<string, { key: string; done?: boolean }>;
-  };
 };
 export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
   id: string;
@@ -269,4 +266,11 @@ export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
    */
   saved: string;
   items?: ShoppingCartItem[];
+  undo?: {
+    id: string;
+    kind: "sizes" | "copies";
+    replaced: string[];
+    before: { index: number; line: ShoppingCartItem }[];
+  };
+  share?: { id: string; item: string; expires: number; device?: string };
 };
