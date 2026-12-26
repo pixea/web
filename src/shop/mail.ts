@@ -63,6 +63,20 @@ async function compose(order: AcceptedOrder, message: Message) {
         !message.staff &&
           (message.revision === 0 ? t.next : t.progress[status]),
       ].filter((line): line is string => !!line);
+  if (
+    !message.staff &&
+    !correction &&
+    (message.revision === 0 || status === "delivered")
+  ) {
+    details.push(
+      order.photoExpires
+        ? (locale === "sk" ? "Fotografie do " : "Photos available until ") +
+            new Date(order.photoExpires).toISOString().slice(0, 10)
+        : locale === "sk"
+          ? "Fotografie uchovávame 60 dní od doručenia alebo prevzatia."
+          : "Photos are kept for 60 days after delivery or collection.",
+    );
+  }
   const html = await render(
     OrderEmail({ locale, title, reference, href, details, payment: amount }),
   );
@@ -139,5 +153,6 @@ async function deliver(order: AcceptedOrder, staff: boolean) {
 export async function flush(id: string) {
   if (process.env.PIXEA_ENVIRONMENT === "preview") return;
   const order = await findOrder(id);
-  if (order) await Promise.all([deliver(order, false), deliver(order, true)]);
+  if (order && !order.cancelledAt)
+    await Promise.all([deliver(order, false), deliver(order, true)]);
 }

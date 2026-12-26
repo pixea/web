@@ -22,7 +22,14 @@ export async function GET(request: Request, { params }: Context) {
   const key = query.get("key");
   const customer = await correctionOrder(id);
   const order = customer ?? (await correctionOrder(id, true));
-  if (!order || !key) return deny();
+  if (
+    !order ||
+    !key ||
+    (!order.photoHold &&
+      order.photoExpires !== null &&
+      order.photoExpires <= Date.now())
+  )
+    return deny();
   const history = await requests(id);
   if (!history.length && customer) return deny();
   const sources = [

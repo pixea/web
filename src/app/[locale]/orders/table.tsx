@@ -14,7 +14,7 @@ import { staff } from "./labels";
 
 type Row = Pick<
   Order,
-  "id" | "reference" | "total" | "status" | "created" | "paid"
+  "id" | "reference" | "total" | "status" | "cancelledAt" | "created" | "paid"
 > & { payment: Payment; correction: "waiting" | "submitted" | null };
 
 export default function OrdersTable({
@@ -36,13 +36,27 @@ export default function OrdersTable({
     <ol className="mb-5">
       {rows.map(
         (
-          { id, reference, total, status, paid, payment, created, correction },
+          {
+            id,
+            reference,
+            total,
+            status,
+            cancelledAt,
+            paid,
+            payment,
+            created,
+            correction,
+          },
           index,
         ) => (
           <li key={id}>
             {rows[index - 1]?.status !== status && (
               <h2 className="mb-1 mt-6 text-lg font-semibold">
-                {labels.status[status]}
+                {cancelledAt
+                  ? locale === "sk"
+                    ? "Zrušená"
+                    : "Cancelled"
+                  : labels.status[status]}
               </h2>
             )}
             <Link
@@ -65,7 +79,7 @@ export default function OrdersTable({
                 {date.format(new Date(created))}
               </time>
               <span className="row-start-2 flex items-center justify-end gap-1.5 text-right text-sm sm:row-auto sm:justify-start sm:text-left">
-                {paid ? (
+                {cancelledAt ? null : paid ? (
                   <span className="inline-flex items-center gap-1.5 font-medium text-green-11">
                     <CheckCircleIcon className="size-[18px] shrink-0" />
                     {labels.received}

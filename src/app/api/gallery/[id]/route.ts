@@ -1,3 +1,4 @@
+import { auth } from "@/auth";
 import { createHash } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
@@ -155,6 +156,27 @@ export async function GET(request: Request, { params }: Context) {
   if (!current || String(current.gallery.revision) !== query.get("v"))
     return denied();
   const bucket = getPhotos();
+  async function track(stream: ReadableStream<Uint8Array>) {
+    if (managing || request.method !== "GET") return stream;
+    const user = (await auth())?.user;
+    if (!user?.verified || !user.id) return stream;
+    const db = getDb().$client;
+    const mark = db.prepare(
+      "UPDATE galleryRecipient SET downloaded=? WHERE galleryId=? AND userId=? AND invitation=? AND downloaded IS NULL",
+    );
+    const invitation = current?.gallery.share;
+    if (!invitation) return stream;
+    return stream.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        async flush() {
+          await mark
+            .bind(Date.now(), id, user.id, invitation)
+            .run()
+            .catch(() => console.error("Download tracking failed"));
+        },
+      }),
+    );
+  }
   if (query.has("logo")) {
     const logo = current.owner.logo && (await bucket.get(current.owner.logo));
     if (!logo) return denied();
@@ -177,7 +199,7 @@ export async function GET(request: Request, { params }: Context) {
       (preview ? "thumbnail/" : "original/") + keyFor(id, photo.id),
     );
     if (!object || (!preview && object.size !== photo.size)) return denied();
-    return new Response(object.body, {
+    return new Response(preview ? object.body : await track(object.body), {
       headers: {
         ...privateHeaders,
         "Content-Type": preview ? "image/jpeg" : "application/octet-stream",
@@ -238,7 +260,7 @@ export async function GET(request: Request, { params }: Context) {
     "-" +
     parts.length +
     ".zip";
-  return new Response(body, {
+  return new Response(await track(body), {
     headers: {
       ...privateHeaders,
       "Content-Type": "application/zip",

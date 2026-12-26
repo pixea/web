@@ -1,3 +1,6 @@
+import { addFileToCartItemAction } from "@/hooks/useCart/actions";
+import type { ActiveCart } from "@/db/cart";
+
 import { uploadBody } from "@/utils/upload-body";
 import { readCart } from "@/db/cart";
 import {
@@ -9,6 +12,33 @@ import {
 import { getPhotos, canViewPhoto, ownsUpload, photoPrefix } from "@/utils/s3";
 import { z } from "zod";
 
+async function attach(
+  cart: ActiveCart,
+  key: string,
+  id: string | null | undefined,
+  size: number,
+) {
+  if (!id) return;
+  const item = cart.content.items?.find((i) =>
+    i.pendingUploads?.some((f) => f.id === id),
+  );
+  const pending = item?.pendingUploads?.find((f) => f.id === id);
+  if (
+    !pending ||
+    !item?.id ||
+    !item.productId ||
+    (cart.access && cart.content.share?.item !== item.id)
+  )
+    return;
+  await addFileToCartItemAction(item.id, item.productId, {
+    id,
+    name: pending.name,
+    s3Key: key,
+    size,
+    hasThumbnail: false,
+  });
+}
+
 type Context = { params: Promise<{ segment: string }> };
 const invalid = () => new Response("Invalid upload request", { status: 400 });
 const denied = () => new Response("Not found", { status: 404 });
@@ -18,11 +48,13 @@ const part = z.object({
   ETag: z.string().min(1).max(512),
 });
 const completion = z.object({
+  staged: z.string().uuid().optional(),
   key: z.string(),
   uploadId: z.string().min(1),
   parts: z.array(part).min(1).max(maxParts),
 });
 const upload = z.object({
+  staged: z.string().uuid().optional(),
   fileSize: z.number().int().positive().max(MAX_FILE_SIZE),
   contentType: z
     .string()
@@ -47,12 +79,15 @@ export async function POST(request: Request, { params }: Context) {
     if (!authenticated || !ownsUpload(cart, key)) return denied();
     parts.sort((a, b) => a.PartNumber - b.PartNumber);
     if (parts.some((part, i) => part.PartNumber !== i + 1)) return invalid();
-    await photos.resumeMultipartUpload("original/" + key, uploadId).complete(
-      parts.map(({ PartNumber, ETag }) => ({
-        partNumber: PartNumber,
-        etag: ETag.replace(/^"|"$/g, ""),
-      })),
-    );
+    const result = await photos
+      .resumeMultipartUpload("original/" + key, uploadId)
+      .complete(
+        parts.map(({ PartNumber, ETag }) => ({
+          partNumber: PartNumber,
+          etag: ETag.replace(/^"|"$/g, ""),
+        })),
+      );
+    await attach(cart, key, data.data.staged, result.size);
     return Response.json({
       key,
       location: "/api/s3/download?key=" + encodeURIComponent(key),
@@ -70,7 +105,10 @@ export async function POST(request: Request, { params }: Context) {
     )
       return invalid();
     return Response.json({
-      url: "/api/s3/single-part?key=" + encodeURIComponent(key),
+      url:
+        "/api/s3/single-part?key=" +
+        encodeURIComponent(key) +
+        (data.data.staged ? "&staged=" + data.data.staged : ""),
     });
   }
   if (segment !== "multipart") return denied();
@@ -126,6 +164,7 @@ export async function PUT(request: Request, { params }: Context) {
     },
   );
   if (!object) return new Response("Already uploaded", { status: 409 });
+  await attach(cart, key, query.get("staged"), size);
   return new Response(null, {
     headers: {
       ETag: object.httpEtag,

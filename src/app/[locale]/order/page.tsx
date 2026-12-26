@@ -1,3 +1,6 @@
+import { auth } from "@/auth";
+import getDb from "@/db";
+import { revalidatePath } from "next/cache";
 import { getPathname } from "@/i18n/routing";
 import Phone from "./item/[id]/files/phone";
 import { Link } from "@/i18n/navigation";
@@ -36,15 +39,50 @@ export default async function OrderPage({
   const products = await activeProducts(locale);
   const { bag } = await searchParams;
 
+  const account =
+    cart.source === "user" && !cart.access
+      ? await getDb()
+          .$client.prepare(
+            "SELECT reminderLocale FROM user WHERE id=? AND emailVerified IS NOT NULL",
+          )
+          .bind(cart.userId)
+          .first<{ reminderLocale: string | null }>()
+      : null;
+  async function preference() {
+    "use server";
+    const who = (await auth())?.user;
+    if (!who?.verified || !who.id) return;
+    await getDb()
+      .$client.prepare("UPDATE user SET reminderLocale=? WHERE id=?")
+      .bind(account?.reminderLocale ? null : locale, who.id)
+      .run();
+    revalidatePath("/[locale]/order", "page");
+  }
+  const reminder = account && (
+    <form action={preference} className="my-4 text-sm">
+      <button className="text-link">
+        {account.reminderLocale
+          ? locale === "sk"
+            ? "Vypnúť pripomienky"
+            : "Stop bag reminders"
+          : locale === "sk"
+            ? "Pripomenúť rozpracovanú objednávku e-mailom po 1 a 7 dňoch"
+            : "Email me about unfinished orders after 1 and 7 days"}
+      </button>
+    </form>
+  );
   if (bag !== "1" && items.length <= 1) {
     return (
-      <OrderEditor
-        cart={cart}
-        products={products}
-        item={
-          items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
-        }
-      />
+      <>
+        <OrderEditor
+          cart={cart}
+          products={products}
+          item={
+            items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
+          }
+        />
+        {reminder}
+      </>
     );
   }
 
@@ -95,6 +133,7 @@ export default async function OrderPage({
         share && <AccessControl share={share} shared={!!cart.access} />
       )}
       {cart.access && <p className="mb-4 text-sm">{sharing("owner")}</p>}
+      {reminder}
       <RemovalNotice count={lines.length} />
       {cart.content.undo && (
         <div className="mb-5">

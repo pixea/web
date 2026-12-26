@@ -9,6 +9,8 @@ function combine(
   account: ShoppingCart | null,
   guest: ShoppingCart,
 ): ShoppingCart {
+  if (account && Date.parse(account.saved) <= Date.now() - 90 * 86400000)
+    account = null;
   const items = [...(guest.items ?? [])];
   const ids = new Set(items.map((item) => item.id));
   for (const item of account?.items ?? []) {
@@ -42,7 +44,11 @@ export async function createSession(session: AdapterSession) {
       )
       .bind(id, session.userId)
       .first<{ content: string; cart: string | null }>();
-    if (!row) return db.insert(sessions).values(session).returning().get();
+    if (
+      !row ||
+      Date.parse(JSON.parse(row.content).saved) <= Date.now() - 30 * 86400000
+    )
+      return db.insert(sessions).values(session).returning().get();
     const merged = combine(
       row.cart && JSON.parse(row.cart),
       JSON.parse(row.content),
