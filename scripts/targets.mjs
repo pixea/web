@@ -108,7 +108,7 @@ export function targetConfig(config, env, id, inventory = targets) {
     : { ...worker, previews: bindings };
 }
 
-export function checkBuild(env, vars) {
+export function checkBuild(env, vars, trusted = false) {
   if (!["production", "preview"].includes(env))
     throw new Error("Invalid build target");
   const production = env === "production";
@@ -124,7 +124,7 @@ export function checkBuild(env, vars) {
   if (
     (vars.WRANGLER_CI_OVERRIDE_NAME &&
       vars.WRANGLER_CI_OVERRIDE_NAME !== targets.worker) ||
-    (!production && vars.WORKERS_CI) ||
+    (!production && vars.WORKERS_CI && !trusted) ||
     vars.CLOUDFLARE_ENV ||
     vars.AUTH_SECRET ||
     vars.AUTH_RESEND_KEY ||

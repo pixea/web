@@ -35,7 +35,12 @@ export function previewConfig(config, databaseId) {
 
 // Wrangler preserves existing preview secrets on redeploy. Verify both
 // possible sources of inherited bindings before uploading branch code.
-export async function checkPreviewTarget(request, name, previewId) {
+export async function checkPreviewTarget(
+  request,
+  name,
+  previewId,
+  trusted = false,
+) {
   const path = "/workers/workers/" + targets.worker;
   const get = (path) => request({ method: "GET", path });
   const parent = await get(path);
@@ -51,7 +56,19 @@ export async function checkPreviewTarget(request, name, previewId) {
       throw new Error("Incomplete preview bindings");
   }
   check(parent.previews_base_config?.env ?? {});
-  const existing = (await get(path + "/previews")).find((p) => p.name === name);
+  const previews = await get(path + "/previews");
+  const existing = previews.find((p) => p.name === name);
+  if (trusted) {
+    if (
+      parent.subdomain?.enabled !== false ||
+      parent.subdomain?.previews_enabled !== true
+    )
+      throw new Error("Review shared Worker routing");
+    const probe = existing?.deployed_on
+      ? existing
+      : previews.find((p) => p.deployed_on);
+    await checkLogin(probe?.urls?.[0]);
+  }
   if (existing?.deployed_on) {
     const { ASSETS, ...env } = (
       await get(path + "/previews/" + existing.id + "/deployments/latest")
@@ -62,14 +79,58 @@ export async function checkPreviewTarget(request, name, previewId) {
   }
 }
 
+// A deployment token doesn't need access to the team's email addresses.
+// The operator verifies the policy. CI checks the signed-out redirect on a
+// deployed branch before uploading to the same preview-only destination.
+export async function checkLogin(url, send = fetch) {
+  const origin = new URL(url);
+  if (
+    origin.protocol !== "https:" ||
+    !/^[-a-z0-9]+-pixea-production\.[a-z0-9-]+\.workers\.dev$/.test(
+      origin.hostname,
+    ) ||
+    origin.port ||
+    origin.username ||
+    origin.password
+  )
+    throw new Error("Expected an existing Pixea preview");
+  const response = await send(origin.origin + "/favicon.ico", {
+    redirect: "manual",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (![302, 303, 307].includes(response.status))
+    throw new Error("Preview did not redirect to Access");
+  const login = new URL(response.headers.get("location"));
+  if (
+    login.protocol !== "https:" ||
+    !login.hostname.endsWith(".cloudflareaccess.com") ||
+    login.pathname !== "/cdn-cgi/access/login/" + origin.hostname
+  )
+    throw new Error("Unexpected preview login destination");
+}
+
+export function checkTrustedBuild(vars) {
+  if (
+    vars.WORKERS_CI !== "1" ||
+    !vars.WORKERS_CI_BRANCH ||
+    /^(refs|dependabot|renovate)\//i.test(vars.WORKERS_CI_BRANCH) ||
+    !/^[a-f0-9]{40}$/.test(vars.WORKERS_CI_COMMIT_SHA ?? "")
+  )
+    throw new Error("Expected a trusted repository push");
+  previewName(vars.WORKERS_CI_BRANCH);
+  checkBuild("preview", vars, true);
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   const dryRun = process.argv[2] === "--dry-run";
-  if (process.argv.length !== (dryRun ? 3 : 2))
+  const trusted = process.argv[2] === "--trusted";
+  if (process.argv.length !== (dryRun || trusted ? 3 : 2))
     throw new Error("Unexpected arguments");
-  if (!dryRun) checkBuild("preview", process.env);
+  if (trusted) checkTrustedBuild(process.env);
+  else if (!dryRun) checkBuild("preview", process.env);
   const branch = dryRun
     ? "test/preview"
     : process.env.WORKERS_CI_BRANCH ||
@@ -79,13 +140,20 @@ if (
   const name = previewName(branch);
   const config = previewConfig(baseConfig(), process.env.PIXEA_PREVIEW_D1_ID);
   if (!dryRun) {
-    const { enabled } = await previewRouting(
+    if (!trusted) {
+      const { enabled } = await previewRouting(
+        request,
+        config.name,
+        process.env.PIXEA_PREVIEW_EMAILS,
+      );
+      if (!enabled) throw new Error("Enable protected preview URLs first");
+    }
+    await checkPreviewTarget(
       request,
-      config.name,
-      process.env.PIXEA_PREVIEW_EMAILS,
+      name,
+      process.env.PIXEA_PREVIEW_D1_ID,
+      trusted,
     );
-    if (!enabled) throw new Error("Enable protected preview URLs first");
-    await checkPreviewTarget(request, name, process.env.PIXEA_PREVIEW_D1_ID);
     config.preview_urls = true;
   }
   runWrangler(config, dryRun, name);
