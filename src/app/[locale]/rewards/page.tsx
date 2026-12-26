@@ -7,6 +7,7 @@ import { Link, getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { staff } from "../orders/labels";
 import { rewardTestsEnabled } from "@/shop/rewards";
+import Calculator from "./calculator";
 import PolicyForm from "./form";
 
 export default async function RewardsPage() {
@@ -31,6 +32,7 @@ export default async function RewardsPage() {
         rates={policy?.rates ?? []}
         minimum={policy?.minimum ?? 0}
       />
+      <Calculator />
     </Container>
   );
 }

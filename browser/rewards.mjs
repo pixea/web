@@ -70,12 +70,26 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   await staff.getByRole("link", { name: "Odmeny za hodnotenie" }).click();
   await mode.waitFor();
   await shot(admin, "random-sk", 390);
+  await staff.locator("summary").click();
+  async function compare() {
+    const inputs = staff.locator("details input");
+    for (const [i, value] of ["100", "60", "50", "10"].entries())
+      await inputs.nth(i).fill(value);
+    const rows = staff.locator("details tbody tr");
+    assert.match(await rows.first().innerText(), /80[.,]00.*72[.,]00/);
+    assert.match(await rows.last().innerText(), /75[.,]00.*67[.,]50/);
+  }
+  await compare();
+  await shot(admin, "comparison-sk", 390);
   await admin.goto("/en/rewards");
   await mode.selectOption("fixed");
   await staff.locator("input[name=rates]").fill("10");
   await save();
   assert.equal((await settings()).minimum, 1250);
   await shot(admin, "fixed");
+  await staff.locator("summary").click();
+  await compare();
+  await shot(admin, "comparison");
 
   const item = {
     id: "prints",
