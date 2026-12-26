@@ -20,7 +20,10 @@ WHERE p.enabled AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.e
 
 export async function notify(env, now, send, failures, daily = true) {
   const db = env.DB;
-  const origin = "https://pixea.sk";
+  const origin =
+    env.PIXEA_ENVIRONMENT === "preview"
+      ? "https://dev.pixea.sk"
+      : "https://pixea.sk";
   async function once(id, email, subject, text, eligible) {
     if (!email) return;
     const key =

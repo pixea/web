@@ -1,6 +1,6 @@
 # Photo retention and recovery
 
-The production Worker checks a page of up to 100 objects each hour and again at 03:17 UTC. The daily run also handles notices. Preview has no schedule. Access checks are independent of physical deletion.
+The production Worker checks a page of up to 100 objects each hour and again at 03:17 UTC. The daily run also handles notices. The persistent dev preview runs an hourly Durable Object alarm on the shared preview database and bucket. Its first HTML visit starts the timer, which then runs without traffic. It processes notices on the first scan each UTC day. Other branches share the results. Preview mail uses only the preview Resend key and links back to dev.pixea.sk. Access checks are independent of physical deletion.
 
 | Use | Access period | Clock starts |
 | --- | --- | --- |
@@ -18,6 +18,8 @@ For complaints and reprints, staff can hold an order through its detail page bef
 Only known original and thumbnail paths qualify. The Worker checks gallery photos, both types of bag, orders and correction history. A shared file survives the longest reference and grace period. ZIPs stream on demand. No blanket R2 expiration rule is required. A D1 restore cannot restore R2 bytes.
 
 ## Release and monitoring
+
+Production runs with both switches enabled. These deployment instructions also describe recovery from a disabled state. After recreating the dev preview, visit its protected home page and verify that the preview retentionLog cursor advances. Never start a second timer for another branch.
 
 1. Rehearse migrations 0007 and 0008 against disposable D1. Test gallery access, opt-out and download tracking using synthetic accounts. Coordinate preview migrations before previewing the new schema.
 2. Use the reviewed main release path. With both switches unset, the schedule reports a read-only sample of the first page. It sends no messages and removes no objects. The app still applies expiry when serving requests. Confirm the reference inventory and orphan counts before activation.
