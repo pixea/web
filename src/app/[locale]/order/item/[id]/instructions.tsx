@@ -37,6 +37,7 @@ export function Instructions({
   view,
   sync,
   manual,
+  onApplied,
   timing,
   photos,
   product,
@@ -44,6 +45,7 @@ export function Instructions({
 }: Props & {
   timing: ReturnType<typeof orderTiming>;
   manual: (fallback?: boolean) => void;
+  onApplied: () => void;
   photos: { id: string; src?: string; thumb?: string; name: string }[];
   product: PrintOptions;
   errors: boolean;
@@ -211,15 +213,13 @@ export function Instructions({
         current.plan,
         current.price.token,
       );
-      if (!result?.view) throw Error();
-      sync(result.view);
+      if (!result?.applied) throw Error();
       timing.apply();
-      manual();
+      onApplied();
     } catch {
+      setApplying(false);
       edit();
       setReason("changed");
-    } finally {
-      setApplying(false);
     }
   }
   const original = files.items[0]?.metadata;
@@ -468,9 +468,11 @@ export function Instructions({
                 <button
                   className="btn btn-main"
                   disabled={applying}
+                  aria-busy={applying}
                   onClick={apply}
                 >
                   {t(idea ? "pick" : "apply")}
+                  <ArrowRightIcon aria-hidden className="size-5" />
                 </button>
                 {offers && offers.length > 1 && (
                   <button
