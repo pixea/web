@@ -40,14 +40,16 @@ export default function Studio({
           </p>
         ) : (
           <label className="grid gap-1">
-            {sk ? "Adresa štúdia (nepovinné)" : "Studio address (optional)"}
+            {sk
+              ? "Verejná adresa štúdia (nepovinné)"
+              : "Public studio address (optional)"}
             <TextField.Root name="slug" minLength={3} maxLength={30}>
               <TextField.Slot side="right">.{root}</TextField.Slot>
             </TextField.Root>
             <span className="text-sm text-gray-11">
               {sk
-                ? "Po uložení sa adresa nedá zmeniť. Staršie odkazy zostanú platné."
-                : "This address is permanent. Existing links will still work."}
+                ? "Adresa je trvalá. Návštevníci uvidia názov a logo štúdia. Galérie ostanú súkromné."
+                : "This address is permanent. Visitors will see your studio name and logo. Galleries stay private."}
             </span>
           </label>
         )}

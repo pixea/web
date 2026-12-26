@@ -10,6 +10,7 @@ import { routing } from "@/i18n/routing";
 import { notFound } from "next/navigation";
 import { getMessages } from "next-intl/server";
 import Header from "./header";
+import Studio from "./studio";
 import Footer from "./footer";
 import themeConfig from "../_themes/config";
 import { Locales } from "@/i18n/locales";
@@ -48,6 +49,7 @@ export default async function RootLayout({
           <Theme {...themeConfig} className="flex flex-col">
             <NextIntlClientProvider messages={messages}>
               <Header />
+              <Studio locale={locale} />
 
               <Flex
                 direction="column"
