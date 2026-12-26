@@ -55,6 +55,12 @@ export const coverage = [
     "Reports, promotions and product settings",
   ],
   ["staff", ["users", "users/[id]"], [], "Access administration"],
+  [
+    "reviewer",
+    ["design", "design/home", "design/photos", "design/order"],
+    [],
+    "Design preview with example data, absent from production",
+  ],
 ];
 
 export function verifyCoverage(routes, tools, matrix = coverage) {
