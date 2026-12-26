@@ -1,5 +1,6 @@
 import { and, inArray, isNotNull, sql } from "drizzle-orm";
 import getDb from "@/db";
+import { reason } from "../transfers/reason";
 import { orders } from "@/db/schema";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
@@ -90,6 +91,36 @@ async function stalled(
   });
 }
 
+async function bankReview(
+  locale: Locales,
+): Promise<AttentionItem[] | undefined> {
+  const db = getDb().$client;
+  if (!(await db.prepare("SELECT lastSync FROM bankSync LIMIT 1").first()))
+    return;
+  const { results } = await db
+    .prepare(
+      "SELECT id, booked, reference, reason, orderId FROM bankMovement WHERE reviewed IS NULL AND reason!='matched' ORDER BY booked",
+    )
+    .all<{
+      id: string;
+      booked: string;
+      reference: string | null;
+      reason: string;
+      orderId: string | null;
+    }>();
+  return results.map((entry) => ({
+    reason: "bank",
+    since: entry.booked,
+    reference: entry.reference || entry.id,
+    orderId: entry.orderId ?? undefined,
+    detail: reason(entry.reason, locale === "sk"),
+    href: getPathname({
+      locale,
+      href: { pathname: "/orders/transfers", query: { id: entry.id } },
+    }),
+  }));
+}
+
 export async function checks(locale: Locales) {
   const now = Date.now();
   const setting = process.env.PIXEA_ATTENTION_HOURS;
@@ -101,7 +132,7 @@ export async function checks(locale: Locales) {
   const sources: Sources = {
     mail,
     orders,
-    bank: undefined,
+    bank: await bankReview(locale).catch(() => undefined),
     invoices: undefined,
     corrections: undefined,
   };
