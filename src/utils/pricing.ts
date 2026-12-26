@@ -1,5 +1,5 @@
-import { Product } from "@/db/schema";
-import { OrderItemPayload } from "@/db/validation";
+import type { Product } from "@/db/schema";
+import type { OrderItemPayload, ShoppingCartItem } from "@/db/validation";
 import * as ohm from "ohm-js";
 
 const grammar = ohm.grammar(String.raw`
@@ -53,11 +53,13 @@ const toPath = (path: string) =>
 const getByPath = (
   input: unknown,
   path: string,
-  fallback: unknown = undefined
+  fallback: unknown = undefined,
 ): unknown => {
   const result = toPath(path).reduce<unknown>((current, segment) => {
     if (current == null || typeof current !== "object") return undefined;
-    return (current as Record<string, unknown>)[segment];
+    return Object.hasOwn(current, segment)
+      ? (current as Record<string, unknown>)[segment]
+      : undefined;
   }, input);
 
   return result === undefined ? fallback : result;
@@ -102,7 +104,9 @@ semantics.addOperation<number>("eval(ctx)", {
     return Number(numberNode.sourceString);
   },
   PriExp_variable(pathNode) {
-    return toFiniteNumber(getByPath(this.args.ctx, pathNode.sourceString));
+    const value = getByPath(this.args.ctx, pathNode.sourceString);
+    if (value === undefined) throw new Error("Unknown pricing variable");
+    return toFiniteNumber(value);
   },
   _terminal() {
     return 0;
@@ -112,13 +116,13 @@ semantics.addOperation<number>("eval(ctx)", {
 const getSelectedRadioOption = (
   product: Product,
   item: Partial<OrderItemPayload>,
-  configId: string
+  configId: string,
 ) => {
   const selectedId = item.configuration?.find((c) => c.id === configId)?.value;
   if (!selectedId) return undefined;
 
   const definition = product.configuration.find(
-    (c) => c.id === configId && c.type === "radio-card"
+    (c) => c.id === configId && c.type === "radio-card",
   );
 
   if (!definition || definition.type !== "radio-card") return undefined;
@@ -127,20 +131,30 @@ const getSelectedRadioOption = (
 
 export const buildPriceContext = (
   product: Product,
-  item: Partial<OrderItemPayload>
+  item: Partial<OrderItemPayload>,
 ) => {
   const width = toFiniteNumber(item.size?.dimensions?.[0]);
   const height = toFiniteNumber(item.size?.dimensions?.[1]);
   const area = (width * height) / 10000;
   const filesCount = item.files?.items?.length ?? 0;
   const pieces = item.files?.pieces ?? 1;
-  const totalPieces = filesCount * pieces;
+  const totalPieces =
+    product.files.piecePerFile === false
+      ? pieces
+      : (item.files?.items.reduce(
+          (sum, file) => sum + (file.pieces ?? pieces),
+          0,
+        ) ?? 0);
 
   const config = Object.fromEntries(
     product.configuration.map((definition) => {
       const key = sanitizePathSegment(definition.id);
       const selected = item.configuration?.find((c) => c.id === definition.id);
-      const selectedOption = getSelectedRadioOption(product, item, definition.id);
+      const selectedOption = getSelectedRadioOption(
+        product,
+        item,
+        definition.id,
+      );
       return [
         key,
         {
@@ -150,7 +164,7 @@ export const buildPriceContext = (
           priceMargin: selectedOption?.price.margin ?? 0,
         },
       ];
-    })
+    }),
   );
 
   const configTotals = Object.values(config).reduce(
@@ -158,7 +172,7 @@ export const buildPriceContext = (
       cost: acc.cost + toFiniteNumber(entry.priceCost),
       margin: acc.margin + toFiniteNumber(entry.priceMargin),
     }),
-    { cost: 0, margin: 0 }
+    { cost: 0, margin: 0 },
   );
 
   return {
@@ -183,20 +197,137 @@ export const evaluatePriceFormula = (formula: string, context: unknown) => {
   return semantics(match).eval(context);
 };
 
-export const calculateItemPrice = (
-  product: Product,
-  item: Partial<OrderItemPayload>
-) => {
-  const formula = product.pricing?.formula;
-  if (!formula) return 0;
+export type Quote =
+  | {
+      ok: true;
+      item: OrderItemPayload;
+      cents: number;
+      quantity: number;
+      perPhoto: boolean;
+    }
+  | {
+      ok: false;
+      error:
+        | "product"
+        | "size"
+        | "configuration"
+        | "photos"
+        | "copies"
+        | "price"
+        | "upload";
+    };
 
+export function resolveOptions(product: Product, item: ShoppingCartItem) {
+  const sizes = product.size.options ?? [];
+  const recommended =
+    sizes.find((size) => size.common) ??
+    (sizes.length === 1 ? sizes[0] : undefined);
+  const size =
+    item.size ??
+    (recommended && {
+      dimensions: [recommended.dimensions[0], recommended.dimensions[1]] as [
+        number,
+        number,
+      ],
+    });
+  const configuration = product.configuration.map((option) => ({
+    id: option.id,
+    value:
+      item.configuration?.find((entry) => entry.id === option.id)?.value ??
+      option.default ??
+      "",
+  }));
+  return { size, configuration };
+}
+
+const validCopies = (value: number) =>
+  Number.isInteger(value) && value >= 1 && value <= 999;
+
+export function quoteItem(
+  product: Product | undefined,
+  input: ShoppingCartItem,
+): Quote {
+  if (
+    !input.id ||
+    !product ||
+    input.productId !== product.id ||
+    product.status !== "active"
+  )
+    return { ok: false, error: "product" };
+  if (input.pendingUploads?.length) return { ok: false, error: "upload" };
+  const photos = input.files?.items ?? [];
+  if (
+    photos.length < (product.files.min ?? 1) ||
+    photos.length > (product.files.max ?? Infinity)
+  )
+    return { ok: false, error: "photos" };
+  const pieces = input.files?.pieces ?? 1;
+  if (
+    !validCopies(pieces) ||
+    photos.some((photo) => !validCopies(photo.pieces ?? pieces))
+  )
+    return { ok: false, error: "copies" };
+
+  const { size, configuration } = resolveOptions(product, input);
+  if (
+    !size ||
+    !size.dimensions.every((n) => Number.isFinite(n) && n > 0) ||
+    !product.size.options.some(
+      ({ dimensions }) =>
+        dimensions[0] === size.dimensions[0] &&
+        dimensions[1] === size.dimensions[1],
+    )
+  )
+    return { ok: false, error: "size" };
+
+  if (
+    input.configuration?.some(
+      ({ id }) => !configuration.some((entry) => entry.id === id),
+    ) ||
+    product.configuration.some((option, i) => {
+      const { value } = configuration[i];
+      if (!value.trim()) return option.required;
+      return (
+        option.type === "radio-card" &&
+        !option.options.some(({ id }) => id === value)
+      );
+    })
+  )
+    return { ok: false, error: "configuration" };
+
+  const perPhoto = product.files.piecePerFile !== false;
+  const item: OrderItemPayload = {
+    id: input.id,
+    productId: product.id,
+    size,
+    configuration,
+    files: {
+      pieces,
+      items: photos.map((file) => ({
+        ...file,
+        pieces: perPhoto ? (file.pieces ?? pieces) : undefined,
+      })),
+    },
+  };
+  const formula = product.pricing.formula;
+  if (!formula?.trim()) return { ok: false, error: "price" };
   const context = buildPriceContext(product, item);
-
   try {
-    const result = evaluatePriceFormula(formula, context);
-    if (!Number.isFinite(result)) return 0;
-    return Math.max(0, result);
+    const euros = evaluatePriceFormula(formula, context);
+    const cents = Math.round(
+      euros * 100 + Math.abs(euros * 100) * Number.EPSILON,
+    );
+    if (!Number.isSafeInteger(cents) || cents <= 0)
+      return { ok: false, error: "price" };
+    item.price = cents / 100;
+    return {
+      ok: true,
+      item,
+      cents,
+      quantity: context.files.totalPieces,
+      perPhoto,
+    };
   } catch {
-    return 0;
+    return { ok: false, error: "price" };
   }
-};
+}

@@ -7,7 +7,11 @@ import { Button, Flex, Inset, Text } from "@radix-ui/themes";
 import { useLocale } from "next-intl";
 import Image from "next/image";
 
-const ProductPreview = ({ product }: { product: Product }) => {
+const ProductPreview = ({
+  product,
+}: {
+  product: Pick<Product, "id" | "image" | "name" | "description">;
+}) => {
   const locale = useLocale();
   const router = useRouter();
 
@@ -24,15 +28,23 @@ const ProductPreview = ({ product }: { product: Product }) => {
         })
       }
     >
-      <Inset clip="padding-box" side="top" pb="current" className="h-48 w-full">
-        <Image
-          src={`/products/${product.image}`}
-          alt=""
-          width={300}
-          height={100}
-          className="object-cover size-full"
-        />
-      </Inset>
+      {product.image &&
+        /^(photo|canvas|panel|custom)\.jpg$/.test(product.image) && (
+          <Inset
+            clip="padding-box"
+            side="top"
+            pb="current"
+            className="h-48 w-full"
+          >
+            <Image
+              src={`/products/${product.image}`}
+              alt=""
+              width={300}
+              height={100}
+              className="object-cover size-full"
+            />
+          </Inset>
+        )}
 
       <Flex direction="row" justify="between" p="4" gap="4" className="w-full">
         <Flex direction="column">

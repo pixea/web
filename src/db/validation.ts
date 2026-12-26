@@ -157,6 +157,8 @@ export const userSchema = z.object({
   image: z.string().optional().nullable(),
 });
 
+export const copyCountSchema = z.number().int().min(1).max(999);
+
 export const orderItemFileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -164,7 +166,7 @@ export const orderItemFileSchema = z.object({
   s3Key: z.string(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   hasThumbnail: z.boolean(),
-  pieces: z.number().optional(),
+  pieces: copyCountSchema.optional(),
 });
 
 export const orderItemSchema = z.object({
@@ -177,7 +179,7 @@ export const orderItemSchema = z.object({
     })
     .optional(),
   files: z.object({
-    pieces: z.number().optional(),
+    pieces: copyCountSchema.optional(),
     items: z.array(orderItemFileSchema),
   }),
   size: z.object({
@@ -250,7 +252,9 @@ export type OrderItemFilePayload = z.infer<typeof orderItemFileSchema>;
 export type OrderItemPayload = z.infer<typeof orderItemSchema>;
 export type OrderPayload = z.infer<typeof orderSchema>;
 
-export type ShoppingCartItem = Partial<OrderItemPayload>;
+export type ShoppingCartItem = Partial<OrderItemPayload> & {
+  pendingUploads?: { id: string; name: string }[];
+};
 export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
   id: string;
   /**
