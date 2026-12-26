@@ -73,7 +73,14 @@ export async function mixSizesAction(
 
   const options = JSON.stringify(source.item.configuration);
   const target = items.find((item) => {
-    if (item.productId !== product.id || item === line) return false;
+    if (
+      item.productId !== product.id ||
+      item === line ||
+      item.comment ||
+      line.comment ||
+      item.needsConfirmation
+    )
+      return false;
     if (
       item.files?.items.some((existing) =>
         picked.some(
@@ -98,6 +105,7 @@ export async function mixSizesAction(
     mode === "move" ? files.filter((file) => !selected.has(file.id)) : files;
   const destination: OrderItemPayload = existing?.item ?? {
     id: remaining.length ? crypto.randomUUID() : id,
+    ...(!remaining.length && line.comment && { comment: line.comment }),
     productId: product.id,
     configuration: source.item.configuration,
     size,
@@ -123,6 +131,12 @@ export async function mixSizesAction(
 
       items[items.indexOf(line)] = reduced.item;
     } else items.splice(items.indexOf(line), 1);
+  }
+  if (line.needsConfirmation) {
+    const original = items.find((i) => i.id === line.id);
+    if (original) original.needsConfirmation = true;
+    if (!remaining.length)
+      Object.assign(next.item, { needsConfirmation: true });
   }
   if (target) items[items.indexOf(target)] = next.item;
   else items.push(next.item);
@@ -155,16 +169,18 @@ export async function batchCopiesAction(
     },
   });
   if (!next.ok) return next;
-  items[items.indexOf(line)] = next.item;
+  items[items.indexOf(line)] = {
+    ...next.item,
+    needsConfirmation: line.needsConfirmation,
+  };
   const quote = await reviewChange(active, items, [id], "copies", confirmed);
   if (confirmed && quote.ok && quote.saved)
     return {
       ...quote,
-      view: editorView(
-        { ...active.content, saved: quote.saved },
-        product,
-        next.item,
-      ),
+      view: editorView({ ...active.content, saved: quote.saved }, product, {
+        ...next.item,
+        needsConfirmation: line.needsConfirmation,
+      }),
     };
   return quote;
 }

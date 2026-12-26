@@ -28,7 +28,11 @@ export function checkPreviewBindings(env, targets, previewId) {
     PIXEA_ENVIRONMENT: { type: "plain_text", text: "preview" },
     AUTH_SECRET: { type: "secret_text" },
     PIXEA_PREVIEW_RESEND_KEY: { type: "secret_text" },
+    OPENAI_API_KEY: { type: "secret_text" },
+    OPENAI_ORDER_MODEL: { type: "secret_text" },
   };
+  if (env.ORDER_LIMIT)
+    expected.ORDER_LIMIT = { type: "ratelimit", namespace_id: "2002" };
   for (const [name, binding] of Object.entries(env)) {
     if (
       !Object.hasOwn(expected, name) ||

@@ -39,4 +39,6 @@ if (!dryRun) {
     ]),
   );
 }
+config.main = "retention/worker.mjs";
+config.triggers = { crons: ["17 3 * * *", "0 * * * *"] };
 runWrangler(config, dryRun);

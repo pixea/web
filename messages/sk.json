@@ -60,6 +60,56 @@
     "back": "Späť",
     "select": "Vybrať"
   },
+  "Instructions": {
+    "within": "V rámci vášho rozpočtu {amount} na tlač.",
+    "separate": "Každú fotku vytlačíme samostatne.",
+    "together": "Všetky fotky budú spolu v jednom produkte.",
+    "private": "Pred odoslaním odstráňte kontaktné údaje.",
+    "title": "Čo si prajete vytlačiť?",
+    "upload": "Nahrané {done} z {total}",
+    "example": "Napríklad dve matné fotky 10 × 15 cm",
+    "request": "Vaša predstava",
+    "manual": "Nastaviť ručne",
+    "add": "Pridať poznámku",
+    "one": "Z každej jednu",
+    "two": "Z každej dve",
+    "oneSize": "Jednu fotku {size} cm",
+    "gift": "Malý darček",
+    "wall": "Niečo na stenu",
+    "privacy": "OpenAI spracuje váš text, počet a orientáciu fotiek. Fotky neposielame. Vynechajte osobné údaje.",
+    "send": "Pripraviť objednávku",
+    "wait": "Pripravujeme objednávku…",
+    "checking": "Po nahratí overíme rozmery a cenu všetkých fotiek.",
+    "planned": "Plánovaný počet výtlačkov · {count}",
+    "details": "Vaša objednávka",
+    "idea": "Čo poviete na toto?",
+    "another": "Ďalší nápad",
+    "back": "Upraviť zadanie",
+    "quantity": "Koľko kusov z každej fotky? Doplňte, či ide o počet z každej fotky alebo spolu.",
+    "clarify": "Upresnite, prosím, čo a v akom počte chcete vytlačiť.",
+    "changed": "Výber alebo cena sa zmenili. Skontrolujte objednávku ručne.",
+    "apply": "Použiť nastavenia",
+    "pick": "Vybrať",
+    "delivery": "Bez dopravy",
+    "soft": "{count, plural, one {Pri tomto rozmere môže byť jedna fotka neostrá.} few {Pri tomto rozmere môžu byť # fotky neostré.} other {Pri tomto rozmere môže byť # fotiek neostrých.}}",
+    "note": "Poznámka k objednávke",
+    "save": "Uložiť poznámku",
+    "clear": "Odstrániť poznámku",
+    "cancel": "Zrušiť",
+    "edit": "Upraviť",
+    "failed": "Poznámku sa nepodarilo uložiť. Skúste to znova.",
+    "fallback": "Zadanie sme uložili ako poznámku pre tlačiareň. Vyberte si nastavenia tlače.",
+    "unsupported": "Takúto kombináciu nevieme ponúknuť. Skúste iný rozmer alebo zmeňte zadanie.",
+    "confirm": "Potvrdiť nastavenia",
+    "review": "Skontrolujte a potvrďte nastavenia tlače.",
+    "explain": "Poznámku uvidí tlačiareň. Rozhodujú nastavenia objednávky.",
+    "failedUploads": "Skontrolovať nahrávanie",
+    "startAgain": "Opísať objednávku",
+    "portrait": "Na výšku",
+    "landscape": "Na šírku",
+    "each": "Z každej",
+    "inputChanged": "Výber sa zmenil. Skontrolujte zadanie a odošlite ho znova."
+  },
   "Phone": {
     "title": "Otvoriť na inom zariadení",
     "scan": "Naskenujte kód na druhom zariadení. Kto má odkaz, môže 24 hodín vidieť všetky fotky a upravovať celý košík.",
@@ -664,9 +714,9 @@
     "promises": {
       "title": "Na čo sa môžete spoľahnúť",
       "private": {
-        "big": "30 dní",
-        "title": "Potom originály vymažeme",
-        "text": "Náhľady mažeme po 6 mesiacoch. Dodržiavame GDPR."
+        "big": "60 dní",
+        "title": "Potom vaše fotky vymažeme",
+        "text": "Počítame od doručenia, aby zostal čas na dotlač. Dodržiavame GDPR."
       },
       "experience": {
         "big": "10+ rokov",
@@ -695,7 +745,7 @@
       },
       "private": {
         "q": "Čo sa stane s mojimi fotkami?",
-        "a": "Použijeme ich na výrobu vašej objednávky. Originály vymažeme po 30 dňoch a náhľady po 6 mesiacoch."
+        "a": "Použijeme ich na výrobu vašej objednávky. Uchováme ich ešte 60 dní po doručení, keby ste potrebovali dotlač, a potom ich vymažeme. Košík, ktorý neodošlete, zatvoríme po 30 dňoch bez zmeny, po prihlásení po 90 dňoch."
       },
       "returns": {
         "q": "Môžem objednávku vrátiť?",
@@ -853,5 +903,18 @@
     "file": "Otvoriť ako PDF",
     "made": "Každý výtlačok vyrábame na mieru z vašich fotiek, preto ho nemôžete vrátiť len preto, že ste si to rozmysleli. Ak má vadu, môžete ho reklamovať najmenej dva roky.",
     "text": "ZÁKONNÁ ZÁRUKA Minimálne dvojročná zákonná záruka na tovar predávaný v Európskej únii. Spotrebitelia si môžu uplatniť svoje práva na základe zákonnej záruky súladu, napríklad ak tovar: nezodpovedá opisu, nefunguje tak, ako má. Predajcovia sú zodpovední za akýkoľvek nesúlad, ktorý existoval v čase dodania tovaru a ktorý sa prejaví v zákonnej záručnej lehote. Predajcovia sú v takejto situácii povinní ponúknuť: bezplatnú opravu alebo bezplatnú výmenu, v niektorých prípadoch zníženú cenu alebo úplné vrátenie peňazí. Čo robiť, ak dostanete tovar, ktorý nie je v súlade so zmluvou: čo najskôr kontaktujte predajcu a nahláste chybu; poskytnite doklad o kúpe, ako napríklad potvrdenie o zaplatení, faktúru alebo výpis z bankového účtu. Niektoré krajiny majú dlhšiu zákonnú záručnú lehotu. Na použitý tovar sa môže uplatňovať kratšia lehota, nie však kratšia než jeden rok. Ak sa chcete dozvedieť viac o svojich právach v konkrétnej krajine, naskenujte kód QR uvedený nižšie alebo sa opýtajte predajcu. europa.eu/youreurope/záruky_sk Predajcovia a výrobcovia môžu ponúkať aj obchodné záruky, ktoré sa uplatňujú nezávisle od zákonnej záruky. Môžete si napríklad všimnúť toto označenie GARAN. Predstavuje obchodnú záruku životnosti, ktorú ponúka výrobca bez dodatočných nákladov a ktorá sa vzťahuje na celý tovar."
+  },
+  "Retention": {
+    "active": "Vaše fotky uchovávame počas výroby a ešte {days} dní po doručení, keby ste potrebovali dotlač. Potom ich vymažeme.",
+    "completed": "Vaše fotky uchovávame do {date}. Ak potrebujete dotlač alebo niečo nie je v poriadku, napíšte nám dovtedy.",
+    "cancelled": "Fotky z tejto objednávky uchovávame do {date}. Potom ich vymažeme.",
+    "open": "Vaše fotky uchovávame, kým objednávku úplne neuzavrieme.",
+    "goneTitle": "Platnosť fotiek z tejto objednávky sa skončila",
+    "gone": "Objednávka a jej údaje tu zostávajú. Ak chcete tlačiť znova, pridajte fotky a použijeme rovnaké nastavenia za aktuálne ceny.",
+    "again": "Objednať s novými fotografiami",
+    "history": {
+      "until": "Fotky uchovávame do {date}",
+      "gone": "Platnosť fotiek sa skončila"
+    }
   }
 }

@@ -5,6 +5,7 @@ import { editorView, printOptions } from "@/hooks/useCart/editor";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
+import { service } from "@/shop/instructions/service";
 import Form from "./form";
 
 export default async function OrderEditor({
@@ -51,6 +52,7 @@ export default async function OrderEditor({
     <Container className="w-full" mt="4">
       <Form
         key={item.id}
+        assisted={!!service()}
         authenticated={cart.source === "user" && !cart.access}
         shared={!!cart.access}
         initial={editorView(cart.content, product, item)}

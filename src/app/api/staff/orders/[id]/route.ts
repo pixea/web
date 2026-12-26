@@ -7,12 +7,18 @@ import { missingPhotos, printJob } from "@/app/[locale]/orders/photos";
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const deny = () => new Response(null, { status: 404 });
   if ((await auth())?.user.role !== "admin") return deny();
   const order = await findOrder((await params).id);
-  if (!order) return deny();
+  if (
+    !order ||
+    (!order.photoHold &&
+      order.photoExpires !== null &&
+      order.photoExpires <= Date.now())
+  )
+    return deny();
 
   const query = new URL(request.url).searchParams;
   const locale = query.get("locale") === "sk" ? "sk" : "en";
@@ -32,7 +38,7 @@ export async function GET(
     }
     const body = streamArchive(
       entries,
-      async (key) => (await photos.get("original/" + key))?.body
+      async (key) => (await photos.get("original/" + key))?.body,
     );
     return new Response(body, {
       headers: {
@@ -45,12 +51,12 @@ export async function GET(
   const file = originals.find(
     (f) =>
       String(f.line) === query.get("line") &&
-      String(f.photo) === query.get("photo")
+      String(f.photo) === query.get("photo"),
   );
   if (!file) return deny();
   const preview = query.get("preview") === "1";
   const object = await photos.get(
-    (preview ? "thumbnail/" : "original/") + file.key
+    (preview ? "thumbnail/" : "original/") + file.key,
   );
   if (!object || (!preview && object.size !== file.size)) return deny();
   return new Response(object.body, {

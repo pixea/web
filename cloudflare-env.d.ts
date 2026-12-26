@@ -6,4 +6,5 @@ interface CloudflareEnv {
   PHOTOS: R2Bucket;
   IMAGES?: ImagesBinding;
   CONTACT_LIMIT?: RateLimit;
+  ORDER_LIMIT?: RateLimit;
 }

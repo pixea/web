@@ -15,10 +15,12 @@ import {
   type ShoppingCartItem,
 } from "@/db/validation";
 import { photoFit, type Crop } from "@/utils/photo-fit";
+import { camera } from "@/utils/camera";
 import { createThumbnail } from "@/utils/thumbnail";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { quoteItem, resolveOptions } from "@/utils/pricing";
+import { service } from "@/shop/instructions/service";
 import { editorView } from "./editor";
 
 export async function getCurrentCartItemCountAction() {
@@ -78,10 +80,12 @@ export async function stageUploadsAction(
   cartId: string,
 ) {
   const selected = z.array(pendingFile).min(1).parse(files);
+  const guided = !!service();
   return changeItem(
     id,
     productId,
     (item) => {
+      if (guided && !item.files?.items.length) item.needsConfirmation = true;
       const pending = (item.pendingUploads ??= []);
       const known = new Set(
         item.uploadOrder ??
@@ -121,6 +125,12 @@ export async function addFileToCartItemAction(
   const existing = cart.content.items
     ?.find((item) => item.id === cartItemId)
     ?.files?.items.find((file) => file.s3Key === s3Key);
+  if (
+    !existing &&
+    !s3Key.startsWith("gallery/") &&
+    photo.uploaded.getTime() < Date.now() - 86400000
+  )
+    throw new Error("Upload expired");
   const file: OrderItemFilePayload = {
     id,
     name,
@@ -129,12 +139,28 @@ export async function addFileToCartItemAction(
     hasThumbnail: false,
     pieces: 1,
   };
+  file.metadata = {
+    checksum: photo.etag,
+    format: photo.httpMetadata?.contentType,
+  };
+  if (!existing && photo.httpMetadata?.contentType === "image/jpeg") {
+    const header = await getPhotos()
+      .get("original/" + s3Key, {
+        range: { offset: 0, length: Math.min(size, 131072) },
+      })
+      .catch(() => null);
+    if (header)
+      Object.assign(file.metadata, await camera(await header.arrayBuffer()));
+  }
   if (!existing) {
     try {
-      file.metadata = await createThumbnail(
-        file,
-        cart.source === "user" && !cart.access,
-      );
+      file.metadata = {
+        ...file.metadata,
+        ...(await createThumbnail(
+          file,
+          cart.source === "user" && !cart.access,
+        )),
+      };
       file.hasThumbnail = true;
     } catch {
       // Originals without a preview remain available for printing.
@@ -160,6 +186,10 @@ export async function addFileToCartItemAction(
         if (files.items.length >= (product.files.max ?? Infinity))
           throw new Error("Too many photos");
         const order = item.uploadOrder;
+        if (item.replacementCopies?.length) {
+          const position = order?.indexOf(file.id) ?? files.items.length;
+          file.pieces = item.replacementCopies[position] ?? files.pieces ?? 1;
+        }
         if (order) {
           const index = new Map(order.map((key, i) => [key, i]));
           const next = files.items.findIndex(

@@ -56,6 +56,8 @@ export async function printSelection(
         s3Key: keyFor(id, photo.id),
         hasThumbnail: true,
         metadata: {
+          checksum: object.customMetadata?.checksum ?? object.etag,
+          format: object.httpMetadata?.contentType,
           gallery: current.gallery.title,
           studio: current.owner.name,
           ...(width && height

@@ -33,6 +33,7 @@ export async function requestCorrection(
     !order ||
     admin?.role !== "admin" ||
     !admin.id ||
+    order.cancelledAt ||
     order.status === "delivered"
   )
     return false;
@@ -64,7 +65,7 @@ export async function requestCorrection(
     db
       .prepare(
         `INSERT INTO orderCorrection(id,orderId,version,requestedBy,flags)
-      SELECT ?,id,?,?,? FROM "order" WHERE id=? AND status<>'delivered'
+      SELECT ?,id,?,?,? FROM "order" WHERE id=? AND status<>'delivered' AND cancelledAt IS NULL
       AND (SELECT count(*) FROM orderCorrection WHERE orderId=?)=?
       ON CONFLICT DO NOTHING`,
       )
@@ -117,7 +118,7 @@ export async function reviewCorrection(
   confirm?: string,
 ) {
   const order = await correctionOrder(orderId);
-  if (!order || order.status === "delivered")
+  if (!order || order.cancelledAt || order.status === "delivered")
     return { error: "closed" } as const;
   const [record] = await requests(orderId);
   if (!record || record.id !== requestId) return { error: "closed" } as const;
@@ -156,8 +157,17 @@ export async function reviewCorrection(
       if (!source || !entry.id || seen.has(entry.id))
         return { error: "invalid" } as const;
       seen.add(entry.id);
-      const previous=original.lines.find(line=>line.item.id===input.id)?.item.files.items.find(file=>file.id===entry.id && file.s3Key===source.s3Key);
-      files.push({ ...source, id: entry.id, pieces: entry.pieces,crop:previous?.crop });
+      const previous = original.lines
+        .find((line) => line.item.id === input.id)
+        ?.item.files.items.find(
+          (file) => file.id === entry.id && file.s3Key === source.s3Key,
+        );
+      files.push({
+        ...source,
+        id: entry.id,
+        pieces: entry.pieces,
+        crop: previous?.crop,
+      });
     }
     const candidate = { ...input, files: { ...input.files, items: files } };
     const accepted = original.lines.find((line) => line.item.id === input.id);
@@ -215,7 +225,7 @@ export async function reviewCorrection(
     db
       .prepare(
         `UPDATE orderCorrection SET submittedAt=?,response=? WHERE id=? AND orderId=? AND submittedAt IS NULL
-      AND EXISTS(SELECT 1 FROM "order" WHERE id=? AND status<>'delivered' AND paid=? AND settledCents IS ?)`,
+      AND EXISTS(SELECT 1 FROM "order" WHERE id=? AND status<>'delivered' AND cancelledAt IS NULL AND paid=? AND settledCents IS ?)`,
       )
       .bind(
         new Date().toISOString(),

@@ -1,4 +1,6 @@
-import {printCrop} from "@/utils/photo-fit";
+import { revalidatePath } from "next/cache";
+import getDb from "@/db";
+import { printCrop } from "@/utils/photo-fit";
 import CorrectionPanel from "@/components/corrections/panel";
 import StaffHeading from "../heading";
 import {
@@ -6,6 +8,7 @@ import {
   CheckCircleIcon,
   EnvelopeIcon,
   PhoneIcon,
+  PhotoIcon,
   CreditCardIcon,
   TruckIcon,
 } from "@heroicons/react/24/outline";
@@ -42,6 +45,7 @@ export default async function OrderPage({
   }
   const order = await findOrder(id);
   if (!order) notFound();
+  const { revision, photoHold } = order;
   const t = staff[locale];
   const labels = copy[locale];
   const date = new Intl.DateTimeFormat(locale, {
@@ -52,7 +56,53 @@ export default async function OrderPage({
   const { checkout, destination, deliveryFee, paymentFee, lines } =
     order.snapshot;
   const { entries, originals } = printJob(order, locale);
-  const missing = await missingPhotos(originals);
+  const sk = locale === "sk";
+  const expired =
+    order.photoExpires !== null &&
+    order.photoExpires <= new Date().getTime() &&
+    !order.photoHold;
+  const sourceKeys = JSON.stringify(originals.map((x) => x.key));
+  const cleanup = expired
+    ? await getDb()
+        .$client.prepare(
+          `SELECT count(*) FILTER(WHERE state='failed') failed,count(*) FILTER(WHERE state='deleted') removed,max(since) last
+    FROM retentionLog WHERE key IN (SELECT 'original/'||value FROM json_each(?) UNION SELECT 'thumbnail/'||value FROM json_each(?))`,
+        )
+        .bind(sourceKeys, sourceKeys)
+        .first<{ failed: number; removed: number; last: number }>()
+    : null;
+  const missing = expired
+    ? new Set(originals.map((x) => x.key))
+    : await missingPhotos(originals);
+  async function recordCancellation(form: FormData) {
+    "use server";
+    if (
+      (await auth())?.user.role !== "admin" ||
+      form.get("confirmed") !== "yes"
+    )
+      return;
+    const now = new Date().getTime();
+    await getDb()
+      .$client.prepare(
+        `UPDATE "order" SET cancelledAt=?,photoExpires=?,revision=revision+1
+      WHERE id=? AND revision=? AND status='new' AND paid=0 AND cancelledAt IS NULL
+      AND NOT EXISTS(SELECT 1 FROM orderCorrection WHERE orderId=? AND submittedAt IS NULL)`,
+      )
+      .bind(now, now + 14 * 86400000, id, revision, id)
+      .run();
+    revalidatePath("/[locale]/orders", "layout");
+  }
+  async function toggleHold() {
+    "use server";
+    if ((await auth())?.user.role !== "admin") return;
+    await getDb()
+      .$client.prepare(
+        `UPDATE "order" SET photoHold=1-photoHold WHERE id=? AND photoHold=? AND (photoExpires IS NULL OR photoExpires>? OR photoHold=1)`,
+      )
+      .bind(id, Number(photoHold), new Date().getTime() - 7 * 86400000)
+      .run();
+    revalidatePath("/[locale]/orders/[id]", "page");
+  }
   const download = "/api/staff/orders/" + id;
   const canDownload = !missing.size && fitsZip(entries);
   return (
@@ -74,7 +124,17 @@ export default async function OrderPage({
         <time dateTime={order.created}>
           {date.format(new Date(order.created))}
         </time>
-        <Badge size="2">{labels.status[order.status]}</Badge>
+        <Badge
+          size="2"
+          color={order.cancelledAt ? "red" : undefined}
+          highContrast
+        >
+          {order.cancelledAt
+            ? sk
+              ? "Zrušená"
+              : "Cancelled"
+            : labels.status[order.status]}
+        </Badge>
         <a
           href="#delivery"
           className="py-1 font-medium text-blue-11 hover:underline md:hidden"
@@ -82,12 +142,24 @@ export default async function OrderPage({
           {labels.delivery} · {labels.payment}
         </a>
       </div>
-      {!canDownload && (
+      {cleanup?.failed ? (
+        <p role="alert">
+          {sk ? "Odstránenie zlyhalo" : "Photo deletion failed"}
+        </p>
+      ) : cleanup?.removed ? (
+        <p>
+          {sk ? "Odstránené súbory" : "Files deleted"} · {cleanup.removed} ·{" "}
+          {date.format(cleanup.last)}
+        </p>
+      ) : null}
+      {!expired && !canDownload && (
         <Callout.Root role="alert" color="red" highContrast mt="4">
           <Callout.Text>{missing.size ? t.partial : t.large}</Callout.Text>
         </Callout.Root>
       )}
-      <CorrectionPanel order={order} staff />
+      {!order.cancelledAt && !expired && (
+        <CorrectionPanel order={order} staff />
+      )}
       <div className="my-6 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
         <div className="min-w-0 border-t border-gray-6">
           {lines.map((line, i) => (
@@ -122,12 +194,26 @@ export default async function OrderPage({
                   (line.perPhoto ? t.copies : t.units) + ": " + line.quantity,
                 ].join(" · ")}
               </p>
+              {line.item.comment && (
+                <div className="mb-4 break-words">
+                  <strong>
+                    {locale === "sk"
+                      ? "Poznámka k objednávke"
+                      : "Order comment"}
+                  </strong>
+                  <p className="whitespace-pre-wrap">{line.item.comment}</p>
+                </div>
+              )}
               <ul className="grid gap-4 xs:grid-cols-2">
                 {originals
                   .filter((file) => file.line === i)
                   .map(({ key, copies, photo }) => {
                     const source = line.item.files.items[photo];
-                    const crop=printCrop(source,line.item.size.dimensions,locale);
+                    const crop = printCrop(
+                      source,
+                      line.item.size.dimensions,
+                      locale,
+                    );
                     const url = download + "?line=" + i + "&photo=" + photo;
                     return (
                       <li
@@ -148,14 +234,37 @@ export default async function OrderPage({
                           <p className="break-all text-sm font-medium">
                             {photo + 1}. {source.name}
                           </p>
-                          {crop && <p className="mt-1 text-sm font-semibold">{crop}</p>}
+                          {source.metadata && (
+                            <small className="break-all">
+                              {[
+                                "width",
+                                "height",
+                                "format",
+                                "type",
+                                "checksum",
+                                "Make",
+                                "Model",
+                                "ISO",
+                                "FNumber",
+                                "ExposureTime",
+                                "FocalLength",
+                              ]
+                                .map((k) => source.metadata?.[k])
+                                .filter(Boolean)
+                                .join(" · ")}{" "}
+                              · {source.size} B
+                            </small>
+                          )}
+                          {crop && (
+                            <p className="mt-1 text-sm font-semibold">{crop}</p>
+                          )}
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
                             {line.perPhoto && (
                               <strong>
                                 {t.copies}: {copies}
                               </strong>
                             )}
-                            {missing.has(key) ? (
+                            {expired ? null : missing.has(key) ? (
                               <span className="text-red-12">{t.missing}</span>
                             ) : (
                               <a
@@ -233,7 +342,7 @@ export default async function OrderPage({
                 {labels.reference} {order.reference}
               </p>
             )}
-            {order.paid ? (
+            {order.cancelledAt ? null : order.paid ? (
               <p className="mt-1 flex items-center gap-2 font-medium text-green-12">
                 <CheckCircleIcon className="size-5 shrink-0" />
                 {labels.received}
@@ -254,7 +363,80 @@ export default async function OrderPage({
               </>
             )}
           </section>
-          <Fulfilment order={order} />
+          {!order.cancelledAt && <Fulfilment order={order} />}
+          <form
+            action={toggleHold}
+            className="grid justify-items-start gap-3 border-t border-gray-6 pt-5"
+          >
+            <Heading as="h2" size="4" className="flex items-center gap-2">
+              <PhotoIcon className="size-5" /> {sk ? "Fotografie" : "Photos"}
+            </Heading>
+            {order.photoExpires &&
+              !expired &&
+              !order.photoHold &&
+              order.photoExpires <= new Date().getTime() + 7 * 86400000 && (
+                <Badge size="2" color="orange" highContrast>
+                  {sk ? "Čoskoro vyprší" : "Expiring soon"}
+                </Badge>
+              )}
+            <p>
+              {order.photoHold
+                ? sk
+                  ? "Chránené fotografie"
+                  : "Photos on hold"
+                : expired
+                  ? sk
+                    ? "Platnosť fotografií skončila"
+                    : "Photo access expired"
+                  : order.photoExpires
+                    ? (sk ? "Fotografie do " : "Photos available until ") +
+                      date.format(order.photoExpires)
+                    : sk
+                      ? "Fotografie chránené"
+                      : "Photos protected"}
+            </p>
+            {(!expired ||
+              order.photoExpires! > new Date().getTime() - 7 * 86400000) && (
+              <Button type="submit" size="3" variant="soft">
+                {order.photoHold
+                  ? sk
+                    ? "Zrušiť ochranu"
+                    : "Release hold"
+                  : sk
+                    ? "Chrániť pre reklamáciu"
+                    : "Hold for complaint or reprint"}
+              </Button>
+            )}
+          </form>
+          {!order.cancelledAt && order.status === "new" && !order.paid && (
+            <details className="border-t border-gray-6 pt-3">
+              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center font-medium text-red-11 hover:underline">
+                {sk ? "Zaznamenať zrušenie" : "Record cancellation"}
+              </summary>
+              <form
+                action={recordCancellation}
+                className="grid justify-items-start gap-3 pt-2"
+              >
+                <label className="flex min-h-11 items-center gap-3">
+                  <input
+                    required
+                    name="confirmed"
+                    value="yes"
+                    type="checkbox"
+                    className="size-5 shrink-0"
+                  />
+                  <span>
+                    {sk
+                      ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
+                      : "I confirm cancellation. Photo access ends in 14 days."}
+                  </span>
+                </label>
+                <Button type="submit" size="3" color="red" highContrast>
+                  {sk ? "Zrušiť objednávku" : "Cancel order"}
+                </Button>
+              </form>
+            </details>
+          )}
         </aside>
       </div>
       <Materials order={order} locale={locale} />

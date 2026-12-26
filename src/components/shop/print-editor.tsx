@@ -42,6 +42,8 @@ export type EditorPhoto = {
  *  render this, so they can't drift apart. */
 export function PrintEditor({
   title,
+  instructions,
+  notes,
   back,
   hint,
   photos,
@@ -71,6 +73,8 @@ export function PrintEditor({
   action,
 }: {
   title: string;
+  instructions?: ReactNode;
+  notes?: ReactNode;
   back?: ReactNode;
   hint: string;
   photos: EditorPhoto[];
@@ -152,6 +156,18 @@ export function PrintEditor({
   );
   const focus =
     "cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--link)]";
+
+  if (instructions)
+    return (
+      <>
+        <Steps current={0} />
+        {instructions}
+        <div className="mx-auto mt-6 flex max-w-4xl flex-wrap items-center justify-between gap-4">
+          {addExtra}
+          {back}
+        </div>
+      </>
+    );
 
   return (
     <>
@@ -292,6 +308,7 @@ export function PrintEditor({
                 <ArrowUpIcon aria-hidden className="size-4" />
               </a>
             )}
+            {notes}
             {product}
             <section className="flex flex-col gap-2.5">
               <h2>{t("size")}</h2>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { migrateProduction, migrations } from "../scripts/migrations.mjs";
 
-const files = migrations().slice(0, 7);
+const files = migrations();
 
 function setup(t) {
   const db = new DatabaseSync(":memory:");

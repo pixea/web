@@ -1,4 +1,6 @@
 import { MadeForYou } from "@/components/shop/guarantee";
+import { redirect as navigate } from "next/navigation";
+import { readCart, startCart, editCart } from "@/db/cart";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { eq } from "drizzle-orm";
@@ -15,7 +17,7 @@ import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import { personalOrder } from "@/shop/orders";
 import Transfer, { BankValue } from "./transfer";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
+import { CheckCircleIcon, PhotoIcon } from "@heroicons/react/24/outline";
 import { payCode } from "@/shop/payment";
 import { ColorStrip } from "@/components/shop/color-strip";
 import { OrderSummary, SummaryRow } from "@/components/shop/order-summary";
@@ -83,6 +85,39 @@ export default async function Receipt({
           width: 320,
         })
       : null;
+  const photos = await getTranslations("Retention");
+  const expired =
+    order.photoExpires !== null &&
+    order.photoExpires <= new Date().getTime() &&
+    !order.photoHold;
+  async function reorder() {
+    "use server";
+    const original = await personalOrder(id);
+    if (
+      !original ||
+      !original.photoExpires ||
+      original.photoExpires > new Date().getTime() ||
+      original.photoHold
+    )
+      return;
+    const bag = (await readCart()) ?? (await startCart());
+    if (bag.access) return;
+    await editCart((draft) => {
+      for (const { item } of original.snapshot.lines) {
+        (draft.items ??= []).push({
+          id: crypto.randomUUID(),
+          productId: item.productId,
+          size: item.size,
+          configuration: item.configuration,
+          replacementCopies: item.files.items.map(
+            (f) => f.pieces ?? item.files.pieces ?? 1,
+          ),
+          files: { pieces: item.files.pieces, items: [] },
+        });
+      }
+    }, bag.content.id);
+    navigate(getPathname({ locale, href: "/order" }));
+  }
   const complete = status === "delivered";
   const corrections = enabled() ? await requests(id) : [];
   const pending = !complete && corrections[0] && !corrections[0].response;
@@ -107,12 +142,22 @@ export default async function Receipt({
             <p className="text-sm tabular-nums text-[var(--muted)]">
               {t.order} {reference}
             </p>
-            <h1 className="mt-1">{t.status[status]}</h1>
-            {!complete && <p className="mt-2">{t.progress[status]}</p>}
+            <h1 className="mt-1">
+              {order.cancelledAt
+                ? locale === "sk"
+                  ? "Zrušená"
+                  : "Cancelled"
+                : t.status[status]}
+            </h1>
+            {!order.cancelledAt && !complete && (
+              <p className="mt-2">{t.progress[status]}</p>
+            )}
           </div>
         </header>
       )}
-      <CorrectionPanel order={order} records={corrections} />
+      {!expired && !order.cancelledAt && (
+        <CorrectionPanel order={order} records={corrections} />
+      )}
       {complete &&
         (answered ? (
           <div role="status" className="space-y-2">
@@ -148,7 +193,7 @@ export default async function Receipt({
             {t.signIn}
           </Link>
         ))}
-      {qr && bank ? (
+      {order.cancelledAt ? null : qr && bank ? (
         <section className="panel !bg-[var(--tint)]">
           <h2>{t.transfer}</h2>
           <p className="mt-1">{t.instructions}</p>
@@ -297,6 +342,35 @@ export default async function Receipt({
           total={[t.total, amount]}
         />
       </div>
+      {expired ? (
+        <section className="panel flex flex-wrap items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">
+            <PhotoIcon aria-hidden className="size-7" />
+          </span>
+          <div className="min-w-0 flex-[1_1_16rem]">
+            <h2>{photos("goneTitle")}</h2>
+            <p className="mt-1">{photos("gone")}</p>
+          </div>
+          <form action={reorder}>
+            <button type="submit" className="btn btn-main">
+              {photos("again")}
+            </button>
+          </form>
+        </section>
+      ) : (
+        <p className="text-sm text-[var(--muted)]">
+          {order.photoHold
+            ? photos("open")
+            : order.photoExpires
+              ? photos(order.cancelledAt ? "cancelled" : "completed", {
+                  date: new Date(order.photoExpires).toLocaleDateString(
+                    locale,
+                    { dateStyle: "long", timeZone: "Europe/Bratislava" },
+                  ),
+                })
+              : photos("active", { days: 60 })}
+        </p>
+      )}
       <MadeForYou className="max-w-[40rem]" />
       <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
         <span>{t.help}</span>

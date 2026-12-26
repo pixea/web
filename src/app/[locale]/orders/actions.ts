@@ -32,12 +32,13 @@ export async function settleOrder(id: string, method: Payment, cents: number) {
         eq(orders.id, id),
         eq(orders.total, cents),
         eq(orders.paid, false),
+        isNull(orders.cancelledAt),
         isNull(orders.settledAt),
         isNull(orders.settledBy),
         isNull(orders.settledCents),
         sql`json_extract(${orders.snapshot}, '$.checkout.payment') = ${method}`,
-        sql`json_extract(${orders.snapshot}, '$.total') = ${cents}`
-      )
+        sql`json_extract(${orders.snapshot}, '$.total') = ${cents}`,
+      ),
     )
     .run();
   revalidatePath("/[locale]/orders", "layout");

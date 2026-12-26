@@ -104,7 +104,7 @@ test("private print queue, original downloads and independent payment records", 
   };
   const lines = [
     {
-      item,
+      item: { ...item, comment: "Please pack prints separately." },
       name: { en: "Photo prints", sk: "Fotografie" },
       options: { en: ["Matte"], sk: ["Matný papier"] },
       perPhoto: true,
@@ -217,6 +217,17 @@ test("private print queue, original downloads and independent payment records", 
     await page.waitForURL(origin + route + "/A");
     assert.ok(await page.locator('a[href="tel:+421900000000"]').count());
     assert.match(await page.locator("main").innerText(), /100 × 150 mm/);
+    assert.equal(
+      await page
+        .getByText("Please pack prints separately.", { exact: true })
+        .count(),
+      1,
+    );
+    if (process.env.PIXEA_REVIEW_EVIDENCE)
+      await page.screenshot({
+        path: "docs/ux/review/02/instructions/staff-" + width + ".png",
+        animations: "disabled",
+      });
     assert.match(await page.locator("main").innerText(), /Matte|Matný papier/);
     assert.match(await page.locator("main").innerText(), /18[.,]00/);
     await page.locator("main details summary").first().click();
@@ -319,6 +330,26 @@ test("private print queue, original downloads and independent payment records", 
     .click();
   await page.getByText(/Payment received/).waitFor();
   await capture("collected-390");
+  // Only a new, unpaid order can be cancelled. Its photos get 14 more days.
+  await db
+    .prepare(
+      `UPDATE "order" SET paid=0,settledBy=NULL,settledAt=NULL,settledCents=NULL,status='new' WHERE id='C'`,
+    )
+    .run();
+  await page.goto("/en/orders/C");
+  await page.getByText("Record cancellation").click();
+  await capture("cancel-390");
+  await page.getByRole("checkbox", { name: /I confirm cancellation/ }).check();
+  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.getByText("Cancelled", { exact: true }).waitFor();
+  const cancelled = await db
+    .prepare(`SELECT cancelledAt,photoExpires FROM "order" WHERE id='C'`)
+    .first();
+  assert.equal(
+    Math.round((cancelled.photoExpires - Date.now()) / 86400000),
+    14,
+  );
+  assert.ok(cancelled.cancelledAt);
   assert.deepEqual(mail, []);
   await photos.delete("original/" + files[1].s3Key);
   assert.equal((await admin.request.get(url + "?archive=1")).status(), 409);

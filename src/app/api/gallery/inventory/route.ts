@@ -15,6 +15,7 @@ export async function GET(request: Request) {
       `
     SELECT value AS key,
       CASE
+        WHEN EXISTS (SELECT 1 FROM orderCorrection WHERE instr(uploads,value) OR instr(response,value)) THEN 'order'
         WHEN EXISTS (SELECT 1 FROM galleryPhoto WHERE value='gallery/'||galleryId||'/'||id AND ready) THEN 'gallery'
         WHEN EXISTS (SELECT 1 FROM "guest-cart" WHERE instr(content,value))
           OR EXISTS (SELECT 1 FROM "user" WHERE instr(cart,value)) THEN 'cart'
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
       reason ||
       (reason !== null || !known
         ? "uncertain"
-        : ageDays < 7
+        : ageDays < 1
           ? "recent"
           : "unreferenced");
     return {

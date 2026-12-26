@@ -63,11 +63,12 @@ export const users = sqliteTable(
     emailVerified: integer({ mode: "timestamp_ms" }),
     phone: text(),
     address: json().$type<Partial<Address>>(),
+    reminderLocale: text(),
     cart: json().$type<ShoppingCart>(),
     image: text(),
     ...timestamps(),
   },
-  (table) => [check("valid_role", sql`${table.role} in ('customer', 'admin')`)]
+  (table) => [check("valid_role", sql`${table.role} in ('customer', 'admin')`)],
 );
 
 export const accounts = sqliteTable(
@@ -92,7 +93,7 @@ export const accounts = sqliteTable(
     compoundKey: primaryKey({
       columns: [account.provider, account.providerAccountId],
     }),
-  })
+  }),
 );
 
 export const sessions = sqliteTable("session", {
@@ -115,7 +116,7 @@ export const verificationTokens = sqliteTable(
     compositePk: primaryKey({
       columns: [verificationToken.identifier, verificationToken.token],
     }),
-  })
+  }),
 );
 
 export const authenticators = sqliteTable(
@@ -137,7 +138,7 @@ export const authenticators = sqliteTable(
     compositePK: primaryKey({
       columns: [authenticator.userId, authenticator.credentialID],
     }),
-  })
+  }),
 );
 
 export const guestCarts = sqliteTable("guest-cart", {
@@ -176,7 +177,7 @@ export const products = sqliteTable(
   (table) => [
     check("valid_product_status", sql`${table.status} in ('draft', 'active')`),
     index("product_status_created").on(table.status, table.created),
-  ]
+  ],
 );
 
 export const orders = sqliteTable(
@@ -190,6 +191,9 @@ export const orders = sqliteTable(
     items: json().notNull().default([]).$type<OrderItemPayload[]>(),
     itemsSummary: text(),
     reference: text().unique(),
+    cancelledAt: integer(),
+    photoExpires: integer(),
+    photoHold: integer({ mode: "boolean" }).notNull().default(false),
     checkoutKey: text().unique(),
     owner: text(),
     total: integer(),
@@ -217,55 +221,82 @@ export const orders = sqliteTable(
   (table) => [
     check(
       "valid_order_status",
-      sql`${table.status} in ('new','processed','prepared','delivery','delivered')`
+      sql`${table.status} in ('new','processed','prepared','delivery','delivered')`,
     ),
     index("orders_by_created").on(table.created, table.id),
     index("orders_by_user").on(table.userId),
     index("orders_by_email").on(table.email, table.created),
     index("orders_by_status").on(table.status, table.created, table.id),
-  ]
+  ],
 );
 
 export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;
 export type Order = InferSelectModel<typeof orders>;
 
-export const outbox = sqliteTable("outbox", {
-  id: id(),
-  orderId: text().notNull().references(() => orders.id),
-  staff: integer({ mode: "boolean" }).notNull(),
-  revision: integer().notNull(),
-  status: text({ enum: orderStatuses }).notNull(),
-  note: text(),
-  payload: text(),
-  lease: text(),
-  tried: text(),
-  sent: text(),
-}, (table) => [
-  index("mail_queue").on(table.orderId, table.staff, table.sent, table.revision),
-]);
+export const outbox = sqliteTable(
+  "outbox",
+  {
+    id: id(),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
+    staff: integer({ mode: "boolean" }).notNull(),
+    revision: integer().notNull(),
+    status: text({ enum: orderStatuses }).notNull(),
+    note: text(),
+    payload: text(),
+    lease: text(),
+    tried: text(),
+    sent: text(),
+  },
+  (table) => [
+    index("mail_queue").on(
+      table.orderId,
+      table.staff,
+      table.sent,
+      table.revision,
+    ),
+  ],
+);
 
-export const feedback = sqliteTable("feedback", {
-  orderId: text().primaryKey().references(() => orders.id),
-  response: text().notNull(),
-  created: text().notNull().default(now),
-  userId: text().references(() => users.id, { onDelete: "set null" }),
-  percent: integer(),
-  redeemedBy: text().references(() => orders.id),
-}, (table) => [
-  index("available_rewards").on(table.userId, table.redeemedBy, table.percent),
-  uniqueIndex("reward_redemption").on(table.redeemedBy),
-]);
+export const feedback = sqliteTable(
+  "feedback",
+  {
+    orderId: text()
+      .primaryKey()
+      .references(() => orders.id),
+    response: text().notNull(),
+    created: text().notNull().default(now),
+    userId: text().references(() => users.id, { onDelete: "set null" }),
+    percent: integer(),
+    redeemedBy: text().references(() => orders.id),
+  },
+  (table) => [
+    index("available_rewards").on(
+      table.userId,
+      table.redeemedBy,
+      table.percent,
+    ),
+    uniqueIndex("reward_redemption").on(table.redeemedBy),
+  ],
+);
 
-export const feedbackPolicy = sqliteTable("feedbackPolicy", {
-  id: integer().primaryKey(),
-  revision: integer().notNull(),
-  rates: json().$type<number[]>().notNull().default([]),
-  minimum: integer().notNull().default(0),
-}, (table) => [check("single_policy", sql`${table.id} = 1`)]);
+export const feedbackPolicy = sqliteTable(
+  "feedbackPolicy",
+  {
+    id: integer().primaryKey(),
+    revision: integer().notNull(),
+    rates: json().$type<number[]>().notNull().default([]),
+    minimum: integer().notNull().default(0),
+  },
+  (table) => [check("single_policy", sql`${table.id} = 1`)],
+);
 
 export const photographers = sqliteTable("photographer", {
-  userId: text().primaryKey().references(() => users.id),
+  userId: text()
+    .primaryKey()
+    .references(() => users.id),
   enabled: integer({ mode: "boolean" }).notNull().default(false),
   slug: text().unique(),
   name: text(),
@@ -277,28 +308,37 @@ export const galleries = sqliteTable(
   "gallery",
   {
     id: id(),
-    photographerId: text().notNull().references(() => photographers.userId),
+    photographerId: text()
+      .notNull()
+      .references(() => photographers.userId),
     title: text().notNull(),
     created: text().notNull().default(now),
     revision: integer().notNull().default(0),
+    retentionDays: integer().notNull().default(90),
+    expiresAt: integer(),
+    ownerLocale: text().notNull().default("sk"),
     coverId: text(),
     share: text(),
     host: text(),
   },
-  (table) => [index("gallery_by_owner").on(table.photographerId, table.created)]
+  (table) => [
+    index("gallery_by_owner").on(table.photographerId, table.created),
+  ],
 );
 
 export const galleryPhotos = sqliteTable(
   "galleryPhoto",
   {
     id: id(),
-    galleryId: text().notNull().references(() => galleries.id),
+    galleryId: text()
+      .notNull()
+      .references(() => galleries.id),
     name: text().notNull(),
     size: integer().notNull(),
     created: text().notNull().default(now),
     ready: integer({ mode: "boolean" }).notNull().default(false),
   },
-  (table) => [index("photo_by_gallery").on(table.galleryId, table.created)]
+  (table) => [index("photo_by_gallery").on(table.galleryId, table.created)],
 );
 
 export const bankSync = sqliteTable("bankSync", {
@@ -329,17 +369,48 @@ export const bankMovements = sqliteTable(
   ],
 );
 
-export const orderCorrections = sqliteTable("orderCorrection", {
-  id: id(),
-  orderId: text().notNull().references(() => orders.id),
-  version: integer().notNull(),
-  requestedBy: text().references(() => users.id, { onDelete: "set null" }),
-  requestedAt: text().notNull().default(now),
-  flags: json().$type<RequestItem[]>().notNull(),
-  uploads: json().$type<OrderItemFilePayload[]>().notNull().default([]),
-  response: json().$type<Reply>(),
-  submittedAt: text(),
-}, (table) => [
-  uniqueIndex("correction_history").on(table.orderId, table.version),
-  uniqueIndex("pending_correction").on(table.orderId).where(sql`${table.submittedAt} IS NULL`),
-]);
+export const orderCorrections = sqliteTable(
+  "orderCorrection",
+  {
+    id: id(),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
+    version: integer().notNull(),
+    requestedBy: text().references(() => users.id, { onDelete: "set null" }),
+    requestedAt: text().notNull().default(now),
+    flags: json().$type<RequestItem[]>().notNull(),
+    uploads: json().$type<OrderItemFilePayload[]>().notNull().default([]),
+    response: json().$type<Reply>(),
+    submittedAt: text(),
+  },
+  (table) => [
+    uniqueIndex("correction_history").on(table.orderId, table.version),
+    uniqueIndex("pending_correction")
+      .on(table.orderId)
+      .where(sql`${table.submittedAt} IS NULL`),
+  ],
+);
+
+export const galleryRecipients = sqliteTable(
+  "galleryRecipient",
+  {
+    galleryId: text()
+      .notNull()
+      .references(() => galleries.id),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    invitation: text().notNull(),
+    locale: text().notNull(),
+    downloaded: integer(),
+  },
+  (t) => [primaryKey({ columns: [t.galleryId, t.userId] })],
+);
+
+export const retentionLog = sqliteTable("retentionLog", {
+  key: text().primaryKey(),
+  since: integer().notNull(),
+  state: text().notNull(),
+  reason: text().notNull(),
+});

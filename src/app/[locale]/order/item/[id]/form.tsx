@@ -42,6 +42,8 @@ import { useUploads } from "./files/use-uploads";
 import { BatchCopies, SharperSize } from "./changes";
 import MixSizes from "./mixSizes";
 import Options from "./options";
+import { Instructions, Note } from "./instructions";
+import { confirmSettings } from "@/hooks/useCart/instructions";
 
 /** Bigger originals would be slow to open just for a preview. */
 const PREVIEW_LIMIT = 8 * 1024 * 1024;
@@ -74,17 +76,27 @@ function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
 }
 
 export default function Form({
+  assisted,
   authenticated,
   shared,
   initial,
   products,
 }: {
+  assisted: boolean;
   authenticated: boolean;
   shared: boolean;
   initial: EditorView;
   products: PrintOptions[];
 }) {
   const t = useTranslations("OrderItem");
+  const help = useTranslations("Instructions");
+  const [guided, setGuided] = useState(
+    assisted && !initial.item.files.items.length && !initial.item.comment,
+  );
+  const [editingNote, setEditingNote] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [changed, setChanged] = useState(false);
   const phone = useTranslations("Phone");
   const print = useTranslations("Print");
   const order = useTranslations("Order");
@@ -163,7 +175,8 @@ export default function Form({
     }, SAVE_DELAY);
   };
   const waiting = Object.values(drafts).some((value) => value !== undefined);
-  const busy = saving || waiting || pendingUploads.length > 0;
+  const busy =
+    saving || editingNote || confirming || waiting || pendingUploads.length > 0;
 
   const [switched, setSwitched] = useState(false);
   const [filter, setFilter] = useState<"soft" | "crop">();
@@ -213,6 +226,38 @@ export default function Form({
         ? cropped
         : photos;
 
+  const hasSelection = !!(files.items.length || pendingUploads.length);
+  const open = guided && hasSelection;
+  const thumbnails = [
+    ...photos.map(({ photo }) => photo),
+    ...pendingUploads.map((f) => ({ ...f, src: urls[f.id] })),
+  ];
+  const strip = item.uploadOrder
+    ? item.uploadOrder
+        .slice(0, 4)
+        .flatMap((id) => thumbnails.find((photo) => photo.id === id) ?? [])
+    : thumbnails;
+  const manual = (failed = false) => {
+    setFallback(failed);
+    setGuided(false);
+    requestAnimationFrame(() =>
+      document.getElementById("settings")?.scrollIntoView({ block: "start" }),
+    );
+  };
+  async function review() {
+    if (item.needsConfirmation && cents !== null) {
+      setConfirming(true);
+      try {
+        await confirmSettings(id, view.saved, cents);
+      } catch {
+        setChanged(true);
+        setConfirming(false);
+        return;
+      }
+    }
+    leaveTo(bag);
+  }
+
   const count = perPhoto
     ? files.items.reduce(
         (sum, file) => sum + (file.pieces ?? files.pieces ?? 1),
@@ -261,6 +306,53 @@ export default function Form({
       />
       <PrintEditor
         title={order("title")}
+        instructions={
+          open && (
+            <Instructions
+              view={view}
+              sync={sync}
+              photos={strip}
+              product={product}
+              manual={manual}
+              errors={pendingUploads.some(
+                (f) => !!uploads[f.id]?.error || !uploads[f.id],
+              )}
+            />
+          )
+        }
+        notes={
+          hasSelection && (
+            <>
+              {assisted && !fallback && !editingNote && (
+                <button
+                  type="button"
+                  className="text-link self-start"
+                  disabled={saving || waiting}
+                  onClick={() => {
+                    setGuided(true);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  {help("startAgain")}
+                </button>
+              )}
+              <Note
+                view={view}
+                sync={sync}
+                fallback={fallback}
+                busy={setEditingNote}
+              />
+              {changed && (
+                <p role="alert">
+                  {help("changed")}{" "}
+                  <a href={redirect} className="text-link">
+                    {t("reload")}
+                  </a>
+                </p>
+              )}
+            </>
+          )
+        }
         back={
           <a
             href={saving || waiting ? undefined : bag}
@@ -600,9 +692,9 @@ export default function Form({
             type="button"
             className="btn btn-main shrink-0"
             disabled={busy || !!error || failed}
-            onClick={() => leaveTo(bag)}
+            onClick={review}
           >
-            {t("continue")}
+            {item.needsConfirmation ? help("confirm") : t("continue")}
           </button>
         }
       />

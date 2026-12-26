@@ -60,6 +60,56 @@
     "back": "Back",
     "select": "Select"
   },
+  "Instructions": {
+    "within": "Within your {amount} budget for prints.",
+    "separate": "Each photo gets its own print.",
+    "together": "All your photos go into one product.",
+    "private": "Please remove contact details before submitting.",
+    "title": "What would you like to print?",
+    "upload": "{done} of {total} uploaded",
+    "example": "For example, two matte 10 × 15 cm prints",
+    "request": "Your request",
+    "manual": "Choose manually",
+    "add": "Add a comment",
+    "one": "One of each",
+    "two": "Two of each",
+    "oneSize": "One {size} cm print",
+    "gift": "A small gift",
+    "wall": "Something for my wall",
+    "privacy": "OpenAI receives your text, photo count and orientations. Your photos stay with Pixea. Leave out personal details.",
+    "send": "Prepare my order",
+    "wait": "Preparing your order…",
+    "checking": "We’ll check sizes and the price once every photo is uploaded.",
+    "planned": "Planned prints · {count}",
+    "details": "Your order",
+    "idea": "How about this?",
+    "another": "Show another idea",
+    "back": "Edit request",
+    "quantity": "How many copies of each photo? Specify whether the quantity is per photo or in total.",
+    "clarify": "Please tell us what to print and how many copies you’d like.",
+    "changed": "The selection or price changed. Review your order manually.",
+    "apply": "Use these settings",
+    "pick": "Choose this",
+    "delivery": "Delivery extra",
+    "soft": "{count, plural, one {One photo may look blurry at this size.} other {# photos may look blurry at this size.}}",
+    "note": "Order comment",
+    "save": "Save comment",
+    "clear": "Remove comment",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "failed": "Couldn’t save your comment. Please try again.",
+    "fallback": "We saved your request as a comment for the print team. Choose your print settings below.",
+    "unsupported": "We can’t offer that combination. Try another size or edit your request.",
+    "confirm": "Confirm settings",
+    "review": "Check and confirm your print settings.",
+    "explain": "The print team will see your comment. Your confirmed settings determine what gets printed.",
+    "failedUploads": "Check uploads",
+    "startAgain": "Describe my order",
+    "portrait": "Portrait",
+    "landscape": "Landscape",
+    "each": "Each",
+    "inputChanged": "Your selection changed. Check your request and submit again."
+  },
   "Phone": {
     "title": "Open on another device",
     "scan": "Scan on your other device. Anyone with the link can see all photos and edit your entire bag for 24 hours.",
@@ -664,9 +714,9 @@
     "promises": {
       "title": "What you can count on",
       "private": {
-        "big": "30 days",
-        "title": "Then your originals are deleted",
-        "text": "Previews go after 6 months. We follow GDPR."
+        "big": "60 days",
+        "title": "Then your photos are deleted",
+        "text": "We count from delivery, so there’s time for a reprint. We follow GDPR."
       },
       "experience": {
         "big": "10+ years",
@@ -695,7 +745,7 @@
       },
       "private": {
         "q": "What happens to my photos?",
-        "a": "We use them to make your order. Originals are deleted after 30 days and previews after 6 months."
+        "a": "We use them to make your order. We keep them for 60 days after delivery in case you need a reprint, then delete them. A bag you don’t send is closed after 30 days without changes, or 90 days if you’re signed in."
       },
       "returns": {
         "q": "Can I return my order?",
@@ -853,5 +903,18 @@
     "file": "Open as PDF",
     "made": "We make every print to order from your photos, so you can’t return it just because you change your mind. If something is wrong with it, you can complain for at least two years.",
     "text": "LEGAL GUARANTEE Minimum two-year legal guarantee protection for goods sold in the European Union. Consumers can claim their rights under the legal guarantee of conformity, for example if goods: do not match the description; do not function as intended. Sellers are liable for any lack of conformity which existed when the goods were delivered, and which becomes apparent within the legal guarantee period. Sellers in such a situation are required to offer: free repair or free replacement; in some cases, a price reduction or full reimbursement. What to do if you receive non-conforming goods: Contact the seller as soon as possible to report the issue; Provide proof of purchase, such as a receipt, invoice, or bank statement. Some countries have a longer legal guarantee period. For second-hand goods, a shorter period may apply, but not less than one year. For more information on your rights in a specific country, scan the QR code below or ask the seller. europa.eu/youreurope/guarantees Sellers and producers may also offer commercial guarantees, which apply independently from the legal guarantee. For example, you may see this GARAN label representing a commercial guarantee of durability offered by the producer at no additional cost and covering the entire good."
+  },
+  "Retention": {
+    "active": "We keep your photos while we make your order and for {days} days after delivery, in case you need a reprint. Then we delete them.",
+    "completed": "We keep your photos until {date}. If you need a reprint or something isn’t right, tell us before then.",
+    "cancelled": "We keep the photos from this order until {date}. Then we delete them.",
+    "open": "We’re keeping your photos until this order is fully settled.",
+    "goneTitle": "The photos from this order have expired",
+    "gone": "Your order and its details stay here. To print again, add your photos and we’ll use the same settings at today’s prices.",
+    "again": "Reorder with new photos",
+    "history": {
+      "until": "Photos kept until {date}",
+      "gone": "Photos have expired"
+    }
   }
 }

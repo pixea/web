@@ -198,7 +198,8 @@ test("older and newer guest carts survive simultaneous verification and an accou
 
   const callbacks = [];
   for (const [id, saved] of [
-    ["older", "2010-01-01"],
+    ["older", new Date(Date.now() - 29 * 86400000).toISOString()],
+    ["expired", new Date(Date.now() - 31 * 86400000).toISOString()],
     ["newer", "2099-01-01"],
   ]) {
     const guest = await shop.visit();
@@ -235,6 +236,39 @@ test("older and newer guest carts survive simultaneous verification and an accou
     assert.deepEqual(item.configuration, [{ id: "note", value: item.id }]);
     assert.deepEqual(item.size.dimensions, [100, 150]);
   }
+});
+
+test("sign-in replaces an expired saved bag without dropping its photo grace period", async (t) => {
+  const shop = await fixture(t);
+  const account = await shop.visit();
+  await (
+    await verify(shop, account.context)
+  )();
+  const saved = Date.now() - 91 * 86400000;
+  const old = {
+    id: crypto.randomUUID(),
+    saved: new Date(saved).toISOString(),
+    items: [{ id: "old", files: { items: [{ s3Key: "old-photo" }] } }],
+  };
+  await shop.db
+    .prepare("UPDATE user SET cart=? WHERE email=?")
+    .bind(JSON.stringify(old), customer)
+    .run();
+  const guest = await shop.visit();
+  await action(guest.context, "savePiecesAction", 3);
+  await (
+    await verify(shop, guest.context)
+  )();
+  assert.deepEqual(
+    (await shop.account()).items.map((x) => x.id),
+    ["print"],
+  );
+  assert.equal(
+    await shop.db
+      .prepare("SELECT since FROM retentionLog WHERE key='grace:old-photo'")
+      .first("since"),
+    saved + 90 * 86400000,
+  );
 });
 
 test("order links open once, reject the wrong account and preserve the receipt through code recovery", async (t) => {

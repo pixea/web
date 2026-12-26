@@ -86,7 +86,13 @@ export async function scenario({ page, context, browser }, options) {
         await cookie("__Secure-authjs.session-token", sessions[role]);
         await visit("/en/auth");
         await page
-          .getByRole("heading", { name: "Pixea test " + role, exact: true })
+          .getByRole("heading", {
+            name:
+              role === "admin"
+                ? /^Pixea test admin\s*Admin$/
+                : /^Pixea test customer$/,
+            level: 1,
+          })
           .waitFor();
         passed.push(step);
         step = role + " permissions";
@@ -132,7 +138,7 @@ export async function scenario({ page, context, browser }, options) {
           })
         ).data;
       }
-      if (suite === "upload") {
+      if (suite === "upload" || suite === "order") {
         step = "synthetic photo and thumbnail";
         await input.evaluate((el) => {
           const canvas = document.createElement("canvas");
@@ -169,6 +175,43 @@ export async function scenario({ page, context, browser }, options) {
           );
         await loaded();
         passed.push(step);
+        if (suite === "order") {
+          step = "order request available";
+          const main = page.locator("main");
+          await main
+            .getByRole("textbox", { name: "Your request" })
+            .fill("Two matte 10 × 15 cm prints, please.");
+          passed.push(step);
+          step = "interpret one synthetic order";
+          const start = Date.now();
+          const response = page.waitForResponse(
+            (r) => r.url() === origin + "/api/order-intent",
+            { timeout: 16000 },
+          );
+          await main.getByRole("button", { name: "Prepare my order" }).click();
+          const reply = await response;
+          check(reply.ok());
+          passed.push(step + " in " + (Date.now() - start) + " ms");
+          step = "review two matte 10 × 15 prints with price";
+          await main
+            .getByRole("button", { name: "Use these settings" })
+            .waitFor();
+          await main.getByText("2 prints", { exact: true }).waitFor();
+          await main
+            .getByText("One photo may look blurry at this size.")
+            .waitFor();
+          await main.getByText(/10\s*×\s*15 cm.*Matte/i).waitFor();
+          await main
+            .locator("strong")
+            .filter({ hasText: "€" })
+            .first()
+            .waitFor();
+          passed.push(step + " in " + (Date.now() - start) + " ms");
+          if (screenshot)
+            image = (
+              await page.screenshot({ type: "jpeg", quality: 85 })
+            ).toString("base64");
+        }
         step = "photo persists after reload";
         await page.reload({ waitUntil: "domcontentloaded" });
         await loaded();

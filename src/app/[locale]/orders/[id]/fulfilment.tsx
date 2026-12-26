@@ -42,9 +42,16 @@ async function update(id: string, revision: number, form: FormData) {
   const [changed] = await db.batch([
     db
       .prepare(
-        `UPDATE "order" SET status=?,revision=revision+1,updated=? WHERE id=? AND revision=?`,
+        `UPDATE "order" SET photoExpires=CASE WHEN ?='delivered' THEN ? ELSE photoExpires END,status=?,revision=revision+1,updated=? WHERE id=? AND revision=? AND cancelledAt IS NULL`,
       )
-      .bind(status, new Date().toISOString(), id, revision),
+      .bind(
+        status,
+        Date.now() + 60 * 86400000,
+        status,
+        new Date().toISOString(),
+        id,
+        revision,
+      ),
     db
       .prepare(
         `INSERT INTO outbox (id,orderId,staff,status,revision,note)
