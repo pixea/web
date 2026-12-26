@@ -1,0 +1,450 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { Response } from "miniflare";
+import { startShop } from "./local.mjs";
+
+const print = {
+  product: "sample",
+  size: [100, 150],
+  options: [{ id: "finish", value: "matte" }],
+  each: 2,
+  landscape: null,
+  portrait: null,
+  budget: null,
+};
+const product = [
+  {
+    id: "finish",
+    name: { en: "Finish", sk: "Povrch" },
+    type: "radio-card",
+    required: true,
+    options: ["matte", "gloss"].map((id, i) => ({
+      id,
+      name: { en: i ? "Glossy" : "Matte", sk: i ? "Lesklý" : "Matný" },
+      price: { type: "fixed", cost: 1, margin: 20 },
+    })),
+  },
+];
+
+async function setup(t, locale, interpret, width) {
+  const shop = await startShop({ interpret, checkout: true });
+  t.after(shop.close);
+  const { db, origin } = shop;
+  await db
+    .prepare("UPDATE product SET configuration=? WHERE id='sample'")
+    .bind(JSON.stringify(product))
+    .run();
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    baseURL: origin,
+    viewport: { width, height: 844 },
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(16000);
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  const main = page.locator("main");
+  const sk = locale === "sk";
+  await page.goto(sk ? "/sk/objednavka" : "/en/order");
+  const button = (name) => main.getByRole("button", { name, exact: true });
+  const request = main.getByRole("textbox", {
+    name: sk ? "Vaša predstava" : "Your request",
+  });
+  const capture = async (name) => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    if (process.env.PIXEA_REVIEW_EVIDENCE)
+      await page.screenshot({
+        path: "docs/ux/review/02/instructions/" + locale + "-" + name + ".png",
+        animations: "disabled",
+      });
+  };
+  const upload = (
+    files = ["public/design/butterfly.jpg", "public/products/canvas.jpg"],
+  ) => main.locator("input[type=file]").setInputFiles(files);
+  const send = () =>
+    button(sk ? "Pripraviť objednávku" : "Prepare my order").click();
+  const read = async () =>
+    JSON.parse(
+      (await db.prepare('select content from "guest-cart"').first()).content,
+    ).items[0];
+  return { ...shop, page, main, button, request, capture, upload, send, read };
+}
+
+for (const locale of ["sk", "en"]) {
+  const sk = locale === "sk";
+  test(
+    locale +
+      " sentence to verified order, with customer review and one private request",
+    async (t) => {
+      const calls = [];
+      const { main, button, request, capture, upload, send, read, page } =
+        await setup(
+          t,
+          locale,
+          async (payload) => {
+            calls.push(payload);
+            return { kind: "direct", choices: [print] };
+          },
+          sk ? 390 : 1240,
+        );
+      await upload();
+      await request.waitFor();
+      await main.locator("progress").waitFor({ state: "detached" });
+      await page.waitForLoadState("networkidle");
+      await capture("start");
+      await button(sk ? "Z každej dve" : "Two of each").click();
+      assert.equal(calls.length, 0);
+      const words = sk
+        ? "Z každej dve matné fotky 10 × 15 cm."
+        : "Two matte 10 × 15 cm prints of each.";
+      await request.fill(words);
+      await send();
+      const pick = button(sk ? "Použiť nastavenia" : "Use these settings");
+      await pick.waitFor();
+      await capture("choice");
+      assert.equal(calls.length, 1);
+      const sent = JSON.parse(calls[0].input);
+      assert.equal(sent.count, 2);
+      assert.equal(sent.request, words);
+      assert.equal(calls[0].store, false);
+      assert.equal(calls[0].text.format.strict, true);
+      assert.doesNotMatch(
+        calls[0].input,
+        /\.jpg|margin|formula|cost|s3Key|cartId|http|@|metadata|original\//i,
+      );
+      assert.equal((await read()).files.items[0].pieces, 1);
+      await pick.click();
+      const confirm = button(sk ? "Potvrdiť nastavenia" : "Confirm settings");
+      await confirm.waitFor();
+      const item = await read();
+      assert.equal(item.configuration[0].value, "matte");
+      assert.deepEqual(
+        item.files.items.map((f) => f.pieces),
+        [2, 2],
+      );
+      assert.equal(item.price, 8);
+      assert.ok(item.needsConfirmation);
+      await confirm.click();
+      await page.waitForURL(/bag=1/);
+      assert.equal((await read()).needsConfirmation, undefined);
+      await main.locator("input[name=phone]").waitFor();
+    },
+  );
+}
+
+test("clarification and a failed interpretation keep words editable and out of pricing", async (t) => {
+  let requests = 0;
+  const { page, main, button, request, upload, send, read, capture, db, mail } =
+    await setup(
+      t,
+      "en",
+      async () =>
+        ++requests === 1
+          ? { kind: "quantity", choices: [] }
+          : Response.json(
+              { error: { code: "insufficient_quota" } },
+              { status: 429 },
+            ),
+      390,
+    );
+  await upload();
+  await request.fill("Two copies");
+  await main.locator("progress").waitFor({ state: "detached" });
+  await send();
+  await main.getByText(/How many copies/).waitFor();
+  assert.equal((await read()).files.items[0].pieces, 1);
+  await capture("clarify");
+  const words = "Two glossy copies of each.";
+  await request.fill(words);
+  await send();
+  await main.getByText(/We saved your request/).waitFor();
+  await capture("manual");
+  assert.equal((await read()).comment, words);
+  await page.reload();
+  await main.getByText(words, { exact: true }).waitFor();
+  await button("Edit").click();
+  const note = main.getByRole("textbox", { name: "Order comment" });
+  const edited = "Pack photos separately.";
+  await note.fill(edited);
+  await button("Save comment").click();
+  await main.getByText(edited, { exact: true }).waitFor();
+  await main.getByRole("radio", { name: "Matte" }).click();
+  const confirm = button("Confirm settings");
+  await confirm.click();
+  await page.waitForURL(/bag=1/);
+  assert.equal((await read()).price, 4);
+  assert.equal(requests, 2);
+  await button("Continue on another device").click();
+  await page.getByRole("link", { name: "Confirm your email" }).click();
+  await page.waitForURL(/\/en\/auth\?/);
+  const submit = main.locator(
+    "form:has(input:not([type=hidden])) button[type=submit]",
+  );
+  await main.locator("input[type=email]").fill("print-notes@example.invalid");
+  await submit.click();
+  const token = main.locator("input[name=token]");
+  await token.waitFor();
+  await token.fill(
+    mail
+      .at(-1)
+      .text.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)[0]
+      .replace("-", ""),
+  );
+  await submit.click();
+  await main
+    .getByText(/Pack photos separately/)
+    .first()
+    .waitFor();
+  await main.locator("input[name=phone]").fill("+421 900 000 000");
+  await main.locator("input[value=zbox]").check();
+  await main.locator("select[name=point]").selectOption("Z001");
+  await button("Review order").click();
+  await button("Place order").click();
+  await page.waitForURL(/\/en\/receipt\//);
+  const { snapshot } = await db.prepare('select snapshot from "order"').first();
+  assert.equal(snapshot.split(edited).length, 2);
+  const { lines } = JSON.parse(snapshot);
+  assert.equal(lines[0].item.comment, edited);
+  assert.equal(lines[0].cents, 400);
+  assert.equal(lines[0].item.configuration[0].value, "matte");
+});
+
+test("manual works immediately without a model and can clear a comment", async (t) => {
+  const { page, main, request, button, read, upload } = await setup(
+    t,
+    "en",
+    undefined,
+    320,
+  );
+  await upload();
+  await button("Add a comment").click();
+  assert.equal(await request.count(), 0);
+  await main.getByRole("textbox", { name: "Order comment" }).fill("Leave flat");
+  await button("Save comment").click();
+  await main.getByText("Leave flat", { exact: true }).waitFor();
+  await button("Edit").waitFor();
+  await main
+    .locator('[role="progressbar"]')
+    .first()
+    .waitFor({ state: "detached" });
+  assert.equal((await read()).comment, "Leave flat");
+  await page.reload();
+  await button("Edit").click();
+  await button("Remove comment").click();
+  await button("Add a comment").waitFor();
+  assert.equal((await read()).comment, undefined);
+});
+
+test("manual choice ignores a late reply during upload", async (t) => {
+  let finish, submitted;
+  const response = new Promise((r) => (finish = r));
+  const call = new Promise((r) => (submitted = r));
+  const { page, main, button, request, upload, send, read } = await setup(
+    t,
+    "sk",
+    async () => {
+      submitted();
+      await response;
+      return { kind: "direct", choices: [print] };
+    },
+    375,
+  );
+  await upload();
+  await request.fill("Z každej dve");
+  await send();
+  await call;
+  await button("Nastaviť ručne").click();
+  finish();
+  await main.getByRole("radio", { name: "Matný" }).click();
+  await page.waitForLoadState("networkidle");
+  await main
+    .getByRole("button", { name: "Potvrdiť nastavenia", disabled: false })
+    .waitFor();
+  assert.equal((await read()).files.items[0].pieces, 1);
+  assert.equal(await request.count(), 0);
+});
+
+for (const locale of ["sk", "en"]) {
+  const sk = locale === "sk";
+  test(
+    locale +
+      " 80 originals remain editable during a stalled upload and an unavailable model",
+    async (t) => {
+      const calls = [];
+      const { main, button, request, capture, upload, send, read, page } =
+        await setup(
+          t,
+          locale,
+          async (payload) => {
+            calls.push(payload);
+            return new Response(null, { status: 504 });
+          },
+          sk ? 390 : 1240,
+        );
+      let release;
+      const gate = new Promise((r) => (release = r));
+      t.after(() => release());
+      let transfers = 0;
+      await page.route("**/api/s3/single-part?*", async (route) => {
+        if (route.request().method() === "PUT" && ++transfers > 18) await gate;
+        await route.continue().catch(() => {});
+      });
+      const image = await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 180;
+        canvas.height = 120;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#447da7";
+        ctx.fillRect(0, 0, 180, 120);
+        return canvas.toDataURL("image/jpeg").split(",")[1];
+      });
+      const { readFileSync } = await import("node:fs");
+      await upload(
+        Array.from({ length: 80 }, (_, i) => ({
+          name: "photo-" + (i + 1) + ".jpg",
+          mimeType: "image/jpeg",
+          buffer:
+            i < 4
+              ? readFileSync(
+                  "public/" +
+                    [
+                      "design/butterfly.jpg",
+                      "family.jpg",
+                      "products/canvas.jpg",
+                      "products/custom.jpg",
+                    ][i],
+                )
+              : Buffer.from(image, "base64"),
+        })),
+      );
+      const words = sk
+        ? "Z každej dve lesklé fotky."
+        : "Two glossy copies of each.";
+      await request.fill(words);
+      await main
+        .getByText(sk ? "Nahrané 18 z 80" : "18 of 80 uploaded")
+        .waitFor({ timeout: 80000 });
+      await capture("upload");
+      await send();
+      await request.waitFor({ state: "detached" });
+      await main.getByText(words, { exact: true }).waitFor();
+      assert.equal(calls.length, 1);
+      assert.equal(JSON.parse(calls[0].input).count, 80);
+      const staged = await read();
+      assert.equal(staged.pendingUploads.length, 62);
+      assert.equal(staged.comment, words);
+      assert.equal(staged.configuration[0].value, "");
+      await main.getByRole("radio", { name: sk ? "Matný" : "Matte" }).click();
+      release();
+      const confirm = main.getByRole("button", {
+        name: sk ? "Potvrdiť nastavenia" : "Confirm settings",
+        disabled: false,
+      });
+      await confirm.waitFor({ timeout: 170000 });
+      await confirm.click();
+      await page.waitForURL(/bag=1/);
+      const line = await read();
+      assert.equal(line.price, 160);
+      assert.equal(line.comment, words);
+      assert.equal(line.files.items.length, 80);
+      assert.equal(
+        line.files.items.every((file) => file.pieces === 1),
+        true,
+      );
+      assert.equal(line.configuration[0].value, "matte");
+      assert.equal(calls.length, 1);
+      assert.equal(
+        await button(sk ? "Nastaviť ručne" : "Choose manually").count(),
+        0,
+      );
+    },
+  );
+}
+
+test("ideas respect the print budget and a changed price needs a new review", async (t) => {
+  let calls = 0;
+  const { main, button, request, capture, upload, send, read, db } =
+    await setup(
+      t,
+      "sk",
+      async () => {
+        calls++;
+        return {
+          kind: "idea",
+          choices: [
+            { ...print, each: 4, budget: 1000 },
+            { ...print, budget: 1000 },
+            { ...print, each: 1, budget: 1000 },
+          ],
+        };
+      },
+      375,
+    );
+  await upload();
+  await request.fill("Kontakt test@example.invalid");
+  await send();
+  await main.getByText(/odstráňte kontaktné údaje/).waitFor();
+  assert.equal(calls, 0);
+  await request.fill("Niečo pre mamu do kuchyne do 10 €");
+  await send();
+  await button("Vybrať").waitFor();
+  await main.getByText("4 výtlačky", { exact: true }).waitFor();
+  await capture("idea");
+  await button("Ďalší nápad").click();
+  await main.getByText("2 výtlačky", { exact: true }).waitFor();
+  await db
+    .prepare(`update product set pricing='{"formula":"files.totalPieces * 3"}'`)
+    .run();
+  await button("Vybrať").click();
+  await main.getByText(/cena sa zmenili/).waitFor();
+  assert.equal((await read()).configuration[0].value, "");
+  assert.equal(calls, 1);
+});
+
+test("an example submitted before the first byte applies to the whole selection once", async (t) => {
+  const calls = [];
+  const { page, main, button, request, upload, send, read } = await setup(
+    t,
+    "en",
+    async (body) => {
+      calls.push(body);
+      return { kind: "direct", choices: [print] };
+    },
+    320,
+  );
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.after(() => release());
+  await page.route("**/api/s3/single-part?*", async (route) => {
+    if (route.request().method() === "PUT") await gate;
+    await route.continue().catch(() => {});
+  });
+  await upload();
+  await button("Two of each").click();
+  assert.equal(calls.length, 0);
+  assert.equal(await request.inputValue(), "Two of each");
+  await send();
+  await main.getByText("Planned prints · 4").waitFor();
+  assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
+  assert.equal((await read()).pendingUploads.length, 2);
+  release();
+  await button("Use these settings").click();
+  await button("Confirm settings").waitFor();
+  assert.equal(calls.length, 1);
+  assert.equal((await read()).price, 8);
+});

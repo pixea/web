@@ -9,6 +9,7 @@ export async function startShop({
   preview = false,
   corrections = false,
   rejectMail,
+  interpret,
   loseMailResponse,
   attentionHours,
 } = {}) {
@@ -46,6 +47,10 @@ export async function startShop({
             ? "test"
             : "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(interpret && {
+          OPENAI_API_KEY: "local-stub",
+          OPENAI_ORDER_MODEL: "test",
+        }),
         ...(attentionHours && {
           PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),
         }),
@@ -67,6 +72,25 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (
+          interpret &&
+          request.url === "https://api.openai.com/v1/responses" &&
+          request.headers.get("authorization") === "Bearer local-stub"
+        ) {
+          const output = await interpret(await request.json());
+          if (output instanceof Response) return output;
+          return Response.json({
+            status: "completed",
+            output: [
+              {
+                type: "message",
+                content: [
+                  { type: "output_text", text: JSON.stringify(output) },
+                ],
+              },
+            ],
+          });
+        }
         if (
           request.url !== "https://api.resend.com/emails" ||
           request.headers.get("authorization") !== "Bearer local-test"

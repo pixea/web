@@ -1,0 +1,533 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { ArrowRightIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
+import { Photo } from "@/components/shop/photo";
+import { sizeLabel, toSize } from "@/components/shop/print";
+import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
+import { suggest, saveNote } from "@/hooks/useCart/instructions";
+import type { Plan, Interpretation } from "@/shop/instructions/plan";
+
+type Props = { view: EditorView; sync: (next: EditorView) => void };
+type Suggestion = NonNullable<Awaited<ReturnType<typeof suggest>>>;
+type Answer = { decision: Interpretation; selection: string };
+
+function requestKey(item: EditorView["item"]) {
+  return JSON.stringify([
+    item.productId,
+    item.size,
+    item.configuration,
+    item.uploadOrder ?? item.files.items.map((file) => file.id),
+    item.files.items
+      .filter((f) => f.crop || f.pieces !== 1)
+      .map((f) => [f.id, f.pieces, f.crop]),
+  ]);
+}
+
+export function Instructions({
+  view,
+  sync,
+  manual,
+  photos,
+  product,
+  errors,
+}: Props & {
+  manual: (fallback?: boolean) => void;
+  photos: { id: string; src?: string; thumb?: string; name: string }[];
+  product: PrintOptions;
+  errors: boolean;
+}) {
+  const t = useTranslations("Instructions");
+  const order = useTranslations("OrderItem");
+  const print = useTranslations("Print");
+  const format = useFormatter();
+  const locale = useLocale() as "en" | "sk";
+  const { item } = view;
+  const { files, pendingUploads } = item;
+  const ids = item.uploadOrder ?? files.items.map((f) => f.id);
+  const key = requestKey(item);
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  const [answer, setAnswer] = useState<Answer>();
+  const [reason, setReason] = useState<
+    | "private"
+    | "quantity"
+    | "clarify"
+    | "unsupported"
+    | "failed"
+    | "inputChanged"
+    | "changed"
+  >();
+  const [offers, setOffers] = useState<{ plan: Plan; price: Suggestion }[]>();
+  const [index, setIndex] = useState(0);
+  const [applying, setApplying] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const current = offers?.[index] ?? offers?.[0];
+  const planned = answer?.decision.choices[0];
+  const stale = answer && answer.selection !== key;
+  const ready = !!answer && !stale && !pendingUploads.length;
+  const revision = view.saved;
+  useEffect(() => {
+    if (!ready || !answer) return;
+    let active = true;
+    async function review(choices: Plan[]) {
+      const valid = [];
+      for (const plan of choices) {
+        if (!active) return;
+        const price = await suggest(item.id, revision, plan);
+        if (price) valid.push({ plan, price });
+      }
+      if (!active) return;
+      if (!valid.length) {
+        setAnswer(undefined);
+        setReason("unsupported");
+        return;
+      }
+      setOffers(valid);
+    }
+    review(answer.decision.choices).catch(() => {
+      if (active) {
+        setAnswer(undefined);
+        setReason("changed");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [ready, answer, item.id, revision]);
+
+  function edit() {
+    setIndex(0);
+    setAnswer(undefined);
+    setOffers(undefined);
+    setReason(undefined);
+    requestAnimationFrame(() => field.current?.focus());
+  }
+  function leave() {
+    controller.current?.abort();
+    manual();
+  }
+  async function submit() {
+    if (!message.trim() || pending) return;
+    if (/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?\d[ -]?){9,}/.test(message)) {
+      setReason("private");
+      return;
+    }
+    const signal = (controller.current = new AbortController()).signal;
+    setPending(true);
+    setReason(undefined);
+    let decision: Interpretation | undefined;
+    try {
+      const response = await fetch("/api/order-intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cart: view.cartId,
+          item: item.id,
+          ids,
+          text: message,
+          locale,
+        }),
+        signal,
+      });
+      if (response.status === 409) {
+        setPending(false);
+        setReason("inputChanged");
+        return;
+      }
+      if (response.ok) decision = await response.json();
+    } catch {
+      if (signal.aborted) return;
+    }
+
+    if (signal.aborted) return;
+    if (!decision) {
+      const previous = item.comment ?? "";
+      const text =
+        previous && previous !== message ? previous + "\n" + message : message;
+      try {
+        const updated = await saveNote(view.cartId, item.id, previous, text);
+        if (!signal.aborted) {
+          sync(updated);
+          manual(true);
+        }
+      } catch {
+        if (!signal.aborted) setReason("failed");
+      }
+    } else if (decision.kind === "quantity" || decision.kind === "clarify") {
+      setReason(decision.kind);
+      field.current?.focus();
+    } else if (decision.kind === "unavailable") {
+      setReason("unsupported");
+    } else {
+      setAnswer({ decision, selection: key });
+    }
+    setPending(false);
+  }
+  async function apply() {
+    if (!current || stale || applying) return;
+    setApplying(true);
+    try {
+      const result = await suggest(
+        item.id,
+        revision,
+        current.plan,
+        current.price.token,
+      );
+      if (!result?.view) throw Error();
+      sync(result.view);
+      manual();
+    } catch {
+      edit();
+      setReason("changed");
+    } finally {
+      setApplying(false);
+    }
+  }
+  const original = files.items[0]?.metadata;
+  const sizes = product.size.options;
+  const width = Number(original?.width),
+    height = Number(original?.height);
+  const examples =
+    ids.length > 1
+      ? [t("one"), t("two")]
+      : [
+          t("oneSize", {
+            size: sizeLabel(toSize(sizes[0].dimensions), locale),
+          }),
+          ...(width > height && width >= 2400
+            ? [t("wall")]
+            : height > width
+              ? [t("gift")]
+              : []),
+        ];
+  const idea = answer?.decision.kind === "idea";
+  return (
+    <section className="mx-auto mt-5 grid w-full max-w-4xl items-start gap-5 md:mt-12 md:grid-cols-[4fr_5fr] md:gap-12">
+      <div className="grid gap-3">
+        <div className="flex gap-2 md:grid md:grid-cols-2 md:gap-3">
+          {photos.slice(0, 4).map((photo, i) => (
+            <div
+              key={photo.id}
+              className={`relative min-w-0 overflow-hidden rounded-xl bg-[var(--surface)] ${photos.length === 1 ? "aspect-[5/2] w-full md:col-span-2 md:aspect-[4/5]" : "aspect-square flex-1 max-md:max-w-[6.5rem]"}`}
+            >
+              {photo.thumb || photo.src ? (
+                <Photo
+                  src={(photo.thumb || photo.src)!}
+                  alt={photo.name}
+                  sizes="240px"
+                  className="size-full"
+                />
+              ) : null}
+              {i === 3 && ids.length > 4 && (
+                <span className="absolute inset-0 grid place-items-center bg-black/50 text-xl font-bold text-white">
+                  +{ids.length - 3}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <strong>{print("photoCount", { count: ids.length })}</strong>
+          {pendingUploads.length > 0 && (
+            <span>
+              {t("upload", { done: files.items.length, total: ids.length })}
+            </span>
+          )}
+        </div>
+        {pendingUploads.length > 0 && (
+          <progress
+            className="h-1 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[var(--line)] [&::-webkit-progress-value]:bg-[var(--link)] [&::-moz-progress-bar]:bg-[var(--link)]"
+            value={files.items.length}
+            max={ids.length}
+          />
+        )}
+        {errors && (
+          <button
+            type="button"
+            className="text-link justify-self-start"
+            onClick={leave}
+          >
+            {t("failedUploads")}
+          </button>
+        )}
+      </div>
+      <div className="grid min-w-0 gap-4">
+        {!answer ? (
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            <h1 className="text-2xl md:text-3xl">{t("title")}</h1>
+            <textarea
+              ref={field}
+              className="input min-h-24 w-full resize-y text-base"
+              aria-label={t("request")}
+              enterKeyHint="send"
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+              maxLength={1000}
+              value={message}
+              readOnly={pending}
+              placeholder={t("example")}
+              onChange={(event) => {
+                setMessage(event.target.value);
+                setReason(undefined);
+              }}
+            />
+            {reason && (
+              <p role="alert" className="font-medium">
+                {t(reason)}
+              </p>
+            )}
+            {!message && (
+              <div className="flex flex-wrap gap-2">
+                {examples.map((text) => (
+                  <button
+                    type="button"
+                    key={text}
+                    className="btn btn-quiet text-sm"
+                    onClick={() => {
+                      setMessage(text);
+                      field.current?.focus();
+                    }}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="text-sm text-[var(--muted)]">{t("privacy")}</p>
+            <button
+              className="btn btn-main w-full"
+              disabled={pending || !message.trim()}
+            >
+              {t(pending ? "wait" : "send")}
+              <ArrowRightIcon aria-hidden className="size-5" />
+            </button>
+          </form>
+        ) : (
+          <>
+            <h1 className="text-2xl md:text-3xl">
+              {t(idea ? "idea" : "details")}
+            </h1>
+            <p className="break-words text-[var(--muted)]">{message}</p>
+            {stale ? (
+              <p role="alert">{t("inputChanged")}</p>
+            ) : current ? (
+              <>
+                <div className="grid gap-1">
+                  <h3 className="text-xl font-semibold">
+                    {current.price.name}
+                  </h3>
+                  <p>
+                    {[
+                      sizeLabel(toSize(current.price.size), locale) + " cm",
+                      ...current.price.options,
+                    ].join(" · ")}
+                  </p>
+                  <strong>
+                    {order(current.price.perPhoto ? "printCount" : "setCount", {
+                      count: current.price.quantity,
+                    })}
+                  </strong>
+                  {(current.plan.landscape || current.plan.portrait) && (
+                    <p>
+                      {t("each")} × {current.plan.each} ·{" "}
+                      {current.plan.landscape
+                        ? t("landscape") + " × " + current.plan.landscape
+                        : t("portrait") + " × " + current.plan.portrait}
+                    </p>
+                  )}
+                  {idea && (
+                    <p className="text-[var(--muted)]">
+                      {current.plan.budget !== null
+                        ? t("within", {
+                            amount: format.number(current.plan.budget / 100, {
+                              style: "currency",
+                              currency: "EUR",
+                            }),
+                          })
+                        : t(current.price.perPhoto ? "separate" : "together", {
+                            count: ids.length,
+                          })}
+                    </p>
+                  )}
+                  {current.price.soft > 0 && (
+                    <p className="text-[var(--danger)]">{t("soft")}</p>
+                  )}
+                </div>
+                <div className="flex items-baseline justify-between border-t border-[var(--line)] pt-3">
+                  <strong className="text-2xl">
+                    {format.number(current.price.cents / 100, {
+                      style: "currency",
+                      currency: "EUR",
+                    })}
+                  </strong>
+                  <span className="text-sm text-[var(--muted)]">
+                    {t("delivery")}
+                  </span>
+                </div>
+                <button
+                  className="btn btn-main"
+                  disabled={applying}
+                  onClick={apply}
+                >
+                  {t(idea ? "pick" : "apply")}
+                </button>
+                {offers && offers.length > 1 && (
+                  <button
+                    className="text-link justify-self-center"
+                    disabled={applying}
+                    onClick={() => setIndex((index + 1) % offers.length)}
+                  >
+                    {t("another")}
+                  </button>
+                )}
+              </>
+            ) : (
+              <div role="status" className="grid gap-2">
+                {planned && !planned.landscape && !planned.portrait && (
+                  <strong>
+                    {t("planned", { count: planned.each * ids.length })}
+                  </strong>
+                )}
+                {t("checking")}
+              </div>
+            )}
+            <button
+              className="text-link justify-self-center"
+              disabled={applying}
+              onClick={edit}
+            >
+              {t("back")}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="text-link min-h-11 justify-self-center"
+          disabled={applying}
+          onClick={leave}
+        >
+          {t("manual")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function Note({
+  view,
+  sync,
+  fallback,
+  busy,
+}: Props & { fallback: boolean; busy: (state: boolean) => void }) {
+  const t = useTranslations("Instructions");
+  const previous = view.item.comment ?? "";
+  const [draft, setDraft] = useState<string>();
+  const [base, setBase] = useState(previous);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [edited, setEdited] = useState(false);
+  async function store(text: string) {
+    setPending(true);
+    setFailed(false);
+    try {
+      const updated = await saveNote(view.cartId, view.item.id, base, text);
+      sync(updated);
+      setEdited(true);
+      setDraft(undefined);
+      busy(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="grid gap-2">
+      {fallback && !edited && previous && <p role="status">{t("fallback")}</p>}
+      {draft === undefined ? (
+        <>
+          {previous && (
+            <div>
+              <strong>{t("note")}</strong>
+              <p className="whitespace-pre-wrap break-words">{previous}</p>
+            </div>
+          )}
+          <button
+            type="button"
+            className="text-link justify-self-start gap-2"
+            onClick={() => {
+              setBase(previous);
+              setDraft(previous);
+              busy(true);
+            }}
+          >
+            <PencilSquareIcon className="size-5" aria-hidden />
+            {t(previous ? "edit" : "add")}
+          </button>
+        </>
+      ) : (
+        <>
+          <label className="grid gap-2 font-semibold">
+            {t("note")}
+            <textarea
+              autoFocus
+              maxLength={3000}
+              value={draft}
+              className="input w-full font-normal"
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </label>
+          <p className="text-sm text-[var(--muted)]">{t("explain")}</p>
+          <div className="flex flex-wrap gap-4">
+            <button
+              className="btn btn-quiet"
+              disabled={pending}
+              onClick={() => store(draft)}
+            >
+              {t("save")}
+            </button>
+            {previous && (
+              <button
+                className="text-link"
+                disabled={pending}
+                onClick={() => store("")}
+              >
+                {t("clear")}
+              </button>
+            )}
+            <button
+              className="text-link"
+              disabled={pending}
+              onClick={() => {
+                setDraft(undefined);
+                setFailed(false);
+                busy(false);
+              }}
+            >
+              {t("cancel")}
+            </button>
+          </div>
+          {failed && <p role="alert">{t("failed")}</p>}
+        </>
+      )}
+    </div>
+  );
+}

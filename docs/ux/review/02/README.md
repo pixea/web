@@ -20,6 +20,8 @@ Chromium screenshots from the local Worker use sample products and prices. The Q
 | See the same copy counts and size on the second device | [Mobile](sk-shared.png) | [Mobile](en-shared.png) |
 | Preview the selected photo on the second device | [Mobile](sk-frame-device.png) | [Mobile](en-frame-device.png) |
 
+[Order in a sentence · #161](instructions/README.md)
+
 ## Continue on another device
 
 Confirm the same email address on each device to open the full cart. The guest’s prints carry over when they verify their email.

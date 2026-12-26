@@ -65,6 +65,11 @@ export function targetConfig(config, env, id, inventory = targets) {
         namespace_id: "1001",
         simple: { limit: 5, period: 60 },
       },
+      {
+        name: "ORDER_LIMIT",
+        namespace_id: "1002",
+        simple: { limit: 5, period: 60 },
+      },
     ]) ||
     config.secrets ||
     config.previews ||

@@ -1,4 +1,4 @@
-import {printCrop} from "@/utils/photo-fit";
+import { printCrop } from "@/utils/photo-fit";
 import CorrectionPanel from "@/components/corrections/panel";
 import StaffHeading from "../heading";
 import {
@@ -122,12 +122,26 @@ export default async function OrderPage({
                   (line.perPhoto ? t.copies : t.units) + ": " + line.quantity,
                 ].join(" · ")}
               </p>
+              {line.item.comment && (
+                <div className="mb-4 break-words">
+                  <strong>
+                    {locale === "sk"
+                      ? "Poznámka k objednávke"
+                      : "Order comment"}
+                  </strong>
+                  <p className="whitespace-pre-wrap">{line.item.comment}</p>
+                </div>
+              )}
               <ul className="grid gap-4 xs:grid-cols-2">
                 {originals
                   .filter((file) => file.line === i)
                   .map(({ key, copies, photo }) => {
                     const source = line.item.files.items[photo];
-                    const crop=printCrop(source,line.item.size.dimensions,locale);
+                    const crop = printCrop(
+                      source,
+                      line.item.size.dimensions,
+                      locale,
+                    );
                     const url = download + "?line=" + i + "&photo=" + photo;
                     return (
                       <li
@@ -148,7 +162,9 @@ export default async function OrderPage({
                           <p className="break-all text-sm font-medium">
                             {photo + 1}. {source.name}
                           </p>
-                          {crop && <p className="mt-1 text-sm font-semibold">{crop}</p>}
+                          {crop && (
+                            <p className="mt-1 text-sm font-semibold">{crop}</p>
+                          )}
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
                             {line.perPhoto && (
                               <strong>

@@ -173,6 +173,7 @@ export const orderItemFileSchema = z.object({
 });
 
 export const orderItemSchema = z.object({
+  comment: z.string().max(3000).optional(),
   id: z.string(),
   productId: z.string(),
   price: z.number().optional(),
@@ -256,6 +257,7 @@ export type OrderItemPayload = z.infer<typeof orderItemSchema>;
 export type OrderPayload = z.infer<typeof orderSchema>;
 
 export type ShoppingCartItem = Partial<OrderItemPayload> & {
+  needsConfirmation?: boolean;
   pendingUploads?: { id: string; name: string; started?: number }[];
   uploadOrder?: string[];
 };
