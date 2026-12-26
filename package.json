@@ -22,7 +22,8 @@
     "cf:production": "node scripts/production.mjs",
     "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run",
     "test:journey": "node --test browser/journey.mjs",
-    "test:baseline": "node browser/baseline.mjs"
+    "test:baseline": "node browser/baseline.mjs",
+    "check:storefront": "node scripts/check-storefront.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.156",
@@ -50,6 +51,7 @@
     "crockford-base32": "^2.0.0",
     "drizzle-orm": "^0.45.2",
     "luxon": "^3.7.2",
+    "marked": "15.0.12",
     "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.17.5",

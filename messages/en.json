@@ -342,5 +342,24 @@
     "title": "This page couldn’t load",
     "retry": "Try again",
     "home": "Return home"
+  },
+  "Shop": {
+    "about": "About Pixea",
+    "contact": "Help and contact",
+    "delivery": "Delivery and payment",
+    "privacy": "Privacy policy",
+    "terms": "Terms and conditions",
+    "start": "Upload photos",
+    "contactOrder": "For help with an order, include your order number.",
+    "unpublished": "This information hasn’t been published yet.",
+    "unavailable": "Contact details are currently unavailable.",
+    "title": "Photo printing",
+    "intro": "Upload your photos first. Choose a size and check the price without an account.",
+    "closed": "Online ordering is currently unavailable. Get in touch about your prints.",
+    "products": "Products",
+    "related": "Other products",
+    "sizes": "Sizes",
+    "quote": "Upload your photos and choose your options to see the price.",
+    "notForSale": "This product is currently unavailable."
   }
 }

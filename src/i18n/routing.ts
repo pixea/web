@@ -48,6 +48,22 @@ export const routing = defineRouting({
       en: "/product/photo-magnets",
       sk: "/produkt/fotomagnetky",
     },
+    "/receipt/[id]": {
+      en: "/receipt/[id]",
+      sk: "/potvrdenie/[id]",
+    },
+    "/delivery": {
+      en: "/delivery",
+      sk: "/doprava-a-platba",
+    },
+    "/terms": {
+      en: "/terms",
+      sk: "/obchodne-podmienky",
+    },
+    "/privacy": {
+      en: "/privacy",
+      sk: "/ochrana-osobnych-udajov",
+    },
     "/about": {
       en: "/about",
       sk: "/o-nas",

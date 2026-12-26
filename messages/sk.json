@@ -342,5 +342,24 @@
     "title": "Stránku sa nepodarilo načítať",
     "retry": "Skúsiť znova",
     "home": "Naspäť domov"
+  },
+  "Shop": {
+    "about": "O nás",
+    "contact": "Pomoc a kontakt",
+    "delivery": "Doprava a platba",
+    "privacy": "Ochrana osobných údajov",
+    "terms": "Obchodné podmienky",
+    "start": "Nahrať fotografie",
+    "contactOrder": "Ak sa pýtate na objednávku, uveďte jej číslo.",
+    "unpublished": "Tieto informácie zatiaľ nie sú zverejnené.",
+    "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii.",
+    "title": "Tlač fotografií",
+    "intro": "Najprv nahrajte fotografie. Potom si vyberte rozmer a skontrolujte cenu aj bez registrácie.",
+    "closed": "Online objednávky momentálne neprijímame. S tlačou vám poradíme priamo.",
+    "products": "Produkty",
+    "related": "Ďalšie produkty",
+    "sizes": "Rozmery",
+    "quote": "Cenu uvidíte po nahratí fotografií a výbere možností.",
+    "notForSale": "Tento produkt si momentálne nemôžete objednať."
   }
 }
