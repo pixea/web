@@ -1,3 +1,4 @@
+import CorrectionPanel from "@/components/corrections/panel";
 import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import { Button, Container, Heading } from "@radix-ui/themes";
 import Image from "next/image";
@@ -75,6 +76,7 @@ export default async function OrderPage({
           </Button>
         )}
       </div>
+      <CorrectionPanel order={order} staff />
       <div className="mt-6 grid gap-5 border-y border-gray-6 py-5 sm:grid-cols-2">
         <section>
           <Heading as="h2" size="4">

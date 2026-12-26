@@ -103,3 +103,27 @@ export function changes(before: Snapshot, after: Snapshot, locale: Locales) {
 export function adjustment(original: number, revised: number, paid: number) {
   return { difference: revised - original, balance: revised - paid };
 }
+
+export function draftItem(item: Snapshot["lines"][number]["item"]) {
+  return {
+    id: item.id,
+    productId: item.productId,
+    size: item.size,
+    configuration: item.configuration,
+    files: {
+      pieces: item.files.pieces,
+      items: item.files.items.map(({ id, s3Key, pieces }) => ({
+        id,
+        s3Key,
+        pieces,
+      })),
+    },
+  };
+}
+
+export function draft(snapshot: Snapshot) {
+  return {
+    items: snapshot.lines.map(({ item }) => draftItem(item)),
+    checkout: snapshot.checkout,
+  };
+}

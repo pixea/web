@@ -15,6 +15,7 @@ import {
 import { AdapterAccountType } from "next-auth/adapters";
 import { Address, InvoiceAddress } from "./address";
 import {
+  OrderItemFilePayload,
   OrderItemPayload,
   OrderPayload,
   ProductPayload,

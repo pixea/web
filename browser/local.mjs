@@ -6,6 +6,7 @@ export async function startShop({
   catalog = true,
   checkout = false,
   pricingTests = false,
+  corrections = false,
   rejectMail,
   loseMailResponse,
   attentionHours,
@@ -31,6 +32,7 @@ export async function startShop({
       images: { binding: "IMAGES" },
       bindings: {
         AUTH_TRUST_HOST: "true",
+        ...(corrections && { PIXEA_CORRECTIONS: "1" }),
         AUTH_SECRET: randomBytes(32).toString("hex"),
         PIXEA_ENVIRONMENT: pricingTests ? "test" : "production",
         AUTH_RESEND_KEY: "local-test",

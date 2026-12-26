@@ -1,0 +1,148 @@
+import { useLocale, useTranslations } from "next-intl";
+import type { Details, Shipping } from "@/shop/model";
+import type { Locales } from "@/i18n/locales";
+import { copy } from "@/shop/copy";
+
+export default function Contact({
+  original,
+  details,
+  config,
+  paid,
+  update,
+}: {
+  original: Details;
+  details: Details;
+  config: Shipping;
+  paid: boolean;
+  update: (value: Details) => void;
+}) {
+  const labels = copy[useLocale() as Locales];
+  const t = useTranslations("Correction");
+  const delivery = config[details.delivery];
+  const input =
+    "border border-gray-7 rounded-2 bg-panel-solid p-2 w-full min-w-0";
+  const mark = (changed: boolean) =>
+    changed && <span className="text-sm text-blue-11"> · {t("edited")}</span>;
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium">
+        {t("details")}
+        {mark(JSON.stringify(original) !== JSON.stringify(details))}
+      </summary>
+      <div className="grid gap-3 sm:grid-cols-2 mt-3">
+        {(["email", "phone"] as const).map((field) => (
+          <label key={field}>
+            {labels[field]}
+            {mark(original[field] !== details[field])}
+            <input
+              type={field === "email" ? "email" : "tel"}
+              className={input}
+              value={details[field]}
+              onChange={(event) =>
+                update({ ...details, [field]: event.target.value })
+              }
+            />
+          </label>
+        ))}
+        <label>
+          {labels.delivery}
+          {mark(details.delivery !== original.delivery)}
+          <select
+            className={input}
+            value={details.delivery}
+            onChange={(event) => {
+              const next = event.target.value as Details["delivery"];
+              update({
+                ...details,
+                delivery: next,
+                payment:
+                  config[next]?.collection === undefined
+                    ? "transfer"
+                    : details.payment,
+              });
+            }}
+          >
+            {(["courier", "zbox"] as const).map(
+              (mode) =>
+                config[mode] && (
+                  <option
+                    key={mode}
+                    value={mode}
+                    disabled={
+                      paid &&
+                      details.payment === "collection" &&
+                      config[mode]?.collection === undefined
+                    }
+                  >
+                    {labels[mode]}
+                  </option>
+                ),
+            )}
+          </select>
+        </label>
+        <label>
+          {labels.payment}
+          {mark(details.payment !== original.payment)}
+          <select
+            className={input}
+            disabled={paid}
+            value={details.payment}
+            onChange={(event) =>
+              update({
+                ...details,
+                payment: event.target.value as Details["payment"],
+              })
+            }
+          >
+            {config.transfer && (
+              <option value="transfer">{labels.transfer}</option>
+            )}
+            {delivery?.collection !== undefined && (
+              <option value="collection">{labels.collection}</option>
+            )}
+          </select>
+        </label>
+        {details.delivery === "zbox" ? (
+          <label>
+            {labels.point}
+            {mark(details.point !== original.point)}
+            <select
+              className={input}
+              value={details.point}
+              onChange={(event) =>
+                update({ ...details, point: event.target.value })
+              }
+            >
+              <option value="">{labels.point}</option>
+              {config.points.map((point) => (
+                <option key={point.id} value={point.id}>
+                  {point.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          (["street", "additional", "zip", "city"] as const).map((field) => (
+            <label key={field}>
+              {labels[field]}
+              {mark(details.address[field] !== original.address[field])}
+              <input
+                className={input}
+                value={details.address[field]}
+                onChange={(event) =>
+                  update({
+                    ...details,
+                    address: {
+                      ...details.address,
+                      [field]: event.target.value,
+                    },
+                  })
+                }
+              />
+            </label>
+          ))
+        )}
+      </div>
+    </details>
+  );
+}
