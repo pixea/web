@@ -1,10 +1,15 @@
 import app from "../.open-next/worker.js";
 export * from "../.open-next/worker.js";
 import { sweep } from "./storage.mjs";
-import { notify } from "./notifications.mjs";
+import { notify, unsubscribe } from "./notifications.mjs";
 
 export default {
   ...app,
+  fetch(request, env, ctx) {
+    if (new URL(request.url).pathname === "/api/unsubscribe-bag")
+      return unsubscribe(request, env);
+    return app.fetch(request, env, ctx);
+  },
   async scheduled(event, env) {
     if (env.PIXEA_ENVIRONMENT !== "production") return;
     const now = event.scheduledTime;
@@ -17,7 +22,7 @@ export default {
       await notify(
         env,
         now,
-        async (key, to, subject, text) => {
+        async (key, to, subject, text, headers) => {
           const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -30,6 +35,7 @@ export default {
               to,
               subject,
               text,
+              headers,
             }),
           });
           if (!response.ok)

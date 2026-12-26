@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import app from "../.open-next/worker.js";
 export * from "../.open-next/worker.js";
 import { sweep, day } from "./storage.mjs";
-import { notify } from "./notifications.mjs";
+import { notify, unsubscribe } from "./notifications.mjs";
 
 // Only the persistent dev preview exports this class. All feature previews
 // use the same test data, so they must not install independent timers.
@@ -28,12 +28,13 @@ export class PreviewRetention extends DurableObject {
     await notify(
       {
         DB: env.DB,
+        AUTH_SECRET: env.AUTH_SECRET,
         PHOTOS: env.PHOTOS,
         PIXEA_ENVIRONMENT: "preview",
         PIXEA_STAFF_EMAIL: "info@pixea.sk",
       },
       now,
-      async (key, to, subject, text) => {
+      async (key, to, subject, text, headers) => {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
@@ -46,6 +47,7 @@ export class PreviewRetention extends DurableObject {
             to,
             subject: "[Preview] " + subject,
             text,
+            headers,
           }),
         });
         if (!response.ok)
@@ -61,6 +63,8 @@ export class PreviewRetention extends DurableObject {
 export default {
   ...app,
   fetch(request, env, ctx) {
+    if (new URL(request.url).pathname === "/api/unsubscribe-bag")
+      return unsubscribe(request, env);
     if (
       env.PIXEA_ENVIRONMENT === "preview" &&
       request.method === "GET" &&

@@ -40,6 +40,7 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
         CLOCK: { className: "PreviewRetention", useSQLite: true },
       },
       bindings: {
+        AUTH_SECRET: "fixture",
         PIXEA_ENVIRONMENT: "preview",
         PIXEA_PREVIEW_RESEND_KEY: "preview-token",
       },
@@ -67,12 +68,13 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
   await bucket.put("original/" + key, "test");
   const cart = {
     id: "test",
+    locale: "en",
     saved: new Date(Date.now() - 2 * 86400000).toISOString(),
     items: [{ files: { items: [{ s3Key: key, size: 4 }] } }],
   };
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,reminderLocale,cart) VALUES('u','tester@example.invalid',1,'en',?)",
+      "INSERT INTO user(id,email,emailVerified,reminderLocale,cart) VALUES('u','tester@example.invalid',1,'auto',?)",
     )
     .bind(JSON.stringify(cart))
     .run();
@@ -94,5 +96,20 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
       .prepare("SELECT since FROM retentionLog WHERE key='cursor'")
       .first(),
   );
+  assert.match(mail[0].text, /Sign in to continue/);
+  const stop = mail[0].headers["List-Unsubscribe"].slice(1, -1);
+  assert.equal((await mf.dispatchFetch(stop)).status, 405);
+  const post = { method: "POST", body: "List-Unsubscribe=One-Click" };
+  assert.equal(
+    (await mf.dispatchFetch(stop.replace("id=u", "id=x"), post)).status,
+    403,
+  );
+  const preference = () =>
+    db
+      .prepare("SELECT reminderLocale FROM user WHERE id='u'")
+      .first("reminderLocale");
+  assert.equal(await preference(), "auto");
+  assert.equal((await mf.dispatchFetch(stop, post)).status, 204);
+  assert.equal(await preference(), null);
   assert.ok(await bucket.head("original/" + key));
 });

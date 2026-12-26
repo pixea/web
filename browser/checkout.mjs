@@ -520,6 +520,23 @@ for (const locale of ["en", "sk"]) {
       await viaMail.waitForURL(
         origin + (guest ? "/en/order" : "/sk/objednavka"),
       );
+      assert.equal(
+        await viaMail
+          .getByText(
+            /Email me about unfinished orders|Stop bag reminders|Vypnúť pripomienky|Pripomenúť rozpracovanú/,
+          )
+          .count(),
+        0,
+      );
+      if (guest)
+        assert.equal(
+          await db
+            .prepare(
+              "SELECT reminderLocale FROM user WHERE email='guest@example.invalid'",
+            )
+            .first("reminderLocale"),
+          "auto",
+        );
       assert.equal(mail.length, 4);
     },
   );

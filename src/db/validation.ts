@@ -267,6 +267,7 @@ export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
   /**
    * ISO 8601 date time string
    */
+  locale?: string;
   saved: string;
   items?: ShoppingCartItem[];
   undo?: {
