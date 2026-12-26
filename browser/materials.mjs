@@ -1,78 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
-import { startShop } from "./local.mjs";
+import { purchase } from "./purchase.mjs";
 
 test("private material prices, quote coverage, actual costs and margin", async (t) => {
-  const { db, mf, origin, mail, close } = await startShop({ checkout: true });
-  t.after(close);
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH,
-  });
-  t.after(() => browser.close());
-  const errors = [];
-  async function client(role) {
-    const token = crypto.randomUUID();
-    await db
-      .prepare(
-        "INSERT INTO user(id,email,emailVerified,role,phone) VALUES(?,?,?,?,?)",
-      )
-      .bind(
-        role,
-        role + "@example.invalid",
-        Date.now(),
-        role,
-        "+421 900 000 000",
-      )
-      .run();
-    await db
-      .prepare("INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)")
-      .bind(token, role, Date.now() + 300000)
-      .run();
-    const page = await browser.newPage({
-      baseURL: origin,
-      viewport: { width: 1280, height: 940 },
-    });
-    await page
-      .context()
-      .addCookies([
-        { url: origin, name: "authjs.session-token", value: token },
-      ]);
-    await page.route("**/*", (route) =>
-      new URL(route.request().url()).origin === origin
-        ? route.continue()
-        : route.abort(),
-    );
-    page.setDefaultTimeout(18000);
-    page.on("pageerror", (error) => errors.push(error.message));
-    return page;
-  }
-  const admin = await client("admin");
-  const customer = await client("customer");
+  const { db, origin, mf, mail, admin, customer, errors, shot } =
+    await purchase(t, process.env.MATERIAL_SHOTS);
   const main = admin.locator("main");
   const label = (name) => main.getByLabel(name, { exact: true });
   const click = (name) =>
     main.getByRole("button", { name, exact: true }).click();
-  async function capture(name, width = 1280) {
-    await admin.setViewportSize({ width, height: 900 });
-    await admin.evaluate(async () => {
-      window.scrollTo(0, 0);
-      await document.fonts.ready;
-    });
-    assert.ok(
-      await admin.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
-      ),
-      name,
-    );
-    if (process.env.MATERIAL_SHOTS)
-      await admin.screenshot({
-        path: process.env.MATERIAL_SHOTS + "/" + name + "-" + width + ".png",
-        fullPage: true,
-        animations: "disabled",
-      });
-  }
+  const capture = (name, width) => shot(admin, name, width);
   const lookup = () =>
     db.prepare("SELECT * FROM product WHERE id='sample'").first();
   const configuration = [
