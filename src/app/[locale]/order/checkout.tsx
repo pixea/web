@@ -9,6 +9,7 @@ import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 import CheckoutForm from "@/components/shop/checkout-form";
 import { Steps } from "@/components/shop/steps";
+import { delivery as sampleDelivery } from "../design/sample";
 import { placeOrder } from "./actions";
 
 export default async function Checkout({
@@ -40,7 +41,9 @@ export default async function Checkout({
     return waiting();
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
-  const config = shipping();
+  const sample =
+    process.env.PIXEA_ENVIRONMENT === "preview" && !process.env.PIXEA_SHIPPING;
+  const config = sample ? sampleDelivery : shipping();
   const terms = termsVersion(locale);
   if (!config || !terms)
     return waiting(
@@ -55,7 +58,7 @@ export default async function Checkout({
     <CheckoutForm
       header={header}
       liveCart={liveCart}
-      place={placeOrder}
+      place={sample ? undefined : placeOrder}
       items={children}
       locale={locale}
       config={config}

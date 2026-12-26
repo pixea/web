@@ -261,6 +261,9 @@ export default function Form({
         return;
       }
     }
+    proceed();
+  }
+  function proceed() {
     timing.finish(fallback);
     leaveTo(bag);
   }
@@ -323,6 +326,7 @@ export default function Form({
               photos={strip}
               product={product}
               manual={manual}
+              onApplied={proceed}
               errors={pendingUploads.some(
                 (f) => !!uploads[f.id]?.error || !uploads[f.id],
               )}

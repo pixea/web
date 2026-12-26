@@ -76,7 +76,7 @@
     "oneSize": "One {size} cm print",
     "gift": "A gift",
     "wall": "For my wall",
-    "privacy": "AI helps fill in your order. It can’t see your photos.",
+    "privacy": "AI helps without seeing your photos.",
     "send": "Prepare my order",
     "wait": "Preparing your order…",
     "checking": "We’ll check sizes and the price once every photo is uploaded.",
@@ -491,6 +491,7 @@
   "Checkout": {
     "contact": "Contact",
     "summary": "Order summary",
+    "sample": "Delivery prices are examples. Orders can’t be placed in this preview.",
     "copy": "Copy {field}",
     "copied": "Copied",
     "manual": "Copy the selected value manually.",

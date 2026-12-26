@@ -37,23 +37,15 @@ export async function suggest(
     perPhoto: quote.perPhoto,
   };
   const token = digest([saved, quote.item, info]);
-  if (!confirmation) return { ...info, token, view: undefined };
+  if (!confirmation) return { ...info, token, applied: false };
   if (confirmation !== token) return null;
-  const content = await editCart((cart) => {
+  await editCart((cart) => {
     if (cart.saved !== saved) throw Error("Cart changed");
     const index = cart.items!.findIndex((i) => i.id === id);
     if (index < 0) throw Error("Unknown item");
-    cart.items![index] = { ...quote.item, needsConfirmation: true };
+    cart.items![index] = quote.item;
   }, active.content.id);
-  return {
-    ...info,
-    token,
-    view: editorView(
-      content,
-      product,
-      content.items!.find((i) => i.id === id)!,
-    ),
-  };
+  return { ...info, token, applied: true };
 }
 
 export async function saveNote(

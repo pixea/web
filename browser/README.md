@@ -6,7 +6,7 @@ Run a check on demand after a **trusted push to pixea/web**. The browser uses th
 | --- | --- |
 | `smoke` | Slovak mobile and English desktop carts, language, layout width, product selection and item editor. Requires an active product. |
 | `upload` | Smoke plus a generated JPEG through the real file input. Checks a decoded thumbnail before and after reload. |
-| `order` | Upload plus one paid request using the preview key. Checks the count, matte finish, 10 × 15 cm size and price on screen. Requires that product in the test catalog. Stops before applying settings. |
+| `order` | Upload plus one paid request using the preview key. Checks the count, matte finish, 10 × 15 cm size and price on screen. Requires that product in the test catalog. Accepts the quote in the synthetic cart and stops at Delivery before entering any contact details. |
 | `roles` | Signed-out redirect, synthetic customer and admin profiles, denial and admission to product administration. |
 
 ## From a connected agent

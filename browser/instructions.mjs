@@ -28,11 +28,12 @@ const product = [
   },
 ];
 
-async function setup(t, locale, interpret, width) {
+async function setup(t, locale, interpret, width, options = {}) {
   const shop = await startShop({
     interpret,
     checkout: true,
     preview: locale === "sk",
+    ...options,
   });
   t.after(shop.close);
   const { db, origin } = shop;
@@ -44,20 +45,21 @@ async function setup(t, locale, interpret, width) {
     executablePath: process.env.CHROMIUM_PATH,
   });
   t.after(() => browser.close());
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     baseURL: origin,
     viewport: { width, height: 844 },
     reducedMotion: "reduce",
   });
-  page.setDefaultTimeout(16000);
+  context.setDefaultTimeout(16000);
   const errors = [];
-  page.on("pageerror", (err) => errors.push(err.message));
+  context.on("weberror", (err) => errors.push(err.error().message));
   t.after(() => assert.deepEqual(errors, []));
-  await page.route("**/*", (route) =>
+  await context.route("**/*", (route) =>
     new URL(route.request().url()).origin === origin
       ? route.continue()
       : route.abort(),
   );
+  const page = await context.newPage();
   const main = page.locator("main");
   const sk = locale === "sk";
   await page.goto(sk ? "/sk/objednavka" : "/en/order");
@@ -147,9 +149,24 @@ for (const locale of ["sk", "en"]) {
     const bag = 'a[href$="bag=1"]';
     assert.equal(await main.locator(bag).count(), 0);
     const privacy = main.locator("summary");
+    const note = privacy.locator("#order-privacy");
+    assert.equal(
+      await request.getAttribute("aria-describedby"),
+      "order-privacy",
+    );
+    assert.ok(
+      await note.evaluate(
+        (el) =>
+          el.offsetHeight <=
+          Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+      ),
+    );
+    assert.ok((await privacy.boundingBox()).height >= 44);
     await privacy.click();
     await main.getByText(/OpenAI/).waitFor();
-    await privacy.click();
+    await capture("privacy");
+    await privacy.press("Enter");
+    await main.getByText(/OpenAI/).waitFor({ state: "hidden" });
     const draft = sk ? "Matný papier, prosím." : "Matte paper, please.";
     const copies = button(sk ? "Dve kópie" : "Two copies");
     await request.fill(draft);
@@ -193,8 +210,7 @@ for (const locale of ["sk", "en"]) {
   });
 
   test(
-    locale +
-      " sentence to verified order, with customer review and one private request",
+    locale + " accepting the quote opens delivery with editable print settings",
     async (t) => {
       const calls = [];
       const { main, button, request, capture, upload, send, read, page } =
@@ -206,6 +222,7 @@ for (const locale of ["sk", "en"]) {
             return { kind: "direct", choices: [print] };
           },
           sk ? 390 : 1240,
+          { checkout: false, preview: true },
         );
       await upload();
       await request.waitFor();
@@ -235,9 +252,17 @@ for (const locale of ["sk", "en"]) {
         /\.jpg|margin|formula|cost|s3Key|cartId|http|@|metadata|original\//i,
       );
       assert.equal((await read()).files.items[0].pieces, 1);
+      assert.equal((await read()).needsConfirmation, true);
       await pick.click();
-      const confirm = button(sk ? "Potvrdiť nastavenia" : "Confirm settings");
-      await confirm.waitFor();
+      await page.waitForURL(/bag=1/);
+      await main.locator("input[name=phone]:enabled").waitFor();
+      assert.match(
+        await main.locator('[aria-current="step"]').innerText(),
+        sk ? /Dodanie/ : /Delivery/,
+      );
+      if (!sk)
+        await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
+      await capture("delivery");
       const item = await read();
       assert.equal(item.configuration[0].value, "matte");
       assert.deepEqual(
@@ -245,14 +270,109 @@ for (const locale of ["sk", "en"]) {
         [2, 2],
       );
       assert.equal(item.price, 8);
-      assert.ok(item.needsConfirmation);
-      await confirm.click();
-      await page.waitForURL(/bag=1/);
-      assert.equal((await read()).needsConfirmation, undefined);
-      await main.locator("input[name=phone]").waitFor();
+      assert.equal(item.needsConfirmation, undefined);
+      await main
+        .getByRole("link", { name: sk ? "Upraviť položku" : "Edit item" })
+        .click();
+      await main
+        .getByRole("radio", { name: sk ? "Matný" : "Matte", checked: true })
+        .waitFor();
+      assert.equal(calls.length, 1);
     },
   );
 }
+
+for (const preview of [true, false]) {
+  test(
+    preview
+      ? "sample rates allow preview review but never submission"
+      : "missing shipping keeps checkout paused in production",
+    async (t) => {
+      const { main, db, upload, request, send, button, page } = await setup(
+        t,
+        "en",
+        async () => ({ kind: "direct", choices: [print] }),
+        390,
+        { preview, checkout: false, drafts: true },
+      );
+      await upload(["public/family.jpg"]);
+      await request.fill("Two matte prints");
+      await send();
+      await button("Use these settings").click();
+      await page.waitForURL(/bag=1/);
+      if (!preview) {
+        await main.getByText(/Ordering is unavailable/).waitFor();
+        assert.equal(await main.locator("input[name=email]").count(), 0);
+        return;
+      }
+      await main.getByText(/Delivery prices are examples/).waitFor();
+      await main
+        .locator("input[name=email]:enabled")
+        .fill("buyer@example.invalid");
+      await main.locator("input[name=phone]").fill("+421 900 000 000");
+      await main.locator("select[name=point]").selectOption("1");
+      await button("Review order").click();
+      await main.getByRole("checkbox").check();
+      assert.equal(
+        await button("Order with obligation to pay").isDisabled(),
+        true,
+      );
+      await main
+        .locator("form:has(input[name=terms])")
+        .evaluate((form) => form.requestSubmit());
+      assert.equal(
+        await db.prepare('select count(*) n from "order"').first("n"),
+        0,
+      );
+    },
+  );
+}
+
+test("accepting one quote leaves other items unconfirmed and invalidates older quotes", async (t) => {
+  const { page, main, button, request, upload, send, read } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [print] }),
+    390,
+  );
+  const newItem = () =>
+    "/en/order/item/" + crypto.randomUUID() + "?productId=sample";
+  await page.goto(newItem());
+  await upload(["public/family.jpg", "README.md"]);
+  const refusal = main.getByRole("alert").filter({ hasText: "README.md" });
+  await request.waitFor();
+  await refusal.getByRole("button", { name: "Close" }).click();
+  await refusal.waitFor({ state: "hidden" });
+  await button("Choose manually").click();
+  await main.getByRole("radio", { name: "Glossy" }).click();
+  await main
+    .getByRole("button", { name: "Confirm settings", disabled: false })
+    .waitFor();
+  await button("Describe my order").click();
+  await request.fill("Two matte prints");
+  await send();
+  const apply = button("Use these settings");
+  await apply.waitFor();
+
+  const other = await page.context().newPage();
+  await other.goto(newItem());
+  await other
+    .locator("main input[type=file]")
+    .setInputFiles("public/design/butterfly.jpg");
+  await other
+    .getByRole("textbox", { name: "Your request" })
+    .fill("Two matte prints");
+  await other.getByRole("button", { name: "Prepare my order" }).click();
+  await other.getByRole("button", { name: "Use these settings" }).click();
+  await other.getByText("Check and confirm your print settings.").waitFor();
+  assert.equal(await other.locator("input[name=phone]").count(), 0);
+
+  await apply.click();
+  await main.getByText(/selection or price changed/).waitFor();
+  const first = await read();
+  assert.equal(first.needsConfirmation, true);
+  assert.equal(first.configuration[0].value, "gloss");
+});
 
 test("clarification and a failed interpretation keep words editable and out of pricing", async (t) => {
   let requests = 0;
@@ -521,7 +641,13 @@ test("ideas respect the print budget and a changed price needs a new review", as
   await button("Vybrať").click();
   await main.getByText(/cena sa zmenili/).waitFor();
   assert.equal((await read()).configuration[0].value, "");
+  assert.equal((await read()).needsConfirmation, true);
   assert.equal(calls, 1);
+  await send();
+  await button("Vybrať").click();
+  await main.locator("input[name=phone]:enabled").waitFor();
+  assert.equal((await read()).price, 6);
+  assert.equal(calls, 2);
 });
 
 test("an example submitted before the first byte applies to the whole selection once", async (t) => {
@@ -544,26 +670,32 @@ test("an example submitted before the first byte applies to the whole selection 
   await main.getByText("Planned prints · 4").waitFor();
   assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
   assert.equal((await read()).pendingUploads.length, 2);
+  assert.equal(await button("Use these settings").count(), 0);
   release();
   await button("Use these settings").click();
-  await button("Confirm settings").waitFor();
+  await main.locator("input[name=phone]:enabled").waitFor();
   assert.equal(calls.length, 1);
   assert.equal((await read()).price, 8);
 });
 
-test("the protected order rehearsal stops before applying the suggestion", async (t) => {
-  const { page, origin, read } = await setup(
+test("the protected order rehearsal reaches delivery without placing an order", async (t) => {
+  const { page, origin, read, db } = await setup(
     t,
     "en",
     async () => ({ kind: "direct", choices: [print] }),
     1280,
+    { preview: true, checkout: false },
   );
   const result = await scenario(
     { page, context: page.context() },
     { origin, suite: "order" },
   );
   assert.equal(result.ok, true, JSON.stringify(result));
-  assert.equal((await read()).files.items[0].pieces, 1);
+  assert.equal((await read()).files.items[0].pieces, 2);
+  assert.equal(
+    await db.prepare('select count(*) n from "order"').first("n"),
+    0,
+  );
 });
 
 test("the editor sends bounded order timings without customer fields", async (t) => {
@@ -595,7 +727,7 @@ test("the editor sends bounded order timings without customer fields", async (t)
   await send();
   await visible;
   await button("Use these settings").click();
-  await button("Confirm settings").waitFor();
+  await page.waitForURL(/bag=1/);
   await page.waitForLoadState("networkidle");
   for (const stage of [
     "examples",
@@ -604,12 +736,15 @@ test("the editor sends bounded order timings without customer fields", async (t)
     "quote",
     "offer",
     "applied",
+    "assisted_complete",
   ]) {
     const rows = samples.filter((r) => r.stage === stage);
     assert.equal(rows.length, 1, JSON.stringify(samples));
     const { ms, ...fields } = rows[0];
     assert.deepEqual(fields, { stage, count: 2, locale: "en", status: 204 });
-    if (stage !== "applied") assert.ok(Number.isInteger(ms) && ms >= 0);
+    if (stage === "applied" || stage === "assisted_complete")
+      assert.equal(ms, undefined);
+    else assert.ok(Number.isInteger(ms) && ms >= 0);
   }
   assert.equal(
     samples.some((s) => s.stage === "after_upload"),

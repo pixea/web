@@ -76,7 +76,7 @@
     "oneSize": "Jednu fotku {size} cm",
     "gift": "Na darček",
     "wall": "Na stenu",
-    "privacy": "AI pomôže vyplniť objednávku. K fotkám nemá prístup.",
+    "privacy": "AI pomáha s objednávkou. Fotky nevidí.",
     "send": "Pripraviť objednávku",
     "wait": "Pripravujeme objednávku…",
     "checking": "Po nahratí overíme rozmery a cenu všetkých fotiek.",
@@ -491,6 +491,7 @@
   "Checkout": {
     "contact": "Kontakt",
     "summary": "Prehľad objednávky",
+    "sample": "Ceny dopravy sú ukážkové. Objednávku nemožno odoslať.",
     "copy": "Kopírovať {field}",
     "copied": "Skopírované",
     "manual": "Označený údaj skopírujte ručne.",

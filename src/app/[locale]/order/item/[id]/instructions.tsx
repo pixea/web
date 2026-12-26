@@ -37,6 +37,7 @@ export function Instructions({
   view,
   sync,
   manual,
+  onApplied,
   timing,
   photos,
   product,
@@ -44,6 +45,7 @@ export function Instructions({
 }: Props & {
   timing: ReturnType<typeof orderTiming>;
   manual: (fallback?: boolean) => void;
+  onApplied: () => void;
   photos: { id: string; src?: string; thumb?: string; name: string }[];
   product: PrintOptions;
   errors: boolean;
@@ -211,15 +213,13 @@ export function Instructions({
         current.plan,
         current.price.token,
       );
-      if (!result?.view) throw Error();
-      sync(result.view);
+      if (!result?.applied) throw Error();
       timing.apply();
-      manual();
+      onApplied();
     } catch {
+      setApplying(false);
       edit();
       setReason("changed");
-    } finally {
-      setApplying(false);
     }
   }
   const original = files.items[0]?.metadata;
@@ -381,17 +381,17 @@ export function Instructions({
                 {t(reason)}
               </p>
             )}
-            <details className="text-sm text-[var(--muted)]">
-              <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+            <details className="-my-2 text-sm text-[var(--muted)] open:mb-0">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[0.875rem] leading-snug">
                 <InformationCircleIcon
                   aria-hidden
-                  className="size-5 shrink-0"
+                  className="size-4 shrink-0"
                 />
                 <span className="text-balance" id="order-privacy">
                   {t("privacy")}
                 </span>
               </summary>
-              <p className="pl-7 pt-1">{t("processing")}</p>
+              <p className="pl-6">{t("processing")}</p>
             </details>
             <button
               className="btn btn-main w-full !transition-transform"
@@ -412,9 +412,7 @@ export function Instructions({
             ) : current ? (
               <>
                 <div className="grid gap-1">
-                  <h3 className="text-xl font-semibold">
-                    {current.price.name}
-                  </h3>
+                  <h2>{current.price.name}</h2>
                   <p>
                     {[
                       sizeLabel(toSize(current.price.size), locale) + " cm",
@@ -468,9 +466,11 @@ export function Instructions({
                 <button
                   className="btn btn-main"
                   disabled={applying}
+                  aria-busy={applying}
                   onClick={apply}
                 >
                   {t(idea ? "pick" : "apply")}
+                  <ArrowRightIcon aria-hidden className="size-5" />
                 </button>
                 {offers && offers.length > 1 && (
                   <button
