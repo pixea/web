@@ -36,7 +36,7 @@ export default async function Header() {
     hasAbout: !!about,
     session: session && {
       expires: session.expires,
-      user: { name: session.user.name, role: session.user.role },
+      user: { name: session.user.name, role: session.user.role, verified: session.user.verified },
     },
     cartItemCount,
   };
