@@ -58,7 +58,7 @@ test("print entry, code resend and a keyboard return with images unavailable", a
         });
     }
     await page.goto("/" + locale);
-    const upload = main.locator('a[href="' + route + '"]');
+    const upload = main.locator('a[href="' + route + '"]').first();
     assert.ok((await upload.boundingBox()).y < height - 50);
     await shot("home");
     await upload.focus();
@@ -244,4 +244,41 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   await page.locator('a[href^="mailto:"]').first().dispatchEvent("click");
   await page.waitForTimeout(300);
   await bar("up");
+});
+
+test("the home page shows a visitor's own photo without sending it", async (t) => {
+  const { origin, close } = await startShop({ preview: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  for (const [path, own, sharp, failed] of [
+    ["/en", "Your photo at its printed size", /look sharp/, /couldn’t open/],
+    ["/sk", "Vaša fotka v skutočnom rozmere", /bude fotka ostrá/, /nepodarilo/],
+  ]) {
+    const page = await browser.newPage();
+    const sent = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET") sent.push(request.url());
+    });
+    await page.goto(origin + path + "/design/home");
+    await page.waitForLoadState("networkidle");
+    const part = page.locator(".size-try");
+    await part.locator("button[aria-pressed]").first().click();
+    await part
+      .locator("input[type=file]")
+      .setInputFiles("public/design/butterfly.jpg");
+    await part.getByRole("img", { name: own }).waitFor();
+    await part.getByText(sharp).waitFor();
+    await part.locator("input[type=file]").setInputFiles({
+      name: "broken.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from("not a photo"),
+    });
+    await part.getByText(failed).waitFor();
+    await part.getByRole("img", { name: own }).waitFor();
+    assert.deepEqual(sent, []);
+    await page.close();
+  }
 });
