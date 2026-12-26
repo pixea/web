@@ -1,0 +1,109 @@
+import { and, inArray, isNotNull, sql } from "drizzle-orm";
+import getDb from "@/db";
+import { orders } from "@/db/schema";
+import { getPathname } from "@/i18n/routing";
+import type { Locales } from "@/i18n/locales";
+import { copy } from "@/shop/copy";
+import {
+  stageLimits,
+  type Stage,
+  type AttentionItem,
+  type Sources,
+} from "@/shop/attention";
+
+function href(locale: Locales, id: string) {
+  return getPathname({
+    locale,
+    href: { pathname: "/orders/[id]", params: { id } },
+  });
+}
+
+async function failedMail(
+  locale: Locales,
+  now: number,
+): Promise<AttentionItem[]> {
+  const { results } = await getDb()
+    .$client.prepare(
+      `
+    SELECT q.orderId, o.reference, q.staff, min(q.tried) AS since
+    FROM outbox q INDEXED BY mail_queue JOIN "order" o ON o.id=q.orderId
+    WHERE q.sent IS NULL AND q.tried IS NOT NULL AND (q.lease IS NULL OR q.tried<?)
+      AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
+    GROUP BY q.orderId,q.staff
+  `,
+    )
+    .bind(new Date(now - 120000).toISOString())
+    .all<{
+      orderId: string;
+      reference: string;
+      staff: number;
+      since: string;
+    }>();
+  return results.map(({ orderId, reference, staff, since }) => ({
+    orderId,
+    reference,
+    since,
+    href: href(locale, orderId),
+    reason: staff ? "staffMail" : "customerMail",
+  }));
+}
+
+async function stalled(
+  locale: Locales,
+  now: number,
+  limits: Partial<Record<Stage, number>>,
+): Promise<AttentionItem[]> {
+  const active = Object.keys(limits) as Stage[];
+  const rows = await getDb()
+    .select({
+      orderId: orders.id,
+      reference: orders.reference,
+      status: orders.status,
+      since: sql<string>`case when ${orders.status}='new' then ${orders.created} else ${orders.updated} end`,
+    })
+    .from(orders)
+    .where(
+      and(
+        inArray(orders.status, active),
+        isNotNull(orders.snapshot),
+        isNotNull(orders.reference),
+        isNotNull(orders.total),
+      ),
+    );
+  return rows.flatMap(({ orderId, reference, since, status }) => {
+    if (
+      !reference ||
+      status === "delivered" ||
+      now - Date.parse(since) < limits[status]! * 3600000
+    )
+      return [];
+    return [
+      {
+        orderId,
+        reference,
+        since,
+        href: href(locale, orderId),
+        reason: "stage",
+        detail: copy[locale].status[status],
+      },
+    ];
+  });
+}
+
+export async function checks(locale: Locales) {
+  const now = Date.now();
+  const setting = process.env.PIXEA_ATTENTION_HOURS;
+  const limits = stageLimits(setting);
+  const [mail, orders] = await Promise.all([
+    failedMail(locale, now).catch(() => undefined),
+    limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
+  ]);
+  const sources: Sources = {
+    mail,
+    orders,
+    bank: undefined,
+    invoices: undefined,
+    corrections: undefined,
+  };
+  return { now, sources, configured: !!setting };
+}

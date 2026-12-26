@@ -7,6 +7,7 @@ export async function startShop({
   checkout = false,
   rejectMail,
   loseMailResponse,
+  attentionHours,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
   const mail = [];
@@ -32,6 +33,9 @@ export async function startShop({
         AUTH_SECRET: randomBytes(32).toString("hex"),
         PIXEA_ENVIRONMENT: "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(attentionHours && {
+          PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),
+        }),
         ...(checkout && {
           PIXEA_SHIPPING: JSON.stringify({
             courier: { fee: 350, collection: 120 },

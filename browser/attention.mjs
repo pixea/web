@@ -1,0 +1,171 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+test("staff action list separates missing checks and removes only resolved items", async (t) => {
+  const { db, origin, close, mail } = await startShop({
+    attentionHours: { new: 6, processed: 24 },
+  });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  async function visit(role) {
+    const client = await browser.newContext({ baseURL: origin });
+    await client.route("**/*", (route) =>
+      new URL(route.request().url()).origin === origin
+        ? route.continue()
+        : route.abort(),
+    );
+    if (role) {
+      const session = crypto.randomUUID();
+      await db
+        .prepare(
+          "INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)",
+        )
+        .bind(role, role + "@example.invalid", Date.now(), role)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
+        )
+        .bind(session, role, Date.now() + 600000)
+        .run();
+      await client.addCookies([
+        { name: "authjs.session-token", value: session, url: origin },
+      ]);
+    }
+    return client.newPage();
+  }
+  const admin = await visit("admin");
+  const guest = await visit();
+  const customer = await visit("customer");
+  const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  for (const [id, status, hours] of [
+    ["A", "new", 75],
+    ["B", "new", 0.5],
+    ["C", "processed", 28],
+    ["D", "delivery", 70],
+    ["E", "delivered", 75],
+  ]) {
+    await db
+      .prepare(
+        `INSERT INTO "order" (id,reference,email,total,snapshot,status,created,updated)
+      VALUES (?,?,'private@example.invalid',1200,'{"checkout":{"payment":"transfer"}}',?,?,?)`,
+      )
+      .bind(
+        id,
+        String(2601001234 + id.charCodeAt(0)),
+        status,
+        hoursAgo(hours),
+        hoursAgo(hours),
+      )
+      .run();
+  }
+  await db
+    .prepare(
+      `WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<1500)
+    INSERT INTO "order" (id,reference,status,email,total,snapshot)
+    SELECT 'done-'||n, printf('%010d',n),'delivered','history@example.invalid',1800,'{}' FROM seq`,
+    )
+    .run();
+  for (const [id, staff, tried, lease, sent] of [
+    ["A", 0, 12, null, null],
+    ["B", 1, 0.5, null, null],
+    ["C", 0, 0, "live", null],
+    ["D", 0, 3, "abandoned", null],
+    ["E", 1, 72, null, "delivered"],
+  ]) {
+    await db
+      .prepare(
+        "INSERT INTO outbox(id,orderId,staff,status,revision,tried,lease,sent,payload) VALUES(?,?,?,'new',0,?,?,?,'PRIVATE_MAIL_BODY')",
+      )
+      .bind(crypto.randomUUID(), id, staff, hoursAgo(tried), lease, sent)
+      .run();
+  }
+  async function shot(name) {
+    await admin.evaluate(() => document.fonts.ready);
+    assert.ok(
+      await admin.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.STAFF_SHOTS)
+      await admin.screenshot({
+        path: process.env.STAFF_SHOTS + "/" + name + ".png",
+        fullPage: true,
+        animations: "disabled",
+      });
+  }
+  for (const [queue, attention, width] of [
+    ["/en/orders", "attention", 1280],
+    ["/sk/objednavky", "pozornost", 390],
+  ]) {
+    const href = queue + "/" + attention;
+    for (const user of [guest, customer]) {
+      const html = await (await user.request.get(href)).text();
+      for (const token of [
+        "2601001299",
+        "PRIVATE_MAIL_BODY",
+        "private@example.invalid",
+      ])
+        assert.ok(!html.includes(token));
+    }
+    await admin.setViewportSize({ width, height: 900 });
+    await admin.goto(queue);
+    await shot("attention-queue-" + width);
+    await admin.locator('main a[href="' + href + '"]').click();
+    await admin.waitForURL(origin + href);
+    const jobs = admin.locator("main li");
+    assert.equal(await jobs.count(), 4);
+    assert.equal(await jobs.first().locator("time").count(), 2);
+    assert.deepEqual(
+      await jobs
+        .locator("a")
+        .evaluateAll((nodes) => nodes.map((a) => a.pathname)),
+      ["A", "C", "D", "B"].map((id) => queue + "/" + id),
+    );
+    const text = await admin.locator("main").innerText();
+    assert.match(text, /Fio/);
+    assert.match(text, /Verteco/);
+    assert.ok(
+      !text.includes("private@example.invalid") &&
+        !text.includes("PRIVATE_MAIL_BODY"),
+    );
+    await shot("attention-" + width);
+    await admin.locator("select[name=reason]").selectOption("customerMail");
+    await admin.locator("select[name=hours]").selectOption("6");
+    await admin.locator("main button[type=submit]").click();
+    await admin.waitForURL((url) => url.searchParams.get("hours") === "6");
+    assert.equal(await jobs.count(), 1);
+    assert.equal(await jobs.locator("a").count(), 1);
+    await shot("filtered-" + width);
+  }
+  await db
+    .prepare("UPDATE outbox SET sent=? WHERE orderId='A'")
+    .bind(hoursAgo(0))
+    .run();
+  await admin.goto("/en/orders/attention");
+  assert.equal(
+    await admin.locator('main li a[href="/en/orders/A"]').count(),
+    1,
+  );
+  assert.equal(
+    await admin.locator('main li a[href="/en/orders/C"]').count(),
+    1,
+  );
+  await db.prepare("UPDATE outbox SET sent=?").bind(hoursAgo(0)).run();
+  await db
+    .prepare(`UPDATE "order" SET status='delivered' WHERE status!='delivered'`)
+    .run();
+  await admin.reload();
+  await admin.getByText("No issues found by active checks.").waitFor();
+  await shot("clear-390");
+  await db.prepare("ALTER TABLE outbox RENAME TO offline_outbox").run();
+  await admin.reload();
+  await admin.getByText(/Unavailable checks.*email delivery/).waitFor();
+  await shot("offline-390");
+  assert.deepEqual(mail, []);
+});

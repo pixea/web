@@ -80,6 +80,10 @@ export const routing = defineRouting({
       sk: "/galeria/sprava/[id]",
     },
     "/margin": { en: "/margin", sk: "/marza" },
+    "/orders/attention": {
+      en: "/orders/attention",
+      sk: "/objednavky/pozornost",
+    },
     "/orders/[id]": { en: "/orders/[id]", sk: "/objednavky/[id]" },
     "/orders": {
       en: "/orders",
