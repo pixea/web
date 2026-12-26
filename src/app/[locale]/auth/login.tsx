@@ -4,25 +4,32 @@ import { Button, Heading, Text, TextField } from "@radix-ui/themes";
 
 import { sendCodeAction } from "./actions";
 import ErrorAlert from "./error-alert";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
+import { destination } from "./destination";
 import { ActionState } from "@/lib/utils";
 
 const LogIn = ({ email }: { email?: string }) => {
   const t = useTranslations("Auth");
   const [state, formAction, pending] = useActionState(
     sendCodeAction,
-    {} as ActionState
+    {} as ActionState,
   );
   const params = useSearchParams();
-  const redirectUrl = params.get("redirect");
+  const redirectUrl = destination(params.get("redirect"), useLocale());
+  const editing = /^\/(en\/order|sk\/objednavka)([/?]|$)/.test(redirectUrl);
+  const receipt = /^\/(en\/receipt|sk\/potvrdenie)\//.test(redirectUrl);
 
   return (
     <>
-      <Heading size="7">{t("title")}</Heading>
+      <Heading as="h1" size="8">
+        {t("title")}
+      </Heading>
 
-      <Text>{t("description")}</Text>
+      <Text color="gray" size="4">
+        {t(editing ? "savePrint" : receipt ? "view" : "description")}
+      </Text>
 
       <ErrorAlert
         code={
@@ -58,6 +65,14 @@ const LogIn = ({ email }: { email?: string }) => {
           {t("continue")}
         </Button>
       </form>
+      {editing && (
+        <a
+          className="text-blue-11 underline underline-offset-4 justify-self-center py-2"
+          href={redirectUrl}
+        >
+          {t("guest")}
+        </a>
+      )}
     </>
   );
 };

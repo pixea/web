@@ -9,7 +9,7 @@ import Profile from "./account";
 import History from "./history";
 import OrderLink from "./order-link";
 import { uuidV4 } from "@/utils/uuid";
-import { cn } from "@/lib/utils";
+import Access from "./access";
 
 const AuthPage = async ({
   searchParams,
@@ -26,47 +26,40 @@ const AuthPage = async ({
   if (typeof order === "string" && uuidV4.test(order))
     return <OrderLink id={order} signedIn={!!session} />;
 
-  const name = session?.user?.name;
-  const role = session?.user?.role;
+  if (!session)
+    return (
+      <Access>
+        <LogIn email={cookieStore.get("email")?.value} />
+      </Access>
+    );
+
+  const name = session.user.name;
+  const role = session.user.role;
 
   return (
-    <Container
-      size={session ? undefined : "1"}
-      className={cn("w-full", session ? "mt-7" : "justify-center")}
-    >
-      {session ? (
-        <Flex direction="column">
-          <Text
-            size="3"
-            color="gray"
-            className="flex items-center gap-1.5 uppercase"
-          >
-            {t("my")} Pixea{" "}
-            {role === "admin" ? (
-              <Badge variant="solid" size="1" color="yellow" radius="full">
-                ADMIN
-              </Badge>
-            ) : undefined}
-          </Text>
-          <Heading size="7" className="break-all">
-            {name || session.user.email}
-          </Heading>
-        </Flex>
-      ) : undefined}
-
-      <Card className="w-full mt-10" style={{ contain: "none" }}>
-        <Flex
-          direction="column"
-          gap="4"
-          className={session ? "pb-3.5 px-3" : "p-6 px-2.5 xs:px-4 sm:px-6"}
+    <Container className="w-full mt-7">
+      <Flex direction="column">
+        <Text
+          size="3"
+          color="gray"
+          className="flex items-center gap-1.5 uppercase"
         >
-          {session ? (
-            <Profile session={session}>
-              {tab === "orders" && <History user={session.user} />}
-            </Profile>
-          ) : (
-            <LogIn email={cookieStore.get("email")?.value} />
-          )}
+          {t("my")} Pixea{" "}
+          {role === "admin" ? (
+            <Badge variant="solid" size="1" color="yellow" radius="full">
+              ADMIN
+            </Badge>
+          ) : undefined}
+        </Text>
+        <Heading size="7" className="break-all">
+          {name || session.user.email}
+        </Heading>
+      </Flex>
+      <Card className="w-full mt-10" style={{ contain: "none" }}>
+        <Flex direction="column" gap="4" className="pb-3.5 px-3">
+          <Profile session={session}>
+            {tab === "orders" && <History user={session.user} />}
+          </Profile>
         </Flex>
       </Card>
     </Container>

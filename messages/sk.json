@@ -164,7 +164,7 @@
   },
   "Auth": {
     "title": "Prihlásenie",
-    "description": "Na e-mail vám pošleme prihlasovací kód.",
+    "description": "Pošleme vám kód na prístup k uloženým fotografiám a objednávkam.",
     "my": "Moja",
     "account": "Môj účet",
     "basic": "Základné informácie",
@@ -256,14 +256,19 @@
       "account": "Odkaz sa nedá otvoriť. Skontrolujte svoje objednávky alebo sa prihláste e-mailom z objednávky.",
       "failed": "Odkaz sa nepodarilo otvoriť. Skúste to znova alebo sa prihláste e-mailom.",
       "profile": "Prejsť na účet"
-    }
+    },
+    "savePrint": "Prihláste sa, uložte si fotografie a dokončite objednávku na ľubovoľnom zariadení.",
+    "guest": "Pokračovať bez prihlásenia",
+    "view": "Zadajte e-mail z objednávky a skontrolujte jej stav."
   },
   "AuthVerify": {
     "title": "Skontrolujte si e-mail",
     "description": "Zadajte kód, ktorý sme poslali na {email}.",
     "enterCode": "Zadajte kód",
     "continue": "Prihlásiť sa",
-    "back": "Späť"
+    "back": "Späť",
+    "resend": "Poslať nový kód",
+    "sent": "Nový kód sme odoslali."
   },
   "VerificationEmail": {
     "subject": "Prihlásenie do systému Pixea",
@@ -301,13 +306,15 @@
     "unpublished": "Tieto informácie zatiaľ nie sú zverejnené.",
     "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii.",
     "title": "Tlač fotografií",
-    "intro": "Najprv nahrajte fotografie. Potom si vyberte rozmer a skontrolujte cenu aj bez registrácie.",
+    "intro": "Vyberte si rozmer a počet výtlačkov pre každú fotografiu. Cenu uvidíte aj bez prihlásenia.",
     "closed": "Online objednávky momentálne neprijímame. S tlačou vám poradíme priamo.",
     "products": "Produkty",
     "related": "Ďalšie produkty",
     "sizes": "Rozmery",
     "quote": "Cenu uvidíte po nahratí fotografií a výbere možností.",
-    "notForSale": "Tento produkt si momentálne nemôžete objednať."
+    "notForSale": "Tento produkt si momentálne nemôžete objednať.",
+    "frame": "Jedna do rámika.",
+    "gift": "Jedna pre mamu."
   },
   "Settings": {
     "settings": "Nastavenia",

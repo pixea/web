@@ -11,10 +11,7 @@ import { z } from "zod";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export const sendCodeAction = async (
-  _prevState: unknown,
-  formData: FormData
-) => {
+async function requestCode(formData: FormData) {
   const address = z.string().trim().email().safeParse(formData.get("email"));
   if (!address.success) return error("invalidEmail");
   const locale = await getLocale();
@@ -28,12 +25,32 @@ export const sendCodeAction = async (
   } catch {
     return error("error");
   }
-  redirect(`/${locale}/auth/verify?` + new URLSearchParams({ redirect: path }));
+  return { locale, path };
+}
+
+export async function resendCodeAction(
+  _prevState: unknown,
+  formData: FormData,
+) {
+  const state = await requestCode(formData);
+  return "path" in state ? success() : state;
+}
+
+export const sendCodeAction = async (
+  _prevState: unknown,
+  formData: FormData,
+) => {
+  const state = await requestCode(formData);
+  if (!("path" in state)) return state;
+  redirect(
+    `/${state.locale}/auth/verify?` +
+      new URLSearchParams({ redirect: state.path }),
+  );
 };
 
 export const saveAccountAction = async (
   _prevState: unknown,
-  formData: FormData
+  formData: FormData,
 ) => {
   const session = await auth();
 
