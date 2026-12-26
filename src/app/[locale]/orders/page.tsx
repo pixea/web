@@ -1,35 +1,104 @@
-import { Container, Flex, Heading } from "@radix-ui/themes";
-import { getLocale, getTranslations } from "next-intl/server";
-import OrdersTable from "./table";
-import getDb from "@/db";
-import { orders as ordersSchema } from "@/db/schema";
-import { auth } from "@/auth";
+import { Container, Heading } from "@radix-ui/themes";
+import { getLocale } from "next-intl/server";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { desc } from "drizzle-orm";
+import { auth } from "@/auth";
+import getDb from "@/db";
+import { orders } from "@/db/schema";
+import { getPathname, Link } from "@/i18n/routing";
+import type { Locales } from "@/i18n/locales";
+import type { Payment } from "@/shop/model";
+import { staff } from "./labels";
+import OrdersTable from "./table";
 
-const OrdersPage = async () => {
-  const locale = await getLocale();
-  const session = await auth();
-  if (session?.user.role !== "admin") {
-    redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/orders`)}`);
+const pageSize = 40;
+
+export default async function OrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ history?: string; page?: string }>;
+}) {
+  const locale = (await getLocale()) as Locales;
+  if ((await auth())?.user.role !== "admin") {
+    const path = getPathname({ locale, href: "/orders" });
+    redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }
+  const t = staff[locale];
+  const query = await searchParams;
+  const history = query.history === "1";
+  const page =
+    query.page && /^[1-9]\d{0,6}$/.test(query.page) ? Number(query.page) : 1;
+  const rows = await getDb()
+    .select({
+      id: orders.id,
+      reference: orders.reference,
+      total: orders.total,
+      paid: orders.paid,
+      created: orders.created,
+      status: orders.status,
+      payment: sql<Payment>`json_extract(${orders.snapshot}, '$.checkout.payment')`,
+    })
+    .from(orders)
+    .where(
+      and(
+        history
+          ? eq(orders.status, "delivered")
+          : inArray(orders.status, [
+              "new",
+              "processed",
+              "prepared",
+              "delivery",
+            ]),
+        isNotNull(orders.snapshot),
+        isNotNull(orders.reference),
+        isNotNull(orders.total)
+      )
+    )
+    .orderBy(
+      ...(history
+        ? [desc(orders.created), desc(orders.id)]
+        : [
+            sql`case ${orders.status} when 'new' then 0 when 'processed' then 1 when 'prepared' then 2 else 3 end`,
+            asc(orders.created),
+            asc(orders.id),
+          ])
+    )
+    .limit(pageSize + 1)
+    .offset((page - 1) * pageSize);
 
-  const t = await getTranslations("Orders");
-
-  const orders = await getDb()
-    .select()
-    .from(ordersSchema)
-    .orderBy(desc(ordersSchema.created));
-
+  const pageLink = (n: number) => ({
+    pathname: "/orders" as const,
+    query: { page: n, history: history ? "1" : undefined },
+  });
   return (
-    <Container className="w-full" mt="5">
-      <Flex direction="column" gap="4" mt="4">
-        <Heading size="7">{t("title")}</Heading>
-
-        <OrdersTable orders={orders} />
-      </Flex>
+    <Container className="w-full" size="3" mt="5">
+      <Heading size="7">{t.title}</Heading>
+      <nav className="mt-5 flex gap-6 border-b border-gray-6">
+        {[false, true].map((value) => (
+          <Link
+            key={String(value)}
+            href={{ pathname: "/orders", query: value ? { history: "1" } : {} }}
+            aria-current={value === history ? "page" : undefined}
+            prefetch={false}
+            className="pb-2 text-gray-11 aria-[current=page]:border-b-2 aria-[current=page]:border-blue-9 aria-[current=page]:font-semibold aria-[current=page]:text-blue-11"
+          >
+            {value ? t.history : t.pending}
+          </Link>
+        ))}
+      </nav>
+      {rows.length ? (
+        <OrdersTable rows={rows.slice(0, pageSize)} locale={locale} />
+      ) : (
+        <p className="py-8">{history ? t.noHistory : t.empty}</p>
+      )}
+      <nav className="mt-4 flex justify-between text-blue-11">
+        {page > 1 && <Link href={pageLink(page - 1)}>{t.previous}</Link>}
+        {rows.length > pageSize && (
+          <Link className="ml-auto" prefetch={false} href={pageLink(page + 1)}>
+            {t.next}
+          </Link>
+        )}
+      </nav>
     </Container>
   );
-};
-
-export default OrdersPage;
+}
