@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import targets from "../infra/cloudflare.json" with { type: "json" };
 import { execFileSync } from "node:child_process";
-import { previewName } from "../scripts/preview.mjs";
+import { trustedPreviewName } from "../scripts/preview.mjs";
 import { scenario } from "./scenario.mjs";
 import { runPreview } from "./cloudflare.mjs";
 const [mode, suite = "smoke", branch, commit, ...extra] = process.argv.slice(2);
@@ -47,7 +47,7 @@ if (mode === "local") {
   const args = {
     accountId,
     dbFingerprint: targets.preview.databaseFingerprint,
-    name: previewName(target),
+    name: trustedPreviewName(target),
     sha: commit ?? git("rev-parse", "HEAD"),
     suite,
     screenshot: process.env.PIXEA_SCREENSHOT === "1",

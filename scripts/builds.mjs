@@ -91,7 +91,7 @@ export async function planBuilds(
   };
 
   // Direct filtered triggers are independent of the all-branches native switch.
-  // Never connect a second preview mechanism or use the preview token for main.
+  // Never use preview credentials to deploy production.
   if (trigger && trigger.build_token_uuid === previewToken) {
     if (!pausedMain(trigger)) throw new Error("Use different build tokens");
     blocked.push("dedicated production build token");
@@ -180,7 +180,7 @@ export async function planBuilds(
   if (live.previews_enabled)
     ops.push({ method: "PATCH", path, body: { previews_enabled: false } });
   const preview = live.previews_base_config;
-  // Cloudflare can project the separate non-main trigger into this field
+  // Cloudflare can project the separate preview trigger into this field
   // even when its native Preview Builds switch is off.
   const mirrorsTrusted =
     trusted &&

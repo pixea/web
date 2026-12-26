@@ -500,7 +500,7 @@ test("branch uploads check secrets inherited from base and existing deployments"
     checkPreviewTarget(
       async ({ method, path }) => {
         assert.equal(method, "GET");
-        if (path.endsWith("/previews"))
+        if (path.endsWith("/previews?per_page=100&name=branch"))
           return [{ id: "p", name: "branch", deployed_on: "today" }];
         if (path.endsWith("/p/deployments/latest")) return { env };
         return { ...worker, previews_base_config: { env: base } };
