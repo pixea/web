@@ -29,6 +29,10 @@ export function previewName(branch) {
   return (slug || "branch") + "-" + suffix;
 }
 
+export function trustedPreviewName(branch) {
+  return branch === "main" ? "dev" : previewName(branch);
+}
+
 export function previewConfig(config, databaseId) {
   return targetConfig(config, "preview", databaseId);
 }
@@ -117,8 +121,8 @@ export function checkTrustedBuild(vars) {
     !/^[a-f0-9]{40}$/.test(vars.WORKERS_CI_COMMIT_SHA ?? "")
   )
     throw new Error("Expected a trusted repository push");
-  previewName(vars.WORKERS_CI_BRANCH);
   checkBuild("preview", vars, true);
+  return trustedPreviewName(vars.WORKERS_CI_BRANCH);
 }
 
 if (
@@ -129,15 +133,14 @@ if (
   const trusted = process.argv[2] === "--trusted";
   if (process.argv.length !== (dryRun || trusted ? 3 : 2))
     throw new Error("Unexpected arguments");
-  if (trusted) checkTrustedBuild(process.env);
-  else if (!dryRun) checkBuild("preview", process.env);
+  if (!trusted && !dryRun) checkBuild("preview", process.env);
   const branch = dryRun
     ? "test/preview"
     : process.env.WORKERS_CI_BRANCH ||
       execFileSync("git", ["branch", "--show-current"], {
         encoding: "utf8",
       }).trim();
-  const name = previewName(branch);
+  const name = trusted ? checkTrustedBuild(process.env) : previewName(branch);
   const config = previewConfig(baseConfig(), process.env.PIXEA_PREVIEW_D1_ID);
   if (!dryRun) {
     if (!trusted) {

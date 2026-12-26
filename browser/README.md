@@ -17,6 +17,8 @@ export CLOUDFLARE_ACCOUNT_ID="<Pixea account ID>"
 node browser/cli.mjs connector upload "$branch" "$sha"
 ```
 
+Use `main` as the branch to test the persistent `dev` preview. The runner checks the immutable preview deployment and its test bindings before writing fixtures.
+
 Pass the complete output unchanged as `code` to Cloudflare's execute tool. Use `truncate: false` for images. The code contains no credentials. Check that the response has `ok: true`, review the steps and warnings, and report the deployment URL and tag. If the deployment is stale, wait for the build and retry. Never substitute a production URL. Set `PIXEA_SCREENSHOT=1` for a base64 JPEG of product selection in smoke or a failure image in upload. The roles suite never captures account pages.
 
 An operator with the same account access can run `node browser/cli.mjs remote upload "$branch" "$sha"` with a scoped `CLOUDFLARE_API_TOKEN` in the environment. The remote runner needs Workers read, Access app/policy and service token management, Browser Run, preview D1 write and, for upload, preview R2 list/delete. Keep this authority outside Workers Builds and pull request workflows. The agent connection used for verification already provides it.

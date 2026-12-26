@@ -37,7 +37,7 @@ export async function runPreview(
     return reply.result;
   };
   if (
-    !/^[a-z0-9-]+-[a-f0-9]{10}$/.test(name) ||
+    (name !== "dev" && !/^[a-z0-9-]+-[a-f0-9]{10}$/.test(name)) ||
     !/^[a-f0-9]{40}$/.test(sha) ||
     !["smoke", "upload", "roles"].includes(suite)
   )

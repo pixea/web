@@ -6,7 +6,7 @@ const verifyCommit = [
   'test "$(git ls-remote --exit-code --refs https://github.com/pixea/web.git "refs/heads/$WORKERS_CI_BRANCH")" = "$(printf "%s\\trefs/heads/%s" "$WORKERS_CI_COMMIT_SHA" "$WORKERS_CI_BRANCH")"',
 ].join("; ");
 export const upstreamGuard =
-  'set -eu; case "$WORKERS_CI_BRANCH" in ""|main|HEAD|dependabot/*|renovate/*|refs/*) exit 1 ;; esac; ' +
+  'set -eu; case "$WORKERS_CI_BRANCH" in ""|HEAD|dependabot/*|renovate/*|refs/*) exit 1 ;; esac; ' +
   verifyCommit;
 export const mainGuard =
   'set -eu; test "$WORKERS_CI_BRANCH" = main; ' + verifyCommit;
@@ -55,7 +55,7 @@ export function previewTrigger(worker, repo, connectionId, token) {
     trigger_name: "Pixea trusted previews",
     root_directory: "/",
     branch_includes: ["*"],
-    branch_excludes: ["main"],
+    branch_excludes: [],
     path_includes: ["*"],
     path_excludes: [],
     build_command:

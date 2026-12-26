@@ -192,9 +192,18 @@ test("repository push guard rejects forks, stale commits and pull request refs b
     { WORKERS_CI: "0" },
   ])
     assert.equal(guard(delta), "");
-  checkTrustedBuild(vars);
+  assert.equal(guard(main), "pass");
+  assert.equal(guard({ ...main, UPSTREAM: "b".repeat(40) }), "");
+  assert.equal(checkTrustedBuild({ ...vars, ...main }), "dev");
+  assert.match(
+    checkTrustedBuild({ ...vars, WORKERS_CI_BRANCH: "dev" }),
+    /^dev-[a-f0-9]{10}$/,
+  );
+  assert.throws(() =>
+    checkTrustedBuild({ ...vars, ...main, PIXEA_PRODUCTION_D1_ID: "bad" }),
+  );
+  assert.throws(() => checkTrustedBuild({ ...vars, ...main, WORKERS_CI: "0" }));
   for (const branch of [
-    "main",
     "refs/pull/23/head",
     "dependabot/npm",
     "renovate/npm",
@@ -230,7 +239,7 @@ test("preview must redirect an anonymous visitor to Access", async () => {
   );
 });
 
-test("independent pushes are scoped to the connected repo and cannot deploy main", async () => {
+test("main and branch previews share one trigger isolated from production", async () => {
   const worker = { id: "worker", name: targets.worker };
   const repo = config.git_repository;
   const connection = { ...repo, repo_connection_uuid: "repo" };
@@ -291,7 +300,8 @@ test("independent pushes are scoped to the connected repo and cannot deploy main
   assert.equal(triggers.length, 0);
   assert.deepEqual(await branch(true), []);
   assert.deepEqual(await branch(false), []);
-  assert.deepEqual(triggers[0].branch_excludes, ["main"]);
+  assert.deepEqual(triggers[0].branch_excludes, []);
+  assert.deepEqual(triggers[0].branch_includes, ["*"]);
   assert.ok(triggers[0].build_command.startsWith(upstreamGuard + "; npm ci"));
   assert.ok(triggers[0].deploy_command.startsWith(upstreamGuard));
   assert.equal(data.id0.SKIP_DEPENDENCY_INSTALL.value, "1");

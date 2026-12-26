@@ -178,8 +178,14 @@ test("connector plan is self contained and free of operator credentials", async 
         },
       },
     );
-  for (const branch of ["main", "dependabot/example", "refs/pull/42/head"])
+  for (const branch of [
+    "production",
+    "dependabot/example",
+    "refs/pull/42/head",
+  ])
     assert.throws(() => cli(branch));
+  assert.ok(cli("main").includes('"name":"dev"'));
+  assert.ok(cli("dev").includes('"name":"dev-'));
   const code = cli("test");
   assert.ok(!code.includes("private-test-key"));
   const { api } = harness();
