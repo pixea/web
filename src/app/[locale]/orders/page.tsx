@@ -52,8 +52,8 @@ export default async function OrdersPage({
             ]),
         isNotNull(orders.snapshot),
         isNotNull(orders.reference),
-        isNotNull(orders.total)
-      )
+        isNotNull(orders.total),
+      ),
     )
     .orderBy(
       ...(history
@@ -62,7 +62,7 @@ export default async function OrdersPage({
             sql`case ${orders.status} when 'new' then 0 when 'processed' then 1 when 'prepared' then 2 else 3 end`,
             asc(orders.created),
             asc(orders.id),
-          ])
+          ]),
     )
     .limit(pageSize + 1)
     .offset((page - 1) * pageSize);
@@ -73,11 +73,16 @@ export default async function OrdersPage({
   });
   return (
     <Container className="w-full" size="3" mt="5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <Heading size="7">{t.title}</Heading>
-        <Link prefetch={false} href="/margin" className="text-sm text-blue-11 hover:underline">
-          {margin("title")}
-        </Link>
+        <div className="flex gap-4 flex-wrap">
+          <Link prefetch={false} href="/margin" className="py-2 text-blue-11 hover:underline">
+            {margin("title")}
+          </Link>
+          <Link prefetch={false} href="/orders/attention" className="py-2 text-blue-11 hover:underline">
+            {locale === "sk" ? "Na riešenie" : "Needs attention"} →
+          </Link>
+        </div>
       </div>
       <nav className="mt-5 flex gap-6 border-b border-gray-6">
         {[false, true].map((value) => (
