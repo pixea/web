@@ -1,0 +1,82 @@
+"use server";
+
+import { and, eq } from "drizzle-orm";
+import { getLocale } from "next-intl/server";
+import { after } from "next/server";
+import getDb from "@/db";
+import { readCart } from "@/db/cart";
+import { orders } from "@/db/schema";
+import type { Locales } from "@/i18n/locales";
+import { buyer, digest, originalsPresent, quoteCart } from "@/shop/orders";
+import { merchant, shipping, shippingQuote } from "@/shop/delivery";
+import { commitOrder } from "@/shop/submit";
+import { flush } from "@/shop/mail";
+import type { Details } from "@/shop/model";
+
+export async function placeOrder(
+  details: Details,
+  revision: string,
+  reviewedShipping: string,
+) {
+  if (typeof revision !== "string" || typeof reviewedShipping !== "string")
+    return { error: "changed" } as const;
+  const customer = await buyer();
+  if (!customer) return { error: "changed" } as const;
+  const { account, owner, user } = customer;
+  const checkoutKey = digest([owner, revision]);
+  const db = getDb();
+  const previous = async () =>
+    (
+      await db.query.orders.findFirst({
+        columns: { id: true },
+        where: and(
+          eq(orders.checkoutKey, checkoutKey),
+          eq(orders.owner, owner),
+        ),
+      })
+    )?.id;
+
+  try {
+    const existing = await previous();
+    if (existing) return { id: existing };
+    const config = shipping();
+    if (!config || digest([config, merchant()]) !== reviewedShipping)
+      return { error: "changed" } as const;
+    const fees = shippingQuote(config, details);
+    if (
+      !fees ||
+      (user &&
+        (!user.verified || user.email?.toLowerCase() !== fees.checkout.email))
+    )
+      return { error: "invalid" } as const;
+    const cart = await readCart();
+    const quote = cart && (await quoteCart(cart));
+    if (!cart || !quote || quote.revision !== revision) {
+      const completed = await previous();
+      return completed ? { id: completed } : ({ error: "changed" } as const);
+    }
+    const total = quote.subtotal + fees.deliveryFee + fees.paymentFee;
+    if (!Number.isSafeInteger(total) || total > 2147483647)
+      return { error: "invalid" } as const;
+    if (!(await originalsPresent(cart, quote.lines)))
+      return { error: "missing" } as const;
+    const locale = (await getLocale()) as Locales;
+    const id = await commitOrder(
+      db.$client,
+      cart,
+      account,
+      owner,
+      checkoutKey,
+      { ...fees, lines: quote.lines, locale, total },
+      quote.catalog,
+    );
+    if (id) {
+      after(() => flush(id));
+      return { id };
+    }
+    const completed = await previous();
+    return completed ? { id: completed } : ({ error: "changed" } as const);
+  } catch {
+    return { error: "retry" } as const;
+  }
+}

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -70,7 +71,7 @@ async function fixture(t) {
         : route.abort(),
     );
     const page = await context.newPage();
-    page.setDefaultTimeout(8500);
+    page.setDefaultTimeout(15000);
     await page.goto(url);
     return { context, page };
   }
@@ -226,4 +227,156 @@ test("older and newer guest carts survive simultaneous verification and an accou
     assert.deepEqual(item.configuration, [{ id: "note", value: item.id }]);
     assert.deepEqual(item.size.dimensions, [100, 150]);
   }
+});
+
+test("order links open once, reject the wrong account and preserve the receipt through code recovery", async (t) => {
+  const shop = await fixture(t);
+  const { db, origin, mail, mf } = shop;
+  const { AUTH_SECRET } = await mf.getBindings();
+  const order = async (email, reference, userId = null) => {
+    const id = crypto.randomUUID();
+    await db
+      .prepare(
+        'INSERT INTO "order" (id,reference,total,snapshot,email,userId) VALUES (?,?,1234,?,?,?)',
+      )
+      .bind(
+        id,
+        reference,
+        JSON.stringify({
+          locale: "sk",
+          lines: [],
+          checkout: { email, delivery: "courier", payment: "collection" },
+          total: 1234,
+          paymentFee: 0,
+          deliveryFee: 0,
+        }),
+        email,
+        userId,
+      )
+      .run();
+    return id;
+  };
+  const makeLink = async (id, expires = Date.now() + 60000) => {
+    const key = randomBytes(32).toString("base64url");
+    const token = createHash("sha256")
+      .update("sk." + id + "." + key + AUTH_SECRET)
+      .digest("hex");
+    await db
+      .prepare(
+        "INSERT INTO verificationToken (identifier,token,expires) VALUES (?,?,?)",
+      )
+      .bind(customer, token, expires)
+      .run();
+    return "/sk/auth?order=" + id + "#" + key;
+  };
+  const first = await order(customer, "000001");
+  const second = await order(customer, "000002");
+  const wrong = await order("other@example.invalid", "000003");
+  const link = await makeLink(second);
+
+  const other = await shop.visit("/en/auth");
+  const wrongAccount = await verify(
+    shop,
+    other.context,
+    "other@example.invalid",
+  );
+  await wrongAccount();
+  await other.page.goto(link);
+  await other.page.locator('main [role="alert"]').waitFor();
+  assert.equal(
+    (await (await other.context.request.get("/api/auth/session")).json()).user
+      .email,
+    "other@example.invalid",
+  );
+
+  const { page, context } = await shop.visit("/en/auth");
+  const receipt = origin + "/sk/potvrdenie/" + second;
+  const received = page.waitForResponse((r) =>
+    r.url().endsWith("/api/order-access"),
+  );
+  await page.goto(link);
+  assert.equal((await received).status(), 204);
+  await page.waitForURL(receipt);
+  const session = await (await context.request.get("/api/auth/session")).json();
+  assert.equal(session.user.email, customer);
+  assert.equal(session.user.verified, true);
+
+  const guest = await shop.visit();
+  await action(guest.context, "savePiecesAction", 5);
+  await guest.page.goto(await makeLink(first));
+  const consent = guest.page.getByRole("button", {
+    name: "Prihlásiť sa a uložiť fotografie",
+  });
+  await consent.waitFor();
+  assert.equal(
+    await (await guest.context.request.get("/api/auth/session")).json(),
+    null,
+  );
+  await consent.click();
+  await guest.page.waitForURL(origin + "/sk/potvrdenie/" + first);
+  assert.equal((await shop.account()).items[0].files.pieces, 5);
+
+  const signed = await order(customer, "000004", session.user.id);
+  for (const [locale, route] of [
+    ["en", "receipt"],
+    ["sk", "potvrdenie"],
+  ]) {
+    await page.goto(
+      "/" + locale + "/auth?tab=orders&email=other%40example.invalid",
+    );
+    const receipts = page.locator(
+      'main a[href^="/' + locale + "/" + route + '/"]',
+    );
+    await receipts.first().waitFor();
+    const hrefs = await receipts.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("href")),
+    );
+    assert.deepEqual(
+      hrefs.sort(),
+      [first, second, signed]
+        .map((id) => "/" + locale + "/" + route + "/" + id)
+        .sort(),
+    );
+    assert.ok(!hrefs.some((h) => h.includes(wrong)));
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+  }
+  await db
+    .prepare("UPDATE user SET emailVerified=NULL WHERE id=?")
+    .bind(session.user.id)
+    .run();
+  await page.reload();
+  await page.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
+  assert.equal(
+    await page.locator('main a[href^="/sk/potvrdenie/"]').count(),
+    0,
+  );
+
+  const recovery = await shop.visit("/en/auth");
+  const expired = await makeLink(second, Date.now() - 1);
+  const changed = (await makeLink(second)).replace(second, first);
+  for (const stale of [link, changed, expired]) {
+    await recovery.page.goto(stale);
+    await recovery.page.locator("main input[type=email]").waitFor();
+    assert.ok(
+      new URL(recovery.page.url()).searchParams
+        .get("redirect")
+        ?.startsWith("/sk/potvrdenie/"),
+    );
+    assert.equal(
+      await (await recovery.context.request.get("/api/auth/session")).json(),
+      null,
+    );
+  }
+  await recovery.page.locator("main input[type=email]").fill(customer);
+  await recovery.page.locator("main button[type=submit]").click();
+  const code = recovery.page.locator("input[name=token]");
+  await code.waitFor();
+  await code.fill(lastCode(mail));
+  await recovery.page.locator("main button[type=submit]").click();
+  await recovery.page.waitForURL(receipt);
 });

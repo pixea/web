@@ -42,6 +42,8 @@ Set `PIXEA_SHIPPING` to JSON with one or both of `courier` and `zbox`. Each meth
 
 For transfers set `PIXEA_IBAN` and `PIXEA_BENEFICIARY` together. Confirm the account and scan a test code with the shop before accepting orders. Use only approved rates and destinations. The fixture never contacts a carrier or bank.
 
+Set `PIXEA_MAIL_ORIGIN` to the canonical HTTPS origin without a trailing slash and `PIXEA_STAFF_EMAIL` to the shop inbox. Order links expire after 24 hours unless `PIXEA_LINK_HOURS` is set. Branch previews leave order mail queued. Test delivery and retries in the local mailbox with `node --test browser/checkout.mjs` after the [browser setup](browser/README.md).
+
 ### Storage and uploads
 
 | Binding | Use |

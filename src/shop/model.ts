@@ -5,7 +5,12 @@ export type Delivery = "courier" | "zbox";
 export type Payment = "transfer" | "collection";
 export type Rate = { fee: number; collection?: number };
 export type Destination = { id: string; label: string };
-export type Address = { street: string; additional: string; zip: string; city: string };
+export type Address = {
+  street: string;
+  additional: string;
+  zip: string;
+  city: string;
+};
 export type Shipping = {
   courier?: Rate;
   zbox?: Rate;

@@ -219,12 +219,17 @@
     "optional": "voliteľné",
     "orders": {
       "tab": "Objednávky",
-      "adminWarning": {
-        "bold": "Tento tab neslúži na správu všetkých prijatých objednávok!",
-        "desc": "Ide o tab, ktorý vidí aj bežný zákazník. Tým pádom používateľ s rolou \"admin\" cez neho dokáže napríklad testovať objednávkový proces.",
-        "link": "Otvoriť správu všetkých prijatých objednávok"
-      },
-      "empty": "Vytvorte svoju prvú objednávku, aby ste ju tu videli."
+      "manage": "Spravovať objednávky obchodu",
+      "empty": "Zatiaľ nemáte žiadne objednávky.",
+      "start": "Začať objednávku",
+      "number": "Objednávka {reference}",
+      "status": {
+        "new": "Prijatá",
+        "processed": "Spracúva sa",
+        "prepared": "Pripravená",
+        "delivery": "Odoslaná",
+        "delivered": "Doručená"
+      }
     },
     "logout": "Odhlásiť sa",
     "save": "Uložiť",
@@ -232,7 +237,17 @@
     "error": {
       "InvalidEmail": "Zadajte platnú e-mailovú adresu.",
       "Verification": "Kód je nesprávny alebo už neplatí. Skontrolujte ho alebo si vyžiadajte nový.",
-      "Default": "Prihlásenie sa nepodarilo. Skúste to znova."
+      "Default": "Prihlásenie sa nepodarilo. Skúste to znova.",
+      "OrderLink": "Odkaz už neplatí. Prihláste sa e-mailom, ktorý ste zadali pri objednávke."
+    },
+    "orderLink": {
+      "opening": "Otvára sa objednávka…",
+      "merge": "Prihlásiť sa ako {email} a uložiť fotografie z košíka do tohto účtu?",
+      "continue": "Prihlásiť sa a uložiť fotografie",
+      "cancel": "Späť do košíka",
+      "account": "Odkaz sa nedá otvoriť. Skontrolujte svoje objednávky alebo sa prihláste e-mailom z objednávky.",
+      "failed": "Odkaz sa nepodarilo otvoriť. Skúste to znova alebo sa prihláste e-mailom.",
+      "profile": "Prejsť na účet"
     }
   },
   "AuthVerify": {
