@@ -10,7 +10,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useActionState, useState } from "react";
 import { Field } from "@/components/shop/field";
-import { Link, useRouter } from "@/i18n/routing";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import type { ActionState } from "@/lib/utils";
 import { logoutAction, saveAccountAction } from "./actions";

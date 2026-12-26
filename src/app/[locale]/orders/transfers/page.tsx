@@ -8,7 +8,7 @@ import { Button, TextArea } from "@radix-ui/themes";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { bankMovements } from "@/db/schema";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { reason } from "./reason";
 
 async function review(id: string, data: FormData) {

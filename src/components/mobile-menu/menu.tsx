@@ -12,7 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/sheet";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import useAuthUrl from "@/hooks/useAuthUrl";
 import MobileAccountMenu from "./account";
 

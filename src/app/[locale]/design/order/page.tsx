@@ -9,7 +9,7 @@ import { sizeLabel } from "@/components/shop/print";
 import { PrintPile } from "@/components/shop/print-pile";
 import { Steps } from "@/components/shop/steps";
 import type { Locales } from "@/i18n/locales";
-import { Link, useRouter } from "@/i18n/routing";
+import { Link, useRouter } from "@/i18n/navigation";
 import { EmptyOrder } from "../parts";
 import { delivery, getSize, linePrice, printCount } from "../sample";
 import { useCopy, useDesign } from "../state";

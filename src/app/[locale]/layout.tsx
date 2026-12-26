@@ -9,6 +9,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { notFound } from "next/navigation";
 import { getMessages } from "next-intl/server";
+import { LoadingBar } from "@/components/loading-bar";
 import { PullGradient } from "@/components/pull-gradient";
 import Header from "./header";
 import Studio from "./studio";
@@ -47,6 +48,7 @@ export default async function RootLayout({
 
       <body className="bg-[var(--page)] antialiased">
         <PullGradient />
+        <LoadingBar />
         <ThemeProvider attribute="class">
           <Theme {...themeConfig} className="shop flex flex-col">
             <NextIntlClientProvider messages={messages}>

@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
-import { getPathname, Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { activeProducts, printOptions } from "@/hooks/useCart/editor";
 import type { AcceptedOrder } from "@/shop/orders";

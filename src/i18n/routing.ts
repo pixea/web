@@ -117,7 +117,12 @@ export const routing = defineRouting({
 
 export type AppPathnames = keyof (typeof routing)["pathnames"];
 
-// Lightweight wrappers around Next.js' navigation APIs
-// that will consider the routing configuration
-export const { Link, redirect, usePathname, useRouter, getPathname } =
-  createNavigation(routing);
+// Pages take Link and useRouter from ./navigation, which also drive the
+// loading bar.
+export const {
+  Link: BaseLink,
+  useRouter: useBaseRouter,
+  redirect,
+  usePathname,
+  getPathname,
+} = createNavigation(routing);

@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { ProductTile } from "@/components/shop/product-tile";
-import { useRouter } from "@/i18n/routing";
+import { useRouter } from "@/i18n/navigation";
 
 export default function ProductChoice({
   id,

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Container } from "@radix-ui/themes";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { publicStudio } from "@/studios/server";
 
 export default async function Studio({ locale }: { locale: Locales }) {

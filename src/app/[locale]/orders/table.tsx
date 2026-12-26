@@ -7,7 +7,7 @@ import {
 } from "@heroicons/react/24/outline";
 import type { Order } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { copy, money } from "@/shop/copy";
 import type { Payment } from "@/shop/model";
 import { staff } from "./labels";

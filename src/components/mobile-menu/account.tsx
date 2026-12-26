@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/[locale]/auth/actions";
 
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { ArrowLeftEndOnRectangleIcon } from "@heroicons/react/24/outline";
 import useAccountItems from "@/hooks/useAccountItems";
 import { Session } from "next-auth";

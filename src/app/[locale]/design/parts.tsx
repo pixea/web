@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "@/i18n/routing";
+import { useRouter } from "@/i18n/navigation";
 import { useCopy, useDesign } from "./state";
 
 export function EmptyOrder() {

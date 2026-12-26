@@ -3,10 +3,11 @@
 import { Field } from "@/components/shop/field";
 import { useTranslations } from "next-intl";
 import { resendCodeAction } from "../actions";
+import { startLoading } from "@/lib/loading";
 import type { ActionState } from "@/lib/utils";
 import { useState, useActionState } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import ErrorAlert from "../error-alert";
 
 const VerifyForm = ({
@@ -56,6 +57,7 @@ const VerifyForm = ({
               "url" in result &&
               result.url === window.location.origin + lastPath
             ) {
+              startLoading();
               window.location.replace(lastPath);
               return;
             }

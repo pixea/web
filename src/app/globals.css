@@ -36,7 +36,8 @@ html {
   overflow: hidden;
   pointer-events: none;
 }
-.pull-gradient::before {
+.pull-gradient::before,
+.loading-bar::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -56,6 +57,27 @@ html {
   .pull-gradient::before {
     animation: pull-gradient 12s ease-in-out infinite alternate;
   }
+  .loading-bar[data-state="down"]::before {
+    animation: pull-gradient 1.4s linear infinite;
+  }
+  .loading-bar {
+    transition:
+      transform 0.28s cubic-bezier(0.22, 0.8, 0.24, 1),
+      visibility 0.28s;
+  }
+}
+/* Slides down while the next page is on its way, then back up. */
+.loading-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.loading-bar[data-state="up"] {
+  visibility: hidden;
+  transform: translateY(-100%);
 }
 @keyframes pull-gradient {
   to {

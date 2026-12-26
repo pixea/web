@@ -9,6 +9,7 @@ import {
   type PrintSelection,
   type SizeQuote,
 } from "@/hooks/useCart/mix";
+import { leaveTo } from "@/lib/loading";
 import { photoFit } from "@/utils/photo-fit";
 
 type Props = {
@@ -67,7 +68,7 @@ export default function MixSizes({ view, sizes, bag, disabled }: Props) {
     setSaving(true);
     try {
       const confirmed = await mixSizesAction(request, quote.delta);
-      if (confirmed.ok) return window.location.assign(bag);
+      if (confirmed.ok) return leaveTo(bag);
       setResult({ request, quote: confirmed });
     } catch {
       setResult({ request, quote: { ok: false, error: "changed" } });

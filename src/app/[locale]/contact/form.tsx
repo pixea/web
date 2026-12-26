@@ -3,7 +3,7 @@
 import { ArrowRightIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { sendInquiry } from "./actions";
 
 const fields = ["email", "order", "message"] as const;

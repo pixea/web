@@ -3,7 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Access from "./access";
-import { getPathname, Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/routing";
 
 export default function OrderLink({
   id,

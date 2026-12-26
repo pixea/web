@@ -1,4 +1,4 @@
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { PlusIcon } from "@heroicons/react/24/solid";
 import StaffHeading from "../orders/heading";
 import { productImage } from "@/lib/catalog";

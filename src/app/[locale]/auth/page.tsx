@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
 import { photographer } from "@/studios/server";
-import { Link } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import LogIn from "./login";
 import Profile from "./account";
 import History from "./history";
