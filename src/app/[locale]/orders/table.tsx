@@ -1,92 +1,67 @@
-"use client";
+import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import type { Order } from "@/db/schema";
+import type { Locales } from "@/i18n/locales";
+import { Link } from "@/i18n/routing";
+import { copy, money } from "@/shop/copy";
+import type { Payment } from "@/shop/model";
+import { staff } from "./labels";
 
-import { useActionState } from "react";
-import { PencilIcon, TrashIcon } from "@heroicons/react/24/solid";
-import { Button, Flex, Table } from "@radix-ui/themes";
-import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
-import { DateTime } from "luxon";
+type Row = Pick<
+  Order,
+  "id" | "reference" | "total" | "status" | "created" | "paid"
+> & { payment: Payment };
 
-import { Order } from "@/db/schema";
-import { Locales } from "@/i18n/locales";
-import { ActionToasts } from "@/components/actionToasts";
-
-import { deleteOrderAction } from "./actions";
-import { ActionState } from "@/lib/utils";
-
-const OrderTable = ({ orders }: { orders: Order[] }) => {
-  const t = useTranslations("Orders");
-  const locale = useLocale() as Locales;
-
-  const [deleteState, deleteAction, deletePending] = useActionState(
-    deleteOrderAction,
-    {} as ActionState
-  );
-
+export default function OrdersTable({
+  rows,
+  locale,
+}: {
+  rows: Row[];
+  locale: Locales;
+}) {
+  const t = staff[locale];
+  const labels = copy[locale];
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Bratislava",
+  });
   return (
-    <>
-      <Table.Root>
-        <Table.Header>
-          <Table.Row align="center">
-            <Table.ColumnHeaderCell>{t("name")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("company")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("email")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("role")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("created")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("updated")}</Table.ColumnHeaderCell>
-            <Table.ColumnHeaderCell>{t("actions")}</Table.ColumnHeaderCell>
-          </Table.Row>
-        </Table.Header>
-
-        <Table.Body>
-          {orders.map((order) => (
-            <Table.Row key={order.id} align="center">
-              {/* <Table.Cell>{order.name}</Table.Cell>
-              <Table.Cell>{order.company}</Table.Cell> */}
-              <Table.Cell>{order.email}</Table.Cell>
-              <Table.Cell>
-                {/* {order.role === "admin" && (
-                  <Badge color="yellow">{t("admin")}</Badge>
-                )}
-                {order.role === "customer" && (
-                  <Badge color="gray">{t("customer")}</Badge>
-                )} */}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(order.created, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                {DateTime.fromISO(order.updated, {
-                  zone: "UTC",
-                }).toRelative()}
-              </Table.Cell>
-              <Table.Cell>
-                <Flex gap="2">
-                  <Button asChild>
-                    <Link href={`/${locale}/orders/${order.id}`}>
-                      <PencilIcon className="size-4" /> {t("edit")}
-                    </Link>
-                  </Button>
-
-                  <form action={deleteAction}>
-                    <input type="hidden" name="id" value={order.id} />
-
-                    <Button type="submit" color="red" loading={deletePending}>
-                      <TrashIcon className="size-3" /> {t("delete")}
-                    </Button>
-                  </form>
-                </Flex>
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table.Root>
-
-      <ActionToasts state={deleteState} />
-    </>
+    <ol className="divide-y divide-gray-6">
+      {rows.map(
+        ({ id, reference, total, status, paid, payment, created }, index) => (
+          <li key={id}>
+            {rows[index - 1]?.status !== status && (
+              <h2 className="bg-gray-3 px-3 py-2 font-semibold">
+                {labels.status[status]}
+              </h2>
+            )}
+            <Link
+              href={{ pathname: "/orders/[id]", params: { id } }}
+              prefetch={false}
+              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1 px-3 py-4 hover:bg-gray-2 sm:grid-cols-[1fr_1.2fr_1.5fr_auto_auto]"
+            >
+              <span className="font-semibold text-blue-11">#{reference}</span>
+              <time
+                className="row-start-2 text-sm text-gray-11 sm:row-auto"
+                dateTime={created}
+              >
+                {date.format(new Date(created))}
+              </time>
+              <span className="row-start-2 text-right text-sm sm:row-auto sm:text-left">
+                {paid
+                  ? labels.received
+                  : payment === "collection"
+                    ? t.collect
+                    : t.waiting}
+              </span>
+              <span className="text-right font-medium">
+                {money(total!, locale)}
+              </span>
+              <ChevronRightIcon className="col-start-3 row-span-2 row-start-1 size-4 sm:col-auto sm:row-auto" />
+            </Link>
+          </li>
+        )
+      )}
+    </ol>
   );
-};
-
-export default OrderTable;
+}

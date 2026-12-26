@@ -18,11 +18,13 @@ for (const locale of ["en", "sk"]) {
     locale +
       " review, changed quote, lost receipt response and customer access",
     async (t) => {
+      let reject = true;
       const { db, origin, mail, close } = await startShop({
         checkout: true,
         loseMailResponse: (msg) =>
-          guest && !JSON.stringify(msg.to).includes("staff@"),
-        rejectMail: (msg) => JSON.stringify(msg.to).includes("staff@"),
+          guest && reject && !JSON.stringify(msg.to).includes("staff@"),
+        rejectMail: (msg) =>
+          reject && JSON.stringify(msg.to).includes("staff@"),
       });
       t.after(close);
       const browser = await chromium.launch({
@@ -240,6 +242,58 @@ for (const locale of ["en", "sk"]) {
         });
       await viaMail.locator('main a[href*="' + accepted.id + '"]').click();
       await viaMail.waitForURL(origin + receipt);
+      reject = false;
+      const staff = await client("admin");
+      await staff.goto("/en/orders/" + accepted.id);
+      const second = await staff.context().newPage();
+      await second.goto("/en/orders/" + accepted.id);
+      await Promise.all(
+        [staff, second].map((tab) =>
+          tab.getByRole("button", { name: "Retry delivery" }).click(),
+        ),
+      );
+      await eventually(
+        async () =>
+          (await db
+            .prepare("SELECT count(*) n FROM outbox WHERE sent IS NOT NULL")
+            .first("n")) === 2,
+      );
+      await eventually(() => mail.length === 2);
+      assert.ok(JSON.stringify(mail[1].to).includes("staff@"));
+      await staff.reload();
+      await staff
+        .locator("textarea[name=note]")
+        .fill("Please confirm the finish.");
+      await staff
+        .getByRole("button", { name: "Save and email customer" })
+        .click();
+      await eventually(() => mail.length === 3);
+      assert.match(mail[2].text, /Please confirm the finish/);
+      assert.equal(
+        await db.prepare('SELECT status FROM "order"').first("status"),
+        "new",
+      );
+      await staff.reload();
+      await staff.locator("select[name=status]").selectOption("delivered");
+      await staff.locator("textarea[name=note]").fill("Thank you.");
+      await staff
+        .getByRole("button", { name: "Save and email customer" })
+        .click();
+      await eventually(() => mail.length === 4);
+      assert.match(mail[3].text, /Thank you\./);
+      await viaMail.reload();
+      await viaMail.locator("textarea[name=response]").fill("Good print");
+      await viaMail
+        .getByRole("button", {
+          name: guest ? "Share feedback" : "Odoslať hodnotenie",
+        })
+        .click();
+      await eventually(
+        async () =>
+          (await db.prepare("SELECT count(*) n FROM feedback").first("n")) ===
+          1,
+      );
+      assert.equal(mail.length, 4);
     },
   );
 }

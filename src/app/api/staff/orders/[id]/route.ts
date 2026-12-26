@@ -1,0 +1,67 @@
+import { auth } from "@/auth";
+import { getPhotos } from "@/utils/s3";
+import { findOrder } from "@/shop/orders";
+import { fitsZip, streamArchive } from "@/shop/archive";
+import { staff } from "@/app/[locale]/orders/labels";
+import { missingPhotos, printJob } from "@/app/[locale]/orders/photos";
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const deny = () => new Response(null, { status: 404 });
+  if ((await auth())?.user.role !== "admin") return deny();
+  const order = await findOrder((await params).id);
+  if (!order) return deny();
+
+  const query = new URL(request.url).searchParams;
+  const locale = query.get("locale") === "sk" ? "sk" : "en";
+  const { entries, originals } = printJob(order, locale);
+  const photos = getPhotos();
+  const headers = {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+  };
+
+  if (query.get("archive") === "1") {
+    if (!fitsZip(entries))
+      return new Response(staff[locale].large, { status: 413, headers });
+    if (!originals.length || (await missingPhotos(originals)).size) {
+      return new Response(staff[locale].incomplete, { status: 409, headers });
+    }
+    const body = streamArchive(
+      entries,
+      async (key) => (await photos.get("original/" + key))?.body
+    );
+    return new Response(body, {
+      headers: {
+        ...headers,
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="Pixea-${order.reference}.zip"`,
+      },
+    });
+  }
+  const file = originals.find(
+    (f) =>
+      String(f.line) === query.get("line") &&
+      String(f.photo) === query.get("photo")
+  );
+  if (!file) return deny();
+  const preview = query.get("preview") === "1";
+  const object = await photos.get(
+    (preview ? "thumbnail/" : "original/") + file.key
+  );
+  if (!object || (!preview && object.size !== file.size)) return deny();
+  return new Response(object.body, {
+    headers: {
+      ...headers,
+      "Content-Type": preview ? "image/jpeg" : "application/octet-stream",
+      "Content-Length": String(object.size),
+      "Content-Disposition": preview
+        ? "inline"
+        : "attachment; filename*=UTF-8''" +
+          encodeURIComponent(file.name.replace("/", "-")),
+    },
+  });
+}

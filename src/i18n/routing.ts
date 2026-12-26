@@ -72,6 +72,7 @@ export const routing = defineRouting({
       en: "/auth/verify",
       sk: "/auth/verify",
     },
+    "/orders/[id]": { en: "/orders/[id]", sk: "/objednavky/[id]" },
     "/orders": {
       en: "/orders",
       sk: "/objednavky",
