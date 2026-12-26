@@ -1,28 +1,16 @@
 import { Link } from "@/i18n/routing";
 // TODO: Use i18n Link once DropdownItem is fixed
 import NextLink from "next/link";
-import {
-  ArrowLeftEndOnRectangleIcon,
-  ShoppingBagIcon as EmptyShoppingBagIcon,
-} from "@heroicons/react/24/outline";
-import {
-  UserCircleIcon,
-  ShoppingBagIcon as FullShoppingBagIcon,
-} from "@heroicons/react/24/solid";
-import { Button, DropdownMenu, Tooltip, Badge, Flex } from "@radix-ui/themes";
+import { ArrowLeftEndOnRectangleIcon } from "@heroicons/react/24/outline";
+import { UserCircleIcon } from "@heroicons/react/24/solid";
+import { Button, DropdownMenu, Tooltip } from "@radix-ui/themes";
 import { Session } from "next-auth";
 import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/[locale]/auth/actions";
 import useAccountItems from "@/hooks/useAccountItems";
 import useAuthUrl from "@/hooks/useAuthUrl";
 
-const Personalized = ({
-  session,
-  cartItemCount,
-}: {
-  session?: Session | null;
-  cartItemCount: number;
-}) => {
+const Personalized = ({ session }: { session?: Session | null }) => {
   const t = useTranslations("Header");
   const items = useAccountItems(session);
   const authUrl = useAuthUrl();
@@ -41,7 +29,7 @@ const Personalized = ({
         className="p-2.5"
         asChild
       >
-        <Link href={authUrl}>
+        <Link href={authUrl} aria-label={t("login")}>
           <UserCircleIcon className="size-5" />
         </Link>
       </Button>
@@ -79,7 +67,7 @@ const Personalized = ({
                 {t(item.name)}
               </NextLink>
             </DropdownMenu.Item>
-          )
+          ),
         )}
 
         <DropdownMenu.Separator />
@@ -95,40 +83,7 @@ const Personalized = ({
     </DropdownMenu.Root>
   );
 
-  return (
-    <Flex direction="row" align="center" gap={name ? "3" : "5"}>
-      {session ? accountDropdown : accountButton}
-
-      <Button
-        variant="soft"
-        color="blue"
-        size="3"
-        className="relative font-semibold"
-        asChild
-      >
-        <Link href="/order" className="flex items-center gap-1.5">
-          {cartItemCount === 0 ? (
-            <>
-              <EmptyShoppingBagIcon className="size-5" /> {t("order")}
-            </>
-          ) : (
-            <>
-              <FullShoppingBagIcon className="size-5" />
-              {t("openOrder")}
-              <Badge
-                variant="solid"
-                radius="full"
-                color="blue"
-                className="absolute -top-1.5 -right-1"
-              >
-                {cartItemCount}
-              </Badge>
-            </>
-          )}
-        </Link>
-      </Button>
-    </Flex>
-  );
+  return session ? accountDropdown : accountButton;
 };
 
 export default Personalized;

@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+test("the public catalog follows availability, language and product identity", async (t) => {
+  const { db, origin, close, mail } = await startShop({ catalog: false });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL: origin });
+  page.setDefaultTimeout(9000);
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const main = page.locator("main");
+  const checkWidth = async () => {
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+  };
+  const en = {
+    home: "/en",
+    order: "/en/order",
+    contact: "/en/contact",
+    product: "/en/product/",
+    slug: "prints",
+    item: "Small print",
+    second: "Large print",
+    language: "Slovenčina",
+    notFound: "Page not found",
+    details: "On paper",
+  };
+  const sk = {
+    home: "/sk",
+    order: "/sk/objednavka",
+    contact: "/sk/kontakt",
+    product: "/sk/produkt/",
+    slug: "fotky",
+    item: "Malá fotografia",
+    second: "Veľká fotografia",
+    language: "English",
+    notFound: "Stránka nebola nájdená",
+    details: "Na papieri",
+  };
+
+  for (const [locale, other] of [
+    [en, sk],
+    [sk, en],
+  ]) {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(locale.home);
+    assert.equal(await page.locator(`a[href="${locale.order}"]`).count(), 0);
+    await main.locator(`a[href="${locale.contact}"]`).click();
+    await main.locator('a[href^="mailto:"]').waitFor();
+    assert.equal(
+      await main.locator('a[href^="mailto:"]').getAttribute("href"),
+      await page.locator('footer a[href^="mailto:"]').getAttribute("href"),
+    );
+    await page.getByRole("link", { name: locale.language }).click();
+    await page.waitForURL(other.contact);
+    await checkWidth();
+    await page.goto(locale.home + "/missing/path");
+    await main.getByRole("heading", { name: locale.notFound }).waitFor();
+  }
+
+  for (const [id, status, suffix, image, price] of [
+    ["one", "active", "", "photo.jpg", "files.totalPieces * 3.14"],
+    ["two", "active", "-2", "missing.jpg", "files.totalPieces * 2"],
+    ["draft", "draft", "-draft", "photo.jpg", "files.totalPieces * 4"],
+    ["missing", "active", "-incomplete", "", ""],
+  ]) {
+    const field = (key) => JSON.stringify({ en: en[key], sk: sk[key] });
+    await db
+      .prepare(
+        `INSERT INTO product (id, name, slug, size, status, files, pricing, image, description)
+      VALUES (?, ?, ?, '{"options":[{"dimensions":[100,150]}]}', ?, '{"piecePerFile":true}', ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        field(suffix ? "second" : "item"),
+        JSON.stringify({ en: en.slug + suffix, sk: sk.slug + suffix }),
+        status,
+        JSON.stringify({ formula: price }),
+        image,
+        field("details"),
+      )
+      .run();
+  }
+  for (const [locale, other] of [
+    [en, sk],
+    [sk, en],
+  ]) {
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.goto(locale.home);
+      await checkWidth();
+      assert.equal(
+        await main.locator(`a[href^="${locale.product}"]`).count(),
+        2,
+      );
+      await main.locator(`a[href="${locale.order}"]`).waitFor();
+      const menu = width < 1000 ? "Menu" : /Products|Produkty/;
+      await page.getByRole("button", { name: menu }).click();
+      await page
+        .getByRole(width < 1000 ? "dialog" : "menu")
+        .getByText(locale.item)
+        .click();
+      await page.waitForURL(locale.product + locale.slug);
+      await main.getByRole("heading", { name: locale.item }).waitFor();
+      await checkWidth();
+      const detail = await main.innerText();
+      assert.equal(detail.split(locale.details).length, 2);
+      assert.match(detail, /10 × 15 cm/);
+      assert.doesNotMatch(detail, /€|totalPieces/);
+      const entry = main.locator('a[href*="?productId="]');
+      assert.match(await entry.getAttribute("href"), /\?productId=one$/);
+      await page.getByRole("link", { name: locale.language }).click();
+      await page.waitForURL(other.product + other.slug);
+      await main.getByRole("link", { name: other.second }).click();
+      await page.waitForURL(other.product + other.slug + "-2");
+      assert.equal(await main.locator('img[src*="missing"]').count(), 0);
+      assert.match(await entry.getAttribute("href"), /\?productId=two$/);
+      await entry.click();
+      await main
+        .locator('input[type="file"]')
+        .first()
+        .waitFor({ state: "attached" });
+      assert.equal(new URL(page.url()).searchParams.get("productId"), "two");
+    }
+    await page.goto(locale.product + locale.slug + "-draft");
+    await main.getByRole("heading", { name: locale.notFound }).waitFor();
+  }
+  await db
+    .prepare("UPDATE product SET status = 'draft' WHERE id = 'one'")
+    .run();
+  await page.goto(sk.product + sk.slug);
+  await main.getByRole("heading", { name: sk.notFound }).waitFor();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(mail, []);
+});
