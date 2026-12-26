@@ -2,7 +2,7 @@ import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { activeProducts } from "@/hooks/useCart/editor";
 import type { Locales } from "@/i18n/locales";
-import { originals, sharedGallery } from "@/studios/server";
+import { originals, sharedGallery, site } from "@/studios/server";
 import View from "./view";
 
 export default async function GalleryPage({
@@ -14,6 +14,7 @@ export default async function GalleryPage({
   const current = await sharedGallery(id);
   if (!current) notFound();
   const { gallery, owner } = current;
+  const branded = gallery.host !== (await site()).root;
   const locale = (await getLocale()) as Locales;
   const [photos, products] = await Promise.all([
     originals(id),
@@ -29,7 +30,11 @@ export default async function GalleryPage({
         revision: gallery.revision,
         cover: gallery.coverId,
       }}
-      studio={{ name: owner.name, accent: owner.accent, logo: !!owner.logo }}
+      studio={{
+        name: branded ? null : owner.name,
+        accent: owner.accent,
+        logo: !branded && !!owner.logo,
+      }}
       photos={photos}
       locale={locale}
       products={products.map(({ id, name, files, updated }) => ({

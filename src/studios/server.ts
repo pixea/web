@@ -83,3 +83,14 @@ export function originals(id: string) {
     .where(and(eq(galleryPhotos.galleryId, id), eq(galleryPhotos.ready, true)))
     .orderBy(asc(galleryPhotos.created), asc(galleryPhotos.id));
 }
+
+export async function publicStudio() {
+  const { host, root } = await site();
+  if (!host?.endsWith("." + root)) return;
+  const slug = host.slice(0, -root.length - 1);
+  if (!/^[a-z][a-z0-9-]{1,28}[a-z0-9]$/.test(slug)) return;
+  return getDb().query.photographers.findFirst({
+    columns: { name: true, accent: true, logo: true },
+    where: and(eq(photographers.slug, slug), eq(photographers.enabled, true)),
+  });
+}
