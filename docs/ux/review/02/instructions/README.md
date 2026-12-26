@@ -15,6 +15,7 @@ The screenshots below use the built Worker in Chromium, a local test catalog and
 | Select photos | [Phone](sk-picker.png) | [Desktop](en-picker.png) |
 | Write or switch to manual settings before the first upload finishes | [Phone](sk-while-uploading.png) | [Desktop](en-while-uploading.png) |
 | Choose how to order | [Phone](sk-start.png) | [Desktop](en-start.png) |
+| Expand the note to see what goes to OpenAI | [Phone](sk-privacy.png) | [Desktop](en-privacy.png) |
 | Write while 18 of 80 originals are uploaded | [Phone](sk-upload.png) | [Desktop](en-upload.png) |
 | Review four matte prints and their price | [Phone](sk-choice.png) | [Desktop](en-choice.png) |
 | Check a suggestion against a €10 print budget | [Phone](sk-idea.png) | |

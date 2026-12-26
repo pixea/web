@@ -147,9 +147,24 @@ for (const locale of ["sk", "en"]) {
     const bag = 'a[href$="bag=1"]';
     assert.equal(await main.locator(bag).count(), 0);
     const privacy = main.locator("summary");
+    const note = privacy.locator("#order-privacy");
+    assert.equal(
+      await request.getAttribute("aria-describedby"),
+      "order-privacy",
+    );
+    assert.ok(
+      await note.evaluate(
+        (el) =>
+          el.offsetHeight <=
+          Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+      ),
+    );
+    assert.ok((await privacy.boundingBox()).height >= 44);
     await privacy.click();
     await main.getByText(/OpenAI/).waitFor();
-    await privacy.click();
+    await capture("privacy");
+    await privacy.press("Enter");
+    await main.getByText(/OpenAI/).waitFor({ state: "hidden" });
     const draft = sk ? "Matný papier, prosím." : "Matte paper, please.";
     const copies = button(sk ? "Dve kópie" : "Two copies");
     await request.fill(draft);

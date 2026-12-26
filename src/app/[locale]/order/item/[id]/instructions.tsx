@@ -381,17 +381,17 @@ export function Instructions({
                 {t(reason)}
               </p>
             )}
-            <details className="text-sm text-[var(--muted)]">
-              <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+            <details className="-my-2 text-sm text-[var(--muted)] open:mb-0">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[0.875rem] leading-snug">
                 <InformationCircleIcon
                   aria-hidden
-                  className="size-5 shrink-0"
+                  className="size-4 shrink-0"
                 />
                 <span className="text-balance" id="order-privacy">
                   {t("privacy")}
                 </span>
               </summary>
-              <p className="pl-7 pt-1">{t("processing")}</p>
+              <p className="pl-6">{t("processing")}</p>
             </details>
             <button
               className="btn btn-main w-full !transition-transform"
