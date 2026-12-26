@@ -86,7 +86,13 @@ export async function scenario({ page, context, browser }, options) {
         await cookie("__Secure-authjs.session-token", sessions[role]);
         await visit("/en/auth");
         await page
-          .getByRole("heading", { name: "Pixea test " + role, exact: true })
+          .getByRole("heading", {
+            name:
+              role === "admin"
+                ? /^Pixea test admin\s*Admin$/
+                : /^Pixea test customer$/,
+            level: 1,
+          })
           .waitFor();
         passed.push(step);
         step = role + " permissions";
