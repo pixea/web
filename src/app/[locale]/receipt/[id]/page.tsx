@@ -147,7 +147,7 @@ export default async function Receipt({
           {qr && bank && (
             <>
               <p className="my-3">{t.instructions}</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dl className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 {[
                   [t.payee, bank.name],
                   ["IBAN", bank.iban],
@@ -156,7 +156,7 @@ export default async function Receipt({
                 ].map(([key, value]) => (
                   <div className="contents" key={key}>
                     <dt className="text-gray-11">{key}</dt>
-                    <dd className="break-all select-all tabular-nums">
+                    <dd className="break-all select-all tabular-nums mb-2 sm:mb-0">
                       {value}
                     </dd>
                   </div>

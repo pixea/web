@@ -78,10 +78,18 @@ export default async function OrdersPage({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <Heading size="7">{t.title}</Heading>
         <div className="flex gap-4 flex-wrap">
-          <Link prefetch={false} href="/margin" className="py-2 text-blue-11 hover:underline">
+          <Link
+            prefetch={false}
+            href="/margin"
+            className="py-2 text-blue-11 hover:underline"
+          >
             {margin("title")}
           </Link>
-          <Link prefetch={false} href="/orders/attention" className="py-2 text-blue-11 hover:underline">
+          <Link
+            prefetch={false}
+            href="/orders/attention"
+            className="py-2 text-blue-11 hover:underline"
+          >
             {locale === "sk" ? "Na riešenie" : "Needs attention"} →
           </Link>
           {rewardTestsEnabled() && (
@@ -89,7 +97,6 @@ export default async function OrdersPage({
               {rewards("title")}
             </Link>
           )}
-
         </div>
       </div>
       <nav className="mt-5 flex gap-6 border-b border-gray-6">
