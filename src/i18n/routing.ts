@@ -60,6 +60,30 @@ export const routing = defineRouting({
       en: "/users",
       sk: "/pouzivatelia",
     },
+    "/design": {
+      en: "/design",
+      sk: "/design",
+    },
+    "/design/home": {
+      en: "/design/home",
+      sk: "/design/home",
+    },
+    "/design/photos": {
+      en: "/design/photos",
+      sk: "/design/photos",
+    },
+    "/design/order": {
+      en: "/design/order",
+      sk: "/design/order",
+    },
+    "/design/delivery": {
+      en: "/design/delivery",
+      sk: "/design/delivery",
+    },
+    "/design/check": {
+      en: "/design/check",
+      sk: "/design/check",
+    },
   },
 });
 

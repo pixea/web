@@ -108,6 +108,13 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
     }
   });
 
+  await t.test("the design preview is absent from production", async () => {
+    const visitor = client();
+    for (const path of ["/en/design", "/sk/design/photos"]) {
+      assert.equal((await visitor(path)).status, 404);
+    }
+  });
+
   const guest = client();
   const other = client();
   const user = client();

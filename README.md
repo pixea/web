@@ -19,6 +19,10 @@ Open [localhost:3000](http://localhost:3000). The root redirects to `/en` or `/s
 
 For the real Workers runtime on your machine, stop the development server and run `npm run cf:preview`. It builds the app and runs Wrangler locally at [localhost:8787](http://localhost:8787). Use `npm start` to restart the last Worker build. Next.js development and Wrangler use the same local D1 and R2 state under `.wrangler/state`. Use `localhost` consistently so cookies and localized rewrites stay on the same host.
 
+### Design preview
+
+Open `/en/design` or `/sk/design` for the component library and a clickable order flow. It uses example products and prices, keeps chosen photos in the browser tab and sends nothing to the server. Production returns 404 for it. Reusable parts live in `src/components/shop`.
+
 ### Configuration
 
 | Setting | Purpose |
