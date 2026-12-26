@@ -1,0 +1,27 @@
+# Material estimates and pricing
+
+## What the shop can use today
+
+The existing total formula is the only selling-price rule. A formula that explicitly uses `materialCost` requires a matching estimate. Without a match, the estimate is unknown and the quote and checkout both stop. A recorded zero is valid. Products whose formulas ignore materials keep their current prices. The migration leaves every catalog price unchanged.
+
+In Products → Materials, enter the units consumed per print or complete set. Each matching row contributes to the estimate. A row can apply to every size and finish or to a specific combination. A general paper row and an option-specific coating row therefore add together. Preview the combinations before saving. One matching row indicates coverage, so staff must check that every required component is present.
+
+Quantities and unit costs in EUR accept four decimal places. Multiply expected units by the physical print or set count, multiply that result by the unit cost and round each material amount to the nearest cent, half up. Sum those cents per item. The formula receives this line cost in EUR. The existing quote engine rounds the final selling price once per line.
+
+The staff order page keeps the accepted estimate alongside the actual entries. If several items share a material, staff allocate its quantity between those items and confirm each item separately. The margin report uses confirmed costs only. It displays the recorded portion when some costs are missing and withholds the margin until every selected item has actuals. It includes accepted orders by Bratislava calendar date, paid or unpaid. It takes accepted line amounts after discounts, excludes delivery and payment fees, and makes no adjustment for subsequent refunds.
+
+## Decision pending for separate base cost and markup
+
+All numbers below are synthetic. No separate base or markup policy is active.
+
+| Product and selection | Existing total formula in EUR | Estimated base | Proposed markup | Proposed selling price |
+| --- | ---: | ---: | ---: | ---: |
+| 100 × 150 mm photo prints, two copies plus three | 5 × 0.60 = 3.00 | 5 × 0.125 = 0.63 | 5 × 0.48 = 2.40 | 3.03 |
+| Same photos at 150 × 200 mm | 5 × 0.90 = 4.50 | 5 × 0.25 = 1.25 | 5 × 0.65 = 3.25 | 4.50 |
+| Two calendars made from twelve photos | 2 × 10.00 = 20.00 | 2 × (12 × 0.20 + 1.00) = 6.80 | 2 × 6.60 = 13.20 | 20.00 |
+
+The calendar base includes twelve sheets and one binding per set. Adding markup to a material estimate alone can omit labour. For instance, an explicit base of €4 per calendar including assembly would put the same two calendars at €21.20.
+
+The proposed rule would require an explicit choice per product between the existing total formula, estimated material cost plus markup, and an explicit base plus markup. Only the selected rule would apply. Base and markup would each be line amounts in EUR rounded to cents before addition. An unknown required input would block sale without falling back to another rule.
+
+The shop still needs to choose whether to introduce that rule, which costs belong in the base, and how to apply quantity discounts. Confirm the shared-material allocation and the treatment of uncollected or refunded orders before using the report for accounting.

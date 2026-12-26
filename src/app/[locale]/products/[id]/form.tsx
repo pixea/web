@@ -18,6 +18,9 @@ import { useTranslations } from "next-intl";
 import { ExclamationCircleIcon, SparklesIcon } from "@heroicons/react/24/solid";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
+import { draftMaterial, readMaterial } from "@/components/material-fields";
+import type { MaterialRule } from "@/shop/materials";
+import Materials from "./materials";
 import Settings from "./settings";
 import { productSchema } from "@/db/validation";
 
@@ -32,16 +35,21 @@ const ProductForm = ({
   id,
   schema,
   value,
+  rules,
   updated,
 }: {
   id?: string;
   schema: ZodStandardJSONSchemaPayload<typeof productSchema>;
   value: string;
+  rules: MaterialRule[];
   updated?: string;
 }) => {
   const t = useTranslations("Products");
   const labels = useTranslations("Settings");
-  const [advanced, setAdvanced] = useState(id === "new");
+  const materials = useTranslations("Materials");
+  const [tab, setTab] = useState(id === "new" ? "json" : "settings");
+  const advanced = tab === "json";
+  const [drafts, setDrafts] = useState(() => rules.map(draftMaterial));
   const [editedJson, setEditedJson] = useState(false);
   const [changed, setChanged] = useState(false);
   const [prompt, setPrompt] = useState("");
@@ -70,11 +78,14 @@ const ProductForm = ({
           {mode === "update" && (
             <SegmentedControl.Root
               className="min-w-0"
-              value={advanced ? "json" : "settings"}
-              onValueChange={(tab) => setAdvanced(tab === "json")}
+              value={tab}
+              onValueChange={setTab}
             >
               <SegmentedControl.Item value="settings">
                 {labels("settings")}
+              </SegmentedControl.Item>
+              <SegmentedControl.Item value="materials">
+                {materials("tab")}
               </SegmentedControl.Item>
               <SegmentedControl.Item value="json">
                 <span className="sm:hidden">JSON</span>
@@ -180,6 +191,11 @@ const ProductForm = ({
         <input type="hidden" name="updated" value={updated} />
         <input
           type="hidden"
+          name="materialRules"
+          value={JSON.stringify(drafts.map(readMaterial))}
+        />
+        <input
+          type="hidden"
           name="settingsOnly"
           value={String(!editedJson && mode === "update")}
         />
@@ -194,7 +210,18 @@ const ProductForm = ({
         ) : (
           <fieldset disabled={actionPending}>
             <input type="hidden" name="values" value={editorValue} />
-            <Settings value={editorValue} onChange={edit} />
+            {tab === "materials" ? (
+              <Materials
+                value={editorValue}
+                drafts={drafts}
+                change={(next) => {
+                  setDrafts(next);
+                  setChanged(true);
+                }}
+              />
+            ) : (
+              <Settings value={editorValue} onChange={edit} />
+            )}
           </fieldset>
         )}
       </form>

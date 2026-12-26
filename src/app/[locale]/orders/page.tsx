@@ -1,5 +1,5 @@
 import { Container, Heading } from "@radix-ui/themes";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -24,6 +24,7 @@ export default async function OrdersPage({
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }
   const t = staff[locale];
+  const margin = await getTranslations("Margin");
   const query = await searchParams;
   const history = query.history === "1";
   const page =
@@ -72,7 +73,12 @@ export default async function OrdersPage({
   });
   return (
     <Container className="w-full" size="3" mt="5">
-      <Heading size="7">{t.title}</Heading>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Heading size="7">{t.title}</Heading>
+        <Link prefetch={false} href="/margin" className="text-sm text-blue-11 hover:underline">
+          {margin("title")}
+        </Link>
+      </div>
       <nav className="mt-5 flex gap-6 border-b border-gray-6">
         {[false, true].map((value) => (
           <Link
