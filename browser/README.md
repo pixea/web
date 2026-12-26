@@ -1,0 +1,42 @@
+# Pixea browser tests
+
+Run a check on demand after a **trusted push to pixea/web**. The browser uses the specific preview deployment returned by Cloudflare for that branch. It checks the repository, seven-character commit tag, deployment hostname, Access destination, D1 fingerprint, R2 bucket and preview mail binding before creating fixtures. A short tag is a freshness check. Confirm the full SHA on the upstream branch and its successful Workers Build first.
+
+| Suite | Checks |
+| --- | --- |
+| `smoke` | Slovak mobile and English desktop carts, language, layout width, product selection and item editor. Requires an active product. |
+| `upload` | Smoke plus a generated JPEG through the real file input. Checks a decoded thumbnail before and after reload. |
+| `roles` | Signed-out redirect, synthetic customer and admin profiles, denial and admission to product administration. |
+
+## From a connected agent
+
+Use a reviewed copy of this directory and its imports from main. Do not execute code from a fork or a PR in a privileged context. No npm install is needed for the Cloudflare path. Get the account ID from Cloudflare's account listing and the exact branch and commit from GitHub. From the repository root, run the following for one suite at a time.
+
+```sh
+export CLOUDFLARE_ACCOUNT_ID="<Pixea account ID>"
+node browser/cli.mjs connector upload "$branch" "$sha"
+```
+
+Pass the complete output unchanged as `code` to Cloudflare's execute tool. Use `truncate: false` for images. The code contains no credentials. Check that the response has `ok: true`, review the steps and warnings, and report the deployment URL and tag. If the deployment is stale, wait for the build and retry. Never substitute a production URL. Set `PIXEA_SCREENSHOT=1` for a base64 JPEG of product selection in smoke or a failure image in upload. The roles suite never captures account pages.
+
+An operator with the same account access can run `node browser/cli.mjs remote upload "$branch" "$sha"` with a scoped `CLOUDFLARE_API_TOKEN` in the environment. The remote runner needs Workers read, Access app/policy and service token management, Browser Run, preview D1 write and, for upload, preview R2 list/delete. Keep this authority outside Workers Builds and pull request workflows. The agent connection used for verification already provides it.
+
+## Isolation and cleanup
+
+Run serially, outside manual Access reconciliation. Existing checks intentionally reject unexpected policies. The runner temporarily adds a Service Auth policy for exactly one 10-minute token to **Pixea branch previews**. It leaves the human allowlist and storefront alone. Browser Run receives the temporary credential inside Cloudflare. Chromium attaches it one request at a time, only to the verified deployment origin, and blocks other origins. The account API token is never passed to the browser. Avoid remote network traces containing credentials.
+
+Guest checks use a random cart ID. Upload cleanup accepts only the hashed namespace of that cart in the private preview bucket. Role checks use random `example.invalid` identities with five-minute Auth.js database sessions. They exercise session handling and authorization. They skip email delivery and code entry. No real orders or messages are sent. The existing Worker suite covers the verification flow with simulated email.
+
+The runner removes its policy, token, test users and sessions or guest cart and photos in a finally block. On interruption, inspect the preview application and service token inventory for the matching `Pixea browser <UUID>` pair. Confirm the run has stopped before removing only that pair. Review leftover fixtures individually. Never clear shared tables or buckets. Browser Run and preview resources count toward account usage.
+
+## Local development
+
+Start the local Worker on localhost port 8787 with the [sample product](../CLOUD_AGENT_STARTER_SKILL.md). Run from the repository root in another terminal.
+
+```sh
+npm ci --prefix browser
+browser/node_modules/.bin/playwright install chromium
+node browser/cli.mjs local upload
+```
+
+Use `CHROMIUM_PATH` for an existing Chromium executable. Local smoke and upload use disposable local data and leave a failure screenshot and Playwright trace in `.wrangler/browser/`. Keep them private. Run `node --test tests/browser.test.mjs` to validate the infrastructure guards with no account access.

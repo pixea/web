@@ -20,3 +20,9 @@ Pixea is a single Next.js 16 App Router project for photo printing. Use npm and 
 ## Remote effects
 
 `npm run cf:branch` creates or updates a remote Worker Preview. All branches currently share a dedicated preview D1 database and private R2 bucket. A database migration affects every preview using that database. Follow the [remote setup](README.md#remote-branch-previews) only when remote work is intended. Local validation requires no deployment or real email delivery.
+
+## Browser checks on a deployed preview
+
+When asked to verify a deployed change, use [the Playwright runner](browser/README.md). Get the exact trusted branch and SHA from `pixea/web` and wait for Workers Builds. Use the runner from a reviewed checkout of `main`, never from an untrusted PR. Look up the account with the connected Cloudflare tool and use its ID as `CLOUDFLARE_ACCOUNT_ID`.
+
+Run `node browser/cli.mjs connector upload "$branch" "$sha"` and pass stdout as the Cloudflare execute tool's JavaScript. Repeat with `roles` for account changes. Run serially. Check `ok`, `tag`, `passed` and `warnings`. The command only generates the plan. Executing it tests the real deployment and removes temporary access and fixtures. No tester PIN, personal inbox, production URL or API key in chat is needed. Report failures and cleanup errors explicitly.
