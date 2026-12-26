@@ -368,7 +368,9 @@ export function Instructions({
                     </p>
                   )}
                   {current.price.soft > 0 && (
-                    <p className="text-[var(--danger)]">{t("soft")}</p>
+                    <p className="text-[var(--danger)]">
+                      {t("soft", { count: current.price.soft })}
+                    </p>
                   )}
                 </div>
                 <div className="flex items-baseline justify-between border-t border-[var(--line)] pt-3">

@@ -90,7 +90,7 @@
     "apply": "Použiť nastavenia",
     "pick": "Vybrať",
     "delivery": "Bez dopravy",
-    "soft": "Pri tomto rozmere môžu byť niektoré fotky neostré.",
+    "soft": "{count, plural, one {Pri tomto rozmere môže byť jedna fotka neostrá.} few {Pri tomto rozmere môžu byť # fotky neostré.} other {Pri tomto rozmere môže byť # fotiek neostrých.}}",
     "note": "Poznámka k objednávke",
     "save": "Uložiť poznámku",
     "clear": "Odstrániť poznámku",

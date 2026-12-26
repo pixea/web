@@ -2,7 +2,11 @@
 
 A customer can describe an order as soon as the photos are selected. **Choose manually** opens the same editor without waiting for a reply. Examples fill the text field only. One submission makes at most one model request.
 
-These screenshots use the built Worker in Chromium, a local test catalog and simulated Responses API replies. No customer data or paid inference was used.
+[Live Slovak test on a phone-sized screen](sk-live.jpg) · [Protected branch build](https://github.com/pixea/web/commit/58a792a653d29a57711fcb684aca1b086c1a7804)
+
+“Nie tri, nakoniec prosím dve matné fotky 10 × 15 cm.” Luna returned two matte prints. Pixea quoted €0.60 from the preview catalog. The verified offer appeared in 2.14 seconds in Slovak and 3.01 seconds for an English request on desktop. These are single samples using synthetic images. Neither test placed an order.
+
+The screenshots below use the built Worker in Chromium, a local test catalog and simulated Responses API replies.
 
 | Step | Slovak | English |
 | --- | --- | --- |

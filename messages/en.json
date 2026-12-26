@@ -90,7 +90,7 @@
     "apply": "Use these settings",
     "pick": "Choose this",
     "delivery": "Delivery extra",
-    "soft": "Some photos may look blurry at this size.",
+    "soft": "{count, plural, one {One photo may look blurry at this size.} other {# photos may look blurry at this size.}}",
     "note": "Order comment",
     "save": "Save comment",
     "clear": "Remove comment",

@@ -191,6 +191,9 @@ export async function scenario({ page, context, browser }, options) {
             .getByRole("button", { name: "Use these settings" })
             .waitFor();
           await main.getByText("2 prints", { exact: true }).waitFor();
+          await main
+            .getByText("One photo may look blurry at this size.")
+            .waitFor();
           await main.getByText(/10\s*×\s*15 cm.*Matte/i).waitFor();
           await main
             .locator("strong")
