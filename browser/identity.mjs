@@ -418,6 +418,22 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
     await letter.screenshot({
       path: process.env.IDENTITY_SHOTS + "/en-code-email.png",
     });
+  const background = () =>
+    letter.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+  await letter.emulateMedia({ colorScheme: "dark" });
+  const canvas = await background();
+  assert.notEqual(canvas, light);
+  const cells = await letter
+    .locator("td")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).backgroundColor),
+    );
+  assert.ok(cells.length > 0 && cells.every((color) => color === canvas));
+  if (process.env.IDENTITY_SHOTS)
+    await letter.screenshot({
+      path: process.env.IDENTITY_SHOTS + "/en-code-email-dark.png",
+    });
   await letter.close();
 
   await main.locator("input[name=token]").fill(code);

@@ -29,7 +29,7 @@ export function Email({
         <meta name="color-scheme" content="light dark" />
         <style>{`
           @media (prefers-color-scheme: dark) {
-            body { background: #141518 !important; color: #f0f0f3 !important; }
+            body, td { background: #141518 !important; color: #f0f0f3 !important; }
             .brand, .support { color: #9dbaff !important; }
             .muted { color: #bebfc5 !important; border-color: #36373b !important; }
             .code { color: #d1e2ff !important; background: #152d6b !important; }
