@@ -1,306 +1,193 @@
-import { memo } from "react";
-import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
-import { XMarkIcon } from "@heroicons/react/24/solid";
+import { useState } from "react";
+import Image from "next/image";
+import { ArrowDownTrayIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import {
-  Box,
   Button,
+  Dialog,
   Flex,
   IconButton,
-  Progress,
-  Spinner,
   Text,
   Tooltip,
-  Dialog,
-  Inset,
-  Badge,
 } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
-import Image from "next/image";
-
-import { cn } from "@/lib/utils";
-import { ArrowDownTrayIcon } from "@heroicons/react/24/solid";
+import type { OrderItemFilePayload } from "@/db/validation";
+import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
+import { photoFit, type PhotoFit } from "@/utils/photo-fit";
 
 interface Props {
-  id: string;
-  uppyFileId?: string;
-  fullName: string;
-  size?: number;
-  s3Key?: string;
-  width?: number;
-  height?: number;
-  density?: number;
-  channels?: number;
-  hasProfile?: boolean;
-  progressPercentage?: number;
-  progressBytes?: number;
-  isUploading: boolean;
-  hasThumbnail: boolean;
-  onRemoveFile: (fileId?: string, uppyFileId?: string) => void;
+  file: OrderItemFilePayload;
+  fit?: PhotoFit;
+  dimensions?: number[];
+  smaller?: string;
+  onKeep: () => void;
+  onRemove: () => void;
 }
 
-const FileItem = ({
-  id,
-  uppyFileId,
-  fullName,
-  size,
-  s3Key,
-  width,
-  height,
-  density,
-  channels,
-  hasProfile,
-  progressPercentage,
-  progressBytes,
-  isUploading,
-  hasThumbnail,
-  onRemoveFile,
-}: Props) => {
+export default function FileItem({
+  file,
+  fit,
+  dimensions,
+  smaller,
+  onKeep,
+  onRemove,
+}: Props) {
   const t = useTranslations("Order");
-
-  const lastDotIndex = fullName.lastIndexOf(".");
-  const name =
-    lastDotIndex === -1 ? fullName : fullName.substring(0, lastDotIndex);
-  const extension =
-    lastDotIndex === -1
-      ? ""
-      : fullName.substring(lastDotIndex).replace(/\./g, "").toUpperCase();
-
-  const isPreviewable =
-    hasThumbnail &&
-    !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension.toLowerCase());
-
-  const color = channels === 3 ? "sRGB" : channels === 4 ? "CMYK" : undefined;
+  const check = useTranslations("PhotoCheck");
+  const [broken, setBroken] = useState(false);
+  const [preview, setPreview] = useState(fit);
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const available = file.hasThumbnail && !broken;
+  const canOpen =
+    available && !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension);
+  const download = "/api/s3/download?key=" + encodeURIComponent(file.s3Key);
+  const cropped = !!(fit?.trimX || fit?.trimY);
+  const trim = preview && (preview.trimX || preview.trimY);
 
   return (
-    <Flex direction="column" className="ring-1 ring-gray-6 rounded-3">
-      <Box className="bg-gray-2 rounded-t-3 h-32 relative text-left p-0 overflow-hidden">
-        <Dialog.Root>
-          <Tooltip content={isUploading ? t("uploading") : t("open")}>
-            <Dialog.Trigger>
-              <Button
-                color="gray"
-                disabled={isUploading}
-                aria-label={t("open") + " " + fullName}
-                className="relative size-full text-accent-contrast p-0 bg-gray-3 hover:opacity-60 transition-all"
-              >
-                {!isUploading && !hasThumbnail && (
-                  <Text
-                    color="gray"
-                    className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-2xl mt-1"
-                  >
-                    {extension}
-                  </Text>
-                )}
-
-                {hasThumbnail && (
-                  <Image
-                    unoptimized
-                    src={`/api/s3/thumbnail/${s3Key}`}
-                    alt=""
-                    width={256}
-                    height={256}
-                    className="object-cover size-full"
-                    onError={(event) =>
-                      ((event.target as HTMLImageElement).style.display =
-                        "none")
-                    }
-                  />
-                )}
-                {isUploading && (
-                  <>
-                    <Progress
-                      value={progressPercentage || 0}
-                      color="blue"
-                      variant="soft"
-                      radius="none"
-                      className="absolute top-0 left-0 size-full bg-blue-5"
-                    />
-                    <Box
-                      position="absolute"
-                      top="50%"
-                      left="50%"
-                      className="transform -translate-x-1/2 -translate-y-1/2 text-3xl mt-1"
-                    >
-                      {progressPercentage === 100 ? (
-                        <Spinner size="3" />
-                      ) : (
-                        (progressPercentage || 0) + "%"
-                      )}
-                    </Box>
-                  </>
-                )}
-              </Button>
-            </Dialog.Trigger>
-          </Tooltip>
-
-          <Dialog.Content className="pt-0 px-4 xs:px-5">
-            <Flex direction="column" gap="3">
-              <Inset side="x" mb="4">
-                <Flex
-                  className={cn(
-                    "relative flex items-center justify-center w-full bg-gray-3",
-                    !isPreviewable ? "h-48" : "h-full",
-                  )}
-                >
-                  {!isPreviewable && (
-                    <Text
-                      color="gray"
-                      weight="medium"
-                      className="text-2xl"
-                      mx="5"
-                    >
-                      {extension}
-                    </Text>
-                  )}
-
-                  {isPreviewable && s3Key && (
-                    <Image
-                      unoptimized
-                      src={`/api/s3/download?key=${encodeURIComponent(s3Key)}`}
-                      alt=""
-                      width={width || 4000}
-                      height={height || 3000}
-                      className="object-contain w-full h-auto max-h-[calc(90vh-9rem)]"
-                      onError={(event) =>
-                        ((event.target as HTMLImageElement).style.display =
-                          "none")
-                      }
-                    />
-                  )}
-                </Flex>
-              </Inset>
-
-              <Dialog.Title
-                mb="-1"
-                mt={{ initial: "0", xs: "1" }}
-                className="break-all"
-              >
-                {name}
-              </Dialog.Title>
-
-              <Flex direction="row" align="center" gap="2" wrap="wrap">
-                <Text color="gray" size="2" weight="medium">
-                  {extension ? extension : undefined}
-                </Text>
-                <Text color="gray" size="1">
-                  {size ? formatFileSize(size) : "N/A"}
-                </Text>
-
-                {(width && height) || density || color || hasProfile ? (
-                  <>
-                    <Flex
-                      direction="row"
-                      align="center"
-                      gap="2"
-                      wrap="wrap"
-                      ml={{ initial: "0", xs: "1" }}
-                    >
-                      {width && height ? (
-                        <Badge color="gray" size="2" variant="surface">
-                          {width} x {height} px
-                        </Badge>
-                      ) : undefined}
-
-                      {density ? (
-                        <Badge color="gray" size="2" variant="surface">
-                          {density} DPI
-                        </Badge>
-                      ) : undefined}
-
-                      {color ? (
-                        <Badge color="gray" size="2" variant="surface">
-                          {color}
-                        </Badge>
-                      ) : undefined}
-
-                      {hasProfile ? (
-                        <Badge color="gray" size="2" variant="surface">
-                          ICC
-                        </Badge>
-                      ) : undefined}
-                    </Flex>
-                  </>
-                ) : undefined}
-              </Flex>
-            </Flex>
-
-            <Flex
-              direction={{ initial: "column", xs: "row" }}
-              justify="between"
-              gap="3"
-              mt="5"
-            >
-              <Dialog.Close>
-                <Button
-                  variant="soft"
-                  color="red"
-                  onClick={() => onRemoveFile(id, uppyFileId)}
-                  className="w-full xs:w-auto"
-                >
-                  {t("remove")}
-                </Button>
-              </Dialog.Close>
-
-              <Flex gap="3" className="w-full xs:w-auto">
-                {s3Key && (
-                  <Button
-                    asChild
-                    variant="soft"
-                    color="gray"
-                    className="flex-1"
-                  >
-                    <a
-                      href={`/api/s3/download?key=${encodeURIComponent(s3Key)}`}
-                      target="_blank"
-                      download={fullName}
-                    >
-                      <ArrowDownTrayIcon className="size-4" /> {t("download")}
-                    </a>
-                  </Button>
-                )}
-                <Dialog.Close>
-                  <Button className="flex-1">{t("close")}</Button>
-                </Dialog.Close>
-              </Flex>
-            </Flex>
-          </Dialog.Content>
-        </Dialog.Root>
-
+    <Dialog.Root>
+      <Flex
+        direction="column"
+        className="relative flex-1 min-w-0 rounded-3 ring-1 ring-gray-6"
+      >
+        <Dialog.Trigger>
+          <button
+            type="button"
+            aria-label={t("open") + " " + file.name}
+            className="relative overflow-hidden h-32 rounded-t-3 bg-gray-3 hover:opacity-90"
+          >
+            {available ? (
+              <Image
+                unoptimized
+                src={`/api/s3/thumbnail/${file.s3Key}`}
+                width={256}
+                height={256}
+                alt=""
+                className="object-cover size-full"
+                onError={() => setBroken(true)}
+              />
+            ) : (
+              <Text size="2" color="gray">
+                {check("noPreview")}
+              </Text>
+            )}
+          </button>
+        </Dialog.Trigger>
         <Tooltip content={t("remove")}>
           <IconButton
-            aria-label={t("remove") + " " + fullName}
+            aria-label={t("remove") + " " + file.name}
+            onClick={onRemove}
             className="absolute top-0 right-0 ring-1 ring-gray-6 bg-panel-solid text-gray-11 rounded-tl-none rounded-br-none hover:bg-red-9 hover:text-white hover:ring-red-6 m-0"
-            onClick={() => onRemoveFile(id, uppyFileId)}
           >
             <XMarkIcon className="size-5" />
           </IconButton>
         </Tooltip>
-      </Box>
+        <Tooltip content={file.name}>
+          <Text size="2" className="truncate py-1 px-2">
+            {file.name}
+          </Text>
+        </Tooltip>
+        {dimensions && !fit && (
+          <Text color="gray" size="1" mx="2" mb="2">
+            {check("unknown")}
+          </Text>
+        )}
+        {(fit?.soft || cropped) && (
+          <Dialog.Trigger>
+            <button
+              type="button"
+              className="text-left text-xs leading-5 underline text-amber-11 mx-2 mb-2"
+            >
+              {[fit?.soft && check("soft"), cropped && check("crop")]
+                .filter(Boolean)
+                .join(" · ")}
+            </button>
+          </Dialog.Trigger>
+        )}
+      </Flex>
 
-      <Tooltip content={fullName}>
-        <Flex
-          direction="column"
-          py="1"
-          px="2"
-          className="bg-panel-solid border-t border-gray-6 rounded-b-3 text-gray-12 text-sm"
-        >
-          <Text className="truncate">{name}</Text>
-
-          <Flex direction="row" align="center" justify="between">
-            <Text color="gray" size="1">
-              {isUploading
-                ? formatFileSize(progressBytes || 0) + " / "
-                : undefined}{" "}
-              {size ? formatFileSize(size) : "N/A"}
+      <Dialog.Content maxWidth="680px">
+        <Flex direction="column" gap="3" align="start">
+          <Dialog.Title mb="0" className="break-all">
+            {file.name}
+          </Dialog.Title>
+          {canOpen ? (
+            <div className="relative self-center overflow-hidden max-w-full">
+              <Image
+                unoptimized
+                src={download}
+                alt={file.name}
+                width={Number(file.metadata?.width) || 256}
+                height={Number(file.metadata?.height) || 256}
+                className="block h-auto w-auto max-w-full max-h-[50vh]"
+                onLoad={({ currentTarget: img }) => {
+                  if (dimensions)
+                    setPreview(
+                      photoFit(
+                        { width: img.naturalWidth, height: img.naturalHeight },
+                        dimensions,
+                      ),
+                    );
+                }}
+                onError={() => setBroken(true)}
+              />
+              {preview && !!trim && (
+                <div
+                  aria-hidden
+                  className="absolute pointer-events-none border-2 border-white"
+                  style={{
+                    inset: `${(100 * preview.trimY) / preview.height}% ${(100 * preview.trimX) / preview.width}%`,
+                    boxShadow: "0 0 0 100vmax rgb(0 0 0 / 60%)",
+                  }}
+                />
+              )}
+            </div>
+          ) : (
+            <Text color="gray">{check("noPreview")}</Text>
+          )}
+          <Dialog.Description size="2" color="gray" mb="0">
+            {formatFileSize(file.size)}
+            {preview &&
+              ` · ${preview.width} × ${preview.height} px · ${preview.ppi} PPI`}
+          </Dialog.Description>
+          {!!trim && preview && (
+            <Text size="2">
+              {check(preview.trimX ? "sides" : "ends", { pixels: trim })}
             </Text>
-            <Text color="gray" size="1">
-              {!isUploading ? extension : undefined}
-            </Text>
+          )}
+          {fit?.soft && (
+            <Flex direction="column" gap="2">
+              <Text size="2">
+                {smaller
+                  ? check("smaller", { size: smaller })
+                  : check("replace")}
+              </Text>
+              <Dialog.Close>
+                <Button variant="soft" onClick={onKeep}>
+                  {check("keep")}
+                </Button>
+              </Dialog.Close>
+            </Flex>
+          )}
+          <Flex
+            gap="3"
+            wrap="wrap"
+            align="center"
+            width="100%"
+            justify="between"
+            mt="2"
+          >
+            <Button asChild color="gray" variant="soft">
+              <a href={download} download={file.name}>
+                <ArrowDownTrayIcon className="size-4" />
+                {t("download")}
+              </a>
+            </Button>
+            <Dialog.Close>
+              <Button>{t("close")}</Button>
+            </Dialog.Close>
           </Flex>
         </Flex>
-      </Tooltip>
-    </Flex>
+      </Dialog.Content>
+    </Dialog.Root>
   );
-};
-
-export default memo(FileItem);
+}

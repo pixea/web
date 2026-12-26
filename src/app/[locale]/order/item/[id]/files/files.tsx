@@ -3,12 +3,11 @@ import { Button, Flex, Grid, Progress, Text } from "@radix-ui/themes";
 import Uppy, { type Meta } from "@uppy/core";
 import { useUppyState, useUppyEvent } from "@uppy/react";
 import AwsS3, { type AwsBody } from "@uppy/aws-s3";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PlusIcon } from "@heroicons/react/24/outline";
 import Slovak from "@uppy/locales/lib/sk_SK";
 
 import {
-  formatFileSize,
   MAX_FILE_SIZE,
   MAX_UNAUTHENTICATED_FILE_SIZE,
   SUPPORTED_FILE_TYPES,
@@ -24,11 +23,13 @@ import type { OrderItemFilePayload } from "@/db/validation";
 import { retry, s3PluginOptions } from "./s3";
 import FileItem from "./fileItem";
 import Quantity from "../quantity";
+import { photoFit } from "@/utils/photo-fit";
 
 interface Props {
   item: EditorView["item"];
   perPhoto: boolean;
   limit?: number;
+  sizes: { dimensions: number[] }[];
   isAuthenticated: boolean;
   save: (change: Promise<EditorView>) => Promise<boolean>;
 }
@@ -39,11 +40,32 @@ export default function Files({
   item,
   perPhoto,
   limit,
+  sizes,
   isAuthenticated,
   save,
 }: Props) {
   const t = useTranslations("OrderItem");
   const order = useTranslations("Order");
+  const check = useTranslations("PhotoCheck");
+  const format = useFormatter();
+  const [filter, setFilter] = useState<"soft" | "crop">();
+  const preference = `print-size:${item.id}`;
+  const [kept, setKept] = useState<string[]>(() => {
+    try {
+      return sessionStorage.getItem(preference)?.split("|") ?? [];
+    } catch {
+      return [];
+    }
+  });
+  function keepSize(key: string) {
+    const next = [...kept, key];
+    setKept(next);
+    try {
+      sessionStorage.setItem(preference, next.join("|"));
+    } catch {
+      return;
+    }
+  }
   const locale = useLocale();
   const maxSize = isAuthenticated
     ? MAX_FILE_SIZE
@@ -60,6 +82,25 @@ export default function Files({
     }).use(AwsS3, s3PluginOptions),
   );
   const uploads = useUppyState(uppy, (state) => state.files);
+
+  const dimensions = perPhoto ? item.size?.dimensions : undefined;
+  const photos = files.items.map((file) => {
+    const key = [file.id, productId, dimensions].join("-");
+    const fit = dimensions && photoFit(file.metadata, dimensions);
+    return {
+      file,
+      fit: fit && kept.includes(key) ? { ...fit, soft: false } : fit,
+      key,
+    };
+  });
+  const soft = photos.filter(({ fit }) => fit?.soft);
+  const cropped = photos.filter(({ fit }) => fit?.trimX || fit?.trimY);
+  const visible =
+    filter === "soft" && soft.length
+      ? soft
+      : filter === "crop" && cropped.length
+        ? cropped
+        : photos;
 
   function fail(fileId: string, reason?: Failure) {
     setErrors((previous) => ({ ...previous, [fileId]: reason }));
@@ -158,7 +199,10 @@ export default function Files({
           {t("upload")}
         </Text>
         <Text color="gray" size="2">
-          {t("maxFileSize")} {formatFileSize(maxSize)}
+          {t("maxFileSize")}{" "}
+          {isAuthenticated
+            ? `${maxSize / 1024 ** 3} GB`
+            : `${maxSize / 1024 ** 2} MB`}
         </Text>
         <input
           type="file"
@@ -219,11 +263,53 @@ export default function Files({
           </Flex>
         );
       })}
+      {(soft.length > 0 || cropped.length > 0) && (
+        <Flex gap="2" align="center" wrap="wrap">
+          {soft.length > 0 && (
+            <Button
+              size="2"
+              color="amber"
+              variant={visible === soft ? "solid" : "soft"}
+              aria-pressed={visible === soft}
+              onClick={() => setFilter(visible === soft ? undefined : "soft")}
+            >
+              {check("softCount", { count: soft.length, total: photos.length })}
+            </Button>
+          )}
+          {cropped.length > 0 && (
+            <Button
+              size="2"
+              color="gray"
+              variant={visible === cropped ? "solid" : "soft"}
+              aria-pressed={visible === cropped}
+              onClick={() =>
+                setFilter(visible === cropped ? undefined : "crop")
+              }
+            >
+              {check("cropCount", {
+                count: cropped.length,
+                total: photos.length,
+              })}
+            </Button>
+          )}
+          {visible !== photos && (
+            <Button variant="ghost" mx="2" onClick={() => setFilter(undefined)}>
+              {check("all")}
+            </Button>
+          )}
+        </Flex>
+      )}
       <Grid
         columns={{ initial: "2", xs: "3", sm: "4", md: "3", lg: "4" }}
         gap="3"
       >
-        {files.items.map((file) => {
+        {visible.map(({ file, fit, key }) => {
+          const smaller =
+            fit?.soft &&
+            sizes.find(
+              ({ dimensions }) =>
+                photoFit(file.metadata, dimensions)?.soft === false,
+            );
           const label = t("copies", { name: file.name });
           return (
             <Flex
@@ -234,21 +320,20 @@ export default function Files({
               className="min-w-0"
             >
               <FileItem
-                id={file.id}
-                fullName={file.name}
-                size={file.size}
-                s3Key={file.s3Key}
-                width={file.metadata?.width as number}
-                height={file.metadata?.height as number}
-                hasThumbnail={file.hasThumbnail}
-                isUploading={false}
-                onRemoveFile={remove}
+                key={key}
+                file={file}
+                fit={fit}
+                dimensions={dimensions}
+                smaller={
+                  smaller
+                    ? smaller.dimensions
+                        .map((n) => format.number(n / 10))
+                        .join(" × ") + " cm"
+                    : undefined
+                }
+                onKeep={() => keepSize(key)}
+                onRemove={() => remove(file.id)}
               />
-              {!file.hasThumbnail && (
-                <Text color="gray" size="1">
-                  {t("noPreview")}
-                </Text>
-              )}
               {perPhoto && (
                 <Quantity
                   label={label}

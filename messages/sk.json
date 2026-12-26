@@ -82,7 +82,6 @@
     "edit": "Upraviť položku",
     "checkOptions": "Produkt sa zmenil. Skontrolujte rozmer a možnosti.",
     "retry": "Skúsiť znova",
-    "noPreview": "Originál je nahraný. Náhľad nie je k dispozícii.",
     "minPhotos": "{count, plural, one {Pridajte fotku.} few {Pridajte aspoň # fotky.} other {Pridajte aspoň # fotiek.}}",
     "maxPhotos": "{count, plural, one {Ponechajte jednu fotku.} few {Ponechajte najviac # fotky.} other {Ponechajte najviac # fotiek.}}",
     "errors": {
@@ -102,6 +101,20 @@
       "attach": "Súbor sa nepodarilo pridať do objednávky.",
       "interrupted": "Nahrávanie bolo prerušené. Odstráňte súbor a vyberte ho znova."
     }
+  },
+  "PhotoCheck": {
+    "soft": "Môže byť neostrá",
+    "crop": "Náhľad orezu",
+    "softCount": "Nižšia ostrosť · {count} z {total}",
+    "cropCount": "Orez · {count} z {total}",
+    "all": "Zobraziť všetky",
+    "noPreview": "Náhľad nie je k dispozícii.",
+    "unknown": "Kvalitu fotky sa nepodarilo overiť.",
+    "sides": "Pri oreze na stred sa zľava aj sprava odstráni približne {pixels} px.",
+    "ends": "Pri oreze na stred sa zhora aj zdola odstráni približne {pixels} px.",
+    "smaller": "Pre ostrejšiu tlač vyberte rozmer {size} pre celú sadu alebo nahrajte väčší originál.",
+    "replace": "Fotka môže byť neostrá. Pre ostrejšiu tlač nahrajte väčší originál.",
+    "keep": "Ponechať rozmer"
   },
   "Products": {
     "title": "Administrácia produktov",

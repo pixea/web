@@ -2,14 +2,13 @@ import { Link } from "@/i18n/routing";
 import { Button, Flex, Heading, Grid, Container } from "@radix-ui/themes";
 import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
 import ProductPreview from "./product";
-import { getTranslations, getLocale } from "next-intl/server";
-import { activeProducts } from "@/hooks/useCart/editor";
-import type { Locales } from "@/i18n/locales";
+import { getTranslations } from "next-intl/server";
+import { getCatalog, productImage } from "@/lib/catalog";
 
 const OrderItemSelectionPage = async () => {
   const t = await getTranslations("OrderItemSelection");
 
-  const products = await activeProducts((await getLocale()) as Locales);
+  const products = await getCatalog();
   const item = await getTranslations("OrderItem");
 
   return (
@@ -48,7 +47,10 @@ const OrderItemSelectionPage = async () => {
         mt="4"
       >
         {products.map(({ id, name, image, description }) => (
-          <ProductPreview key={id} product={{ id, name, image, description }} />
+          <ProductPreview
+            key={id}
+            product={{ id, name, image: productImage(image), description }}
+          />
         ))}
       </Grid>
     </Container>

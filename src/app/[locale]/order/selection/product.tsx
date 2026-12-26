@@ -28,23 +28,22 @@ const ProductPreview = ({
         })
       }
     >
-      {product.image &&
-        /^(photo|canvas|panel|custom)\.jpg$/.test(product.image) && (
-          <Inset
-            clip="padding-box"
-            side="top"
-            pb="current"
-            className="h-48 w-full"
-          >
-            <Image
-              src={`/products/${product.image}`}
-              alt=""
-              width={300}
-              height={100}
-              className="object-cover size-full"
-            />
-          </Inset>
-        )}
+      {product.image && (
+        <Inset
+          clip="padding-box"
+          side="top"
+          pb="current"
+          className="h-48 w-full"
+        >
+          <Image
+            src={product.image}
+            alt=""
+            width={300}
+            height={100}
+            className="object-cover size-full"
+          />
+        </Inset>
+      )}
 
       <Flex direction="row" justify="between" p="4" gap="4" className="w-full">
         <Flex direction="column">
