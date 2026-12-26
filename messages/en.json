@@ -404,5 +404,21 @@
     "stale": "Usage changed. Reload this order before saving.",
     "forbidden": "Only staff can record usage.",
     "retry": "Couldn’t save usage. Try again."
+  },
+  "Margin": {
+    "title": "Margin after materials",
+    "total": "Total",
+    "sales": "Product sales",
+    "product": "Product",
+    "scope": "Orders by submission date in Bratislava, including unpaid orders. Sales reflect discounts and exclude delivery, payment fees and later refunds.",
+    "incomplete": "Incomplete",
+    "all": "All products",
+    "from": "From",
+    "to": "Through",
+    "apply": "Apply",
+    "empty": "No orders match these filters.",
+    "invalid": "Choose a valid date range.",
+    "unsold": "No sales in period",
+    "legacy": "Items ordered before estimates were available · {count}"
   }
 }

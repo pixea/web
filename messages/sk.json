@@ -404,5 +404,21 @@
     "stale": "Spotreba sa zmenila. Pred uložením znovu načítajte objednávku.",
     "forbidden": "Spotrebu môže zaznamenať len personál.",
     "retry": "Spotrebu sa nepodarilo uložiť. Skúste to znova."
+  },
+  "Margin": {
+    "title": "Marža po odpočítaní materiálu",
+    "total": "Spolu",
+    "sales": "Tržby za produkty",
+    "product": "Produkt",
+    "scope": "Podľa dátumu objednávky v bratislavskom čase vrátane neuhradených objednávok. Tržby sú po zľavách, bez dopravy a poplatkov za platbu. Neskoršie vratky nie sú odpočítané.",
+    "incomplete": "Neúplné",
+    "all": "Všetky produkty",
+    "from": "Od",
+    "to": "Do",
+    "apply": "Použiť",
+    "empty": "Žiadne objednávky nezodpovedajú filtru.",
+    "invalid": "Vyberte platné obdobie.",
+    "unsold": "Bez predaja v období",
+    "legacy": "Položky objednané pred zavedením odhadov · {count}"
   }
 }
