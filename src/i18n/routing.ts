@@ -72,6 +72,13 @@ export const routing = defineRouting({
       en: "/auth/verify",
       sk: "/auth/verify",
     },
+    "/gallery": { en: "/gallery", sk: "/galeria" },
+    "/gallery/[id]": { en: "/gallery/[id]", sk: "/galeria/[id]" },
+    "/gallery/manage": { en: "/gallery/manage", sk: "/galeria/sprava" },
+    "/gallery/manage/[id]": {
+      en: "/gallery/manage/[id]",
+      sk: "/galeria/sprava/[id]",
+    },
     "/orders/[id]": { en: "/orders/[id]", sk: "/objednavky/[id]" },
     "/orders": {
       en: "/orders",

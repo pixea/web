@@ -14,13 +14,20 @@ import { ActionToasts } from "@/components/actionToasts";
 import { deleteUserAction } from "./actions";
 import { ActionState } from "@/lib/utils";
 
-const UsersTable = ({ users }: { users: User[] }) => {
+import { setPhotographer } from "../gallery/actions";
+
+type Row = Pick<
+  User,
+  "id" | "email" | "role" | "name" | "company" | "created" | "updated"
+> & { verified: Date | null; photographer: boolean | null };
+
+const UsersTable = ({ users }: { users: Row[] }) => {
   const t = useTranslations("Users");
   const locale = useLocale() as Locales;
 
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteUserAction,
-    {} as ActionState
+    {} as ActionState,
   );
 
   return (
@@ -32,6 +39,9 @@ const UsersTable = ({ users }: { users: User[] }) => {
             <Table.ColumnHeaderCell>{t("company")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("email")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("role")}</Table.ColumnHeaderCell>
+            <Table.ColumnHeaderCell>
+              {locale === "sk" ? "Fotograf" : "Photographer"}
+            </Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("created")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("updated")}</Table.ColumnHeaderCell>
             <Table.ColumnHeaderCell>{t("actions")}</Table.ColumnHeaderCell>
@@ -50,6 +60,44 @@ const UsersTable = ({ users }: { users: User[] }) => {
                 )}
                 {user.role === "customer" && (
                   <Badge color="gray">{t("customer")}</Badge>
+                )}
+              </Table.Cell>
+              <Table.Cell>
+                {user.verified ? (
+                  <form
+                    action={setPhotographer.bind(
+                      null,
+                      user.id,
+                      !user.photographer,
+                    )}
+                  >
+                    <Button
+                      variant="soft"
+                      type="submit"
+                      onClick={(event) => {
+                        if (
+                          user.photographer &&
+                          !window.confirm(
+                            locale === "sk"
+                              ? "Odobrať prístup a zrušiť všetky odkazy na galérie?"
+                              : "Revoke access and disable every shared gallery link?",
+                          )
+                        )
+                          event.preventDefault();
+                      }}
+                      color={user.photographer ? "red" : "blue"}
+                    >
+                      {user.photographer
+                        ? locale === "sk"
+                          ? "Odobrať prístup"
+                          : "Revoke access"
+                        : locale === "sk"
+                          ? "Povoliť"
+                          : "Approve"}
+                    </Button>
+                  </form>
+                ) : (
+                  "—"
                 )}
               </Table.Cell>
               <Table.Cell>

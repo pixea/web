@@ -1,0 +1,85 @@
+import { createHmac } from "node:crypto";
+import { cookies, headers } from "next/headers";
+import { and, asc, eq } from "drizzle-orm";
+import { auth } from "@/auth";
+import getDb from "@/db";
+import { galleries, galleryPhotos, photographers } from "@/db/schema";
+import { uuidV4 } from "@/utils/uuid";
+
+export async function site() {
+  const host = (await headers()).get("host")?.toLowerCase();
+  const local = host?.match(/^(?:[a-z0-9-]+\.)?(localhost(?::\d+)?)$/);
+  const root =
+    local?.[1] ??
+    new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host;
+  return { host, root, protocol: local ? "http://" : "https://" };
+}
+
+export async function photographer() {
+  const { root, host } = await site();
+  if (root !== host) return;
+  const user = (await auth())?.user;
+  if (!user?.verified || !user.id) return;
+  return getDb().query.photographers.findFirst({
+    where: and(
+      eq(photographers.userId, user.id),
+      eq(photographers.enabled, true),
+    ),
+  });
+}
+
+export async function managedGallery(id: string) {
+  if (!uuidV4.test(id)) return;
+  const owner = await photographer();
+  if (!owner) return;
+  const gallery = await getDb().query.galleries.findFirst({
+    where: and(
+      eq(galleries.id, id),
+      eq(galleries.photographerId, owner.userId),
+    ),
+  });
+  if (gallery) return { gallery, owner };
+}
+
+export function invitation(gallery: typeof galleries.$inferSelect) {
+  if (!gallery.share || !gallery.host) return;
+  return createHmac("sha256", process.env.AUTH_SECRET!)
+    .update(gallery.id + "." + gallery.host + "." + gallery.share)
+    .digest("base64url");
+}
+
+export async function sharedGallery(id: string, key?: string) {
+  if (!uuidV4.test(id)) return;
+  const secret = key ?? (await cookies()).get("gallery-" + id)?.value;
+  if (!secret || !/^[\w-]{43}$/.test(secret)) return;
+  const { host, root } = await site();
+  const gallery = await getDb().query.galleries.findFirst({
+    where: eq(galleries.id, id),
+  });
+  if (!gallery || gallery.host !== host || invitation(gallery) !== secret)
+    return;
+  const owner = await getDb().query.photographers.findFirst({
+    where: and(
+      eq(photographers.userId, gallery.photographerId),
+      eq(photographers.enabled, true),
+    ),
+  });
+  if (
+    owner &&
+    (host === root || (owner.slug && host === owner.slug + "." + root))
+  ) {
+    return { gallery, owner };
+  }
+}
+
+export function originals(id: string) {
+  return getDb()
+    .select({
+      id: galleryPhotos.id,
+      name: galleryPhotos.name,
+      size: galleryPhotos.size,
+    })
+    .from(galleryPhotos)
+    .where(and(eq(galleryPhotos.galleryId, id), eq(galleryPhotos.ready, true)))
+    .orderBy(asc(galleryPhotos.created), asc(galleryPhotos.id));
+}

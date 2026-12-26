@@ -136,6 +136,19 @@ export default async function OrderPage({
             {[
               line.item.size.dimensions.join(" × ") + " mm",
               ...line.options[locale],
+              ...new Set(
+                line.item.files.items.flatMap((file) => {
+                  const source = file.metadata;
+                  if (
+                    !file.s3Key.startsWith("gallery/") ||
+                    typeof source?.gallery !== "string"
+                  )
+                    return [];
+                  return [
+                    [source.studio, source.gallery].filter(Boolean).join(" · "),
+                  ];
+                }),
+              ),
               (line.perPhoto ? t.copies : t.units) + ": " + line.quantity,
             ].join(" · ")}
           </p>

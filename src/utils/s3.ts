@@ -29,9 +29,10 @@ export function ownsUpload(cart: ActiveCart, key: string) {
 export function ownsPhoto(cart: ActiveCart, key: string) {
   return (
     ownsUpload(cart, key) ||
-    (cart.source === "user" &&
+    ((cart.source === "user" ||
+      (typeof key === "string" && key.startsWith("gallery/"))) &&
       cart.content.items?.some((item) =>
-        item.files?.items.some((file) => file.s3Key === key)
+        item.files?.items.some((file) => file.s3Key === key),
       ) === true)
   );
 }
