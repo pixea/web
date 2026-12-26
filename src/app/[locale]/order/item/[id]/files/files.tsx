@@ -25,6 +25,7 @@ import { s3PluginOptions } from "./s3";
 import FileItem from "./fileItem";
 import Quantity from "../quantity";
 import Phone from "./phone";
+import Example from "./example";
 import { photoFit } from "@/utils/photo-fit";
 
 interface Props {
@@ -78,6 +79,7 @@ export default function Files({
     ? MAX_FILE_SIZE
     : MAX_UNAUTHENTICATED_FILE_SIZE;
   const { id, productId, files, pendingUploads } = item;
+  const [example, setExample] = useState<{ id: string; photo: File }>();
   const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, Failure | undefined>>({});
   const [uppy] = useState(() =>
@@ -168,6 +170,12 @@ export default function Files({
         return fail(fileId, "format");
       if (limit && ++count > limit) return fail(fileId, "limit");
       try {
+        if (
+          perPhoto &&
+          index === 0 &&
+          /^image\/(jpeg|png|webp)$/.test(file.type)
+        )
+          setExample({ id: fileId, photo: file });
         uppy.addFile({
           name: file.name,
           type: file.type,
@@ -182,6 +190,7 @@ export default function Files({
 
   async function remove(fileId?: string) {
     if (!fileId) return;
+    if (example?.id === fileId) setExample(undefined);
     if (uploads[fileId]) uppy.removeFile(fileId);
     await save(removeFileFromCartItemAction(id, productId, fileId));
   }
@@ -273,9 +282,14 @@ export default function Files({
           </Flex>
         );
       })}
-      {(children || soft.length > 0 || cropped.length > 0) && (
+      {(example || children || soft.length > 0 || cropped.length > 0) && (
         <Flex gap="2" align="center" wrap="wrap">
           {children}
+          {dimensions &&
+            example &&
+            photos.some(({ file }) => file.id === example.id) && (
+              <Example photo={example.photo} dimensions={dimensions} />
+            )}
           {soft.length > 0 && (
             <Button
               size="2"
