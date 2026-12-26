@@ -470,3 +470,66 @@ test("the protected order rehearsal stops before applying the suggestion", async
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal((await read()).files.items[0].pieces, 1);
 });
+
+test("the editor sends bounded order timings without customer fields", async (t) => {
+  const { page, origin, button, request, upload, send } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [print] }),
+    390,
+  );
+  const url = origin + "/api/order-timing";
+  const samples = [];
+  page.on("response", (response) => {
+    if (response.url() === url)
+      samples.push({
+        status: response.status(),
+        ...response.request().postDataJSON(),
+      });
+  });
+  const received = (stage) =>
+    page.waitForResponse(
+      (r) => r.url() === url && r.request().postDataJSON().stage === stage,
+    );
+  const examples = received("examples");
+  const completed = received("upload");
+  await upload();
+  await Promise.all([examples, completed]);
+  await request.fill("Two matte prints for my secret birthday party");
+  const visible = received("offer");
+  await send();
+  await visible;
+  await button("Use these settings").click();
+  await button("Confirm settings").waitFor();
+  await page.waitForLoadState("networkidle");
+  for (const stage of [
+    "examples",
+    "upload",
+    "endpoint",
+    "quote",
+    "offer",
+    "applied",
+  ]) {
+    const rows = samples.filter((r) => r.stage === stage);
+    assert.equal(rows.length, 1, JSON.stringify(samples));
+    const { ms, ...fields } = rows[0];
+    assert.deepEqual(fields, { stage, count: 2, locale: "en", status: 204 });
+    if (stage !== "applied") assert.ok(Number.isInteger(ms) && ms >= 0);
+  }
+  assert.equal(
+    samples.some((s) => s.stage === "after_upload"),
+    false,
+  );
+  const post = (data, source = origin) =>
+    page.request
+      .post(url, {
+        headers: { origin: source },
+        data,
+      })
+      .then((r) => r.status());
+  const event = { locale: "sk", count: 2, stage: "offer", ms: 3100 };
+  assert.equal(await post(event, "https://other.invalid"), 403);
+  assert.equal(await post({ ...event, comment: "secret" }), 400);
+  assert.equal(await post({ ...event, stage: "openai" }), 400);
+  assert.equal(await post({ ...event, text: "x".repeat(900) }), 413);
+});

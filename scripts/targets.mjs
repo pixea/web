@@ -71,6 +71,7 @@ export function targetConfig(config, env, id, inventory = targets) {
         simple: { limit: 5, period: 60 },
       },
     ]) ||
+    config.analytics_engine_datasets ||
     config.secrets ||
     config.previews ||
     config.env
@@ -88,7 +89,15 @@ export function targetConfig(config, env, id, inventory = targets) {
     preview_urls: false,
     assets: { directory: ".open-next/assets", binding: "ASSETS" },
   };
+  const timingLimit = {
+    name: "TIMING_LIMIT",
+    namespace_id: production ? "1003" : "2003",
+    simple: { limit: 90, period: 60 },
+  };
   const bindings = {
+    analytics_engine_datasets: [
+      { binding: "ORDER_METRICS", dataset: "pixea_orders_" + env },
+    ],
     vars: {
       AUTH_TRUST_HOST: "true",
       PIXEA_ENVIRONMENT: env,
@@ -115,7 +124,7 @@ export function targetConfig(config, env, id, inventory = targets) {
     ? {
         ...worker,
         ...bindings,
-        ratelimits: config.ratelimits,
+        ratelimits: [...config.ratelimits, timingLimit],
         secrets: { required: ["AUTH_SECRET", "AUTH_RESEND_KEY"] },
       }
     : {
@@ -123,6 +132,7 @@ export function targetConfig(config, env, id, inventory = targets) {
         previews: {
           ...bindings,
           ratelimits: [
+            timingLimit,
             {
               name: "ORDER_LIMIT",
               namespace_id: "2002",

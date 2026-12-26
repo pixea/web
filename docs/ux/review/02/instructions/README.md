@@ -30,7 +30,33 @@ Set only `OPENAI_API_KEY` on each Worker environment. Give protected previews a 
 
 A weekly read-only [check](../../../../../.github/workflows/order-model.yml) compares the default with the cost recommendation in the [OpenAI catalog](https://developers.openai.com/api/docs/models/). It fails if the page changes format or the recommendation changes. Run the synthetic cases before promoting a new default. Orders never fetch the catalog.
 
-The Worker logs the outcome, language, model, batch size and elapsed request time. A credential or billing error writes an error event and pauses requests on that Worker instance for ten minutes. Ordinary throttling pauses it for thirty seconds. No prompts, server replies, user details or image references are logged by this handler.
+## Human trials and timing report
+
+Use [dev.pixea.sk](https://dev.pixea.sk/sk/objednavka) for human testing. Try an ordinary order, a correction and an ambiguous quantity. Check whether the suggestion matches what you meant before you apply it. Try switching to manual settings during a slow upload. No purchase is needed. A decision to apply settings tells us about usage. Only the tester can say whether they were right.
+
+Run `node scripts/order-report.mjs dev 7` to print the last seven days’ query for the Cloudflare Analytics Engine SQL API. Add `--read` with `CLOUDFLARE_ACCOUNT_ID` and a scoped analytics read token in the operator environment to run the query. The read token stays outside the Worker. Use `shop` for production, `branch` for other custom preview domains and `checks` for workers.dev deployments used by browser tests. These labels describe hostnames. A person visiting the automated test URL is counted under `checks`.
+
+| Measurement | Interval |
+| --- | --- |
+| `examples` | Selecting files to the prompt and examples becoming usable |
+| `upload` | Selecting files to the editor seeing the last pending file resolved |
+| `openai` | Worker fetch to the OpenAI response body being read, including the network. The outcome distinguishes direct requests, ideas, clarification and failures. |
+| `processing` | Provider processing time if OpenAI supplies that response header |
+| `endpoint` | Submit to the browser receiving the interpretation, including the round trip, validation, catalog lookup and OpenAI |
+| `quote` | Checking proposed choices against the uploaded selection and prices |
+| `offer`, `idea` | Submit to the first reviewed price appearing on screen |
+| `after_upload` | Wait for that price after upload, only for requests made during upload |
+| `clarification`, `unavailable`, `fallback`, `stale`, `save_error` | Submit to the corresponding message or manual fallback appearing on screen |
+
+Browser render timings use two animation frames after the UI changes. Background tabs can delay those callbacks. `skipped`, `abandoned`, `edited`, `applied` and the three `*_complete` counters record choices and progression from the editor to the bag. They describe the current editor visit. Completion does not imply checkout or payment. Count-only rows use −1 for time in raw SQL and blank times in the CLI.
+
+In one protected automated test on `e8aeb1b`, OpenAI reported 1,187 ms of processing. The Worker measured a 1,913 ms round trip including that processing. The browser received the result after 2,008 ms and showed the verified quote at 2,198 ms. The price check took 167 ms. This single test demonstrates the measurement boundaries. Allow a few minutes for new points to appear in the report.
+
+Read sample counts alongside weighted median and p95. The p95 is the time by which roughly 95% of the recorded events finished. Small samples are exploratory. Some stages overlap, and durations for different stages should not be added together. The server counts provider attempts even when the browser leaves. The browser sends timings on a best-effort basis, separately limited to 90 requests per minute per IP.
+
+Cloudflare Analytics Engine retains events for [three months](https://developers.cloudflare.com/analytics/analytics-engine/limits/). Production and previews have separate datasets. Each point holds a source category, language, model, effort, batch range, stage, outcome and optional milliseconds. There are no customer, session, cart or file identifiers, IP addresses, URLs, text, photo contents or model replies in the points. Rate limiting uses the connection IP transiently. Browser events cannot set provider outcomes.
+
+A billing or credential error is recorded separately from throttling and pauses new calls on that Worker instance for ten minutes. Throttling pauses calls for thirty seconds. Staff alert delivery is pending verification.
 
 ## Reproduce the checks
 
@@ -45,4 +71,4 @@ node scripts/compare-orders.mjs
 
 The last command prepares 14 synthetic Slovak and English cases offline. After confirming project access, current model IDs, pricing and budget, `--live` runs each case once per configured variant. Set `PIXEA_ORDER_BENCHMARK` to a JSON array with `model`, `effort`, and the numeric prices in USD per million tokens for `input`, `cached` and `output`. Compare Luna at low and no reasoning with Sol on identical fixtures. The report groups accuracy, sample counts, median and p95 request durations and usage-based cost by model, effort, language and selection size. Small sample percentiles are exploratory.
 
-The comparison, staff alert routing and production timing measurements require configured services. The synthetic checks verify application behavior and do not measure live model quality.
+The comparative benchmark is deferred while people test Luna with low reasoning effort. Automated checks with simulated replies verify application behavior.

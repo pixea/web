@@ -37,6 +37,7 @@ import { BatchCopies, SharperSize } from "./changes";
 import MixSizes from "./mixSizes";
 import Options from "./options";
 import { Instructions, Note } from "./instructions";
+import { afterPaint, orderTiming } from "@/shop/instructions/timing";
 import { confirmSettings } from "@/hooks/useCart/instructions";
 
 /** Bigger originals would be slow to open just for a preview. */
@@ -217,6 +218,12 @@ export default function Form({
 
   const hasSelection = !!(files.items.length || pendingUploads.length);
   const open = guided && hasSelection;
+  const [timing] = useState(() => orderTiming(locale));
+  const originals = files.items.length + pendingUploads.length;
+  useEffect(() => {
+    timing.ready(originals, !!pendingUploads.length, open);
+    if (fallback) return afterPaint(() => timing.visible("fallback"));
+  }, [timing, originals, pendingUploads.length, open, fallback]);
   const thumbnails = [
     ...photos.map(({ photo }) => photo),
     ...pendingUploads.map((f) => ({ ...f, src: urls[f.id] })),
@@ -244,6 +251,7 @@ export default function Form({
         return;
       }
     }
+    timing.finish(fallback);
     leaveTo(bag);
   }
 
@@ -298,6 +306,7 @@ export default function Form({
         instructions={
           open && (
             <Instructions
+              timing={timing}
               view={view}
               sync={sync}
               photos={strip}
@@ -359,7 +368,10 @@ export default function Form({
           src: uploads[pending.id]?.error ? undefined : urls[pending.id],
         }))}
         accept={SUPPORTED_FILE_TYPES.join(",")}
-        onAdd={(selected) => void add(selected)}
+        onAdd={(selected) => {
+          timing.select(originals + selected.length);
+          void add(selected);
+        }}
         onRemove={(fileId) => void remove(fileId)}
         onPhotoCopies={
           perPhoto

@@ -14,6 +14,11 @@ export function checkMainVersion(version, sha, productionId) {
     ASSETS: { type: "assets" },
     CONTACT_LIMIT: { type: "ratelimit", namespace_id: "1001" },
     ORDER_LIMIT: { type: "ratelimit", namespace_id: "1002" },
+    ORDER_METRICS: {
+      type: "analytics_engine",
+      dataset: "pixea_orders_production",
+    },
+    TIMING_LIMIT: { type: "ratelimit", namespace_id: "1003" },
     IMAGES: { type: "images" },
     AUTH_TRUST_HOST: { type: "plain_text", text: "true" },
     AUTH_URL: { type: "plain_text", text: "https://pixea.sk" },
