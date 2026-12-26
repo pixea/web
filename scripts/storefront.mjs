@@ -13,6 +13,7 @@ export function checkMainVersion(version, sha, productionId) {
     AUTH_RESEND_KEY: { type: "secret_text" },
     ASSETS: { type: "assets" },
     CONTACT_LIMIT: { type: "ratelimit", namespace_id: "1001" },
+    ORDER_LIMIT: { type: "ratelimit", namespace_id: "1002" },
     IMAGES: { type: "images" },
     AUTH_TRUST_HOST: { type: "plain_text", text: "true" },
     AUTH_URL: { type: "plain_text", text: "https://pixea.sk" },
@@ -24,7 +25,13 @@ export function checkMainVersion(version, sha, productionId) {
       jurisdiction: "eu",
     },
   };
-  const bindings = version.resources.bindings;
+  const bindings = version.resources.bindings.filter(
+    (binding) =>
+      !(
+        binding.type === "secret_text" &&
+        ["OPENAI_API_KEY", "OPENAI_ORDER_MODEL"].includes(binding.name)
+      ),
+  );
   if (
     !productionId ||
     bindings.length !== Object.keys(required).length ||

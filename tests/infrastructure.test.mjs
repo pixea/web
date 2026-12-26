@@ -33,7 +33,13 @@ test("production and branch builds use distinct DB, R2, hosts and secret policy"
   const prod = targetConfig(config, "production", ids.production, inventory);
   const preview = targetConfig(config, "preview", ids.preview, inventory);
   assert.deepEqual(prod.ratelimits, config.ratelimits);
-  assert.equal(preview.previews.ratelimits, undefined);
+  assert.deepEqual(preview.previews.ratelimits, [
+    {
+      name: "ORDER_LIMIT",
+      namespace_id: "2002",
+      simple: { limit: 5, period: 60 },
+    },
+  ]);
   assert.equal(prod.name, "pixea-production");
   assert.equal(prod.d1_databases[0].database_id, ids.production);
   assert.equal(prod.r2_buckets[0].jurisdiction, "eu");
@@ -119,6 +125,7 @@ test("reject crossed CI contexts and app secrets during the build", () => {
     { WORKERS_CI_COMMIT_SHA: "" },
     { WORKERS_CI: "" },
     { WRANGLER_CI_OVERRIDE_NAME: "pixea-preview" },
+    { OPENAI_API_KEY: "example" },
     { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PREVIEW_D1_ID: ids.preview },
   ]) {
@@ -128,6 +135,7 @@ test("reject crossed CI contexts and app secrets during the build", () => {
     { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/test" },
     { AUTH_SECRET: "example" },
     { AUTH_RESEND_KEY: "example" },
+    { OPENAI_API_KEY: "example" },
     { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PRODUCTION_D1_ID: ids.production },
   ]) {
@@ -250,6 +258,9 @@ test("Previews Base rejects crossed resources or plaintext keys", () => {
     { PIXEA_ENVIRONMENT: { type: "plain_text", text: "production" } },
     { AUTH_RESEND_KEY: { type: "secret_text" } },
     { PIXEA_PREVIEW_RESEND_KEY: { type: "plain_text" } },
+    { OPENAI_API_KEY: { type: "plain_text" } },
+    { OPENAI_ORDER_MODEL: { type: "plain_text" } },
+    { ORDER_LIMIT: { type: "ratelimit", namespace_id: "1002" } },
   ])
     assert.throws(() =>
       previewBase({ ...worker, previews_base_config: { env } }, inventory, ids),
@@ -508,6 +519,11 @@ test("branch uploads check secrets inherited from base and existing deployments"
       "branch",
       ids.preview,
     );
+  await check();
+  base.OPENAI_API_KEY = { type: "secret_text" };
+  await check();
+  env.OPENAI_API_KEY = { type: "secret_text" };
+  env.ORDER_LIMIT = { type: "ratelimit", namespace_id: "2002" };
   await check();
   env.AUTH_RESEND_KEY = { type: "secret_text" };
   await assert.rejects(check(), /AUTH_RESEND_KEY/);

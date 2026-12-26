@@ -20,6 +20,7 @@ import { createThumbnail } from "@/utils/thumbnail";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { quoteItem, resolveOptions } from "@/utils/pricing";
+import { service } from "@/shop/instructions/service";
 import { editorView } from "./editor";
 
 export async function getCurrentCartItemCountAction() {
@@ -79,10 +80,12 @@ export async function stageUploadsAction(
   cartId: string,
 ) {
   const selected = z.array(pendingFile).min(1).parse(files);
+  const guided = !!service();
   return changeItem(
     id,
     productId,
     (item) => {
+      if (guided && !item.files?.items.length) item.needsConfirmation = true;
       const pending = (item.pendingUploads ??= []);
       const known = new Set(
         item.uploadOrder ??

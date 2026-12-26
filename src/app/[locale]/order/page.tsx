@@ -142,7 +142,7 @@ export default async function OrderPage({
       )}
       {!cart.access &&
       lines.length > 0 &&
-      lines.every(({ quote }) => quote.ok) ? (
+      lines.every(({ quote, item }) => quote.ok && !item.needsConfirmation) ? (
         <Checkout header={header}>{list}</Checkout>
       ) : (
         <>

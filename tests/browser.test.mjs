@@ -128,6 +128,26 @@ test("revoke only the run's token and policy and remove both accounts on browser
   );
 });
 
+test("order tests require the preview key and preview rate limit before creating fixtures", async () => {
+  for (const namespace of [undefined, "1002", "2002"]) {
+    const { api, calls } = harness((_, { env }) => {
+      if (namespace) env.OPENAI_API_KEY = { type: "secret_text" };
+      env.ORDER_LIMIT = {
+        type: "ratelimit",
+        namespace_id: namespace ?? "2002",
+      };
+    });
+    const run = runPreview(api, () => {}, { ...args, suite: "order" });
+    if (namespace === "2002") {
+      assert.equal((await run).ok, true);
+      assert.equal(calls.filter((c) => c.query?.prefix).length, 2);
+    } else {
+      await assert.rejects(run, /bindings/);
+      assert.ok(calls.every((c) => c.method === "GET"));
+    }
+  }
+});
+
 test("a failed policy creation still revokes the token", async () => {
   const { api, calls } = harness();
   await assert.rejects(
@@ -165,7 +185,9 @@ test("never delete outside the synthetic guest photo prefix", async () => {
   const { id } = JSON.parse(content);
   assert.notEqual(cookie, id);
   assert.deepEqual(removed.body.params, [cookie]);
-  const digest = createHash("sha256").update("guest/" + id).digest("hex");
+  const digest = createHash("sha256")
+    .update("guest/" + id)
+    .digest("hex");
   assert.deepEqual(
     calls.filter((c) => c.query?.prefix).map((c) => c.query.prefix),
     ["original/" + digest + "/", "thumbnail/" + digest + "/"],

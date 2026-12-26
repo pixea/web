@@ -301,6 +301,7 @@ export function quoteItem(
 
   const perPhoto = product.files.piecePerFile !== false;
   const item: OrderItemPayload = {
+    ...(input.comment && { comment: input.comment }),
     id: input.id,
     productId: product.id,
     size,

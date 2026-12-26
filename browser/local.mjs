@@ -9,6 +9,7 @@ export async function startShop({
   preview = false,
   corrections = false,
   rejectMail,
+  interpret,
   loseMailResponse,
   attentionHours,
 } = {}) {
@@ -31,11 +32,11 @@ export async function startShop({
       d1Databases: ["DB"],
       r2Buckets: ["PHOTOS"],
       images: { binding: "IMAGES" },
-      ratelimits: preview
-        ? {}
-        : Object.fromEntries(
-            config.ratelimits.map(({ name, ...config }) => [name, config]),
-          ),
+      ratelimits: Object.fromEntries(
+        config.ratelimits
+          .filter(({ name }) => !preview || name === "ORDER_LIMIT")
+          .map(({ name, ...config }) => [name, config]),
+      ),
       bindings: {
         AUTH_TRUST_HOST: "true",
         ...(corrections && { PIXEA_CORRECTIONS: "1" }),
@@ -46,6 +47,9 @@ export async function startShop({
             ? "test"
             : "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(interpret && {
+          OPENAI_API_KEY: "local-stub",
+        }),
         ...(attentionHours && {
           PIXEA_ATTENTION_HOURS: JSON.stringify(attentionHours),
         }),
@@ -67,6 +71,25 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (
+          interpret &&
+          request.url === "https://api.openai.com/v1/responses" &&
+          request.headers.get("authorization") === "Bearer local-stub"
+        ) {
+          const output = await interpret(await request.json());
+          if (output instanceof Response) return output;
+          return Response.json({
+            status: "completed",
+            output: [
+              {
+                type: "message",
+                content: [
+                  { type: "output_text", text: JSON.stringify(output) },
+                ],
+              },
+            ],
+          });
+        }
         if (
           request.url !== "https://api.resend.com/emails" ||
           request.headers.get("authorization") !== "Bearer local-test"

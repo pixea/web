@@ -252,6 +252,16 @@ export default async function OrderPage({
                   (line.perPhoto ? t.copies : t.units) + ": " + line.quantity,
                 ].join(" · ")}
               </p>
+              {line.item.comment && (
+                <div className="mb-4 break-words">
+                  <strong>
+                    {locale === "sk"
+                      ? "Poznámka k objednávke"
+                      : "Order comment"}
+                  </strong>
+                  <p className="whitespace-pre-wrap">{line.item.comment}</p>
+                </div>
+              )}
               <ul className="grid gap-4 xs:grid-cols-2">
                 {originals
                   .filter((file) => file.line === i)

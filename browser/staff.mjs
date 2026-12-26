@@ -104,7 +104,7 @@ test("private print queue, original downloads and independent payment records", 
   };
   const lines = [
     {
-      item,
+      item: { ...item, comment: "Please pack prints separately." },
       name: { en: "Photo prints", sk: "Fotografie" },
       options: { en: ["Matte"], sk: ["Matný papier"] },
       perPhoto: true,
@@ -217,6 +217,17 @@ test("private print queue, original downloads and independent payment records", 
     await page.waitForURL(origin + route + "/A");
     assert.ok(await page.locator('a[href="tel:+421900000000"]').count());
     assert.match(await page.locator("main").innerText(), /100 × 150 mm/);
+    assert.equal(
+      await page
+        .getByText("Please pack prints separately.", { exact: true })
+        .count(),
+      1,
+    );
+    if (process.env.PIXEA_REVIEW_EVIDENCE)
+      await page.screenshot({
+        path: "docs/ux/review/02/instructions/staff-" + width + ".png",
+        animations: "disabled",
+      });
     assert.match(await page.locator("main").innerText(), /Matte|Matný papier/);
     assert.match(await page.locator("main").innerText(), /18[.,]00/);
     await page.locator("main details summary").first().click();

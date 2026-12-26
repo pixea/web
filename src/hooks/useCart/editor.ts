@@ -56,6 +56,9 @@ export function editorView(
   const { size, configuration } = resolveOptions(product, item);
   const draft = {
     id: item.id!,
+    comment: item.comment,
+    needsConfirmation: item.needsConfirmation,
+    uploadOrder: item.uploadOrder,
     productId: product.id,
     files: item.files ?? { pieces: 1, items: [] },
     size,
