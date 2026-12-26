@@ -79,7 +79,11 @@ export function OrderLink({
         prefetch={false}
       >
         <ShoppingBagIcon aria-hidden className="size-5" />
-        {cartItemCount ? t("openOrder") : t("order")}
+        {cartItemCount ? (
+          <span className="max-[359px]:sr-only">{t("openOrder")}</span>
+        ) : (
+          t("order")
+        )}
         {cartItemCount > 0 && (
           <Badge variant="solid" radius="full">
             {cartItemCount}

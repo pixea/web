@@ -13,7 +13,8 @@ import { Link, getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import { personalOrder } from "@/shop/orders";
-import Transfer from "./transfer";
+import Transfer, { BankValue } from "./transfer";
+import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { payCode } from "@/shop/payment";
 import { PrintPair } from "@/components/print-pair";
 import RewardLine from "@/components/reward-line";
@@ -53,6 +54,8 @@ export default async function Receipt({
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const rewards = await getTranslations("Rewards");
+  const labels = await getTranslations("Checkout");
+  const itemText = await getTranslations("OrderItem");
   const order = await personalOrder(id);
   const redirect = getPathname({
     locale,
@@ -89,19 +92,23 @@ export default async function Receipt({
       where: eq(feedback.orderId, id),
     }));
   return (
-    <article className="w-full max-w-3xl my-6 space-y-6">
+    <article className="my-5 w-full max-w-3xl space-y-7 sm:my-10">
       {pending ? (
         <h1 className="text-xl font-semibold">
           {t.order} {reference}
         </h1>
       ) : (
-        <header className="flex items-start gap-4 justify-between">
+        <header className="flex items-center gap-3 justify-between">
           <div>
-            <p className="text-gray-11">
+            <p className="text-sm text-gray-11 tabular-nums">
               {t.order} {reference}
             </p>
-            <h1 className="text-3xl font-semibold mt-1">{t.status[status]}</h1>
-            {!complete && <p className="mt-2">{t.progress[status]}</p>}
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+              {t.status[status]}
+            </h1>
+            {!complete && (
+              <p className="mt-2 text-gray-11">{t.progress[status]}</p>
+            )}
           </div>
           {status === "new" && <PrintPair small />}
         </header>
@@ -123,11 +130,17 @@ export default async function Receipt({
           </div>
         ) : verified ? (
           <form className="grid gap-3" action={respond.bind(null, id)}>
-            <label className="grid gap-2">
+            <label className="grid gap-2 font-medium">
               {t.progress.delivered}
-              <TextArea name="response" rows={3} required maxLength={2000} />
+              <TextArea
+                size="3"
+                name="response"
+                rows={3}
+                required
+                maxLength={2000}
+              />
             </label>
-            <Button className="justify-self-start" type="submit">
+            <Button size="3" className="justify-self-start" type="submit">
               {t.feedback}
             </Button>
           </form>
@@ -136,102 +149,133 @@ export default async function Receipt({
             {t.signIn}
           </Link>
         ))}
-      <section className="border-y border-gray-6 py-5 flex flex-wrap gap-5 items-center">
-        {qr && (
-          <Image
-            unoptimized
-            width={180}
-            height={180}
-            src={qr}
-            alt="PAY by square"
-          />
-        )}
-        <div className="min-w-0 flex-1 basis-64">
-          <h2 role="status" className="text-xl font-semibold">
-            {paid
-              ? t.received
-              : checkout.payment === "collection"
-                ? t.due
-                : t.transfer}{" "}
-            · {amount}
-          </h2>
-          {qr && bank && (
-            <>
-              <p className="my-3">{t.instructions}</p>
-              <dl className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                {[
-                  [t.payee, bank.name],
-                  ["IBAN", bank.iban],
-                  [t.amount, amount],
-                  [t.reference, reference],
-                ].map(([key, value]) => (
-                  <div className="contents" key={key}>
-                    <dt className="text-gray-11">{key}</dt>
-                    <dd className="break-all select-all tabular-nums mb-2 sm:mb-0">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <Transfer locale={locale} check={checkPayment.bind(null, id)} />
-            </>
+      {qr && bank ? (
+        <section className="rounded-2xl bg-blue-2 p-4 sm:p-6">
+          <h2 className="text-xl font-semibold tracking-tight">{t.transfer}</h2>
+          <p className="mt-1 text-gray-11">{t.instructions}</p>
+          <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
+            <Image
+              unoptimized
+              width={192}
+              height={192}
+              src={qr}
+              alt="PAY by square"
+              className="justify-self-center rounded-lg md:col-start-2 md:row-start-1"
+            />
+            <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
+              <dt className="text-sm text-gray-11">{t.payee}</dt>
+              <dd className="mb-2 select-all font-medium [overflow-wrap:anywhere] sm:mb-0">
+                {bank.name}
+              </dd>
+              <dt className="text-sm text-gray-11">IBAN</dt>
+              <dd>
+                <BankValue label="IBAN" value={bank.iban} iban />
+              </dd>
+              <dt className="text-sm text-gray-11">{t.reference}</dt>
+              <dd>
+                <BankValue label={t.reference} value={reference} />
+              </dd>
+              <dt className="text-sm text-gray-11">{t.amount}</dt>
+              <dd className="select-all text-xl font-semibold tabular-nums">
+                {amount}
+              </dd>
+            </dl>
+          </div>
+          <Transfer locale={locale} check={checkPayment.bind(null, id)} />
+        </section>
+      ) : (
+        <h2
+          role="status"
+          className="flex items-center gap-2 rounded-xl bg-gray-2 px-4 py-4 text-lg font-semibold sm:px-5"
+        >
+          {paid && (
+            <CheckCircleIcon className="size-6 shrink-0 text-green-11" />
           )}
-        </div>
-      </section>
-      <div>
-        <h2 className="text-xl font-semibold">{t[checkout.delivery]}</h2>
-        <p>{snapshot.destination}</p>
+          {paid
+            ? t.received
+            : checkout.payment === "collection"
+              ? t.due
+              : t.transfer}
+          <span className="ml-auto whitespace-nowrap tabular-nums">
+            {amount}
+          </span>
+        </h2>
+      )}
+      <div className="grid gap-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)] md:gap-12">
+        <section>
+          <h2 className="mb-3 text-xl font-semibold tracking-tight">
+            {t.delivery}
+          </h2>
+          <p className="font-medium">{t[checkout.delivery]}</p>
+          <p className="mt-1 text-gray-11 [overflow-wrap:anywhere]">
+            {snapshot.destination}
+          </p>
+        </section>
+        <section className="min-w-0 space-y-3 tabular-nums">
+          <h2 className="text-xl font-semibold tracking-tight">
+            {labels("summary")}
+          </h2>
+          {lines.map(
+            ({
+              item,
+              name,
+              options,
+              quantity,
+              perPhoto,
+              cents,
+              beforeReward,
+            }) => {
+              const files = item.files.items.map((file) => (
+                <li className="[overflow-wrap:anywhere]" key={file.id}>
+                  {file.name}
+                  {perPhoto && " × " + file.pieces}
+                </li>
+              ));
+              return (
+                <div key={item.id}>
+                  <p className="flex justify-between gap-4 font-medium">
+                    <span className="[overflow-wrap:anywhere]">
+                      {name[locale]} · {quantity} {perPhoto ? t.pieces : t.sets}
+                    </span>
+                    <span className="shrink-0">
+                      {money(beforeReward ?? cents, locale)}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-sm text-gray-11 [overflow-wrap:anywhere]">
+                    {item.size.dimensions.join(" × ")} mm{" "}
+                    {options[locale].join(" · ")}
+                  </p>
+                  <ul className="text-sm text-gray-11">{files.slice(0, 4)}</ul>
+                  {files.length > 4 && (
+                    <details>
+                      <summary className="cursor-pointer py-2 text-sm text-blue-11">
+                        {itemText("showMore", { count: files.length - 4 })}
+                      </summary>
+                      <ul className="text-sm text-gray-11">{files.slice(4)}</ul>
+                    </details>
+                  )}
+                </div>
+              );
+            },
+          )}
+          {snapshot.reward && (
+            <RewardLine reward={snapshot.reward} locale={locale} />
+          )}
+          <p className="flex justify-between gap-3">
+            {t.delivery}
+            <span>{money(snapshot.deliveryFee, locale)}</span>
+          </p>
+          <p className="flex justify-between gap-3">
+            {t[checkout.payment]}
+            <span>{money(snapshot.paymentFee, locale)}</span>
+          </p>
+          <p className="flex justify-between border-t border-gray-6 pt-3 text-lg font-semibold">
+            {t.total}
+            <span>{amount}</span>
+          </p>
+        </section>
       </div>
-      <section className="space-y-3">
-        {lines.map(
-          ({
-            item,
-            name,
-            options,
-            quantity,
-            perPhoto,
-            cents,
-            beforeReward,
-          }) => (
-            <div key={item.id}>
-              <p className="flex justify-between gap-4 font-semibold">
-                <span>
-                  {name[locale]} · {quantity} {perPhoto ? t.pieces : t.sets}
-                </span>
-                <span>{money(beforeReward ?? cents, locale)}</span>
-              </p>
-              <p>
-                {item.size.dimensions.join(" × ")} mm{" "}
-                {options[locale].join(" · ")}
-              </p>
-              <ul className="text-sm text-gray-11">
-                {item.files.items.map((file) => (
-                  <li className="break-all" key={file.id}>
-                    {file.name}
-                    {perPhoto && " × " + file.pieces}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ),
-        )}
-        {snapshot.reward && (
-          <RewardLine reward={snapshot.reward} locale={locale} />
-        )}
-        <p className="flex justify-between">
-          {t.delivery}
-          <span>{money(snapshot.deliveryFee, locale)}</span>
-        </p>
-        <p className="flex justify-between">
-          {t[checkout.payment]}
-          <span>{money(snapshot.paymentFee, locale)}</span>
-        </p>
-        <p className="flex justify-between border-t border-gray-6 pt-3 font-semibold">
-          {t.total}
-          <span>{amount}</span>
-        </p>
-      </section>
-      <p>
+      <p className="flex flex-wrap gap-x-2 gap-y-1 border-t border-gray-5 pt-5 text-sm text-gray-11">
         {t.help} <SupportLinks orderId={reference} />
       </p>
     </article>

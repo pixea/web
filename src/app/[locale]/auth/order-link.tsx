@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, Card, Container, Flex, Text } from "@radix-ui/themes";
+import { Button, Text } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Access from "./access";
 import { getPathname, Link } from "@/i18n/routing";
 
 export default function OrderLink({
@@ -39,7 +40,7 @@ export default function OrderLink({
         if (result.status === 401 && !signedIn) {
           window.location.replace(
             `/${locale}/auth?` +
-              new URLSearchParams({ redirect, error: "OrderLink" })
+              new URLSearchParams({ redirect, error: "OrderLink" }),
           );
           return;
         }
@@ -50,7 +51,7 @@ export default function OrderLink({
       }
       setBusy(false);
     },
-    [id, locale, signedIn]
+    [id, locale, signedIn],
   );
 
   useEffect(() => {
@@ -59,37 +60,38 @@ export default function OrderLink({
     window.history.replaceState(
       window.history.state,
       "",
-      window.location.pathname + window.location.search
+      window.location.pathname + window.location.search,
     );
     void open(false);
   }, [open]);
 
   return (
-    <Container size="1" className="w-full mt-8">
-      <Card>
-        <Flex direction="column" gap="4" p="3">
-          {failed ? (
-            <>
-              <Text role="alert">{t(signedIn ? "account" : "failed")}</Text>
-              <Link className="underline" href="/auth">
-                {t("profile")}
-              </Link>
-            </>
-          ) : email ? (
-            <>
-              <Text>{t("merge", { email })}</Text>
-              <Button size="3" onClick={() => open(true)} loading={busy}>
-                {t("continue")}
-              </Button>
-              <Link href="/order" className="text-center underline">
-                {t("cancel")}
-              </Link>
-            </>
-          ) : (
-            <Text role="status">{t("opening")}</Text>
-          )}
-        </Flex>
-      </Card>
-    </Container>
+    <Access>
+      {failed ? (
+        <>
+          <Text role="alert">{t(signedIn ? "account" : "failed")}</Text>
+          <Link className="underline text-blue-11" href="/auth">
+            {t("profile")}
+          </Link>
+        </>
+      ) : email ? (
+        <>
+          <Text size="5" className="[overflow-wrap:anywhere]">
+            {t("merge", { email })}
+          </Text>
+          <Button size="3" onClick={() => open(true)} loading={busy}>
+            {t("continue")}
+          </Button>
+          <Link
+            href={{ pathname: "/order", query: { bag: "1" } }}
+            className="text-center underline"
+          >
+            {t("cancel")}
+          </Link>
+        </>
+      ) : (
+        <Text role="status">{t("opening")}</Text>
+      )}
+    </Access>
   );
 }

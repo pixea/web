@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import type { Session } from "next-auth";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import { Button } from "@radix-ui/themes";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
 import { Link } from "@/i18n/routing";
@@ -29,36 +30,35 @@ export default async function History({ user }: { user: Session["user"] }) {
                 eq(orders.userId, user.id),
                 and(
                   isNull(orders.userId),
-                  eq(orders.email, user.email.toLowerCase())
-                )
-              )
-            )
+                  eq(orders.email, user.email.toLowerCase()),
+                ),
+              ),
+            ),
           )
           .orderBy(desc(orders.created), desc(orders.id))
       : [];
   if (!purchases.length)
     return (
-      <div className="flex flex-col items-center gap-2 py-6">
+      <div className="flex flex-col items-center gap-5 py-12">
         <p>{t("empty")}</p>
-        <Link href="/order" className="text-blue-11 underline">
-          {t("start")}
-        </Link>
+        <Button asChild size="3">
+          <Link href="/order">{t("start")}</Link>
+        </Button>
       </div>
     );
 
   return (
-    <ul className="divide-y divide-gray-6">
+    <ul className="divide-y divide-gray-5">
       {purchases.map(({ id, reference, total, status, created }) => (
         <li key={id}>
           <Link
             href={{ pathname: "/receipt/[id]", params: { id } }}
-            className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1 py-4 hover:text-blue-11"
+            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 py-5 hover:text-blue-11 sm:gap-x-5"
           >
-            <span className="col-span-2 font-medium">
+            <span className="font-semibold [overflow-wrap:anywhere]">
               {t("number", { reference: reference! })}
             </span>
-            <ChevronRightIcon className="row-span-2 size-4" />
-            <span className="text-sm text-gray-11">
+            <span className="col-start-1 row-start-2 text-sm text-gray-11">
               <time dateTime={created}>
                 {format.dateTime(new Date(created), {
                   dateStyle: "medium",
@@ -68,12 +68,13 @@ export default async function History({ user }: { user: Session["user"] }) {
               {" · "}
               {t(`status.${status}`)}
             </span>
-            <span className="font-semibold">
+            <span className="col-start-2 row-start-1 row-span-2 font-semibold tabular-nums">
               {format.number(total! / 100, {
                 style: "currency",
                 currency: "EUR",
               })}
             </span>
+            <ChevronRightIcon className="row-start-1 col-start-3 row-span-2 size-4 text-gray-11" />
           </Link>
         </li>
       ))}

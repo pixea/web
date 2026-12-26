@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { Card, Container, Flex, Heading, Text, Badge } from "@radix-ui/themes";
+import { Badge } from "@radix-ui/themes";
 
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -35,44 +35,35 @@ const AuthPage = async ({
       </Access>
     );
 
-  const name = session.user.name;
-  const role = session.user.role;
+  const { name, email, role } = session.user;
 
   return (
-    <Container className="w-full mt-7">
-      <Flex direction="column">
-        <Text
-          size="3"
-          color="gray"
-          className="flex items-center gap-1.5 uppercase"
-        >
-          {t("my")} Pixea{" "}
-          {role === "admin" ? (
-            <Badge variant="solid" size="1" color="yellow" radius="full">
-              ADMIN
-            </Badge>
-          ) : undefined}
-        </Text>
-        <Heading size="7" className="break-all">
-          {name || session.user.email}
-        </Heading>
+    <section className="my-5 w-full max-w-3xl sm:my-10">
+      <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {name || t("my") + " Pixea"}
+            {role === "admin" && (
+              <Badge color="yellow" className="ml-3 align-middle">
+                Admin
+              </Badge>
+            )}
+          </h1>
+          <p className="mt-1 text-gray-11">{email}</p>
+        </div>
         {(await photographer()) && (
           <Link
             href="/gallery/manage"
-            className="self-start mt-3 text-blue-11 hover:underline"
+            className="py-2 text-blue-11 hover:underline"
           >
             {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
           </Link>
         )}
-      </Flex>
-      <Card className="w-full mt-10" style={{ contain: "none" }}>
-        <Flex direction="column" gap="4" className="pb-3.5 px-3">
-          <Profile session={session}>
-            {tab === "orders" && <History user={session.user} />}
-          </Profile>
-        </Flex>
-      </Card>
-    </Container>
+      </header>
+      <Profile session={session}>
+        {tab === "orders" && <History user={session.user} />}
+      </Profile>
+    </section>
   );
 };
 

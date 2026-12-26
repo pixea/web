@@ -1,34 +1,18 @@
 "use client";
 
-import {
-  Button,
-  Text,
-  TextField,
-  Tabs,
-  Box,
-  Flex,
-  Select,
-  Grid,
-  Separator,
-  Switch,
-} from "@radix-ui/themes";
-import { Session } from "next-auth";
-import { useTranslations } from "next-intl";
-import { saveAccountAction } from "./actions";
+import { Button, TextField, Tabs, Switch } from "@radix-ui/themes";
+import type { Session } from "next-auth";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeftEndOnRectangleIcon,
-  EnvelopeIcon,
-  ExclamationTriangleIcon,
-  PhoneIcon,
   ShoppingBagIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { Link, useRouter } from "@/i18n/routing";
-import { logoutAction } from "./actions";
 import { useSearchParams } from "next/navigation";
-import { ActionState } from "@/lib/utils";
-import { ActionToasts } from "@/components/actionToasts";
+import type { ActionState } from "@/lib/utils";
+import { logoutAction, saveAccountAction } from "./actions";
 
 const countries = [
   "at",
@@ -77,478 +61,183 @@ const Account = ({
     router.push({ pathname: "/auth", query: { tab: next } }, { scroll: false });
   };
 
-  const name = session.user?.name;
-
-  const nameFieldRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!name && nameFieldRef.current) {
-      nameFieldRef.current.focus();
-    }
-  }, [name]);
-
-  const email = session.user?.email;
-
-  const company = session.user?.company;
-  const companyId = session.user?.companyId;
-  const taxId = session.user?.taxId;
-  const vatId = session.user?.vatId;
-
-  const phone = session.user?.phone;
-  const address = session.user?.address;
-
-  const role = session.user?.role;
-
-  const hasAnyCompanyDetails = Boolean(company || companyId || taxId || vatId);
-  const [companyChecked, setCompanyChecked] = useState(hasAnyCompanyDetails);
-
-  const countryOptions = countries
-    .map((code) => ({ code, label: t(`address.country.${code}`) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-
-  const [saveState, saveAction, savePending] = useActionState(
-    saveAccountAction,
-    {} as ActionState
+  const locale = useLocale();
+  const user = session.user;
+  const { address } = user;
+  const [company, setCompany] = useState(
+    Boolean(user.company || user.companyId || user.taxId || user.vatId),
   );
+  const [state, save, pending] = useActionState(
+    saveAccountAction,
+    {} as ActionState,
+  );
+  const [edited, setEdited] = useState(false);
+  const options = countries
+    .map((code) => ({ code, label: t(`address.country.${code}`) }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
+  const savedCountry = address?.country;
+  const knownCountry = ["sk", "cz", ...countries].includes(savedCountry ?? "");
+
+  function field(
+    name: string,
+    label: string,
+    value?: string | null,
+    autoComplete?: string,
+  ) {
+    return (
+      <label className="grid gap-1.5 text-sm font-medium">
+        {label}
+        <TextField.Root
+          size="3"
+          name={name}
+          type={name === "phone" ? "tel" : "text"}
+          required={name === "name"}
+          autoComplete={autoComplete}
+          defaultValue={value ?? ""}
+        />
+      </label>
+    );
+  }
 
   return (
-    <>
-      <Tabs.Root value={tab} onValueChange={handleTab}>
-        <Tabs.List>
-          <Tabs.Trigger value="orders">
-            <Text size="3" className="flex items-center gap-1.5">
-              <ShoppingBagIcon className="size-4" /> {t("orders.tab")}
-            </Text>
-          </Tabs.Trigger>
-          <Tabs.Trigger value="account">
-            <Text size="3" className="flex items-center gap-1.5">
-              <UserIcon className="size-4" /> {t("account")}
-            </Text>
-          </Tabs.Trigger>
-        </Tabs.List>
-
-        <Box pt="3">
-          <Tabs.Content value="orders">
-            {role === "admin" && (
-              <Link href="/orders" className="underline">
-                {t("orders.manage")}
-              </Link>
-            )}
-            {children}
-          </Tabs.Content>
-
-          <Tabs.Content value="account" mt="3">
-            <form action={saveAction}>
-              <Flex direction="column" gap="6">
-                <Flex direction="column" gap="4">
-                  <Text size="3" weight="medium">
-                    {t("basic")}
-                  </Text>
-
-                  <Grid columns="1" className="sm:grid-cols-2 sm:gap-4">
-                    <Flex direction="column" gap="2">
-                      <Text
-                        size="1"
-                        color={!name ? "orange" : "gray"}
-                        weight="medium"
-                        as="label"
-                        htmlFor="name"
-                      >
-                        {t("name")}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="surface"
-                        color={!name ? "orange" : "gray"}
-                        radius="large"
-                        required
-                        ref={nameFieldRef}
-                        placeholder={t("enterName")}
-                        defaultValue={name || undefined}
-                        type="text"
-                        id="name"
-                        name="name"
-                      />
-
-                      <Text
-                        size="2"
-                        color="orange"
-                        weight="medium"
-                        className={`flex items-center gap-1.5 ${!name ? "block" : "hidden"}`}
-                        role="alert"
-                      >
-                        <ExclamationTriangleIcon className="size-4" />{" "}
-                        {t("enterName")}
-                      </Text>
-                    </Flex>
-                  </Grid>
-
-                  <Grid columns="1" className="sm:grid-cols-2 sm:gap-4">
-                    <Text
-                      color={!companyChecked ? "gray" : undefined}
-                      as="label"
-                      size="3"
-                    >
-                      <Flex gap="2">
-                        <Switch
-                          variant="soft"
-                          size="2"
-                          color="blue"
-                          checked={companyChecked}
-                          onCheckedChange={setCompanyChecked}
-                        />{" "}
-                        {t("company.switch")}
-                      </Flex>
-                    </Text>
-                  </Grid>
-
-                  {companyChecked ? (
-                    <Grid columns="1" className="sm:grid-cols-2 sm:gap-4">
-                      <Flex direction="column" gap="2" className="w-full">
-                        <Text
-                          size="1"
-                          color="gray"
-                          weight="medium"
-                          as="label"
-                          htmlFor="company"
-                        >
-                          {t("company.name")}
-                        </Text>
-                        <TextField.Root
-                          size="3"
-                          variant="surface"
-                          color="gray"
-                          radius="large"
-                          placeholder={t("company.name")}
-                          defaultValue={company || undefined}
-                          type="text"
-                          name="company"
-                          id="company"
-                        />
-                      </Flex>
-
-                      <Flex direction="column" gap="2" className="w-full">
-                        <Text
-                          size="1"
-                          color="gray"
-                          weight="medium"
-                          as="label"
-                          htmlFor="companyId"
-                        >
-                          {t("company.id")}
-                        </Text>
-                        <TextField.Root
-                          size="3"
-                          variant="surface"
-                          color="gray"
-                          radius="large"
-                          placeholder={t("company.id")}
-                          defaultValue={companyId || undefined}
-                          type="text"
-                          name="companyId"
-                          id="companyId"
-                        />
-                      </Flex>
-
-                      <Flex direction="column" gap="2" className="w-full">
-                        <Text
-                          size="1"
-                          color="gray"
-                          weight="medium"
-                          as="label"
-                          htmlFor="taxId"
-                        >
-                          {t("company.taxId")}
-                        </Text>
-                        <TextField.Root
-                          size="3"
-                          variant="surface"
-                          color="gray"
-                          radius="large"
-                          placeholder={t("company.taxId")}
-                          defaultValue={taxId || undefined}
-                          type="text"
-                          name="taxId"
-                          id="taxId"
-                        />
-                      </Flex>
-
-                      <Flex direction="column" gap="2" className="w-full">
-                        <Text
-                          size="1"
-                          color="gray"
-                          weight="medium"
-                          as="label"
-                          htmlFor="vatId"
-                        >
-                          {t("company.vatId")}
-                        </Text>
-                        <TextField.Root
-                          size="3"
-                          variant="surface"
-                          color="gray"
-                          radius="large"
-                          placeholder={t("company.vatId")}
-                          defaultValue={vatId || undefined}
-                          type="text"
-                          name="vatId"
-                          id="vatId"
-                        />
-                      </Flex>
-                    </Grid>
-                  ) : undefined}
-                </Flex>
-
-                <Flex direction="column" gap="4">
-                  <Text size="3" weight="medium">
-                    {t("contact")}
-                  </Text>
-
-                  <Grid columns="1" gap="4" className="sm:grid-cols-2">
-                    <Flex direction="column" gap="2">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="phone"
-                      >
-                        {t("phone")}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="surface"
-                        color="gray"
-                        radius="large"
-                        placeholder={t("enterPhone")}
-                        defaultValue={phone || undefined}
-                        type="text"
-                        id="phone"
-                        name="phone"
-                      >
-                        <TextField.Slot side="left" color="gray" pr="2">
-                          <PhoneIcon className="size-4" />
-                        </TextField.Slot>
-                      </TextField.Root>
-                    </Flex>
-
-                    <Flex direction="column" gap="2">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="email"
-                      >
-                        {t("email")}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="soft"
-                        color="gray"
-                        radius="large"
-                        disabled
-                        placeholder={t("enterEmail")}
-                        defaultValue={email || undefined}
-                        type="email"
-                        id="email"
-                        name="email"
-                      >
-                        <TextField.Slot side="left" color="gray" pr="2">
-                          <EnvelopeIcon className="size-4" />
-                        </TextField.Slot>
-                      </TextField.Root>
-                    </Flex>
-                  </Grid>
-                </Flex>
-
-                <Flex direction="column" gap="4">
-                  <Text size="3" weight="medium">
-                    {t("address.title")}
-                  </Text>
-
-                  <Grid columns="1" gap="4" className="sm:grid-cols-2">
-                    <Flex direction="column" gap="2">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="street"
-                      >
-                        {t("address.street")}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="surface"
-                        color="gray"
-                        radius="large"
-                        placeholder={t("address.street")}
-                        defaultValue={address?.street || undefined}
-                        type="text"
-                        name="street"
-                        id="street"
-                      />
-                    </Flex>
-
-                    <Flex direction="column" gap="2">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="additional"
-                      >
-                        {t("address.additional")} ({t("optional")})
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="surface"
-                        color="gray"
-                        radius="large"
-                        placeholder={t("address.enterAdditional")}
-                        defaultValue={address?.additional || undefined}
-                        type="text"
-                        name="additional"
-                        id="additional"
-                      />
-                    </Flex>
-                  </Grid>
-
-                  <Grid columns="1" gap="4" className="sm:grid-cols-2">
-                    <Flex direction="column" gap="2" className="w-full">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="zip"
-                      >
-                        {t("address.zip")}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="surface"
-                        color="gray"
-                        radius="large"
-                        placeholder={t("address.zip")}
-                        defaultValue={address?.zip || undefined}
-                        type="text"
-                        name="zip"
-                        id="zip"
-                      />
-                    </Flex>
-
-                    <Flex direction="column" gap="2" className="w-full">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="city"
-                      >
-                        {t("address.city")}
-                      </Text>
-                      <TextField.Root
-                        size="3"
-                        variant="surface"
-                        color="gray"
-                        radius="large"
-                        placeholder={t("address.city")}
-                        defaultValue={address?.city || undefined}
-                        type="text"
-                        name="city"
-                        id="city"
-                      />
-                    </Flex>
-                  </Grid>
-
-                  <Grid columns="1" gap="4" className="sm:grid-cols-2">
-                    <Flex direction="column" gap="2">
-                      <Text
-                        size="1"
-                        color="gray"
-                        weight="medium"
-                        as="label"
-                        htmlFor="country"
-                      >
-                        {t("address.country.title")}
-                      </Text>
-
-                      <Select.Root
-                        size="3"
-                        defaultValue={address?.country || undefined}
-                        name="country"
-                      >
-                        <Select.Trigger
-                          variant="surface"
-                          color="gray"
-                          radius="large"
-                          placeholder={t("address.selectCountry")}
-                        />
-                        <Select.Content>
-                          <Select.Group>
-                            <Select.Item value={"none"}>
-                              {t("address.country.none")}
-                            </Select.Item>
-
-                            <Select.Separator />
-
-                            <Select.Item value="sk">
-                              {t("address.country.sk")}
-                            </Select.Item>
-
-                            <Select.Item value="cz">
-                              {t("address.country.cz")}
-                            </Select.Item>
-
-                            <Select.Separator />
-
-                            {countryOptions.map(({ code, label }) => (
-                              <Select.Item key={code} value={label}>
-                                {label}
-                              </Select.Item>
-                            ))}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </Flex>
-                  </Grid>
-                </Flex>
-              </Flex>
-
-              <Flex position="sticky" bottom="2" mt="6">
-                <Button
-                  size="3"
-                  type="submit"
-                  variant="solid"
-                  className="w-full"
-                  loading={savePending}
+    <Tabs.Root value={tab} onValueChange={handleTab}>
+      <Tabs.List>
+        <Tabs.Trigger value="orders">
+          <ShoppingBagIcon className="mr-2 size-4" /> {t("orders.tab")}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="account">
+          <UserIcon className="mr-2 size-4" /> {t("account")}
+        </Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="orders">
+        {user.role === "admin" && (
+          <Link
+            href="/orders"
+            className="mt-3 inline-block py-2 text-blue-11 hover:underline"
+          >
+            {t("orders.manage")} →
+          </Link>
+        )}
+        {children}
+      </Tabs.Content>
+      <Tabs.Content value="account">
+        <form
+          action={save}
+          onSubmit={() => setEdited(false)}
+          onChange={() => setEdited(true)}
+          className="grid gap-8 py-7"
+        >
+          <fieldset>
+            <legend className="mb-4 text-xl font-semibold">
+              {t("contact")}
+            </legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field("name", t("name"), user.name, "name")}
+              {field("phone", t("phone"), user.phone, "tel")}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="mb-4 text-xl font-semibold">
+              {t("address.title")}
+            </legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field(
+                "street",
+                t("address.street"),
+                address?.street,
+                "address-line1",
+              )}
+              {field(
+                "additional",
+                t("address.additional"),
+                address?.additional,
+                "address-line2",
+              )}
+              <div className="grid grid-cols-[6rem_1fr] gap-3">
+                {field("zip", t("address.zip"), address?.zip, "postal-code")}
+                {field(
+                  "city",
+                  t("address.city"),
+                  address?.city,
+                  "address-level2",
+                )}
+              </div>
+              <label className="grid gap-1.5 text-sm font-medium">
+                {t("address.country.title")}
+                <select
+                  className="h-10 w-full rounded-lg border border-gray-7 bg-panel-solid px-2 text-base font-normal"
+                  name="country"
+                  autoComplete="country"
+                  defaultValue={savedCountry || "none"}
                 >
-                  {t("save")}
-                </Button>
-              </Flex>
-            </form>
-
-            <Separator orientation="horizontal" className="w-full mt-4" />
-
-            <form action={logoutAction}>
-              <Button
-                size="3"
-                type="submit"
-                variant="soft"
-                color="red"
-                className="w-full mt-4 gap-1.5"
-              >
-                <ArrowLeftEndOnRectangleIcon className="size-4" /> {t("logout")}
-              </Button>
-            </form>
-          </Tabs.Content>
-        </Box>
-      </Tabs.Root>
-
-      <ActionToasts state={saveState} />
-    </>
+                  <option value="none">{t("address.selectCountry")}</option>
+                  {savedCountry && !knownCountry && (
+                    <option value={savedCountry}>{savedCountry}</option>
+                  )}
+                  <option value="sk">{t("address.country.sk")}</option>
+                  <option value="cz">{t("address.country.cz")}</option>
+                  {options.map(({ code, label }) => (
+                    <option key={code} value={code}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <div>
+            <label className="inline-flex items-center gap-3 font-medium">
+              <Switch
+                checked={company}
+                onCheckedChange={(checked) => {
+                  setCompany(checked);
+                  setEdited(true);
+                }}
+              />
+              {t("company.switch")}
+            </label>
+            <fieldset disabled={!company} hidden={!company}>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {field(
+                  "company",
+                  t("company.name"),
+                  user.company,
+                  "organization",
+                )}
+                {field("companyId", t("company.id"), user.companyId)}
+                {field("taxId", t("company.taxId"), user.taxId)}
+                {field("vatId", t("company.vatId"), user.vatId)}
+              </div>
+            </fieldset>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button
+              size="3"
+              type="submit"
+              className="w-full sm:w-auto sm:px-8"
+              loading={pending}
+            >
+              {t("save")}
+            </Button>
+            {!pending && !edited && state.result === "success" && (
+              <p role="status" className="text-green-11">
+                {t("saved")}
+              </p>
+            )}
+            {!pending && !edited && state.result === "error" && (
+              <p role="alert" className="text-red-11">
+                {t("saveFailed")}
+              </p>
+            )}
+          </div>
+        </form>
+        <form action={logoutAction} className="border-t border-gray-5 pt-4">
+          <Button size="3" type="submit" variant="ghost" color="gray">
+            <ArrowLeftEndOnRectangleIcon className="size-4" /> {t("logout")}
+          </Button>
+        </form>
+      </Tabs.Content>
+    </Tabs.Root>
   );
 };
 

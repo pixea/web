@@ -1,3 +1,5 @@
+import { render } from "@react-email/render";
+import { OrderEmail } from "../../emails/_order";
 import { eq } from "drizzle-orm";
 import getDb from "@/db";
 import { createOrderLink } from "@/db/order-access";
@@ -7,12 +9,6 @@ import { copy, money } from "./copy";
 import { findOrder, type AcceptedOrder } from "./orders";
 
 type Message = typeof outbox.$inferSelect;
-const escape = (s: string) =>
-  s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 
 async function compose(order: AcceptedOrder, message: Message) {
   const origin = process.env.PIXEA_MAIL_ORIGIN;
@@ -43,6 +39,15 @@ async function compose(order: AcceptedOrder, message: Message) {
   const subject = "Pixea · " + title + " " + reference;
 
   const payment = snapshot.checkout.payment;
+  const amount = correction
+    ? undefined
+    : (order.paid
+        ? t.received
+        : payment === "collection"
+          ? t.due
+          : t.transfer) +
+      " · " +
+      money(order.total, locale);
   const details = correction
     ? [
         message.staff
@@ -56,20 +61,10 @@ async function compose(order: AcceptedOrder, message: Message) {
         message.note,
         !message.staff &&
           (message.revision === 0 ? t.next : t.progress[status]),
-        (order.paid
-          ? t.received
-          : payment === "collection"
-            ? t.due
-            : t.transfer) +
-          " · " +
-          money(order.total, locale),
       ].filter((line): line is string => !!line);
-  const html = `<article style="max-width:520px;margin:20px auto;color:#182032;font:16px/1.5 Arial,sans-serif">
-    <strong style="color:#1754b4">Pixea</strong>
-    <h1 style="font-size:23px">${escape(title)} · ${reference}</h1>
-    ${details.map((line) => "<p>" + escape(line) + "</p>").join("")}
-    <p><a style="display:inline-block;padding:12px 20px;background:#1754b4;color:white;border-radius:8px;text-decoration:none" href="${escape(href)}">${t.view}</a></p>
-    <p>${t.help} <a href="mailto:info@pixea.sk">info@pixea.sk</a></p></article>`;
+  const html = await render(
+    OrderEmail({ locale, title, reference, href, details, payment: amount }),
+  );
   return {
     from: "Pixea <no-reply@pixea.sk>",
     replyTo: "info@pixea.sk",
@@ -79,6 +74,7 @@ async function compose(order: AcceptedOrder, message: Message) {
     text: [
       subject,
       ...details,
+      ...(amount ? [amount] : []),
       t.view + " " + href,
       t.help + " info@pixea.sk",
     ].join("\n\n"),
