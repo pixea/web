@@ -334,9 +334,13 @@
     "rights": "All rights reserved."
   },
   "404": {
-    "code": "404",
     "title": "Page not found",
-    "description": "You either entered in a wrong URL or the page does not exist.",
+    "description": "Check the link or return to the homepage.",
     "action": "Return home"
+  },
+  "ErrorPage": {
+    "title": "This page couldn’t load",
+    "retry": "Try again",
+    "home": "Return home"
   }
 }

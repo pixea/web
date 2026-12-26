@@ -334,9 +334,13 @@
     "rights": "Všetky práva vyhradené."
   },
   "404": {
-    "code": "404",
     "title": "Stránka nebola nájdená",
-    "description": "Buď zle zadali zlú URL alebo daná stránka neexistuje.",
+    "description": "Skontrolujte odkaz alebo sa vráťte na úvodnú stránku.",
     "action": "Naspäť domov"
+  },
+  "ErrorPage": {
+    "title": "Stránku sa nepodarilo načítať",
+    "retry": "Skúsiť znova",
+    "home": "Naspäť domov"
   }
 }
