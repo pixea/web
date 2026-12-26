@@ -121,19 +121,27 @@ test("a guest can retry email verification and reopen the same private print on 
   await page.goto("/sk/auth?" + new URLSearchParams({ redirect: path }));
   assert.equal(await page.locator("main button").count(), 1);
   await page.locator("main input[type=email]").fill(customer);
-  await page.locator("main button[type=submit]").click();
+  await page
+    .locator("main form:has(input:not([type=hidden])) button[type=submit]")
+    .click();
   await page.locator("input[name=token]").waitFor();
   await page.getByRole("link", { name: "Späť" }).click();
   await page.locator("main input[type=email]").waitFor();
   assert.equal((await context.request.get(routes[0])).status(), 200);
-  await page.locator("main button[type=submit]").click();
+  await page
+    .locator("main form:has(input:not([type=hidden])) button[type=submit]")
+    .click();
   const code = page.locator("input[name=token]");
   await code.fill("00000000");
-  await page.locator("main button[type=submit]").click();
+  await page
+    .locator("main form:has(input:not([type=hidden])) button[type=submit]")
+    .click();
   await page.locator('main [role="alert"]').waitFor();
   assert.equal((await context.request.get(routes[0])).status(), 200);
   await code.fill(lastCode(shop.mail));
-  await page.locator("main button[type=submit]").click();
+  await page
+    .locator("main form:has(input:not([type=hidden])) button[type=submit]")
+    .click();
   await page.waitForURL(shop.origin + path);
 
   const cart = await shop.account();
@@ -373,10 +381,14 @@ test("order links open once, reject the wrong account and preserve the receipt t
     );
   }
   await recovery.page.locator("main input[type=email]").fill(customer);
-  await recovery.page.locator("main button[type=submit]").click();
+  await recovery.page
+    .locator("main form:has(input:not([type=hidden])) button[type=submit]")
+    .click();
   const code = recovery.page.locator("input[name=token]");
   await code.waitFor();
   await code.fill(lastCode(mail));
-  await recovery.page.locator("main button[type=submit]").click();
+  await recovery.page
+    .locator("main form:has(input:not([type=hidden])) button[type=submit]")
+    .click();
   await recovery.page.waitForURL(receipt);
 });

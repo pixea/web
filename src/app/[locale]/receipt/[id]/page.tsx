@@ -12,6 +12,7 @@ import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import { personalOrder } from "@/shop/orders";
 import { payCode } from "@/shop/payment";
+import { PrintPair } from "@/components/print-pair";
 import { SupportLinks } from "@/components/shop-info";
 
 async function respond(id: string, form: FormData) {
@@ -76,12 +77,15 @@ export default async function Receipt({
     }));
   return (
     <article className="w-full max-w-3xl my-6 space-y-6">
-      <header>
-        <p className="text-gray-11">
-          {t.order} {reference}
-        </p>
-        <h1 className="text-3xl font-semibold mt-1">{t.status[status]}</h1>
-        {!complete && <p className="mt-2">{t.progress[status]}</p>}
+      <header className="flex items-start gap-4 justify-between">
+        <div>
+          <p className="text-gray-11">
+            {t.order} {reference}
+          </p>
+          <h1 className="text-3xl font-semibold mt-1">{t.status[status]}</h1>
+          {!complete && <p className="mt-2">{t.progress[status]}</p>}
+        </div>
+        {status === "new" && <PrintPair small />}
       </header>
       {complete &&
         (answered ? (

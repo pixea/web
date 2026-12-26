@@ -164,7 +164,7 @@
   },
   "Auth": {
     "title": "Sign in",
-    "description": "We’ll email you a code to sign in.",
+    "description": "We’ll email you a code to open your saved photos and orders.",
     "my": "My",
     "account": "My account",
     "basic": "Basic information",
@@ -256,14 +256,19 @@
       "account": "This link can’t be opened. Check your orders or sign in with the email used at checkout.",
       "failed": "Couldn’t open the link. Try again or sign in with your email.",
       "profile": "Go to account"
-    }
+    },
+    "savePrint": "Sign in to save your photos and finish this order on any device.",
+    "guest": "Continue as a guest",
+    "view": "Use the email from your order to see its status."
   },
   "AuthVerify": {
     "title": "Check your email",
     "description": "Enter the code we sent to {email}.",
     "enterCode": "Enter code",
     "continue": "Sign in",
-    "back": "Back"
+    "back": "Back",
+    "resend": "Send a new code",
+    "sent": "New code sent."
   },
   "VerificationEmail": {
     "subject": "Sign in to Pixea",
@@ -301,13 +306,15 @@
     "unpublished": "This information hasn’t been published yet.",
     "unavailable": "Contact details are currently unavailable.",
     "title": "Photo printing",
-    "intro": "Upload your photos first. Choose a size and check the price without an account.",
+    "intro": "Print your photos in the sizes and quantities you want. Check the price without signing in.",
     "closed": "Online ordering is currently unavailable. Get in touch about your prints.",
     "products": "Products",
     "related": "Other products",
     "sizes": "Sizes",
     "quote": "Upload your photos and choose your options to see the price.",
-    "notForSale": "This product is currently unavailable."
+    "notForSale": "This product is currently unavailable.",
+    "frame": "One for the frame.",
+    "gift": "One for Mum."
   },
   "Settings": {
     "settings": "Settings",

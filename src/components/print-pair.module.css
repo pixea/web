@@ -1,0 +1,57 @@
+.pair,
+.small {
+  position: relative;
+  aspect-ratio: 1.36;
+  width: 100%;
+  isolation: isolate;
+}
+.pair img,
+.small img {
+  position: absolute;
+  object-fit: cover;
+  padding: 1.55%;
+  background: white;
+  box-shadow:
+    0 1px 2px #22160035,
+    0 6px 12px #5039141c,
+    0 16px 27px -8px #50391438;
+}
+.pair img:first-child,
+.small img:first-child {
+  width: 50%;
+  right: 6%;
+  top: 8%;
+  transform: rotate(12deg);
+}
+.pair img:last-child,
+.small img:last-child {
+  width: 74%;
+  bottom: 8%;
+  left: 5%;
+  transform: rotate(-7deg);
+}
+.small {
+  width: 5rem;
+  flex: none;
+}
+.small img {
+  padding: 2.5%;
+  box-shadow:
+    0 1px 2px #22160040,
+    0 3px 7px #22160028;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .small img[data-ready]:last-child {
+    animation: settle 340ms ease-out;
+  }
+}
+@keyframes settle {
+  from {
+    transform: translateY(-14%) rotate(5deg);
+  }
+}
+
+.pair img:not([data-ready]),
+.small img:not([data-ready]) {
+  visibility: hidden;
+}
