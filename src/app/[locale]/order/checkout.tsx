@@ -8,23 +8,37 @@ import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 import CheckoutForm from "./checkout-form";
 
-export default async function Checkout() {
+export default async function Checkout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const cart = await readCart();
-  if (!cart?.content.items?.length) return null;
+  if (!cart?.content.items?.length) return children;
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const config = shipping();
   if (!config)
     return (
-      <p>
-        {t.paused} <SupportLinks />
-      </p>
+      <>
+        {children}
+        <p>
+          {t.paused} <SupportLinks />
+        </p>
+      </>
     );
   const quote = await quoteCart(cart);
-  if (!quote) return <p role="status">{t.fix}</p>;
+  if (!quote)
+    return (
+      <>
+        {children}
+        <p role="status">{t.fix}</p>
+      </>
+    );
   const user = (await auth())?.user;
   return (
     <CheckoutForm
+      items={children}
       locale={locale}
       config={config}
       bankRevision={digest([config, merchant()])}

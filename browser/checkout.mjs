@@ -140,10 +140,31 @@ for (const locale of ["en", "sk"]) {
         name: guest ? "Review order" : "Skontrolovať objednávku",
       });
       await capture("details");
+      const remove = main.getByRole("button", {
+        name: guest ? "Remove item" : "Odstrániť položku",
+      });
+      await remove.click();
+      await page.getByRole("alertdialog").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+      assert.equal(
+        await form.locator("input[name=phone]").inputValue(),
+        "+421 900 000 000",
+      );
       await review.click();
       const place = main.getByRole("button", {
         name: guest ? "Place order" : "Objednať s povinnosťou platby",
       });
+      await place.waitFor();
+      const edit = main.getByRole("button", {
+        name: guest ? "Edit details" : "Upraviť údaje",
+      });
+      await edit.click();
+      assert.equal(
+        await form.locator("input[name=phone]").inputValue(),
+        "+421 900 000 000",
+      );
+      await review.click();
       await place.waitFor();
       if (guest) {
         await db
@@ -217,6 +238,21 @@ for (const locale of ["en", "sk"]) {
         assert.equal(instruction.variableSymbol, accepted.reference);
         assert.equal(instruction.bankAccounts[0].iban, snapshot.bank.iban);
         assert.equal(instruction.beneficiary.name, snapshot.bank.name);
+        await page
+          .context()
+          .grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+        for (const [label, expected] of [
+          ["IBAN", snapshot.bank.iban],
+          ["Variable symbol", accepted.reference],
+        ]) {
+          await main.getByRole("button", { name: "Copy " + label }).click();
+          await main.getByText("Copied").first().waitFor();
+          await eventually(
+            async () =>
+              (await page.evaluate(() => navigator.clipboard.readText())) ===
+              expected,
+          );
+        }
       }
       assert.equal(
         await main.locator("img[alt='PAY by square']").count(),
@@ -242,6 +278,23 @@ for (const locale of ["en", "sk"]) {
       const link = new URL(
         mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
       );
+      const letter = await viaMail.context().newPage();
+      await letter.setContent(mail[0].html);
+      assert.equal(
+        await letter.locator("a[href^='https:']").getAttribute("href"),
+        link.href,
+      );
+      assert.equal(await letter.locator("img, script").count(), 0);
+      assert.ok(
+        await letter.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (process.env.CHECKOUT_SHOTS)
+        await letter.screenshot({
+          path: process.env.CHECKOUT_SHOTS + "/" + locale + "-order-email.png",
+        });
+      await letter.close();
       await viaMail.goto(link.pathname + link.search + link.hash);
       await viaMail.waitForURL(origin + receipt);
       await viaMail
@@ -282,6 +335,36 @@ for (const locale of ["en", "sk"]) {
         const secondReceipt = await page.context().newPage();
         await secondReceipt.setViewportSize({ width: 390, height: 844 });
         await secondReceipt.goto(origin + receipt);
+        assert.ok(
+          await secondReceipt.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        if (process.env.CHECKOUT_SHOTS)
+          await secondReceipt.screenshot({
+            path: process.env.CHECKOUT_SHOTS + "/transfer-mobile.png",
+            fullPage: true,
+          });
+        await secondReceipt.emulateMedia({ colorScheme: "dark" });
+        await secondReceipt.locator("html.dark").waitFor();
+        if (process.env.CHECKOUT_SHOTS)
+          await secondReceipt.screenshot({
+            path: process.env.CHECKOUT_SHOTS + "/transfer-mobile-dark.png",
+            fullPage: true,
+          });
+        await secondReceipt.emulateMedia({ colorScheme: "light" });
+        await secondReceipt.locator("html.light").waitFor();
+        await secondReceipt.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { value: undefined });
+        });
+        await secondReceipt.getByRole("button", { name: "Copy IBAN" }).click();
+        await secondReceipt
+          .getByText("Copy the selected value manually.")
+          .waitFor();
+        assert.equal(
+          await secondReceipt.evaluate(() => getSelection().toString()),
+          snapshot.bank.iban,
+        );
         await secondReceipt
           .getByRole("button", { name: "Check payment" })
           .click();
@@ -304,6 +387,10 @@ for (const locale of ["en", "sk"]) {
             .getByText(/Payment received/)
             .first()
             .waitFor({ timeout: 26000 });
+          assert.equal(
+            await tab.getByRole("button", { name: "Copy IBAN" }).count(),
+            0,
+          );
           assert.equal(
             await tab.locator('img[alt="PAY by square"]').count(),
             0,

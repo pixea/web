@@ -49,6 +49,7 @@
     "close": "Close",
     "addItem": "Add item",
     "cancel": "Cancel",
+    "removeConfirm": "Remove this item and {count, plural, one {its photo} other {its # photos}} from your bag?",
     "removeFailed": "Could not remove this item. Try again.",
     "contact": "Contact the shop"
   },
@@ -258,16 +259,16 @@
     "my": "My",
     "account": "My account",
     "basic": "Basic information",
-    "name": "Full Name",
+    "name": "Full name",
     "enterName": "Enter your full name",
     "company": {
-      "switch": "Fill in company information",
+      "switch": "Company details",
       "name": "Company name",
       "id": "Company ID",
       "taxId": "Tax ID (TIN)",
       "vatId": "VAT ID"
     },
-    "contact": "Contact information",
+    "contact": "Contact details",
     "email": "E-mail",
     "enterEmail": "Enter your e-mail",
     "phone": "Phone number",
@@ -275,9 +276,9 @@
     "address": {
       "title": "Address",
       "street": "Street and number",
-      "additional": "Additional information",
+      "additional": "Apartment or floor",
       "enterAdditional": "Apartment, suite, etc.",
-      "zip": "Postal code (ZIP)",
+      "zip": "Postcode",
       "city": "City",
       "selectCountry": "Select a country",
       "country": {
@@ -330,7 +331,7 @@
       }
     },
     "logout": "Log out",
-    "save": "Save",
+    "save": "Save changes",
     "continue": "Send code",
     "error": {
       "InvalidEmail": "Enter a valid email address.",
@@ -349,12 +350,14 @@
     },
     "savePrint": "Sign in to save your photos and finish this order on any device.",
     "guest": "Continue as a guest",
-    "view": "Use the email from your order to see its status."
+    "view": "Use the email from your order to see its status.",
+    "saved": "Changes saved.",
+    "saveFailed": "Couldn’t save your changes. Try again."
   },
   "AuthVerify": {
     "title": "Check your email",
-    "description": "Enter the code we sent to {email}.",
-    "enterCode": "Enter code",
+    "description": "Enter the code we sent to <address>{email}</address>.",
+    "enterCode": "Sign-in code",
     "continue": "Sign in",
     "back": "Back",
     "resend": "Send a new code",
@@ -362,18 +365,19 @@
   },
   "VerificationEmail": {
     "subject": "Sign in to Pixea",
-    "preview": "Use code {code} to verify your e-mail address and log in.",
-    "title": "Login verification code",
-    "description": "Your verification code is below - copy and paste or type it on the \"Verification\" screen to log in.",
-    "warning1": "This code is only valid for 1 hour. After it expires, please request a new one.",
-    "warning2": "If you did not request this e-mail, you can safely ignore it.",
-    "links": {
-      "home": "Home",
-      "privacy": "Privacy Policy",
-      "terms": "Terms and Conditions",
-      "contact": "Contact"
-    },
-    "rights": "All rights reserved."
+    "preview": "Your Pixea sign-in code is valid for one hour.",
+    "title": "Your sign-in code",
+    "description": "Enter this code in Pixea within one hour.",
+    "warning": "Keep this code private. If you didn’t try to sign in, you can ignore this email."
+  },
+  "Checkout": {
+    "contact": "Contact",
+    "summary": "Order summary",
+    "copy": "Copy {field}",
+    "copied": "Copied",
+    "manual": "Copy the selected value manually.",
+    "point": "Select a location",
+    "address": "Delivery and payment"
   },
   "404": {
     "title": "Page not found",

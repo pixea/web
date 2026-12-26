@@ -1,6 +1,15 @@
 "use client";
 
-import { useState, useTransition, type ReactNode, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import { useTranslations } from "next-intl";
+import { ArrowRightIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
 import { Button, TextField } from "@radix-ui/themes";
 import { useRouter } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
@@ -20,6 +29,7 @@ type Props = {
   email: string;
   phone: string;
   saved?: Partial<Address>;
+  items: ReactNode;
   children: ReactNode;
 };
 
@@ -38,10 +48,12 @@ function Fields({
   email,
   phone,
   saved,
+  items,
   children,
 }: Props) {
   const router = useRouter();
   const t = copy[locale];
+  const labels = useTranslations("Checkout");
   const storageKey = "pixea.checkout." + itemId;
   const [values, setValues] = useState<Details>({
     email,
@@ -63,6 +75,14 @@ function Fields({
     "changed" | "invalid" | "missing" | "retry"
   >();
   const [pending, start] = useTransition();
+  const details = useRef<HTMLFieldSetElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    details.current?.querySelector("legend")?.focus({ preventScroll: true });
+    details.current?.scrollIntoView({ block: "nearest" });
+  }, [review]);
   const rate = config[values.delivery]!;
   const paymentFee =
     values.payment === "collection" ? (rate.collection ?? 0) : 0;
@@ -116,6 +136,7 @@ function Fields({
     e.preventDefault();
     if (!review) {
       setChanged(false);
+      moveFocus.current = true;
       setReview(true);
       return;
     }
@@ -135,7 +156,10 @@ function Fields({
         }
         const reason = result.error ?? "retry";
         setError(reason);
-        if (reason === "invalid") setReview(false);
+        if (reason === "invalid") {
+          moveFocus.current = true;
+          setReview(false);
+        }
         if (reason === "changed") router.refresh();
       } catch {
         setError("retry");
@@ -146,17 +170,28 @@ function Fields({
     const contact = key === "email" || key === "phone";
     const value = contact ? values[key] : address[key];
     return (
-      <label className="grid gap-1 text-sm font-medium">
+      <label className="grid min-w-0 gap-1.5 text-sm font-medium">
         {t[key]}
         <TextField.Root
           size="3"
           name={key}
           type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
           required={key !== "additional"}
+          inputMode={key === "zip" ? "numeric" : undefined}
+          variant={key === "email" && email ? "soft" : "surface"}
+          color={key === "email" && email ? "gray" : undefined}
           autoComplete={autoComplete}
           value={value}
           readOnly={key === "email" && !!email}
-          maxLength={key === "email" ? 254 : key === "additional" ? 100 : 160}
+          maxLength={
+            key === "email"
+              ? 254
+              : key === "additional"
+                ? 100
+                : key === "phone"
+                  ? 32
+                  : 160
+          }
           list={key === "street" ? "streets" : undefined}
           pattern={key === "zip" ? "[0-9]{3} ?[0-9]{2}" : undefined}
           onChange={(event) => {
@@ -178,178 +213,200 @@ function Fields({
       </label>
     );
   }
+
+  function choice(
+    name: "payment" | "delivery",
+    method: Details["payment"] | Details["delivery"],
+    fee: number,
+    onChange: () => void,
+  ) {
+    return (
+      <label
+        key={method}
+        className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-3 hover:bg-gray-2 has-[:checked]:bg-blue-2"
+      >
+        <input
+          type="radio"
+          className="size-4 shrink-0 cursor-pointer accent-blue-9"
+          name={name}
+          value={method}
+          checked={values[name] === method}
+          onChange={onChange}
+        />
+        {t[method]}
+        <span className="ml-auto whitespace-nowrap font-medium tabular-nums">
+          {currency(fee)}
+        </span>
+      </label>
+    );
+  }
+  const options =
+    "divide-y divide-gray-5 overflow-hidden rounded-xl border border-gray-6";
+  const heading = "mb-4 text-xl font-semibold tracking-tight";
   return (
     <form
       ref={restore}
       onSubmit={submit}
-      className="grid gap-6 mb-12 md:grid-cols-[minmax(0,1.3fr)_minmax(16rem,1fr)] md:gap-12"
+      className="grid min-w-0 items-start gap-7 md:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)] md:gap-10 lg:gap-16"
     >
-      <fieldset disabled={!ready || pending} className="min-w-0 space-y-4">
-        <h2 className="text-xl font-semibold">{t.delivery}</h2>
-        {review ? (
-          <div className="space-y-2 break-words">
-            <p>
-              {values.email}
-              <br />
-              {values.phone}
-            </p>
-            <p>
-              {t[values.delivery]}
-              <br />
-              {courier
-                ? [
-                    address.street,
-                    address.additional,
-                    address.zip + " " + address.city,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")
-                : point?.label}
-            </p>
-            <p>{t[values.payment]}</p>
-            <Button
-              type="button"
-              disabled={pending}
-              variant="soft"
-              onClick={() => {
-                setReview(false);
-                setError(undefined);
-              }}
-            >
-              {t.edit}
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {field("email", "email")}
-              {field("phone", "tel")}
-            </div>
-            <div className="grid gap-1">
-              {(["zbox", "courier"] as const).map(
-                (method) =>
-                  config[method] && (
-                    <label
-                      key={method}
-                      className="flex items-center gap-2 min-h-11"
-                    >
-                      <input
-                        type="radio"
-                        name="delivery"
-                        checked={method === values.delivery}
-                        value={method}
-                        onChange={() =>
-                          update({
-                            delivery: method,
-                            point: "",
-                            payment:
-                              config[method]?.collection === undefined
-                                ? "transfer"
-                                : values.payment,
-                          })
-                        }
-                      />
-                      {t[method]}
-                      <span className="ml-auto">
-                        {currency(config[method].fee)}
-                      </span>
-                    </label>
-                  ),
-              )}
-            </div>
-            {courier ? (
-              <div className="grid gap-3">
-                {field("street", "address-line1")}
-                <datalist id="streets">
-                  {config.suggestions.map((s) => (
-                    <option key={s.street + s.zip} value={s.street}>
-                      {s.city}
-                    </option>
-                  ))}
-                </datalist>
-                {field("additional", "address-line2")}
-                <div className="grid grid-cols-[7rem_1fr] gap-3">
-                  {field("zip", "postal-code")}
-                  {field("city", "address-level2")}
-                </div>
+      <div className="grid min-w-0 gap-7">
+        {items}
+        <fieldset
+          ref={details}
+          disabled={!ready || pending}
+          className="min-w-0 scroll-mt-24"
+        >
+          <legend tabIndex={-1} className={heading}>
+            {review ? labels("address") : labels("contact")}
+          </legend>
+          {review ? (
+            <div className="grid justify-items-start gap-4 [overflow-wrap:anywhere]">
+              <div>
+                <p>{values.email}</p>
+                <p>{values.phone}</p>
               </div>
-            ) : (
-              <label className="grid gap-1 text-sm font-medium">
-                {t.point}
-                <select
-                  className="min-w-0 w-full rounded-md border border-gray-7 px-2 py-3 bg-panel-solid text-base"
-                  name="point"
-                  required
-                  value={values.point}
-                  onChange={(e) => update({ point: e.target.value })}
-                >
-                  <option value="">—</option>
-                  {config.points.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <fieldset>
-              <legend className="text-xl font-semibold mb-2">
-                {t.payment}
-              </legend>
-              {config.transfer && (
-                <label className="flex gap-2 items-center min-h-11">
-                  <input
-                    name="payment"
-                    type="radio"
-                    value="transfer"
-                    checked={values.payment === "transfer"}
-                    onChange={() => update({ payment: "transfer" })}
-                  />
-                  {t.transfer}
-                </label>
-              )}
-              {rate.collection !== undefined && (
-                <label className="flex gap-2 items-center min-h-11">
-                  <input
-                    name="payment"
-                    type="radio"
-                    value="collection"
-                    checked={values.payment === "collection"}
-                    onChange={() => update({ payment: "collection" })}
-                  />
-                  {t.collection}
-                  <span className="ml-auto">{currency(rate.collection)}</span>
-                </label>
-              )}
-            </fieldset>
-          </>
-        )}
-      </fieldset>
-      <div className="grid gap-3 content-start tabular-nums">
-        <p className="flex justify-between">
+              <div>
+                <p className="font-medium">{t[values.delivery]}</p>
+                <p className="text-gray-11">
+                  {courier
+                    ? [
+                        address.street,
+                        address.additional,
+                        address.zip + " " + address.city,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")
+                    : point?.label}
+                </p>
+              </div>
+              <p>{t[values.payment]}</p>
+              <Button
+                type="button"
+                variant="soft"
+                className="min-h-10"
+                onClick={() => {
+                  moveFocus.current = true;
+                  setReview(false);
+                  setError(undefined);
+                }}
+              >
+                <PencilSquareIcon className="size-4" />
+                {t.edit}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-7">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                {field("email", "email")}
+                {field("phone", "tel")}
+              </div>
+              <fieldset className="min-w-0">
+                <legend className={heading}>{t.delivery}</legend>
+                <div className={options}>
+                  {(["zbox", "courier"] as const).map((method) => {
+                    const shipping = config[method];
+                    return (
+                      shipping &&
+                      choice("delivery", method, shipping.fee, () =>
+                        update({
+                          delivery: method,
+                          point: "",
+                          payment:
+                            shipping.collection === undefined
+                              ? "transfer"
+                              : values.payment,
+                        }),
+                      )
+                    );
+                  })}
+                </div>
+                {courier ? (
+                  <div className="mt-4 grid gap-4">
+                    {field("street", "address-line1")}
+                    <datalist id="streets">
+                      {config.suggestions.map((s) => (
+                        <option key={s.street + s.zip} value={s.street}>
+                          {s.city}
+                        </option>
+                      ))}
+                    </datalist>
+                    {field("additional", "address-line2")}
+                    <div className="grid grid-cols-[7rem_1fr] gap-3">
+                      {field("zip", "postal-code")}
+                      {field("city", "address-level2")}
+                    </div>
+                  </div>
+                ) : (
+                  <label className="mt-4 grid gap-1.5 text-sm font-medium">
+                    {t.point}
+                    <select
+                      className="h-11 min-w-0 w-full rounded-lg border border-gray-7 px-2 bg-panel-solid text-base font-normal"
+                      name="point"
+                      required
+                      value={values.point}
+                      onChange={(e) => update({ point: e.target.value })}
+                    >
+                      <option value="">{labels("point")}</option>
+                      {config.points.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </fieldset>
+              <fieldset className="min-w-0">
+                <legend className={heading}>{t.payment}</legend>
+                <div className={options}>
+                  {config.transfer &&
+                    choice("payment", "transfer", 0, () =>
+                      update({ payment: "transfer" }),
+                    )}
+                  {rate.collection !== undefined &&
+                    choice("payment", "collection", rate.collection, () =>
+                      update({ payment: "collection" }),
+                    )}
+                </div>
+              </fieldset>
+            </div>
+          )}
+        </fieldset>
+      </div>
+      <section className="grid min-w-0 gap-3 rounded-2xl bg-gray-2 p-5 tabular-nums sm:p-6 md:sticky md:top-24">
+        <h2 className="mb-1 text-xl font-semibold tracking-tight">
+          {labels("summary")}
+        </h2>
+        <p className="flex justify-between gap-2">
           {t.products}
           <span>{currency(subtotal + (reward?.cents ?? 0))}</span>
         </p>
         {reward && <RewardLine reward={reward} locale={locale} />}
-        <p className="flex justify-between">
+        <p className="flex justify-between gap-2">
           {t[values.delivery]}
           <span>{currency(rate.fee)}</span>
         </p>
         {values.payment === "collection" && (
-          <p className="flex justify-between">
+          <p className="flex justify-between gap-2">
             {t.collection}
             <span>{currency(paymentFee)}</span>
           </p>
         )}
-        <p className="flex justify-between gap-2 text-lg font-bold border-t border-gray-6 pt-3">
+        <p
+          className="mt-1 flex justify-between gap-2 border-t border-gray-6 pt-4 text-lg font-semibold"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           {values.payment === "collection" ? t.due : t.total}
-          <span>{currency(total)}</span>
+          <span className="whitespace-nowrap">{currency(total)}</span>
         </p>
         {review && (
-          <>
+          <div className="grid gap-2 text-sm text-gray-11">
             <p>{t.next}</p>
-            <div className="flex gap-4 text-sm underline">{children}</div>
-          </>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 underline underline-offset-2 empty:hidden">
+              {children}
+            </div>
+          </div>
         )}
         {changed && !error && <p role="status">{t.changed}</p>}
         {error && (
@@ -359,15 +416,23 @@ function Fields({
         )}
         <Button
           type="submit"
+          className="mt-2 min-h-11 h-auto whitespace-normal py-2"
           size="3"
           disabled={
             !ready || pending || error === "changed" || error === "missing"
           }
           loading={pending}
         >
-          {review ? t.place : t.confirm}
+          {review ? (
+            t.place
+          ) : (
+            <>
+              {t.confirm}
+              <ArrowRightIcon className="size-4 shrink-0" />
+            </>
+          )}
         </Button>
-      </div>
+      </section>
     </form>
   );
 }

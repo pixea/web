@@ -392,3 +392,72 @@ test("order links open once, reject the wrong account and preserve the receipt t
     .click();
   await recovery.page.waitForURL(receipt);
 });
+
+test("code email, account edits and keyboard tabs work at phone width", async (t) => {
+  const shop = await fixture(t);
+  const { page, context } = await shop.visit("/en/auth");
+  const main = page.locator("main");
+  await main.locator("input[type=email]").fill(customer);
+  await page.keyboard.press("Enter");
+  await main.locator("input[name=token]").waitFor();
+
+  const message = shop.mail.at(-1);
+  const code = message.text.match(/[A-Z0-9]{4}-[A-Z0-9]{4}/)[0];
+  assert.ok(!message.subject.includes(code));
+  assert.equal(message.html.split(code).length, 2);
+  assert.doesNotMatch(message.html, /<img|<script/i);
+  const letter = await context.newPage();
+  await letter.setContent(message.html);
+  await letter.getByText(code).waitFor();
+  assert.ok(
+    await letter.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (process.env.IDENTITY_SHOTS)
+    await letter.screenshot({
+      path: process.env.IDENTITY_SHOTS + "/en-code-email.png",
+    });
+  await letter.close();
+
+  await main.locator("input[name=token]").fill(code);
+  await page.keyboard.press("Enter");
+  const save = main.getByRole("button", { name: "Save changes" });
+  await save.waitFor();
+  assert.equal(await main.getByRole("alert").count(), 0);
+  await main.locator("input[name=name]").fill("Alex Example");
+  await main.locator("input[name=phone]").fill("+421 900 000 000");
+  await main.locator("select[name=country]").selectOption("at");
+  await main.getByRole("switch").click();
+  await main.locator("input[name=company]").fill("Print Studio");
+  await save.click();
+  await main.getByText("Changes saved.").waitFor();
+  await page.reload();
+  await main.getByRole("heading", { name: "Alex Example" }).waitFor();
+  assert.equal(
+    await main.locator("input[name=company]").inputValue(),
+    "Print Studio",
+  );
+  await main.getByRole("switch").click();
+  await save.click();
+  await main.getByText("Changes saved.").waitFor();
+  await page.goto("/sk/auth");
+  assert.equal(await main.locator("select[name=country]").inputValue(), "at");
+  assert.ok(await main.locator("input[name=company]").isDisabled());
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.IDENTITY_SHOTS && width !== 320)
+      await page.screenshot({
+        path: process.env.IDENTITY_SHOTS + "/sk-profile-" + width + ".png",
+        fullPage: true,
+      });
+  }
+  await main.getByRole("tab", { name: "Môj účet" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
+});

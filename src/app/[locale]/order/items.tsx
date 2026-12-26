@@ -1,3 +1,4 @@
+import { PencilSquareIcon, PhotoIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { Flex, Text, Heading } from "@radix-ui/themes";
@@ -23,33 +24,40 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
   return lines.map(({ item, product, quote }) => {
     const photos = item.files?.items ?? [];
     const rows = photos.map((photo) => (
-      <Flex key={photo.id} align="center" gap="3" py="1">
-        {photo.hasThumbnail && (
+      <li key={photo.id} className="flex items-center gap-3 sm:gap-4">
+        {photo.hasThumbnail ? (
           <Image
             unoptimized
             src={`/api/s3/thumbnail/${photo.s3Key}`}
-            width={48}
-            height={48}
+            width={96}
+            height={96}
             alt=""
-            className="rounded-2"
+            className="size-16 shrink-0 rounded-lg bg-gray-3 object-cover sm:size-20"
           />
+        ) : (
+          <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-gray-3 text-gray-11 sm:size-20">
+            <PhotoIcon className="size-6" />
+          </div>
         )}
-        <Text size="2" className="min-w-0 flex-1 break-all">
+        <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
           {photo.name}
-        </Text>
+        </span>
         {product?.files.piecePerFile !== false && (
-          <Text size="2" weight="medium" className="shrink-0">
+          <span className="shrink-0 text-sm font-medium tabular-nums">
             {t("copyCount", { count: photo.pieces ?? item.files?.pieces ?? 1 })}
-          </Text>
+          </span>
         )}
-      </Flex>
+      </li>
     ));
     const dimensions = quote.ok
       ? quote.item.size.dimensions
       : item.size?.dimensions;
     return (
-      <section key={item.id} className="border-b border-gray-6 pb-5">
-        <Flex justify="between" gap="3" align="start" mb="3">
+      <section
+        key={item.id}
+        className="border-b border-gray-5 pb-5 [overflow-wrap:anywhere]"
+      >
+        <Flex justify="between" gap="3" align="start" mb="4">
           <Flex direction="column" gap="1">
             <Heading as="h2" size="5">
               {product?.name[locale] ?? t("errors.product")}
@@ -83,7 +91,7 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
             )}
           </Flex>
           {quote.ok && (
-            <Text size="5" weight="bold" className="shrink-0">
+            <Text size="5" weight="bold" className="shrink-0 tabular-nums">
               {format.number(quote.cents / 100, {
                 style: "currency",
                 currency: "EUR",
@@ -91,25 +99,26 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
             </Text>
           )}
         </Flex>
-        {rows.slice(0, 4)}
+        <ul className="grid gap-3">{rows.slice(0, 4)}</ul>
         {rows.length > 4 && (
           <details>
-            <summary className="cursor-pointer py-2 text-blue-11">
+            <summary className="cursor-pointer py-3 text-sm text-blue-11">
               {t("showMore", { count: rows.length - 4 })}
             </summary>
-            {rows.slice(4)}
+            <ul className="grid gap-3">{rows.slice(4)}</ul>
           </details>
         )}
         <Flex gap="4" mt="4" align="center" wrap="wrap">
           {product && (
             <Link
               href={{ pathname: "/order/item/[id]", params: { id: item.id! } }}
-              className="text-blue-11 underline"
+              className="flex items-center gap-2 min-h-10 text-blue-11 font-medium hover:underline"
             >
+              <PencilSquareIcon className="size-5" />
               {t("edit")}
             </Link>
           )}
-          <Remove id={item.id!} />
+          <Remove id={item.id!} count={photos.length} />
         </Flex>
       </section>
     );

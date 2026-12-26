@@ -49,6 +49,7 @@
     "close": "Zavrieť",
     "addItem": "Pridať položku",
     "cancel": "Zrušiť",
+    "removeConfirm": "Odstrániť z košíka túto položku {count, plural, one {aj s fotografiou} few {aj s # fotografiami} other {aj s # fotografiami}}?",
     "removeFailed": "Položku sa nepodarilo odstrániť. Skúste to znova.",
     "contact": "Kontaktujte nás"
   },
@@ -261,7 +262,7 @@
     "name": "Meno a priezvisko",
     "enterName": "Zadajte vaše celé meno",
     "company": {
-      "switch": "Vyplniť firemné údaje",
+      "switch": "Firemné údaje",
       "name": "Názov firmy",
       "id": "IČO",
       "taxId": "DIČ",
@@ -275,9 +276,9 @@
     "address": {
       "title": "Adresa",
       "street": "Ulica a číslo domu",
-      "additional": "Dodatočné informácie",
+      "additional": "Byt alebo poschodie",
       "enterAdditional": "Byt, apartmán, a pod.",
-      "zip": "PSČ (poštové smerovacie číslo)",
+      "zip": "PSČ",
       "city": "Mesto",
       "selectCountry": "Vyberte krajinu",
       "country": {
@@ -330,7 +331,7 @@
       }
     },
     "logout": "Odhlásiť sa",
-    "save": "Uložiť",
+    "save": "Uložiť zmeny",
     "continue": "Poslať kód",
     "error": {
       "InvalidEmail": "Zadajte platnú e-mailovú adresu.",
@@ -349,31 +350,34 @@
     },
     "savePrint": "Prihláste sa, uložte si fotografie a dokončite objednávku na ľubovoľnom zariadení.",
     "guest": "Pokračovať bez prihlásenia",
-    "view": "Zadajte e-mail z objednávky a skontrolujte jej stav."
+    "view": "Zadajte e-mail z objednávky a skontrolujte jej stav.",
+    "saved": "Zmeny sme uložili.",
+    "saveFailed": "Zmeny sa nepodarilo uložiť. Skúste to znova."
   },
   "AuthVerify": {
     "title": "Zadajte kód",
-    "description": "Poslali sme ho na adresu {email}.",
-    "enterCode": "Zadajte kód",
+    "description": "Kód sme poslali na adresu <address>{email}</address>.",
+    "enterCode": "Prihlasovací kód",
     "continue": "Prihlásiť sa",
     "back": "Späť",
     "resend": "Poslať nový kód",
     "sent": "Nový kód sme odoslali."
   },
   "VerificationEmail": {
-    "subject": "Prihlásenie do systému Pixea",
-    "preview": "Použite kód {code} na overenie svojej e-mailovej adresy a prihlásenie.",
-    "title": "Overovací kód na prihlásenie",
-    "description": "Váš overovací kód je nižšie. Skopírujte ho alebo opíšte na obrazovku \"Overenie\", aby ste sa prihlásili.",
-    "warning1": "Tento kód je platný len 1 hodinu. Po vypršaní si, prosím, vyžiadajte nový.",
-    "warning2": "Ak ste si tento e-mail nevyžiadali, môžete ho pokojne ignorovať.",
-    "links": {
-      "home": "Domov",
-      "privacy": "Ochrana osobných údajov",
-      "terms": "Obchodné podmienky",
-      "contact": "Kontakt"
-    },
-    "rights": "Všetky práva vyhradené."
+    "subject": "Prihlásenie do Pixea",
+    "preview": "Kód na prihlásenie do Pixea platí jednu hodinu.",
+    "title": "Prihlasovací kód",
+    "description": "Zadajte tento kód v Pixea do jednej hodiny.",
+    "warning": "Kód nikomu neposielajte. Ak ste sa neprihlasovali, túto správu môžete ignorovať."
+  },
+  "Checkout": {
+    "contact": "Kontakt",
+    "summary": "Prehľad objednávky",
+    "copy": "Kopírovať {field}",
+    "copied": "Skopírované",
+    "manual": "Označený údaj skopírujte ručne.",
+    "point": "Vyberte miesto",
+    "address": "Doručenie a platba"
   },
   "404": {
     "title": "Stránka nebola nájdená",

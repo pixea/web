@@ -23,7 +23,7 @@ const LogIn = ({ email }: { email?: string }) => {
 
   return (
     <>
-      <Heading as="h1" size="8">
+      <Heading as="h1" size="8" className="tracking-tight">
         {t("title")}
       </Heading>
 
@@ -44,22 +44,27 @@ const LogIn = ({ email }: { email?: string }) => {
       <form action={formAction}>
         <input type="hidden" name="lastPath" value={redirectUrl || ""} />
 
+        <label
+          htmlFor="login-email"
+          className="mb-1.5 block text-sm font-medium"
+        >
+          {t("email")}
+        </label>
         <TextField.Root
+          id="login-email"
           size="3"
           type="email"
           name="email"
           defaultValue={email}
           autoComplete="email"
-          aria-label={t("email")}
           required
-          placeholder={t("enterEmail")}
         />
 
         <Button
           size="3"
           type="submit"
           variant="solid"
-          className="w-full mt-4"
+          className="w-full mt-4 min-h-11"
           loading={pending}
         >
           {t("continue")}
