@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
+import jsQR from "jsqr";
+import { decode } from "bysquare/pay";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
 
@@ -200,6 +203,21 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(new RegExp(accepted.reference)).first().waitFor();
       await page.reload();
       await capture("receipt");
+      if (guest) {
+        const pixels = await main.getByAltText("PAY by square").screenshot();
+        const { data, info } = await sharp(pixels)
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const qr = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+        assert.ok(qr, "The displayed payment code must scan");
+        const [instruction] = decode(qr.data).payments;
+        assert.equal(instruction.amount, accepted.total / 100);
+        assert.equal(instruction.currencyCode, "EUR");
+        assert.equal(instruction.variableSymbol, accepted.reference);
+        assert.equal(instruction.bankAccounts[0].iban, snapshot.bank.iban);
+        assert.equal(instruction.beneficiary.name, snapshot.bank.name);
+      }
       assert.equal(
         await main.locator("img[alt='PAY by square']").count(),
         guest ? 1 : 0,
