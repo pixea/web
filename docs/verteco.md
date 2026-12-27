@@ -21,7 +21,7 @@ Verify the registration for `0245:2020015547` with Verteco. Create a **Send docu
 
 Open **Documents** in the staff order. Check the company, amounts and date. Choose **Issue and send via Verteco**. A confirmed transfer before supply qualifies for an advance. Staff confirm the actual supply date, and enter a reason and line amounts for a reduction. Submit on the actual issue date. Check statutory deadlines and transitional exceptions with accounting.
 
-Pixea uses the accepted order and payment evidence for both formats. It checks the recipient and supported document type in Peppol, then asks Verteco to validate the UBL. A failed check consumes no number. A concurrent issue, changed order or midnight during validation requires a fresh calculation. The invoice, private order notice and exact XML enter D1 together. A single claim allows the send. The document UUID is the stable idempotency key.
+Pixea uses the accepted order and payment evidence for both formats. It checks the seller and recipient registrations and supported document type in Peppol, then asks Verteco to validate the UBL. A failed check consumes no number. A concurrent issue, changed order or midnight during validation requires a fresh calculation. The invoice, private order notice and exact XML enter D1 together. A single claim allows the send. The document UUID is the stable idempotency key.
 
 - A tax document for received payment uses 388. The XML describes the items and quantities covered by the advance.
 - A supply uses 380. A taxed advance appears on a negative line with a type 130 reference to the advance document. The amount due deducts it once. Each line uses the accepted, discounted charge and quantity. Net line values reconcile to the rounded VAT total.

@@ -74,7 +74,10 @@ export function network() {
       }
       if (u.pathname === "/sapi/discovery")
         return reply({
-          registered: mock.mode !== "missing",
+          registered:
+            u.searchParams.get("receiverId") === sender
+              ? mock.mode !== "seller"
+              : mock.mode !== "missing",
           participantId: u.searchParams.get("receiverId"),
           documentTypesSource: mock.mode === "stale" ? "index" : "smp",
           documentTypes: [

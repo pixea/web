@@ -57,7 +57,12 @@ export function checksum(payload: string) {
   return createHash("sha256").update(payload).digest("hex");
 }
 export class ProviderError extends Error {
-  readonly code: "recipient" | "invalid" | "unavailable" | "mismatch";
+  readonly code:
+    | "seller"
+    | "recipient"
+    | "invalid"
+    | "unavailable"
+    | "mismatch";
   constructor(code: ProviderError["code"]) {
     super(code);
     this.code = code;
@@ -187,23 +192,24 @@ function connect(config: Config, fetcher: typeof fetch) {
     }
     throw new ProviderError("unavailable");
   }
+  async function discover(participant: string) {
+    const response = await call(
+      "/discovery?receiverId=" + encodeURIComponent(participant),
+    );
+    const result = read(discovery, response.result);
+    if (!result.registered || result.participantId !== participant)
+      throw new ProviderError(participant === sender ? "seller" : "recipient");
+    return result;
+  }
   return {
     async validate(packet: Packet) {
-      const found = read(
-        discovery,
-        (
-          await call(
-            "/discovery?receiverId=" + encodeURIComponent(packet.receiver),
-          )
-        ).result,
-      );
+      await discover(sender);
+      const found = await discover(packet.receiver);
       const label =
         packet.documentTypeId === documentType(true)
           ? "Peppol BIS Billing UBL Credit Note V3"
           : "Peppol BIS Billing UBL Invoice V3";
       if (
-        !found.registered ||
-        found.participantId !== packet.receiver ||
         found.documentTypesSource !== "smp" ||
         !found.documentTypes.some(
           (type) => type === label || type === packet.documentTypeId,

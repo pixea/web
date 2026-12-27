@@ -115,6 +115,8 @@ test("unregistered or invalid recipients and midnight cannot issue or leave gaps
   await insert(db, "2");
   await assert.rejects(issue(db, "1", advance, "admin", now));
   await assert.rejects(post("1", advance, () => now + 86400000));
+  mock.mode = "seller";
+  await assert.rejects(post("1"), { code: "seller" });
   for (const mode of ["missing", "invalid", "stale"]) {
     mock.mode = mode;
     await assert.rejects(

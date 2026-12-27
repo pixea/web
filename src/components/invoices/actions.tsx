@@ -137,6 +137,12 @@ export function Issue({
               structured,
             ).catch(() => false);
             if (result === true) return setError("");
+            if (result === "seller")
+              return setError(
+                sk
+                  ? "Overte registráciu D.MEDIA vo Verteco."
+                  : "Check D.MEDIA’s registration in Verteco.",
+              );
             if (result === "recipient")
               return setError(
                 sk
