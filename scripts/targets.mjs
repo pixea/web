@@ -47,7 +47,7 @@ export function targetConfig(config, env, id, inventory = targets) {
     config.preview_urls !== false ||
     "routes" in config ||
     "route" in config ||
-    config.main !== ".open-next/worker.js" ||
+    config.main !== "streaming/worker.js" ||
     !isDeepStrictEqual(config.vars, { AUTH_TRUST_HOST: "true" }) ||
     !isDeepStrictEqual(config.d1_databases, [
       {

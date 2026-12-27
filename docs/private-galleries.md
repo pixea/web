@@ -4,6 +4,8 @@ Staff approve a verified account under Users. The approval gives the owner a My 
 
 A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
 
+The owner chooses 1–365 days when creating a gallery. The default is 90 days from first sharing. The owner and client see the deadline in Bratislava time. The photographer can include it in the copied message. Extending an active gallery leaves the link, open downloads and favourites intact. A replacement invitation starts a new selection and download history. For a signed-in verified recipient, a completed original or ZIP stream marks the current invitation as downloaded. Preview and anonymous requests leave that record untouched.
+
 Gallery access requires the original host and a valid invitation. The secret travels in a URL fragment and is exchanged for a host-only HttpOnly session cookie. Images and ZIPs check the current grant and delivery revision again. Favourites live in session storage for one gallery revision. Stopping delivery cannot recall a downloaded file. A photo intentionally added to a private bag or accepted order remains available through that record's own authorization.
 
 An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name and logo are public there. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local tests use only localhost and its subdomains.
@@ -17,9 +19,14 @@ npm run cf:check
 npm run test:cloudflare
 CHROMIUM_PATH=/usr/bin/chromium node --test browser/galleries.mjs browser/studio.mjs
 node --test browser/gallery-volume.mjs
+GALLERY_FULL_SIZE=1 node --test --test-name-pattern="stream over" browser/gallery-volume.mjs
 ```
 
 Set `GALLERY_SHOTS` to a local directory for captures. The invitation field is masked. All data, sessions, storage and delivery endpoints in these scenarios are disposable.
+
+See the [share message](ux/review/10/share.png), [English count limit](ux/review/10/minimum-1280.png), [Slovak mobile selection](ux/review/10/print-390.png), [studio address](ux/review/10/studio.png) and [branded delivery](ux/review/10/branded.png).
+
+The last command is a separate volume exercise. It creates 500 synthetic 2,000 × 1,500 PNGs with duplicate names and distinct bytes. The local Worker reads about 4.5 GB from the temporary R2 bucket in total. The fixture loads one part at a time and removes it after verification. The client checks every entry in order against its original SHA-256 digest while reading the response. File numbers refer to the gallery position across parts and favourites, so extracting all parts into one folder preserves every duplicate name.
 
 ## Capacity and delivery cost
 
@@ -29,15 +36,25 @@ Each ZIP part contains at most 100 files and 1,000,000,000 original bytes. A ful
 
 | Local measurement | Result |
 | --- | --- |
-| 500 generated originals of 4,096 bytes in the built Worker | 5 ZIPs, 2,107,110 delivered bytes, 4.1 s on one run |
+| 500 generated originals of 4,096 bytes in the built Worker | 5 ZIPs, 2,107,110 delivered bytes, 1.1 s including a subset check on one run |
+| 500 generated PNGs of 9,002,954 bytes in the built Worker | 5 ZIPs of 900,307,222 bytes each. All 4,501,536,110 bytes transferred in 271.35 s including client verification |
+| Full PNG run including generation, R2 staging, download, verification, cleanup and sampling | 567 s wall time and about 424 s combined process CPU. Peak sampled `workerd` resident memory was 1,227,528 KiB and Node reached 1,083,812 KiB |
 | Node archive test including fixture generation, decompression and comparison | 239 ms process CPU, 25.7 MB change in resident memory on one run |
 | 500 simulated originals of 10 MB | 5 parts, each within the ZIP32 limit |
 | 51 simulated originals of 20 MB | One 1 GB part and one 20 MB part |
 
-These are local measurements. The process memory change is not a peak or a Worker billing figure. Before the pilot, verify CPU, peak memory, subrequest limits, read costs and transfer times on an approved isolated preview with representative files. Include cancellation, retries, slow networks and a customer who never orders. No multi-gigabyte remote transfer was performed.
+### Slow and interrupted downloads
+
+The first two large runs above used the standard adapter. It acknowledged writes while the client was paused. In a separate local check, a client read the first chunk of a 180,061,462-byte ZIP containing 20 PNGs and waited nine seconds. The Worker’s resident memory grew from 294,348 to 569,824 KiB between the request and the end of the pause.
+
+The Worker now passes a request-local callback to the two file routes. The route makes the same access, expiry, revision and file checks before handing off an attachment stream. The Worker waits for the application’s successful response with attachment headers and streams the body directly to the reader. Previews and error responses use the normal path. Production, persistent dev, feature previews and the local test bundle share this entry point.
+
+On the same slow-reader check, memory went from 292,956 to 298,596 KiB. The ZIP completed at the expected byte count. A second full run after the change verified 500 names and hashes across five ZIPs, 4,501,536,110 bytes in total. Reading and verifying the parts took 176.88 s, with 338 s for the full check including staging. Concurrent work varied between runs. The routine test pauses a signed-in 24 MiB ZIP, cancels and retries. Only the completed stream marks that recipient. A completed server stream cannot prove that the client saved a file.
+
+The measurements came from a shared local machine. Sampling recorded process RSS every half second, including local runtime and storage emulation. The 1 GB limit remains provisional. Verify edge CPU, peak memory, subrequest limits, read costs and transfer times on an approved isolated preview. No multi-gigabyte remote transfer was performed.
 
 ## Inventory
 
 The admin-only `GET /api/gallery/inventory` reports up to 100 objects per page. Supply `next` as the next request's `cursor` until it returns null. Entries report the object type, byte count, age in days and protection reason. There are no private names or file addresses in the report. A current private or shared gallery, guest bag, saved bag or order protects its references. Pending and uncertain records stay protected too.
 
-The proposed review policy allows at least seven days for in-flight work and flags unreferenced objects older than 30 days for investigation. It needs shop approval. Retain every referenced object regardless of age until its own retention policy is agreed. The report is read-only. Neither removing a gallery entry nor ending a share deletes R2 data.
+The inventory is read-only. An object uploaded within 24 hours is recent. Older objects without a current reference stay in the waiting state until the retention log shows at least 24 hours of orphan observations since the latest upload. Active reservations and the seven-day cart grace period protect files. Removing a gallery entry or stopping sharing leaves R2 objects in place. The scheduled retention process owns final reference checks and removal.

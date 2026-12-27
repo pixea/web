@@ -11,6 +11,7 @@ import { galleryPhotos } from "@/db/schema";
 import { capacity } from "@/studios/delivery";
 import { invitation, managedGallery, site } from "@/studios/server";
 import { manage } from "../../actions";
+import { deadlineLabel } from "../../deadline";
 import Confirm from "./confirm";
 import CopyLink from "./copy";
 import Upload from "./upload";
@@ -27,6 +28,7 @@ export default async function Manager({
   const key = invitation(gallery);
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
+  const deadline = deadlineLabel(gallery.expiresAt, locale);
   const rows = await getDb()
     .select()
     .from(galleryPhotos)
@@ -58,32 +60,39 @@ export default async function Manager({
         </span>
       </div>
       {gallery.expiresAt ? (
-        <form action={change} className="flex flex-wrap gap-3 my-4">
-          <label>
-            {sk ? "Platí do" : "Available until"}{" "}
-            <time dateTime={new Date(gallery.expiresAt).toISOString()}>
-              {new Date(gallery.expiresAt).toLocaleString(locale, {
-                timeZone: "Europe/Bratislava",
-              })}
-            </time>{" "}
-            · {sk ? "Pridať dni" : "Add days"}
-            <TextField.Root
-              name="extra"
-              type="number"
-              min="1"
-              max="365"
-              defaultValue="30"
-              required
-            />
-          </label>
-          <Button name="operation" value="extend">
-            {sk ? "Predĺžiť" : "Extend"}
-          </Button>
+        <form
+          action={change}
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-3 text-sm"
+        >
+          <time
+            className="text-gray-11"
+            dateTime={new Date(gallery.expiresAt).toISOString()}
+          >
+            {deadline}
+          </time>
+          <input type="hidden" name="deadline" value={gallery.expiresAt} />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2">
+              {sk ? "Pridať dni" : "Add days"}
+              <TextField.Root
+                className="w-20"
+                name="extra"
+                type="number"
+                min="1"
+                max="365"
+                defaultValue="30"
+                required
+              />
+            </label>
+            <Button name="operation" value="extend" variant="soft">
+              {sk ? "Predĺžiť" : "Extend"}
+            </Button>
+          </div>
         </form>
       ) : (
-        <p>
-          {gallery.retentionDays}{" "}
-          {sk ? "dní od zverejnenia" : "days from publication"}
+        <p className="mt-2 text-sm text-gray-11">
+          {sk ? "Počet dní od prvého zdieľania" : "Days from first share"} ·{" "}
+          {gallery.retentionDays}
         </p>
       )}
       {!key && (
@@ -110,6 +119,7 @@ export default async function Manager({
           <>
             <CopyLink
               sk={sk}
+              deadline={deadline}
               link={
                 (await site()).protocol +
                 gallery.host +
@@ -127,7 +137,12 @@ export default async function Manager({
         ) : (
           <>
             <div className="flex flex-wrap justify-between items-start gap-4">
-              <Upload id={id} remaining={capacity - rows.length} sk={sk} />
+              <Upload
+                id={id}
+                remaining={capacity - rows.length}
+                pending={pending.map((photo) => photo.id)}
+                sk={sk}
+              />
               {!!photos.length && !pending.length && (
                 <form action={change}>
                   <Button size="3" name="operation" value="share" type="submit">
@@ -167,7 +182,7 @@ export default async function Manager({
         {photos.map((photo, i) => {
           const cover = photo.id === (gallery.coverId ?? photos[0]?.id);
           return (
-            <li key={photo.id}>
+            <li key={photo.id} className="min-w-0">
               <Image
                 unoptimized
                 width={640}

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import app from "../.open-next/worker.js";
-export * from "../.open-next/worker.js";
+import app from "../streaming/worker.js";
+export * from "../streaming/worker.js";
 import { sweep, day } from "./storage.mjs";
 import { notify, unsubscribe } from "./notifications.mjs";
 

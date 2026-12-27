@@ -1,5 +1,5 @@
-import app from "../.open-next/worker.js";
-export * from "../.open-next/worker.js";
+import app from "../streaming/worker.js";
+export * from "../streaming/worker.js";
 import { sweep } from "./storage.mjs";
 import { notify, unsubscribe } from "./notifications.mjs";
 

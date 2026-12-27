@@ -10,14 +10,17 @@ type Task = { id: string; file: File };
 export default function Upload({
   id,
   remaining,
+  pending,
   sk,
 }: {
   id: string;
   remaining: number;
+  pending: string[];
   sk: boolean;
 }) {
   const router = useRouter();
-  const [failed, setFailed] = useState<Task[]>([]);
+  const [errors, setFailed] = useState<Task[]>([]);
+  const failed = errors.filter((task) => pending.includes(task.id));
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   async function send(batch: Task[]) {

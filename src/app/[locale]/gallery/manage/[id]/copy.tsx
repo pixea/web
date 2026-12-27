@@ -2,13 +2,22 @@
 import { Button, TextArea, TextField } from "@radix-ui/themes";
 import { useState } from "react";
 
-export default function CopyLink({ sk, link }: { sk: boolean; link: string }) {
+export default function CopyLink({
+  sk,
+  link,
+  deadline,
+}: {
+  sk: boolean;
+  link: string;
+  deadline: string | null;
+}) {
   const [text, setText] = useState(
     sk
       ? "Vaše fotografie sú pripravené na stiahnutie."
       : "Your photographs are ready to download.",
   );
   const [notice, setNotice] = useState("");
+  const [includeDate, setIncludeDate] = useState(true);
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -44,9 +53,34 @@ export default function CopyLink({ sk, link }: { sk: boolean; link: string }) {
           className="my-2"
           value={text}
           aria-label={sk ? "Správa" : "Message"}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setNotice("");
+            setText(event.target.value);
+          }}
         />
-        <Button variant="soft" onClick={() => copy(text.trim() + "\n" + link)}>
+        {deadline && (
+          <label className="mb-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={includeDate}
+              onChange={(event) => {
+                setNotice("");
+                setIncludeDate(event.target.checked);
+              }}
+            />
+            {sk ? "Pridať dátum skončenia platnosti" : "Include expiry date"}
+          </label>
+        )}
+        <Button
+          variant="soft"
+          onClick={() =>
+            copy(
+              [text.trim(), includeDate && deadline, link]
+                .filter(Boolean)
+                .join("\n"),
+            )
+          }
+        >
           {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
         </Button>
       </details>
