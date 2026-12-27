@@ -78,6 +78,13 @@
       "when": 1798366845770,
       "tag": "0010_staff_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798368363156,
+      "tag": "0011_support_inbox",
+      "breakpoints": true
     }
   ]
 }

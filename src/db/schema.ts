@@ -248,11 +248,47 @@ const deliveryFields = () => ({
   sent: text(),
 });
 
+export const supportThreads = sqliteTable(
+  "supportThread",
+  {
+    id: id(),
+    mailbox: text().notNull(),
+    contact: text().notNull(),
+    subject: text().notNull(),
+    address: text().notNull().unique(),
+  },
+  (table) => [index("support_contact").on(table.contact)],
+);
+
+export const supportMessages = sqliteTable(
+  "supportMessage",
+  {
+    id: id(),
+    threadId: text().references(() => supportThreads.id),
+    messageId: text(),
+    body: text(),
+    created: text().notNull().default(now),
+    reviewed: text(),
+  },
+  (table) => [
+    index("support_thread").on(table.threadId, table.created),
+    index("support_recent").on(table.created),
+    index("support_pending")
+      .on(table.created)
+      .where(sql`${table.reviewed} is null`),
+    check(
+      "support_body",
+      sql`(${table.threadId} is null and ${table.body} is null and ${table.messageId} is null) or (${table.threadId} is not null and ${table.body} is not null and length(${table.body}) between 1 and 4000)`,
+    ),
+  ],
+);
+
 export const directMail = sqliteTable(
   "directMail",
   {
     id: id(),
     recipient: text().notNull(),
+    replyId: text().references(() => supportMessages.id),
     subject: text().notNull(),
     locale: text({ enum: ["en", "sk"] }).notNull(),
     note: text().notNull(),
@@ -260,6 +296,7 @@ export const directMail = sqliteTable(
     ...deliveryFields(),
   },
   (table) => [
+    index("direct_reply").on(table.replyId),
     index("mail_recipient").on(table.recipient, table.created),
     index("direct_mail_sent").on(table.sent, table.id),
   ],
