@@ -1,3 +1,9 @@
+import {
+  catalogMatches,
+  catalogSnapshot,
+  reminderDiscount,
+  reminderLifetime,
+} from "./discounts.ts";
 import { estimateMaterials } from "./materials.ts";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
@@ -23,12 +29,59 @@ export async function commitOrder(
     crypto.getRandomValues(new Uint32Array(1))[0],
   ).padStart(10, "0");
   const user = cart.source === "user";
-  if (award && !rewardTestsEnabled()) return null;
-  if (snapshot.reward && (!user || award?.percent !== snapshot.reward.percent))
+  const resume = cart.access?.resume;
+  if (
+    cart.access &&
+    (!user ||
+      !resume ||
+      award ||
+      resume.email.toLowerCase() !== snapshot.checkout.email)
+  )
     return null;
+  const cartOwner = resume && user ? cart.userId : account;
+  if (award && !rewardTestsEnabled()) return null;
   const { email, phone, delivery, address } = snapshot.checkout;
+  const reward = snapshot.reward;
+  const offer =
+    reward?.source === "reminder" && reward.expiresAt
+      ? reminderDiscount(
+          cartOwner,
+          email,
+          cart.content,
+          products,
+          reward.expiresAt - reminderLifetime,
+        )
+      : undefined;
+  if (reward?.source === "reminder") {
+    if (
+      !offer ||
+      !user ||
+      award ||
+      !reward.expiresAt ||
+      reward.expiresAt <= Date.now() ||
+      offer.saving.percent !== reward.percent ||
+      offer.saving.reason !== reward.reason ||
+      offer.saving.cents !== reward.cents ||
+      offer.saving.eligible !== reward.eligible ||
+      offer.lines.length !== snapshot.lines.length ||
+      snapshot.lines.some(
+        (line, i) =>
+          line.galleryDiscountCents ||
+          line.beforeReward !== offer.lines[i].beforeReward ||
+          line.cents !== offer.lines[i].cents,
+      ) ||
+      snapshot.total !==
+        snapshot.lines.reduce(
+          (sum, line) => sum + line.cents,
+          snapshot.deliveryFee + snapshot.paymentFee,
+        )
+    )
+      return null;
+  } else if (reward && (!user || award?.percent !== reward.percent))
+    return null;
   const matches = user
-    ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?'
+    ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?' +
+      (resume ? " AND email=? AND emailVerified IS NOT NULL" : "")
     : 'SELECT 1 FROM "guest-cart" WHERE id=? AND content=?';
   const insert = db
     .prepare(
@@ -36,13 +89,16 @@ export async function commitOrder(
     INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress,materialEstimates)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
     AND (SELECT json_array(orderId,percent) FROM (${bestReward})) IS ?
-    AND NOT EXISTS (
-      SELECT 1 FROM json_each(?) j LEFT JOIN product p ON p.id=json_extract(j.value,'$.id')
-      WHERE p.id IS NULL OR p.status!='active' OR json(p.pricing)!=json_extract(j.value,'$.pricing')
-      OR json(p.size)!=json_extract(j.value,'$.size') OR json(p.files)!=json_extract(j.value,'$.files')
-      OR json(p.materialRules) IS NOT json_extract(j.value,'$.materialRules')
-      OR json(p.configuration)!=json_extract(j.value,'$.configuration') OR json(p.name)!=json_extract(j.value,'$.name')
-    )`,
+    AND ${catalogMatches}
+    ${
+      offer
+        ? `AND EXISTS (
+      SELECT 1 FROM retentionLog l JOIN user u ON u.id=?
+      WHERE l.key=? AND l.state='offered' AND l.reason=? AND l.since=?
+      AND l.since+?>unixepoch('subsec')*1000 AND u.emailVerified IS NOT NULL AND lower(u.email)=?
+    )`
+        : ""
+    }`,
     )
     .bind(
       id,
@@ -53,7 +109,7 @@ export async function commitOrder(
       snapshot.total,
       email,
       phone,
-      user ? account : null,
+      user && !resume ? account : null,
       JSON.stringify(snapshot.lines.map((line) => line.item)),
       JSON.stringify({
         type: delivery === "zbox" ? "pickup" : "courier",
@@ -61,38 +117,33 @@ export async function commitOrder(
       }),
       JSON.stringify({ ...address, country: "SK" }),
       JSON.stringify(estimates),
-      account,
+      cartOwner,
       JSON.stringify(cart.content),
-      user && rewardTestsEnabled() ? account : null,
+      ...(resume ? [resume.email] : []),
+      offer
+        ? cartOwner
+        : user && !resume && rewardTestsEnabled()
+          ? account
+          : null,
       award ? JSON.stringify([award.orderId, award.percent]) : null,
-      JSON.stringify(
-        products.map(
-          ({
-            id,
-            pricing,
-            size,
-            files,
-            configuration,
-            name,
-            materialRules,
-          }) => ({
-            id,
-            pricing,
-            size,
-            files,
-            configuration,
-            name,
-            materialRules,
-          }),
-        ),
-      ),
+      catalogSnapshot(products),
+      ...(offer
+        ? [
+            cartOwner,
+            offer.key,
+            offer.proof,
+            offer.since,
+            reminderLifetime,
+            email,
+          ]
+        : []),
     );
   const consume = user
     ? db
         .prepare(
           'UPDATE "user" SET cart=NULL WHERE id=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)',
         )
-        .bind(account, id)
+        .bind(cartOwner, id)
     : db
         .prepare(
           'UPDATE "guest-cart" SET content=? WHERE id=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)',
@@ -108,6 +159,15 @@ export async function commitOrder(
   const [accepted] = await db.batch([
     insert,
     consume,
+    ...(offer
+      ? [
+          db
+            .prepare(
+              `UPDATE retentionLog SET state='redeemed' WHERE key=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)`,
+            )
+            .bind(offer.key, id),
+        ]
+      : []),
     ...(award && snapshot.reward
       ? [
           db

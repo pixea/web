@@ -77,12 +77,14 @@ function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
 
 export default function Form({
   assisted,
+  resumed,
   authenticated,
   shared,
   initial,
   products,
 }: {
   assisted: boolean;
+  resumed?: boolean;
   authenticated: boolean;
   shared: boolean;
   initial: EditorView;
@@ -452,15 +454,17 @@ export default function Form({
           )
         }
         addExtra={
-          <Phone
-            view={view}
-            sync={sync}
-            shared={shared}
-            dimensions={dimensions}
-            authenticated={authenticated}
-            disabled={busy}
-            redirect={getPathname({ locale, href: "/order" })}
-          />
+          !resumed && (
+            <Phone
+              view={view}
+              sync={sync}
+              shared={shared}
+              dimensions={dimensions}
+              authenticated={authenticated}
+              disabled={busy}
+              redirect={getPathname({ locale, href: "/order" })}
+            />
+          )
         }
         filters={
           (soft.length > 0 || cropped.length > 0) && (

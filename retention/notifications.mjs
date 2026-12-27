@@ -1,5 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { bestReward } from "../src/shop/rewards.ts";
+import {
+  reminderDiscount,
+  catalogMatches,
+  catalogSnapshot,
+} from "../src/shop/discounts.ts";
 import { day } from "./storage.mjs";
+import { selection } from "./cart-summary.mjs";
 import { reminder, stopReminders } from "./reminder.mjs";
 
 function signature(secret, id, email) {
@@ -152,6 +159,7 @@ export async function notify(env, now, send, failures, daily = true) {
           ? "en"
           : "sk"
         : reminderLocale;
+    let offer, catalog;
     await once(
       ["bag", id, bag.id, bag.saved, stage],
       email,
@@ -163,8 +171,30 @@ export async function notify(env, now, send, failures, daily = true) {
             id,
             token: signature(env.AUTH_SECRET, id, email),
           });
+        const summary = await selection(db, bag, locale);
+        const candidate = reminderDiscount(
+          id,
+          email,
+          bag,
+          summary.catalog,
+          now,
+        );
+        if (candidate && !(await db.prepare(bestReward).bind(id).first())) {
+          offer = candidate;
+          catalog = catalogSnapshot(summary.catalog);
+        }
         return {
-          ...(await reminder(origin, locale, env.AUTH_SECRET, id, email)),
+          ...(await reminder(
+            origin,
+            locale,
+            env.AUTH_SECRET,
+            id,
+            email,
+            bag,
+            now,
+            summary,
+            offer?.saving,
+          )),
           headers: {
             "List-Unsubscribe": "<" + stop + ">",
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -181,15 +211,36 @@ export async function notify(env, now, send, failures, daily = true) {
           )
             return false;
         // A lost response must not trigger the same optional reminder a day later.
-        return db
+        const reserve = db
           .prepare(
             `INSERT OR IGNORE INTO retentionLog
              SELECT ?,?,'attempted','bag' FROM user
              WHERE id=? AND email=? AND cart=? AND reminderLocale=? AND emailVerified IS NOT NULL
+             ${offer ? `AND NOT EXISTS (${bestReward}) AND ${catalogMatches}` : ""}
              RETURNING key`,
           )
-          .bind(key, now, id, email, cart, reminderLocale)
-          .first();
+          .bind(
+            key,
+            now,
+            id,
+            email,
+            cart,
+            reminderLocale,
+            ...(offer ? [id, catalog] : []),
+          );
+        if (!offer) return reserve.first();
+        const [, issued] = await db.batch([
+          reserve,
+          db
+            .prepare(
+              `INSERT INTO retentionLog(key,since,state,reason)
+            SELECT ?,?,'offered',? WHERE changes()=1
+            ON CONFLICT(key) DO UPDATE SET since=excluded.since,reason=excluded.reason
+            WHERE state='offered'`,
+            )
+            .bind(offer.key, now, offer.proof),
+        ]);
+        return issued.meta.changes === 1;
       },
     );
   }

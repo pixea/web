@@ -350,7 +350,7 @@ export default async function Receipt({
                 )}
               />
               {snapshot.reward && (
-                <RewardLine reward={snapshot.reward} locale={locale} />
+                <RewardLine reward={snapshot.reward} locale={locale} accepted />
               )}
               <SummaryRow
                 label={t.delivery}

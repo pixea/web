@@ -232,7 +232,13 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   assert.equal(receipt.lines[0].cents, 850);
   assert.equal(receipt.deliveryFee, 250);
   assert.equal(receipt.paymentFee, 0);
-  assert.deepEqual(receipt.reward, { percent: 15, eligible: 1000, cents: 150 });
+  assert.deepEqual(receipt.reward, {
+    percent: 15,
+    eligible: 1000,
+    cents: 150,
+    source: "feedback",
+    reason: "order-feedback",
+  });
   assert.equal(
     await db.prepare('SELECT count(*) n FROM "order"').first("n"),
     3,

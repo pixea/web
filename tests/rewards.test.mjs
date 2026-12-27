@@ -32,11 +32,18 @@ test("use eligible product revenue only, rounding once over the mixed order", ()
   const c = { item: { id: "c" }, cents: 3000, galleryDiscountCents: 1000 };
   assert.deepEqual(applyReward([c], award), { lines: [c] });
   assert.deepEqual(applyReward([a], null), { lines: [a] });
-  const result = applyReward([a, c, b], award);
-  assert.deepEqual(result.reward, { percent: 10, eligible: 210, cents: 21 });
+  assert.deepEqual(applyReward([a, c, b], award), { lines: [a, c, b] });
+  const result = applyReward([a, b], award);
+  assert.deepEqual(result.reward, {
+    percent: 10,
+    eligible: 210,
+    cents: 21,
+    source: "feedback",
+    reason: "order-feedback",
+  });
   assert.deepEqual(
     result.lines.map((line) => line.cents),
-    [94, 3000, 95],
+    [94, 95],
   );
   assert.equal(result.lines[0].item.price, 0.94);
   assert.equal(a.cents, 105);

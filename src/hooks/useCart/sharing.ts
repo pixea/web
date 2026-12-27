@@ -136,7 +136,7 @@ export async function endSharingAction(id: string) {
 
 export async function leaveSharedCartAction() {
   const active = await readCart();
-  if (active?.access) {
+  if (active?.access && !active.access.resume) {
     await editCart((cart) => {
       delete cart.share;
     }, active.content.id).catch((error) => {

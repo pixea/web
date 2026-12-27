@@ -1,11 +1,12 @@
 import { createHmac } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
+import { deadline, money } from "../src/shop/copy.ts";
+import { returnToken } from "./resume.mjs";
 import support from "../content/contact.json" with { type: "json" };
 
 const words = {
   sk: {
-    title: "Vaše fotografie sú uložené",
-    intro: "Na pokračovanie stačí overiť e-mail.",
+    private: "Jednorazový odkaz platí 48 hodín.",
     resume: "Pokračovať v objednávke",
     stop: "Vypnúť pripomienky",
     confirm: "Vypnúť pripomienky košíka?",
@@ -16,8 +17,7 @@ const words = {
     back: "Späť na Pixea",
   },
   en: {
-    title: "Your photos are saved",
-    intro: "Sign in to continue where you left off.",
+    private: "This one-time link works for 48 hours.",
     resume: "Continue my order",
     stop: "Stop reminders",
     confirm: "Stop cart reminders?",
@@ -62,6 +62,8 @@ function render(locale, title, content) {
     @media(prefers-color-scheme:dark) {
       body {background:#141518!important;color:#f0f0f3!important}
       a:not(.primary),.brand {color:#9dbaff!important}
+      .muted {color:#bfc3cf!important}
+      .summary {background:#202532!important}
       footer {border-color:#36373b!important}
     }
   </style>
@@ -76,11 +78,60 @@ function render(locale, title, content) {
 </html>`;
 }
 
-export async function reminder(origin, locale, secret, id, email) {
+function escape(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function recap(lines) {
+  if (!lines.length) return "";
+  return `<table role="presentation" width="100%" class="summary" cellspacing="0" cellpadding="0" style="border-radius:16px;background:#f2f5fc;margin:0 0 24px;padding:8px 18px;font:16px/22px Arial,sans-serif">
+  ${lines
+    .map(
+      ({ name, units, detail }) => `<tr>
+  <td style="padding:10px 0;overflow-wrap:anywhere"><strong>${escape(name)}</strong>
+  ${detail ? `<div class="muted" style="font-size:15px;color:#454a55;margin-top:3px">${escape(detail)}</div>` : ""}</td>
+  <td valign="top" align="right" style="padding:10px 0 10px 10px;white-space:nowrap;font-weight:bold">${units}</td>
+  </tr>`,
+    )
+    .join("")}</table>`;
+}
+
+function offerCopy(locale, offer) {
+  const sk = locale === "sk";
+  const until = deadline(offer.expiresAt, locale);
+  const saving = money(offer.cents, locale);
+  return sk
+    ? [
+        "Dokončite objednávku teraz a získajte zľavu " +
+          offer.percent +
+          " % na tlač.",
+        "Ušetríte " + saving + ". Platí do " + until + ".",
+      ]
+    : [
+        "Finish your order now for " + offer.percent + "% off your prints.",
+        "Save " + saving + " until " + until + " (Bratislava time).",
+      ];
+}
+
+export async function reminder(
+  origin,
+  locale,
+  secret,
+  id,
+  email,
+  bag,
+  now,
+  { title, intro, lines },
+  offer,
+) {
   const t = words[locale];
-  const cart = locale === "sk" ? "/sk/objednavka" : "/en/order";
+  const path =
+    locale === "sk" ? "/sk/objednavka/pokracovat" : "/en/order/resume";
   const resume =
-    origin + "/" + locale + "/auth?" + new URLSearchParams({ redirect: cart });
+    origin + path + "#" + (await returnToken(secret, id, email, bag, now));
   const code = await new EncryptJWT({ id, email })
     .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
     .encrypt(key(secret));
@@ -89,25 +140,42 @@ export async function reminder(origin, locale, secret, id, email) {
     "/api/unsubscribe-bag?" +
     new URLSearchParams({ lang: locale, code });
   const help = contacts(locale);
+  const [promotion, deadline] = offer ? offerCopy(locale, offer) : [];
   const html = render(
     locale,
-    t.title,
+    title,
     `
-    <p style="margin:0 0 22px">${t.intro}</p>
+    ${intro ? `<p style="margin:0 0 22px">${intro}</p>` : ""}
+    ${recap(lines)}
+    ${
+      promotion
+        ? `<p style="font-weight:bold;margin:0 0 4px">${promotion}</p>
+    <p class="muted" style="font-size:15px;line-height:21px;color:#454a55;margin:0 0 18px">${deadline}</p>`
+        : ""
+    }
     <a class="primary" ${button} href="${resume}">${t.resume}</a>
+    <p class="muted" style="font-size:14px;line-height:20px;margin:12px 0 0;color:#60646c">${t.private}</p>
     <footer style="margin-top:30px;border-top:1px solid #e1e2e5;padding-top:16px;font-size:14px;line-height:22px">
       <a ${link} href="${stop.replaceAll("&", "&amp;")}">${t.stop}</a>
       <p style="margin:12px 0 0">${help.map(([label, url]) => `<a ${link} href="${url}">${label}</a>`).join("&nbsp;&nbsp;&nbsp;")}</p>
     </footer>`,
   );
   const text = [
-    t.title,
-    t.intro,
+    title,
+    intro,
+    ...lines.map(({ name, units, detail }) =>
+      [name, units, detail].filter(Boolean).join(" · "),
+    ),
+    promotion,
+    deadline,
     t.resume + "\n" + resume,
+    t.private,
     t.stop + "\n" + stop,
     help.map(([label]) => label).join(" · "),
-  ].join("\n\n");
-  return { subject: t.title, html, text };
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject: title, html, text };
 }
 
 export async function stopReminders(request, env, params) {

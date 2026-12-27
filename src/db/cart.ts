@@ -1,6 +1,6 @@
 import { getLocale } from "next-intl/server";
 import { cookies } from "next/headers";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, isNotNull } from "drizzle-orm";
 import { openGrant, shareCookie, type Grant } from "./phone";
 import { auth } from "@/auth";
 import { uuidV4 } from "@/utils/uuid";
@@ -19,6 +19,8 @@ export async function guestCartId() {
 }
 
 function allowed(content: ShoppingCart, access: Grant) {
+  if (access.resume)
+    return access.source === "user" && content.id === access.cart;
   return (
     content.id === access.cart &&
     content.share?.device === access.id &&
@@ -36,7 +38,8 @@ export async function readCart(): Promise<ActiveCart | undefined> {
     const access = await openGrant(token.value, "access");
     if (!access) return;
     const { source, account } = access;
-    const content = await storedCart(source, account);
+    if (access.resume && (await auth())?.user) return;
+    const content = await storedCart(source, account, 4, access.resume?.email);
     if (!content || !allowed(content, access)) return;
     return source === "user"
       ? { source, content, access, userId: account }
@@ -56,7 +59,11 @@ export async function startCart(): Promise<ActiveCart> {
   if (await hasSharedCart()) throw new CartExpired();
   const userId = (await auth())?.user?.id;
   // A reused guest cookie must never recreate a previous photo namespace.
-  const content = { locale: await getLocale(), id: crypto.randomUUID(), saved: new Date().toISOString() };
+  const content = {
+    locale: await getLocale(),
+    id: crypto.randomUUID(),
+    saved: new Date().toISOString(),
+  };
   const db = getDb();
   if (userId) {
     await db
@@ -101,15 +108,26 @@ export async function editCart(
         throw new CartExpired();
       return mutate(content, undo);
     },
+    active.access?.resume?.email,
   );
 }
 
 export class CartExpired extends Error {}
 
+function owner(id: string, recipient?: string) {
+  return and(
+    eq(users.id, id),
+    recipient
+      ? and(eq(users.email, recipient), isNotNull(users.emailVerified))
+      : undefined,
+  );
+}
+
 export async function storedCart(
   source: ActiveCart["source"],
   id: string,
   retries = 4,
+  recipient?: string,
 ): Promise<ShoppingCart | null | undefined> {
   const db = getDb();
   const stored =
@@ -118,7 +136,7 @@ export async function storedCart(
           await db
             .select({ cart: users.cart })
             .from(users)
-            .where(eq(users.id, id))
+            .where(owner(id, recipient))
             .get()
         )?.cart
       : (
@@ -156,7 +174,7 @@ export async function storedCart(
     ]);
     if (!changed.meta.changes) {
       if (!retries) throw new CartExpired("Cart changed while expiring");
-      return storedCart(source, id, retries - 1);
+      return storedCart(source, id, retries - 1, recipient);
     }
     return;
   }
@@ -171,10 +189,11 @@ export async function updateStoredCart(
     cart: ShoppingCart,
     undo?: ShoppingCart["undo"],
   ) => Promise<void> | void,
+  recipient?: string,
 ): Promise<ShoppingCart> {
   const db = getDb();
   for (let attempt = 0; attempt < 8; attempt++) {
-    const previous = await storedCart(source, id);
+    const previous = await storedCart(source, id, 4, recipient);
     if (!previous || previous.id !== cartId)
       throw new CartExpired("Cart expired");
     const cart = structuredClone(previous);
@@ -188,7 +207,7 @@ export async function updateStoredCart(
         ? await db
             .update(users)
             .set({ cart })
-            .where(and(eq(users.id, id), eq(users.cart, previous)))
+            .where(and(owner(id, recipient), eq(users.cart, previous)))
             .run()
         : await db
             .update(guestCarts)

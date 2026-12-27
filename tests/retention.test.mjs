@@ -226,8 +226,9 @@ test("a bag reminder reserves its interval once even if the provider response is
   assert.deepEqual(state(), ["attempted"]);
   const [, email, subject, text, headers] = sent[0];
   assert.equal(email, "a@example.invalid");
-  assert.match(subject, /fotografie/);
-  assert.match(text, /sk\/auth/);
+  assert.equal(subject, "Nedokončená objednávka");
+  assert.match(text, /V košíku na vás čaká jedna fotka/);
+  assert.match(text, /sk\/objednavka\/pokracovat#/);
   assert.doesNotMatch(text, /private|gallery\//);
   assert.equal(headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
   await run(7);
@@ -276,7 +277,7 @@ test("opt-out, checkout, edits and missing originals veto reminders during the l
   env.PHOTOS.head = head;
   await notify(env, now + day, (...args) => sent.push(args));
   assert.equal(sent.length, 1);
-  assert.match(sent[0][3], /en\/auth/);
+  assert.match(sent[0][3], /en\/order\/resume#/);
   sql.exec("UPDATE user SET cart=NULL");
   await notify(env, now + 7 * day, (...args) => sent.push(args));
   assert.equal(sent.length, 1);

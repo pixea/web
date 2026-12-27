@@ -75,6 +75,7 @@ type Props = {
   revision: string;
   bankRevision: string;
   email: string;
+  reminder?: boolean;
   phone: string;
   saved?: Partial<Address>;
   items: ReactNode;
@@ -90,7 +91,7 @@ type Props = {
     terms: string,
   ) => Promise<{
     id?: string;
-    error?: "changed" | "invalid" | "missing" | "retry";
+    error?: "changed" | "invalid" | "missing" | "retry" | "recipient";
   }>;
   recover?: (
     revision: string,
@@ -118,6 +119,7 @@ function Fields({
   firstItem,
   revision,
   bankRevision,
+  reminder,
   email,
   phone,
   saved,
@@ -161,13 +163,20 @@ function Fields({
   const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
-  const moveFocus = useRef(false);
+  const moveFocus = useRef<boolean | "recipient">(false);
   useEffect(() => {
-    if (!moveFocus.current) return;
+    if (!moveFocus.current || pending) return;
+    const target = moveFocus.current;
     moveFocus.current = false;
+    if (target === "recipient") {
+      details.current
+        ?.querySelector<HTMLInputElement>("input[name=email]")
+        ?.focus();
+      return;
+    }
     details.current?.querySelector("legend")?.focus({ preventScroll: true });
     details.current?.scrollIntoView({ block: "nearest" });
-  }, [review]);
+  }, [review, pending]);
   // The browser's own Back leads from the check to the delivery details.
   useEffect(() => {
     const back = () =>
@@ -326,6 +335,12 @@ function Fields({
         if (result.id) return openReceipt(result.id);
         const reason = result.error ?? "retry";
         if (reason === "retry") return checkReceipt();
+        if (reason === "recipient") {
+          mark("recipient", true);
+          moveFocus.current = "recipient";
+          setReview(false);
+          return;
+        }
         setError(reason);
         if (reason === "invalid") {
           moveFocus.current = true;
@@ -365,13 +380,22 @@ function Fields({
   function field(key: keyof Address | "email" | "phone", autoComplete: string) {
     const contact = key === "email" || key === "phone";
     const value = contact ? values[key] : address[key];
+    const recipient =
+      reminder && key === "email"
+        ? locale === "sk"
+          ? "Použite e-mail, na ktorý vám prišla pripomienka."
+          : "Use the address that received your reminder."
+        : undefined;
     return (
       <Field
         label={t[key]}
+        hint={recipient}
         error={
           contact && wrong.includes(key)
             ? order(key === "email" ? "invalidEmail" : "invalidPhone")
-            : undefined
+            : wrong.includes("recipient")
+              ? recipient
+              : undefined
         }
         name={key}
         type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
@@ -393,6 +417,7 @@ function Fields({
         }}
         onChange={(event) => {
           mark(key, false);
+          if (recipient) mark("recipient", false);
           const next = event.target.value;
           const match =
             key === "street" &&
