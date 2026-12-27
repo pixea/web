@@ -25,9 +25,32 @@ A verified buyer can reply on the receipt. Staff see [web and email replies](sk-
 
 Only issued addresses are processed. Incoming messages require a signed event, matching provider copy, one recipient, matching checkout sender and an authentication header reporting a DMARC pass. Treat all email as untrusted correspondence. A webhook signature verifies Resend, and mail headers alone cannot verify the buyer. No reply changes order status or payment. Plain text only is shown. Inspect ambiguous replies in Resend using the provider ID under **Needs attention**. Their content stays out of Pixea.
 
+## Staff messages
+
+Search current and past orders from **Orders** with an exact order number, email or phone. The same search in **Messages** finds customer-facing sent emails. Search terms are submitted privately. Order numbers accept a leading `#`, and Slovak phone numbers accept local or international formatting.
+
+Choose **New message** and enter one address or select a customer or order. Selecting an order locks the address to its buyer and adds the message to the private thread. Selecting an email address sends directly with replies to the shop inbox. Check the recipient, language and text before sending. The preview environment allows drafting only.
+
+History shows recorded subjects and staff notes where available. Older entries may have only a status and time. A sent timestamp means provider acceptance. It does not confirm inbox delivery.
+
+| View             | Slovak · phone                                                | English · desktop                        |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| Find orders      | [Search](staff/sk-order-search.png)                           | [Search](staff/en-order-search.png)      |
+| Pick a recipient | [Customer or order](staff/sk-picker.png)                      | [Customer or order](staff/en-picker.png) |
+| Write            | [Message](staff/sk-composer.png)                              | [Message](staff/en-composer.png)         |
+| Review           | [Order note](staff/sk-review.png)                             | [Order note](staff/en-review.png)        |
+| Sent             | [History](staff/sk-sent.png) · [320 px](staff/sk-compact.png) | [History](staff/en-sent.png)             |
+| Direct email     | [Light](staff/sk-direct-email.png)                            | [Dark](staff/en-direct-email.png)        |
+
+### Automatic confirmation
+
+For production, subscribe to `email.sent` at `https://pixea.sk/api/order-mail` and store the signing secret in `PIXEA_SENT_WEBHOOK_SECRET`. This webhook works independently of incoming replies. For automatic lookup on opening a pending email, configure the dedicated full-access `PIXEA_INBOUND_RESEND_KEY` in production. Keep the existing sending key unchanged. Neither setting belongs in a preview or build.
+
+Pixea adds a random `pixea` tag to each new send and saves the provider ID after acceptance. A signed event can confirm a timed-out request and release the next email. When staff open a pending email, Pixea can also check the newest 100 sends and retrieve up to three candidate records. Only a unique matching tag, sender, single recipient, subject and proof of acceptance can resolve a message. Missing evidence, ambiguous results and untagged legacy emails still require manual review.
+
 ## Reviewing a paused email
 
-Open the order and find **Pending emails**. Customer and shop messages wait in separate queues. Retry uses the original message and key while the provider still remembers the key. An uncertain attempt pauses that queue two minutes before the 24-hour limit. Older saved messages without a reliable first attempt time also require review.
+Find **Pending emails** on the order or under **Messages** for direct emails. Customer and shop messages wait in separate queues. Retry uses the original message and key while the provider still remembers the key. An uncertain attempt pauses that queue two minutes before the 24-hour limit. Older saved messages without a reliable first attempt time also require review.
 
 Check Resend using the order reference, recipient, time in Bratislava and message ID (the idempotency key). Check every attempt, including any earlier timeout.
 
@@ -42,6 +65,7 @@ The remaining queued emails resume on confirmation. The order and payment stay u
 After the local build and browser setup, run the following from the repository root. The screenshots use disposable orders and a local mail sink.
 
 ```sh
-node --test --test-concurrency=1 tests/outbox.test.mjs tests/order-replies.test.mjs tests/retention.test.mjs tests/preview-retention.test.mjs
+node --test --test-concurrency=1 tests/outbox.test.mjs tests/order-replies.test.mjs tests/staff-messages.test.mjs tests/retention.test.mjs tests/preview-retention.test.mjs
 MESSAGE_SHOTS=docs/ux/review/05 node --test browser/messages.mjs
+MESSAGE_SHOTS=docs/ux/review/05/staff node --test browser/mailbox.mjs
 ```

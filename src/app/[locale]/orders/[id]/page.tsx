@@ -18,6 +18,7 @@ import { enabled, requests } from "@/shop/corrections/records";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
@@ -158,6 +159,17 @@ export default async function OrderPage({
               : "Cancelled"
             : labels.status[order.status]}
         </Badge>
+        <Link
+          prefetch={false}
+          href={{
+            pathname: "/orders/messages",
+            query: { order: order.reference },
+          }}
+          className="inline-flex items-center gap-1 py-1 font-medium text-blue-11 hover:underline"
+        >
+          <EnvelopeIcon className="size-4" />
+          {sk ? "Správy" : "Messages"}
+        </Link>
         <a
           href="#delivery"
           className="py-1 font-medium text-blue-11 hover:underline md:hidden"

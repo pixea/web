@@ -3,7 +3,7 @@ import type { outbox } from "@/db/schema";
 
 export type Message = Pick<
   typeof outbox.$inferSelect,
-  "id" | "revision" | "status" | "note"
+  "id" | "revision" | "status" | "note" | "subject" | "locale"
 >;
 
 export const cancellationId = (orderId: string) => "cancelled-" + orderId;
@@ -15,7 +15,17 @@ const pending = `FROM outbox q JOIN "order" o ON o.id=q.orderId
   WHERE q.orderId=? AND q.sent IS NULL AND o.snapshot IS NOT NULL
     AND o.reference IS NOT NULL AND o.total IS NOT NULL
     AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id)`;
-const head = `SELECT q.id ${pending} AND q.staff=? ORDER BY q.revision,q.rowid LIMIT 1`;
+const orderHead = `SELECT q.id ${pending} AND q.staff=? ORDER BY q.revision,q.rowid LIMIT 1`;
+
+export function queue(id: string) {
+  return id.startsWith("direct-")
+    ? {
+        table: "directMail",
+        head: "SELECT id FROM directMail WHERE id=? AND ?=0 AND sent IS NULL",
+        columns: "0 AS revision, 'new' AS status",
+      }
+    : { table: "outbox", head: orderHead, columns: "revision,status" };
+}
 
 // A missing timestamp on a legacy payload is ambiguous. Explicit null means
 // the provider rejected the very first request before accepting the message.
@@ -43,6 +53,7 @@ export type Pending = {
 };
 
 export async function pendingMail(db: D1Database, orderId: string) {
+  const direct = queue(orderId).table === "directMail";
   const { results } = await db
     .prepare(
       `SELECT * FROM (
@@ -52,7 +63,11 @@ export async function pendingMail(db: D1Database, orderId: string) {
           q.lease IS NOT NULL AND q.tried>=? AS busy,
           count(*) OVER (PARTITION BY q.staff) AS count,
           row_number() OVER (PARTITION BY q.staff ORDER BY q.revision,q.rowid) AS position
-        ${pending}
+        ${
+          direct
+            ? "FROM (SELECT rowid, *, 0 AS staff, 0 AS revision FROM directMail WHERE id=? AND sent IS NULL) q"
+            : pending
+        }
       ) WHERE position=1`,
     )
     .bind(...limits(Date.now()), orderId)
@@ -67,9 +82,10 @@ export async function reconcile(
   accepted: boolean,
 ) {
   const now = Date.now();
+  const { table, head } = queue(orderId);
   const result = await db
     .prepare(
-      `UPDATE outbox SET sent=?,payload=NULL,lease=NULL
+      `UPDATE ${table} SET sent=?,payload=NULL,lease=NULL,tag=NULL
        WHERE id=? AND tried IS ? AND id=(${head})
          AND NOT (${retryable}) AND (lease IS NULL OR tried<?)`,
     )
@@ -117,14 +133,15 @@ export async function deliver<T>(
     error: ErrorResponse | null;
   }>,
 ) {
+  const { table, head, columns } = queue(orderId);
   while (true) {
     const lease = crypto.randomUUID();
     const now = Date.now();
     const row = await db
       .prepare(
-        `UPDATE outbox SET lease=?,tried=? WHERE id=(${head})
+        `UPDATE ${table} SET lease=?,tried=? WHERE id=(${head})
           AND (${retryable}) AND (lease IS NULL OR tried<?)
-          RETURNING id,revision,status,note,payload`,
+          RETURNING id,${columns},note,subject,locale,payload,tag`,
       )
       .bind(
         lease,
@@ -133,19 +150,22 @@ export async function deliver<T>(
         Number(staff),
         ...limits(now),
       )
-      .first<Message & { payload: string | null }>();
+      .first<Message & { payload: string | null; tag: string | null }>();
     if (!row) return;
 
     try {
+      const tag = row.payload ? row.tag : crypto.randomUUID();
       const { firstAttemptAt, ...payload } = row.payload
         ? JSON.parse(row.payload)
-        : await compose(row);
+        : { ...(await compose(row)), tags: [{ name: "pixea", value: tag }] };
       const ready = await db
         .prepare(
-          `UPDATE outbox SET payload=? WHERE id=? AND lease=? AND id=(${head})`,
+          `UPDATE ${table} SET payload=?,tag=?,subject=coalesce(subject,?) WHERE id=? AND lease=? AND id=(${head})`,
         )
         .bind(
           JSON.stringify({ ...payload, firstAttemptAt: firstAttemptAt ?? now }),
+          tag,
+          payload.subject ?? null,
           row.id,
           lease,
           orderId,
@@ -163,7 +183,7 @@ export async function deliver<T>(
         )
           await db
             .prepare(
-              "UPDATE outbox SET payload=json_set(payload,'$.firstAttemptAt',NULL) WHERE id=? AND lease=?",
+              `UPDATE ${table} SET payload=json_set(payload,'$.firstAttemptAt',NULL) WHERE id=? AND lease=?`,
             )
             .bind(row.id, lease)
             .run();
@@ -171,13 +191,13 @@ export async function deliver<T>(
       }
       await db
         .prepare(
-          "UPDATE outbox SET sent=?,lease=NULL,payload=NULL WHERE id=? AND lease=?",
+          `UPDATE ${table} SET sent=?,providerId=?,lease=NULL,payload=NULL WHERE id=? AND lease=?`,
         )
-        .bind(new Date().toISOString(), row.id, lease)
+        .bind(new Date().toISOString(), result.data.id, row.id, lease)
         .run();
     } catch {
       await db
-        .prepare("UPDATE outbox SET lease=NULL WHERE id=? AND lease=?")
+        .prepare(`UPDATE ${table} SET lease=NULL WHERE id=? AND lease=?`)
         .bind(row.id, lease)
         .run();
       return;

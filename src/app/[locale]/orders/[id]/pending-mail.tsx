@@ -3,7 +3,24 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { flush } from "@/shop/mail";
-import { reconcile, type Pending } from "@/shop/outbox";
+import { pendingMail, reconcile, type Pending } from "@/shop/outbox";
+import { recoverMail } from "@/shop/accepted-mail";
+import CheckDelivery from "./check-delivery";
+
+async function verify(id: string) {
+  "use server";
+  if ((await auth())?.user.role !== "admin") return;
+  const db = getDb().$client;
+  const pending = await pendingMail(db, id);
+  for (const item of pending) {
+    if (item.busy || !item.tried) continue;
+    if (await recoverMail(db, id, item.staff)) {
+      await flush(id);
+      revalidatePath("/[locale]/orders", "layout");
+      return;
+    }
+  }
+}
 
 async function retry(id: string) {
   "use server";
@@ -17,7 +34,11 @@ async function resolve(id: string, message: Pending, form: FormData) {
   if ((await auth())?.user.role !== "admin") return;
   const result = form.get("provider");
   if (result !== "accepted" && result !== "rejected") return;
-  if (await reconcile(getDb().$client, id, message, result === "accepted"))
+  const db = getDb().$client;
+  if (
+    (await recoverMail(db, id, message.staff)) ||
+    (await reconcile(db, id, message, result === "accepted"))
+  )
     await flush(id);
   revalidatePath("/[locale]/orders", "layout");
 }
@@ -37,7 +58,15 @@ export default function PendingMail({
     timeZone: "Europe/Bratislava",
   });
   return (
-    <div id="messages" className="scroll-mt-24 space-y-3">
+    <div
+      id={id.startsWith("direct-") ? id : "messages"}
+      className="scroll-mt-24 space-y-3"
+    >
+      {process.env.PIXEA_ENVIRONMENT === "production" &&
+        process.env.PIXEA_INBOUND_RESEND_KEY &&
+        pending.some((m) => !m.busy && m.tried) && (
+          <CheckDelivery verify={verify.bind(null, id)} />
+        )}
       <form
         action={retry.bind(null, id)}
         className="flex items-center flex-wrap gap-3"

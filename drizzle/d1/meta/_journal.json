@@ -71,6 +71,13 @@
       "when": 1798365688745,
       "tag": "0009_order_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798366845770,
+      "tag": "0010_staff_messages",
+      "breakpoints": true
     }
   ]
 }
