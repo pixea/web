@@ -148,7 +148,7 @@ for (const locale of ["sk", "en"])
       assert.equal(await field("terms").count(), 1);
       await main
         .getByText(
-          sk ? /Vytlačenú faktúru priložíme/ : /include a printed invoice/,
+          sk ? /Faktúru dostanete aj/ : /also receive a printed copy/,
         )
         .waitFor();
       await capture(
