@@ -11,12 +11,14 @@ export async function scenario({ page, context, browser }, options) {
         visits: [],
         requests: 0,
         failed: 0,
+        failures: [],
         cancelledAfterResponse: 0,
         uploads: 0,
         thumbnails: 0,
         accessRetries: 0,
       }
     : undefined;
+  const pending = new Set();
   let step = "start",
     status = 0,
     errors = 0,
@@ -30,9 +32,19 @@ export async function scenario({ page, context, browser }, options) {
       page.on("response", (response) => {
         if (response.ok()) received.add(response.request());
       });
-      page.on("request", () => measurements.requests++);
+      page.on("request", (r) => {
+        measurements.requests++;
+        if (
+          r.method() === "POST" ||
+          new URL(r.url()).pathname.startsWith("/api/s3/")
+        )
+          pending.add(r);
+      });
+      page.on("requestfinished", (r) => pending.delete(r));
       page.on("requestfailed", (r) => {
-        const storage = new URL(r.url()).pathname.startsWith("/api/s3/");
+        pending.delete(r);
+        const path = new URL(r.url()).pathname;
+        const storage = path.startsWith("/api/s3/");
         if (!storage && r.method() === "GET" && !r.isNavigationRequest())
           return;
         if (
@@ -41,7 +53,20 @@ export async function scenario({ page, context, browser }, options) {
           received.has(r)
         )
           measurements.cancelledAfterResponse++;
-        else measurements.failed++;
+        else {
+          measurements.failed++;
+          const kind = storage
+            ? "photo"
+            : path === "/api/order-timing"
+              ? "timing"
+              : r.resourceType();
+          measurements.failures.push({
+            step,
+            kind,
+            method: r.method(),
+            aborted: r.failure()?.errorText === "net::ERR_ABORTED",
+          });
+        }
       });
     }
     page.on("response", (r) => {
@@ -345,6 +370,14 @@ export async function scenario({ page, context, browser }, options) {
             image = (
               await page.screenshot({ type: "jpeg", quality: 85 })
             ).toString("base64");
+        }
+        if (batch) {
+          step = "finish requests before reload";
+          const start = Date.now();
+          while (pending.size && Date.now() - start < 9000)
+            await page.waitForTimeout(50);
+          measurements.settleMs = Date.now() - start;
+          check(!pending.size);
         }
         step = batch
           ? "six originals after reload"
