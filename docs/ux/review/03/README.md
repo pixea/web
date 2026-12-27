@@ -32,4 +32,6 @@ Run `node --test browser/identity.mjs browser/google.mjs browser/checkout.mjs` a
 
 Two guest purchases and a later account purchase appear once each, newest first. The first row combines four landscape and three portrait prints at the same size. The order number stays beside the date. If an older purchase lacks usable print details, its number remains the heading.
 
+History shows “Archived” or “Archivovaná” only after photo access has ended. A future deadline or a hold adds no label. The receipt still explains photo retention.
+
 The examples use local test orders. Run `IDENTITY_SHOTS=/tmp/history node --test browser/identity.mjs` after the Worker build to capture the list. The checkout tests also compare the saved quantity, dimensions and reference to an actual test purchase in both languages.

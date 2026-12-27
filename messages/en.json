@@ -430,6 +430,7 @@
       "empty": "You haven’t placed an order yet.",
       "start": "Start an order",
       "number": "Order {reference}",
+      "archived": "Archived",
       "prints": "{count, plural, one {# print} other {# prints}}",
       "sets": "{count, plural, one {# set} other {# sets}}",
       "sizes": "{count, plural, one {# size} other {# sizes}}",
@@ -927,10 +928,6 @@
     "open": "We’re keeping your photos until this order is fully settled.",
     "goneTitle": "The photos from this order have expired",
     "gone": "Your order and its details stay here. To print again, add your photos and we’ll use the same settings at today’s prices.",
-    "again": "Reorder with new photos",
-    "history": {
-      "until": "Photos until {date}",
-      "gone": "Photos no longer available"
-    }
+    "again": "Reorder with new photos"
   }
 }
