@@ -115,7 +115,7 @@ export type Details = {
   seller: Omit<typeof seller, "register"> & { register?: string };
   buyer: Billing;
   email: string;
-  structuredDelivery: "outside" | "review";
+  structuredDelivery: "outside" | "review" | "verteco";
   orderLines?: Position[];
   vatRate: 23;
   lines: Position[];
@@ -248,13 +248,14 @@ export function prepare(
   command: Instruction,
   history: Issued[],
   now: number,
+  mode?: "verteco",
 ) {
   const snapshot: Snapshot = JSON.parse(sale.snapshot);
   const { checkout, locale } = snapshot;
   const buyer = billing.parse(checkout.billing);
   const issueDate = day(now);
   if (
-    structuredRequired(buyer, issueDate) ||
+    structuredRequired(buyer, issueDate) !== (mode === "verteco") ||
     !supported(snapshot) ||
     !["sk", "en"].includes(locale) ||
     !["transfer", "collection"].includes(checkout.payment) ||
@@ -319,7 +320,8 @@ export function prepare(
     vatRate: 23,
     lines: items,
     ...(kind !== "supply" && { orderLines: items }),
-    structuredDelivery: buyer.type === "business" ? "review" : "outside",
+    structuredDelivery:
+      mode ?? (buyer.type === "business" ? "review" : "outside"),
     payment: checkout.payment,
   };
   let event = "supply:" + sale.id;

@@ -1,3 +1,6 @@
+import type { Provider } from "../verteco/client.ts";
+import { dispatch, plan } from "../verteco/queue.ts";
+import type { Snapshot } from "../model";
 import {
   day,
   instruction,
@@ -79,6 +82,8 @@ export async function issue(
   actor: string,
   now = Date.now(),
   expectedRevision?: number,
+  structured?: Provider,
+  clock = Date.now,
 ) {
   const command = instruction.parse(request);
   if (!actor) throw Error("Missing issuer");
@@ -105,6 +110,7 @@ export async function issue(
     command,
     retry < 0 ? history : history.slice(0, retry),
     now,
+    structured ? "verteco" : undefined,
   );
   if (retry >= 0) {
     const original = history[retry];
@@ -125,6 +131,26 @@ export async function issue(
   }
   const id = crypto.randomUUID();
   const seller = item.snapshot.seller.companyId;
+  let next: number | null = null;
+  let delivery: D1PreparedStatement | undefined;
+  if (structured) {
+    next = await db
+      .prepare(
+        "SELECT coalesce(max(sequence),0)+1 n FROM invoice WHERE sellerId=? AND series=?",
+      )
+      .bind(seller, item.series)
+      .first<number>("n");
+    if (!next) throw Error("Series unavailable");
+    const number = item.series + "-" + String(next).padStart(6, "0");
+    const snapshot: Snapshot = JSON.parse(order.snapshot);
+    delivery = await plan(
+      db,
+      structured,
+      { ...item, id, number },
+      snapshot.bank?.iban,
+    );
+    if (day(clock()) !== item.issueDate) throw Error("Issue date changed");
+  }
   const insert = db
     .prepare(
       `WITH next(n) AS (
@@ -135,7 +161,7 @@ export async function issue(
     SELECT ?,o.id,?,?,?,?,n,?||'-'||printf('%06d',n),?,?,?,?,?,?,?,?,?,?,? FROM next,"order" o
     WHERE o.id=? AND o.email=? AND o.reference=? AND o.revision=? AND o.snapshot=? AND o.total=? AND o.paid=? AND o.settledAt IS ?
       AND o.settledCents IS ? AND o.settledBy IS ? AND o.cancelledAt IS ?
-      AND (SELECT count(*) FROM invoice i WHERE i.orderId=o.id)=?
+      AND (SELECT count(*) FROM invoice i WHERE i.orderId=o.id)=? AND n=coalesce(?,n)
       AND (?=0 OR NOT EXISTS (SELECT 1 FROM outbox q WHERE q.orderId=o.id AND q.staff=0 AND q.sent IS NULL
       AND q.id NOT LIKE 'invoice-%' AND (q.revision=0 OR q.status='delivery')))
     ON CONFLICT(event) DO NOTHING`,
@@ -172,9 +198,12 @@ export async function issue(
       order.settledBy,
       order.cancelledAt,
       history.length,
+      next,
       Number(command.kind === "correction" && !order.paid),
     );
-  await db.batch([insert, notify(db, orderId, id, id, true)]);
+  const batch = [insert, notify(db, orderId, id, id, true)];
+  if (delivery) batch.push(delivery);
+  await db.batch(batch);
   const saved = await db
     .prepare("SELECT * FROM invoice WHERE orderId=? AND event=?")
     .bind(orderId, item.event)
@@ -185,6 +214,11 @@ export async function issue(
     saved.snapshot !== JSON.stringify(item.snapshot)
   )
     throw Error("Order or document changed");
+  if (structured && saved.id === id) {
+    await dispatch(db, structured, orderId, id, clock).catch(() =>
+      console.warn("Structured invoice pending"),
+    );
+  }
   return decode(saved);
 }
 

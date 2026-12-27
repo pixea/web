@@ -6,6 +6,8 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { flush } from "../mail";
 import { enabled, issue, resendInvoice } from "./ledger";
+import { provider, ProviderError } from "../verteco/client";
+import { checkDelivery, dispatch } from "../verteco/queue";
 import type { Instruction } from "./model";
 
 async function staff() {
@@ -25,6 +27,7 @@ export async function confirmIssue(
   orderId: string,
   revision: number,
   request: Instruction,
+  structured = false,
 ) {
   const issuer = await staff();
   if (!issuer || typeof orderId !== "string" || !Number.isSafeInteger(revision))
@@ -37,9 +40,10 @@ export async function confirmIssue(
       issuer,
       Date.now(),
       revision,
+      structured ? provider(process.env) : undefined,
     );
-  } catch {
-    return false;
+  } catch (error) {
+    return error instanceof ProviderError ? error.code : false;
   }
   await refresh(orderId);
   return true;
@@ -56,4 +60,28 @@ export async function resend(orderId: string, id: string, nonce: string) {
   const queued = await resendInvoice(getDb().$client, orderId, id, nonce);
   if (queued) await refresh(orderId);
   return queued;
+}
+
+export async function reviewDelivery(
+  orderId: string,
+  id: string,
+  send: boolean,
+) {
+  const client = provider(process.env);
+  if (
+    !client ||
+    !(await staff()) ||
+    typeof orderId !== "string" ||
+    !z.uuid().safeParse(id).success ||
+    typeof send !== "boolean"
+  )
+    return false;
+  try {
+    const operation = send ? dispatch : checkDelivery;
+    await operation(getDb().$client, client, orderId, id);
+    revalidatePath("/[locale]/orders/[id]", "page");
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -163,6 +163,9 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   await run();
   for (const name of [
     "PIXEA_INVOICES",
+    "PIXEA_VERTECO_CLIENT_ID",
+    "PIXEA_VERTECO_CLIENT_SECRET",
+    "PIXEA_VERTECO_MODE",
     "PIXEA_FIO_TOKEN",
     "PIXEA_RESEND_WEBHOOK_SECRET",
     "PIXEA_MAIL_ORIGIN",

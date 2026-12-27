@@ -18,6 +18,9 @@ import {
   terms,
 } from "@/shop/invoices/model";
 import type { AcceptedOrder } from "@/shop/orders";
+import { configured } from "@/shop/verteco/client";
+import { deliveries } from "@/shop/verteco/queue";
+import DeliveryStatus from "./delivery";
 import { Issue, Resend } from "./actions";
 import { BillingSummary } from "./billing";
 
@@ -64,6 +67,13 @@ export default async function Documents({
     timeZone: "UTC",
   });
   const today = day(new Date().getTime());
+  const structured = !!billing && structuredRequired(billing, today);
+  const ready = active && configured(process.env);
+  const sent =
+    staff &&
+    current.some((doc) => doc.snapshot.structuredDelivery === "verteco")
+      ? await deliveries(getDb().$client, order.id)
+      : [];
   const advance = payment === "transfer" && order.paid && !deposit && !issued;
   return (
     <section
@@ -124,6 +134,18 @@ export default async function Documents({
                   {doc.snapshot.original.number}
                 </p>
               )}
+              {sent
+                .filter((row) => row.invoiceId === doc.id)
+                .map((delivery) => (
+                  <DeliveryStatus
+                    key={delivery.invoiceId}
+                    delivery={delivery}
+                    orderId={order.id}
+                    locale={locale}
+                    enabled={ready}
+                    today={doc.issueDate === today}
+                  />
+                ))}
               {staff && (
                 <div className="flex flex-wrap items-center gap-x-4">
                   {doc.kind === "supply" && (
@@ -144,7 +166,12 @@ export default async function Documents({
                     </a>
                   )}
                   {active && (
-                    <Resend orderId={order.id} locale={locale} id={doc.id} />
+                    <Resend
+                      orderId={order.id}
+                      locale={locale}
+                      id={doc.id}
+                      structured={doc.snapshot.structuredDelivery === "verteco"}
+                    />
                   )}
                 </div>
               )}
@@ -165,15 +192,14 @@ export default async function Documents({
       {active &&
         (billing ? (
           <>
-            {billing.type === "business" &&
-              !structuredRequired(billing, today) && (
-                <p className="text-sm text-gray-11">
-                  {sk
-                    ? "Overte povinnosť odoslať eFaktúru."
-                    : "Check whether structured delivery is required."}
-                </p>
-              )}
-            {structuredRequired(billing, today) ? (
+            {billing.type === "business" && !structured && (
+              <p className="text-sm text-gray-11">
+                {sk
+                  ? "Overte povinnosť odoslať eFaktúru."
+                  : "Check whether structured delivery is required."}
+              </p>
+            )}
+            {structured && !ready ? (
               <p role="status" className="text-sm text-gray-11">
                 {sk
                   ? "Vyžaduje sa eFaktúra. Pred vystavením overte spôsob doručenia."
@@ -194,6 +220,7 @@ export default async function Documents({
                   orderId={order.id}
                   revision={order.revision}
                   total={advance ? (order.settledCents ?? total) : total}
+                  structured={structured}
                   advance={advance}
                   min={deposit?.supplyDate ?? day(order.created)}
                   max={today}

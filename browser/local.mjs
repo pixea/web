@@ -11,6 +11,7 @@ export async function startShop({
   corrections = false,
   matchedBank = false,
   invoices = false,
+  verteco,
   fio,
   rejectMail,
   interpret,
@@ -23,12 +24,21 @@ export async function startShop({
   points,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
+  const worker = ".open-next/test-bundle/worker.js";
   const mail = [];
   const deliveries = new Map();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
-      scriptPath: ".open-next/test-bundle/worker.js",
+      scriptPath: worker,
+      ...(verteco && {
+        script: `const RealDate = globalThis.Date;
+          globalThis.Date = class extends RealDate {
+            static now(){return RealDate.now()+${verteco.now - Date.now()}}
+            constructor(...args){super(...(args.length?args:[globalThis.Date.now()]))}
+          };
+          ${readFileSync(worker,"utf8")}`,
+      }),
       cf: false,
       host: "127.0.0.1",
       compatibilityDate: config.compatibility_date,
@@ -63,6 +73,7 @@ export async function startShop({
         AUTH_RESEND_KEY: "local-test",
         ...(invoices && { PIXEA_INVOICES: "1", PIXEA_INVOICE_SAMPLE: "1" }),
         ...(resendSecret && { PIXEA_RESEND_WEBHOOK_SECRET: resendSecret }),
+        ...verteco?.settings,
         ...((sent || inbound) && {
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",
         }),
@@ -100,6 +111,13 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (verteco && request.url.startsWith("https://peppol.verteco.digital/sapi/")) {
+          const result = await verteco.fetch(request.url, {
+            headers: Array.from(request.headers.entries()),
+            body: await request.text(),
+          });
+          return new Response(await result.text(), {status:result.status,headers:{"Content-Type":"application/json"}});
+        }
         if (
           fio &&
           request.url === "https://fioapi.fio.cz/v1/rest/import/" &&

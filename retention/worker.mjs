@@ -1,3 +1,4 @@
+import { reconcileDeliveries } from "../src/shop/verteco/queue.ts";
 import { runInvoices } from "../src/shop/invoices/run.ts";
 import { fioCron, pollFio } from "../src/shop/fio.ts";
 import app from "../streaming/worker.js";
@@ -25,7 +26,10 @@ export default {
         console.warn("Fio", result);
       return;
     }
-    if (event.cron === "0 * * * *") await runInvoices(env);
+    if (event.cron === "0 * * * *") {
+      await runInvoices(env);
+      await reconcileDeliveries(env).catch(() => console.warn("Verteco status unavailable"));
+    }
     const now = event.scheduledTime;
     const summary = await sweep(env, now, env.PIXEA_RETENTION === "apply");
     console.log("Photo retention", summary);
