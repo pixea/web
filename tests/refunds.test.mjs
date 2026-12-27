@@ -1,3 +1,5 @@
+import { csvFiles } from "../src/shop/accounting/csv.ts";
+import { monthly } from "../src/shop/accounting/month.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startShop } from "../browser/local.mjs";
@@ -86,8 +88,8 @@ async function credit(t) {
             itemId: "print-a",
             productId: "photos",
             cents:
-              (previous.snapshot.original?.revisedCents ?? previous.grossCents) -
-              total,
+              (previous.snapshot.original?.revisedCents ??
+                previous.grossCents) - total,
           },
         ],
         deliveryCents: 0,
@@ -296,4 +298,61 @@ test("Only a booked outgoing transfer with the same credit, IBAN, amount and ord
       .first("n"),
     1,
   );
+
+  await db
+    .prepare(
+      `INSERT INTO invoiceDelivery(invoiceId,idempotencyKey,sender,receiver,payload,checksum,state,providerId,messageId,report)
+   VALUES (?,'key','seller','buyer','private invoice payload',?,'pending','document1','peppol1',?)`,
+    )
+    .bind(
+      correction.id,
+      "f".repeat(64),
+      JSON.stringify({
+        state: "reported",
+        outcome: "rejected",
+        tddMessageId: "report1",
+        c5ResponseCode: "RE",
+      }),
+    )
+    .run();
+  const edition = await monthly(db, "2026-03", now);
+  const { report } = edition;
+  assert.match(
+    new TextDecoder().decode(csvFiles(edition)["doklady.csv"]),
+    /"document1";"peppol1";"pending";"reported";"report1";"rejected";"RE"/,
+  );
+  const routed = report.entries.find((e) => e.id === correction.id);
+  assert.deepEqual(routed.routing, {
+    providerId: "document1",
+    messageId: "peppol1",
+    state: "pending",
+    reporting: "reported",
+    outcome: "rejected",
+    tddId: "report1",
+    response: "RE",
+  });
+  assert.doesNotMatch(JSON.stringify(report), /private invoice payload/);
+  assert.deepEqual(report.totals, {
+    opening: 0,
+    advance: 3000,
+    supply: 3000,
+    correction: -500,
+    transfer: 3000,
+    collection: 0,
+    refund: 500,
+    closing: 0,
+  });
+  const paidSupply = report.entries.find((e) => e.kind === "supply");
+  assert.equal(paidSupply.net, 0);
+  assert.equal(paidSupply.vat, 0);
+  assert.equal(paidSupply.advance, 3000);
+  assert.equal(report.exceptions.length, 1);
+  assert.equal(report.exceptions[0].reference, "fio:2");
+  const refund = report.entries.find((e) => e.kind === "refund");
+  assert.equal(refund.related, correction.number);
+  assert.equal(
+    refund.payment,
+    report.entries.find((e) => e.kind === "transfer").reference,
+  );
+  assert.equal(refund.reference, "fio:3");
 });

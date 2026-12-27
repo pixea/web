@@ -2,6 +2,7 @@ import { enabled } from "@/shop/corrections/records";
 import OrderSearch from "./search";
 import StaffHeading from "./heading";
 import {
+  DocumentArrowDownIcon,
   ChartBarIcon,
   ChatBubbleBottomCenterTextIcon,
   ExclamationCircleIcon,
@@ -70,6 +71,10 @@ export default async function OrdersPage({
           <Link prefetch={false} href="/orders/feedback">
             <ChatBubbleBottomCenterTextIcon className="size-5" />
             {locale === "sk" ? "Hodnotenia" : "Feedback"}
+          </Link>
+          <Link prefetch={false} href="/orders/accounting">
+            <DocumentArrowDownIcon className="size-5" />
+            {locale === "sk" ? "Účtovníctvo" : "Accounting"}
           </Link>
           <Link prefetch={false} href="/margin">
             <ChartBarIcon className="size-5" />

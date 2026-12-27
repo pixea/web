@@ -690,3 +690,21 @@ export const invoiceDeliveries = sqliteTable(
     ),
   ],
 );
+
+export const accountingReports = sqliteTable(
+  "accountingReport",
+  {
+    revision: text().primaryKey(),
+    period: text().notNull(),
+    generated: text().notNull(),
+    actor: text().notNull(),
+    report: text().notNull(),
+  },
+  (t) => [
+    index("accounting_month").on(t.period, t.generated),
+    check(
+      "accounting_period",
+      sql`length(${t.period})=7 AND length(${t.revision})=64 AND json_valid(${t.report}) AND json_extract(${t.report}, '$.period') IS ${t.period}`,
+    ),
+  ],
+);

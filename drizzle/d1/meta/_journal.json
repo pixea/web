@@ -120,6 +120,13 @@
       "when": 1798372843024,
       "tag": "0016_customer_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798373577518,
+      "tag": "0017_monthly_accounting",
+      "breakpoints": true
     }
   ]
 }
