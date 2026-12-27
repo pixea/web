@@ -60,6 +60,17 @@ async function setup(t, options) {
   return { ...shop, page, read, browser };
 }
 
+// Every photo with its copies waits behind one button.
+const showPhotos = (main) =>
+  main
+    .getByRole("button", { name: /^(Edit photos|Upraviť fotky)$/ })
+    .last()
+    .click();
+const hidePhotos = async (main) => {
+  await main.getByRole("button", { name: /^(Done|Hotovo)$/ }).click();
+  await main.locator("#settings").waitFor();
+};
+
 for (const locale of ["en", "sk"]) {
   const en = locale === "en";
   test(
@@ -80,11 +91,14 @@ for (const locale of ["en", "sk"]) {
         disabled: false,
       });
       await ready.waitFor();
+      await showPhotos(main);
       await field("one.jpg").fill("2");
       await field("two.jpg").fill("3");
       await main.getByText(en ? "5 prints" : "5 výtlačkov").waitFor();
       await field("one.jpg").fill("4");
       await main.getByText(en ? "7 prints" : "7 výtlačkov").waitFor();
+      // The browser's own Back closes the photos too.
+      await page.goBack();
       await ready.waitFor();
       const line = await read();
       assert.equal(line.price, 14);
@@ -95,8 +109,10 @@ for (const locale of ["en", "sk"]) {
       assert.equal(line.uploadOrder, undefined);
       await page.reload();
       await ready.waitFor();
+      await showPhotos(main);
       assert.equal(await field("one.jpg").inputValue(), "4");
       assert.equal(await field("two.jpg").inputValue(), "3");
+      await hidePhotos(main);
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -223,6 +239,10 @@ for (const locale of ["en", "sk"]) {
       const cropped = main.getByRole("button", {
         name: en ? "Cropped · 1 of 3" : "Orez · 1 z 3",
       });
+      await main
+        .getByText(en ? "1 photo may look blurry" : "1 fotka môže byť neostrá")
+        .waitFor();
+      await showPhotos(main);
       await soft.waitFor();
       await main.getByRole("textbox", { name: /one.jpg/ }).fill("4");
       await main.getByText(en ? "6 prints" : "6 výtlačkov").waitFor();
@@ -258,7 +278,9 @@ for (const locale of ["en", "sk"]) {
       await main
         .getByRole("button", { name: en ? "Show all" : "Zobraziť všetky" })
         .click();
+      await hidePhotos(main);
       await main.getByRole("radio", { name: "20 × 30 cm" }).click();
+      await showPhotos(main);
       await main
         .getByRole("button", {
           name: en ? "May look blurry · 3 of 3" : "Nižšia ostrosť · 3 z 3",
@@ -286,7 +308,9 @@ for (const locale of ["en", "sk"]) {
           name: en ? "May look blurry · 2 of 3" : "Nižšia ostrosť · 2 z 3",
         })
         .waitFor();
+      await hidePhotos(main);
       await main.getByRole("radio", { name: "10 × 15 cm" }).click();
+      await showPhotos(main);
       await soft.waitFor();
       const item = await read();
       assert.equal(
@@ -309,6 +333,7 @@ test("apply batch counts explicitly, keep overrides on new uploads and recover a
   const main = page.locator("main");
   await upload(page, ["a.jpg", "b.jpg"]);
   await main.getByText("2 prints", { exact: true }).waitFor();
+  await showPhotos(main);
   await main
     .getByRole("button", { name: "Same quantity for all photos" })
     .click();
@@ -371,6 +396,9 @@ async function mixedSizes(t, locale) {
     name: en ? "Edit item" : "Upraviť položku",
   });
   const choose = async (names, extra = false) => {
+    await main
+      .locator("summary", { hasText: en ? "More options" : "Ďalšie možnosti" })
+      .click();
     await mix.click();
     assert.equal(await dialog.getByRole("combobox").inputValue(), "200x200");
     if (extra)
@@ -432,6 +460,7 @@ test("ten originals give eight small prints and three large prints through sign-
     10,
   );
   await edit.last().click();
+  await showPhotos(main);
   await main.getByRole("button", { name: "Open portrait.jpg" }).click();
   await dialog.getByText(/About 5 cm will be cut off/).waitFor();
   await dialog.getByRole("button", { name: "Adjust crop" }).click();
@@ -439,9 +468,7 @@ test("ten originals give eight small prints and three large prints through sign-
   await dialog.getByRole("button", { name: "Save crop" }).click();
   await dialog.getByText(/cut off the top and 0 cm off the bottom/).waitFor();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await main
-    .getByRole("button", { name: "Open on another device" })
-    .click();
+  await main.getByRole("button", { name: "Open on another device" }).click();
   await dialog.getByRole("link", { name: "Sign in with email" }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
   const submit = main.locator(
@@ -522,7 +549,10 @@ test("ten originals give eight small prints and three large prints through sign-
   );
   assert.equal(manifest.match(/Crop from left/g).length, 1);
   assert.ok(entries["1/1-1x-portrait.jpg"].length);
-  assert.deepEqual(entries["1/1-1x-portrait.jpg"], entries["2/3-1x-portrait.jpg"]);
+  assert.deepEqual(
+    entries["1/1-1x-portrait.jpg"],
+    entries["2/3-1x-portrait.jpg"],
+  );
 });
 
 test("Slovak size changes retain existing copies, combine duplicates, and reject a changed price", async (t) => {
@@ -632,7 +662,7 @@ test("size groups keep finishes separate and a lost acknowledgement cannot dupli
   );
 });
 
-test("keyboard shortcuts reach print settings and change copies on a narrow phone", async (t) => {
+test("the keyboard reaches the photos and changes copies on a narrow phone", async (t) => {
   const { page, origin, read } = await setup(t);
   await page.setViewportSize({ width: 320, height: 705 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -644,12 +674,17 @@ test("keyboard shortcuts reach print settings and change copies on a narrow phon
   await main.locator('input[type="file"]').press("Enter");
   await (await chooser).setFiles([]);
   await upload(page, ["one.jpg", "two.jpg", "three.jpg", "four.jpg"]);
+  // One view at a time, and the focus follows it.
+  const focused = () => page.evaluate(() => document.activeElement.innerText);
+  await main.getByText("4 photos", { exact: true }).waitFor();
+  assert.equal(await main.getByRole("textbox").count(), 0);
+  await main.getByRole("button", { name: "Edit photos" }).press("Enter");
   await main.getByRole("heading", { name: "4 photos" }).waitFor();
-  for (const id of ["settings", "photos"]) {
-    await main.locator('a[href="#' + id + '"]').press("Enter");
-    await page.waitForURL(new RegExp("#" + id + "$"));
-    assert.equal(await page.evaluate(() => document.activeElement.id), id);
-  }
+  assert.equal(await focused(), "4 photos");
+  await main.getByRole("button", { name: "Done" }).press("Enter");
+  await main.locator("#settings").waitFor();
+  assert.equal(await focused(), "Print settings");
+  await main.getByRole("button", { name: "Edit photos" }).press("Enter");
   const copies = main.getByRole("textbox", { name: "Copies of one.jpg" });
   await copies.press("ArrowUp");
   await main.getByText("5 prints", { exact: true }).waitFor();
@@ -700,12 +735,12 @@ for (const locale of ["sk", "en"]) {
         ]);
       await ready.waitFor();
       assert.doesNotMatch(await main.innerText(), /sharp|ostrá|PPI/i);
+      await showPhotos(main);
       await main.getByRole("textbox", { name: /butterfly.jpg/ }).fill("4");
       await main.getByRole("textbox", { name: /canvas.jpg/ }).fill("3");
       await main
         .getByText(en ? "7 prints" : "7 výtlačkov", { exact: true })
         .waitFor();
-      await ready.waitFor();
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture("editor");
       const batch = button(
@@ -743,10 +778,12 @@ for (const locale of ["sk", "en"]) {
         (await read()).files.items.map((f) => f.pieces),
         [4, 3],
       );
+      await hidePhotos(main);
       await main.getByRole("radio", { name: "10 × 10 cm" }).click();
       await main
         .getByRole("radio", { name: "10 × 10 cm", checked: true })
         .waitFor();
+      await showPhotos(main);
       const openPhoto = button(
         main,
         en ? /Open butterfly.jpg/ : /Otvoriť butterfly.jpg/,
@@ -796,11 +833,20 @@ for (const locale of ["sk", "en"]) {
       assert.equal(Number(await slider.inputValue()), offset);
       await button(dialog, en ? "Cancel" : "Zrušiť").click();
       await close.click();
+      await hidePhotos(main);
       await main.getByRole("radio", { name: "10 × 15 cm" }).click();
       await main
         .getByRole("radio", { name: "10 × 15 cm", checked: true })
         .waitFor();
-      await button(main, en ? "Another size for some photos" : "Iný rozmer pre niektoré fotky").click();
+      await main
+        .locator("summary", {
+          hasText: en ? "More options" : "Ďalšie možnosti",
+        })
+        .click();
+      await button(
+        main,
+        en ? "Another size for some photos" : "Iný rozmer pre niektoré fotky",
+      ).click();
       await dialog.getByRole("combobox").selectOption("200x200");
       await dialog.getByRole("checkbox", { name: /butterfly.jpg/ }).check();
       await button(dialog, en ? /Update bag/ : /Upraviť košík/).waitFor();
@@ -811,6 +857,7 @@ for (const locale of ["sk", "en"]) {
       await main
         .getByRole("radio", { name: "20 × 20 cm", checked: true })
         .waitFor();
+      await showPhotos(main);
       await button(
         main,
         en ? /Open butterfly.jpg/ : /Otvoriť butterfly.jpg/,

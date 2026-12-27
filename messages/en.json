@@ -40,7 +40,6 @@
   },
   "Order": {
     "title": "Order",
-    "empty": "Your bag is empty.",
     "add": "Add",
     "item": "item",
     "dimensions": "Dimensions",
@@ -58,7 +57,6 @@
     "invalidPhone": "Enter a phone number with 7 to 15 digits.",
     "removeFailed": "Could not remove this item. Try again.",
     "contact": "Contact the shop",
-    "choose": "Choose photos",
     "checkout": "Online payment and delivery aren’t available yet. Contact us and we’ll arrange your order directly.",
     "invalidEmail": "Enter your email like this: name@example.com."
   },
@@ -537,7 +535,9 @@
     "printedInvoice": "You will also receive a printed copy.",
     "agree": "I agree to the <terms>terms and conditions</terms>, I have read the <privacy>privacy policy</privacy>, and I confirm that my order comes with an obligation to pay.",
     "agreeFirst": "Please tick this box to send your order.",
-    "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect."
+    "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect.",
+    "where": "Where should we deliver it?",
+    "review": "Check your order"
   },
   "404": {
     "title": "Page not found",
@@ -895,8 +895,11 @@
       "home": "Back to home",
       "bag": "Back to your bag",
       "photos": "Back to photos",
-      "delivery": "Back to delivery"
-    }
+      "delivery": "Back to delivery",
+      "settings": "Back"
+    },
+    "editPhotos": "Edit photos",
+    "done": "Done"
   },
   "Try": {
     "size": "Print size",

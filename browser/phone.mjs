@@ -6,6 +6,15 @@ import QRCode from "qrcode";
 import { cameraJpeg, checkRecord } from "../tests/photo-metadata.mjs";
 import { startShop } from "./local.mjs";
 
+// Photos, copies and the link to another device wait behind one button.
+const showPhotos = (page) =>
+  page
+    .getByRole("button", { name: /^(Edit photos|Upraviť fotky)$/ })
+    .last()
+    .click();
+const hidePhotos = (page) =>
+  page.getByRole("button", { name: /^(Done|Hotovo)$/ }).click();
+
 async function pair(page, origin, locale) {
   const button = page.getByRole("button", {
     name:
@@ -18,7 +27,13 @@ async function pair(page, origin, locale) {
     token ??= (await response.text()).match(/"token":"([^"]+)"/)?.[1];
     await request.fulfill({ response });
   };
-  await page.route(page.url(), route);
+  await button
+    .or(page.getByRole("button", { name: /^(Edit photos|Upraviť fotky)$/ }))
+    .first()
+    .waitFor();
+  if (!(await button.count())) await showPhotos(page);
+  const address = page.url().split("#")[0];
+  await page.route(address, route);
   await button.click();
   const dialog = page.getByRole("dialog");
   if (process.env.PIXEA_REVIEW_EVIDENCE)
@@ -32,7 +47,7 @@ async function pair(page, origin, locale) {
     })
     .click();
   await page.getByRole("dialog").locator("img").waitFor();
-  await page.unroute(page.url(), route);
+  await page.unroute(address, route);
   assert.ok(token);
   const link = origin + "/phone/" + locale + "#" + token;
   const image = page.getByRole("dialog").locator("img");
@@ -216,16 +231,21 @@ for (const locale of ["en", "sk"]) {
       const download = "/api/s3/download?key=" + encodeURIComponent(original);
       assert.equal((await repeat.request.get(download)).status(), 404);
       assert.equal((await phone.request.get(download)).status(), 200);
+      await showPhotos(phone);
       await count(phone, "jeseň").fill("3");
       await desktop.waitForFunction(() =>
         [...document.querySelectorAll("main input")].some(
           (input) => input.value === "3",
         ),
       );
+      await hidePhotos(desktop);
+      await hidePhotos(phone);
       await main.getByRole("radio", { name: "15 × 20 cm" }).click();
       await phone
         .getByRole("radio", { name: "15 × 20 cm", checked: true })
         .waitFor();
+      await showPhotos(desktop);
+      await showPhotos(phone);
       await phone.context().setOffline(true);
       await count(desktop, "bicykel").fill("2");
       await main
@@ -258,6 +278,8 @@ for (const locale of ["en", "sk"]) {
             .click();
         assert.equal((await read()).files.items[0].crop.x, 100);
       }
+      await hidePhotos(desktop);
+      await hidePhotos(phone);
       await phone.locator('button[title="jeseň.jpg"]').click();
       const frame = phone.getByRole("button", {
         name: guest ? "See it framed" : "Ukážka v ráme",
@@ -280,7 +302,11 @@ for (const locale of ["en", "sk"]) {
       phone.off("request", record);
       assert.deepEqual(extra, []);
       for (const device of [desktop, phone])
-        await device.locator("main details:has(textarea) summary").click();
+        await device
+          .locator("main summary", {
+            hasText: guest ? "More options" : "Ďalšie možnosti",
+          })
+          .click();
       const note = phone.locator("main textarea");
       await note.fill("Gloss");
       await note.press("Tab");
@@ -324,6 +350,7 @@ for (const locale of ["en", "sk"]) {
       await laptop
         .getByText(guest ? "15 prints" : "15 výtlačkov", { exact: true })
         .waitFor();
+      await showPhotos(laptop);
       await count(laptop, "jeseň").fill("4");
       await phone
         .getByText(

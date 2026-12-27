@@ -3,50 +3,40 @@
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 import { Copies } from "./copies";
 import { Photo } from "./photo";
 import type { EditorPhoto } from "./print-editor";
 
 export function PhotoCard({
   photo: { name, thumb, type, copies },
-  selected,
-  onSelect,
+  open,
   onRemove,
   onCopies,
-  children,
 }: {
   photo: EditorPhoto;
-  selected: boolean;
-  onSelect: () => void;
+  /** Wraps the picture in whatever opens it. */
+  open: (picture: ReactNode) => ReactNode;
   onRemove: () => void;
   onCopies?: (copies: number) => void;
-  children?: ReactNode;
 }) {
   const t = useTranslations("Print");
   return (
-    <li className="flex min-w-0 flex-col gap-1.5">
-      <div className="relative">
-        <button
-          type="button"
-          title={name}
-          aria-label={t("select", { name })}
-          aria-pressed={selected}
-          onClick={onSelect}
-          className={cn(
-            "relative block aspect-[4/3] w-full overflow-hidden rounded-[0.875rem]",
-            selected &&
-              "ring-[3px] ring-[var(--link)] ring-offset-2 ring-offset-[var(--page)]",
-          )}
-        >
-          {thumb ? (
-            <Photo src={thumb} alt="" sizes="256px" className="size-full" />
-          ) : (
-            <span className="flex size-full items-center justify-center bg-[var(--surface)] text-sm font-semibold">
-              {type}
-            </span>
-          )}
-        </button>
+    <li className="flex min-w-0 flex-col gap-2">
+      <div className="relative" title={name}>
+        {open(
+          <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-[0.875rem]">
+            {thumb ? (
+              <Photo src={thumb} alt="" sizes="256px" className="size-full" />
+            ) : (
+              <span className="flex size-full flex-col items-center justify-center gap-1 bg-[var(--surface)] p-2 text-sm font-semibold">
+                {type}
+                <span className="line-clamp-2 break-all text-center font-normal">
+                  {name}
+                </span>
+              </span>
+            )}
+          </span>,
+        )}
         <button
           type="button"
           aria-label={t("removePhoto", { name })}
@@ -58,10 +48,6 @@ export function PhotoCard({
           </span>
         </button>
       </div>
-      <p className="truncate text-sm font-medium" title={name}>
-        {name}
-      </p>
-      {children}
       {onCopies && (
         <Copies
           className="mt-auto w-full max-w-44"

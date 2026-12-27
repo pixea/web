@@ -1,4 +1,4 @@
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { readCart } from "@/db/cart";
 import { SupportLinks } from "@/components/shop-info";
@@ -14,22 +14,24 @@ import { placeOrder, recoverOrder } from "./actions";
 import OrderItems, { type OrderItem } from "./items";
 
 export default async function Checkout({
-  header,
+  addItem,
   liveCart,
   lines,
 }: {
-  header: React.ReactNode;
+  addItem: React.ReactNode;
   liveCart: React.ReactNode;
   lines: OrderItem[];
 }) {
   const cart = await readCart();
+  const order = await getTranslations("Order");
   const waiting = (note?: React.ReactNode) => (
     <>
       {liveCart}
       <Steps current={0} />
-      {header}
+      <h1 className="mb-6">{order("title")}</h1>
       <div className="grid gap-6">
         <OrderItems lines={lines} />
+        {addItem}
         {note}
       </div>
     </>
@@ -58,7 +60,7 @@ export default async function Checkout({
   const country = user?.address?.country?.toLowerCase();
   return (
     <CheckoutForm
-      header={header}
+      addItem={addItem}
       liveCart={liveCart}
       back={{
         pathname: "/order/item/[id]",

@@ -198,6 +198,7 @@ for (const locale of ["sk", "en"]) {
       })
       .waitFor();
     assert.equal((await read()).configuration[0].value, "matte");
+    await button(sk ? "Upraviť fotky" : "Edit photos").click();
     await button(
       sk ? "Odstrániť butterfly.jpg" : "Remove butterfly.jpg",
     ).click();
@@ -261,8 +262,8 @@ for (const locale of ["sk", "en"]) {
         await main.locator('[aria-current="step"]').innerText(),
         sk ? /Dodanie/ : /Delivery/,
       );
-      if (!sk)
-        await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
+      // The delivery step names the prints and leaves the photos out.
+      assert.equal(await main.locator(".photo:visible").count(), 0);
       await capture("delivery");
       const item = await read();
       assert.equal(item.configuration[0].value, "matte");
@@ -349,6 +350,7 @@ test("accepting one quote leaves other items unconfirmed and invalidates older q
   await main
     .getByRole("button", { name: "Confirm settings", disabled: false })
     .waitFor();
+  await main.locator("summary", { hasText: "More options" }).click();
   await button("Describe my order").click();
   await request.fill("Two matte prints");
   await send();
@@ -461,6 +463,8 @@ test("manual works immediately without a model and can clear a comment", async (
     320,
   );
   await upload();
+  const more = main.locator("summary", { hasText: "More options" });
+  await more.click();
   await button("Add a comment").click();
   assert.equal(await request.count(), 0);
   await main.getByRole("textbox", { name: "Order comment" }).fill("Leave flat");
@@ -475,6 +479,7 @@ test("manual works immediately without a model and can clear a comment", async (
   await page.reload();
   await button("Edit").click();
   await button("Remove comment").click();
+  await more.click();
   await button("Add a comment").waitFor();
   assert.equal((await read()).comment, undefined);
 });
@@ -794,6 +799,16 @@ test("photos can be added after choosing and every step leads back", async (t) =
   );
   await main.getByLabel("Add photos").setInputFiles(["public/family.jpg"]);
   await main.getByText("3 photos", { exact: true }).waitFor();
+  // Looking at the photos keeps what was typed.
+  await request.fill("Matte, please");
+  await button("Edit photos").click();
+  await main.getByRole("heading", { name: "3 photos" }).waitFor();
+  // Each one joins the grid as soon as its upload is done.
+  await main.locator("#photos li").nth(2).waitFor();
+  assert.equal(await main.locator("#photos li").count(), 3);
+  await button("Done").click();
+  await request.waitFor();
+  assert.equal(await request.inputValue(), "Matte, please");
   await button("Two of each").click();
   await send();
   await button("Use these settings").click();
@@ -801,8 +816,7 @@ test("photos can be added after choosing and every step leads back", async (t) =
   assert.equal((await read()).files.items.length, 3);
   await main.getByRole("link", { name: "Back to photos" }).click();
   await page.waitForURL("**/en/order/item/*");
-  await main.getByRole("heading", { name: "3 photos" }).waitFor();
-  assert.equal(await main.locator("#photos li").count(), 3);
+  await main.getByText("3 photos", { exact: true }).waitFor();
   await button("Continue").click();
   await main.locator("input[name=phone]:enabled").waitFor();
   await main

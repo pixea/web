@@ -90,7 +90,8 @@ type Props = {
   /** Where the photos can be changed. */
   back: Target;
   /** The title and anything above the items. */
-  header: ReactNode;
+  /** Leads to the other products. */
+  addItem?: ReactNode;
   place?: (
     values: Details,
     revision: string,
@@ -134,7 +135,7 @@ function Fields({
   terms,
   liveCart,
   back,
-  header,
+  addItem,
   place,
   recover,
   storageKey = "pixea.checkout",
@@ -171,6 +172,7 @@ function Fields({
   const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
+  const top = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef<boolean | "recipient">(false);
   useEffect(() => {
     if (!moveFocus.current || pending) return;
@@ -182,8 +184,9 @@ function Fields({
         ?.focus();
       return;
     }
-    details.current?.querySelector("legend")?.focus({ preventScroll: true });
-    details.current?.scrollIntoView({ block: "nearest" });
+    // Each step starts at its title, at the top of the page.
+    top.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }, [review, pending]);
   // The browser's own Back leads from the check to the delivery details.
   useEffect(() => {
@@ -488,6 +491,7 @@ function Fields({
     <form
       ref={restore}
       onSubmit={submit}
+      data-review={review || undefined}
       className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
       <div className="-mb-7 md:col-span-2">
@@ -500,28 +504,21 @@ function Fields({
               : { to: review ? editDetails : back }
           }
         />
-        {header}
+        <h1 ref={top} tabIndex={-1} className="mb-6 outline-none">
+          {labels(review ? "review" : "where")}
+        </h1>
         {!place && (
           <p className="mb-5 text-sm text-[var(--muted)]">{labels("sample")}</p>
         )}
       </div>
       <div className="grid min-w-0 gap-8">
-        {/* On a phone the details come first, so the photo list waits. */}
-        <div
-          className={
-            review
-              ? "grid gap-8"
-              : "grid gap-8 max-md:[&_details]:hidden max-md:[&_ul]:hidden"
-          }
-        >
-          {items}
-        </div>
+        {review && <div className="grid gap-8">{items}</div>}
         <fieldset
           ref={details}
           disabled={!ready || pending}
           className="min-w-0 scroll-mt-24"
         >
-          <legend tabIndex={-1} className={heading}>
+          <legend className={heading}>
             {review ? labels("address") : labels("contact")}
           </legend>
           {review ? (
@@ -690,10 +687,18 @@ function Fields({
         title={labels("summary")}
         rows={
           <>
-            <SummaryRow
-              label={t.products}
-              price={currency(subtotal + (reward?.cents ?? 0))}
-            />
+            {!review && (
+              <div className="order-lines">
+                {items}
+                {addItem}
+              </div>
+            )}
+            {(review || reward) && (
+              <SummaryRow
+                label={t.products}
+                price={currency(subtotal + (reward?.cents ?? 0))}
+              />
+            )}
             {reward && <RewardLine reward={reward} locale={locale} />}
             <SummaryRow label={t[values.delivery]} price={currency(rate.fee)} />
             {values.payment === "collection" && (

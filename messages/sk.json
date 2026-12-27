@@ -40,7 +40,6 @@
   },
   "Order": {
     "title": "Objednávka",
-    "empty": "V košíku zatiaľ nič nemáte.",
     "add": "Pridať",
     "item": "položku",
     "dimensions": "Rozmer",
@@ -58,7 +57,6 @@
     "invalidPhone": "Zadajte telefónne číslo so 7 až 15 číslicami.",
     "removeFailed": "Položku sa nepodarilo odstrániť. Skúste to znova.",
     "contact": "Kontaktujte nás",
-    "choose": "Vybrať fotky",
     "checkout": "Online platba a doručenie zatiaľ nie sú dostupné. Objednávku s vami radi dohodneme priamo.",
     "invalidEmail": "Zadajte e-mail v tvare meno@priklad.sk."
   },
@@ -537,7 +535,9 @@
     "printedInvoice": "Faktúru dostanete aj v tlačenej podobe.",
     "agree": "Súhlasím s <terms>obchodnými podmienkami</terms>, oboznámil(a) som sa s <privacy>ochranou osobných údajov</privacy> a potvrdzujem, že objednávka je spojená s povinnosťou platby.",
     "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
-    "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať."
+    "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať.",
+    "where": "Kam objednávku doručíme?",
+    "review": "Skontrolujte objednávku"
   },
   "404": {
     "title": "Stránka nebola nájdená",
@@ -895,8 +895,11 @@
       "home": "Späť na úvod",
       "bag": "Späť do košíka",
       "photos": "Späť na výber fotiek",
-      "delivery": "Späť na dodanie"
-    }
+      "delivery": "Späť na dodanie",
+      "settings": "Späť"
+    },
+    "editPhotos": "Upraviť fotky",
+    "done": "Hotovo"
   },
   "Try": {
     "size": "Rozmer výtlačku",

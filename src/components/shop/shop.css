@@ -28,6 +28,9 @@
   --green-11: var(--ok);
   --green-a11: var(--ok);
   --yellow-a11: var(--ink);
+  /* White text on top of a photo, the same in light and dark mode. */
+  --photo-label: rgb(20 22 28 / 88%);
+  --photo-shade: rgb(20 22 28 / 70%);
   --gray-1: var(--page);
   --gray-2: var(--surface);
   --gray-3: var(--surface);
@@ -669,4 +672,18 @@ textarea.input {
 .count[data-long] {
   width: 2rem;
   height: 2rem;
+}
+
+/* The delivery step only names what is ordered. Every photo is shown again on
+   the last step. */
+.order-lines {
+  display: grid;
+  gap: 0.75rem;
+}
+.order-lines :is(ul, details) {
+  display: none;
+}
+/* Nothing but the check itself on the last step. */
+form[data-review] ~ .other-device {
+  display: none;
 }

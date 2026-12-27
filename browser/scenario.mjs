@@ -287,6 +287,20 @@ export async function scenario({ page, context, browser }, options) {
           el.files = files.files;
           el.dispatchEvent(new Event("change", { bubbles: true }));
         }, count);
+        // Every photo is one tap away from the settings and the delivery step.
+        const open = async () => {
+          const edit = page
+            .locator("main")
+            .getByRole("link", { name: "Edit item" });
+          const all = page
+            .locator("main")
+            .getByRole("button", { name: "Edit photos" })
+            .last();
+          await edit.or(all).first().waitFor();
+          if (await edit.isVisible()) await edit.click();
+          await all.click();
+          await page.locator("main #photos").waitFor();
+        };
         const loaded = async (expected = count) =>
           page.waitForFunction(
             (count) =>
@@ -321,6 +335,7 @@ export async function scenario({ page, context, browser }, options) {
             await manual.click();
           }
         }
+        if (suite !== "order") await open();
         await loaded();
         if (batch) measurements.readyMs = Date.now() - uploadStart;
         passed.push(step);
@@ -385,6 +400,9 @@ export async function scenario({ page, context, browser }, options) {
         const reloadStart = Date.now();
         const refreshed = await page.reload({ waitUntil: "domcontentloaded" });
         check(refreshed?.ok());
+        // An open photo view stays open; an order starts at its delivery step.
+        if (suite === "order") await open();
+        else await page.locator("main #photos").waitFor();
         await loaded();
         if (batch) measurements.reloadMs = Date.now() - reloadStart;
         passed.push(step);
