@@ -560,27 +560,26 @@ test("history groups saved print sizes, keeps old orders and separates sets", as
   );
   assert.match(
     await read(rows.first()),
-    /7 fotiek · 10 × 15 cm.*18,70 €.*#2604120874.*Prijatá/,
+    /7 fotiek · 10 × 15 cm.*18,70 €.*#2604120874.*Prijatá$/,
   );
-  assert.match(
-    await read(rows.nth(1)),
-    /12 fotiek · 13 × 18 cm.*Doručená.*Fotky do/,
-  );
+  assert.match(await read(rows.nth(1)), /12 fotiek · 13 × 18 cm.*Doručená$/);
   assert.match(
     await read(rows.last()),
-    /3 fotky · 15 × 21 cm.*Fotky už nie sú dostupné/,
+    /3 fotky · 15 × 21 cm.*Doručená · Archivovaná$/,
   );
   assert.doesNotMatch(await page.content(), /private-example.jpg/);
   await capture("history-sk");
   await open("sk", 320, "dark");
   await capture("history-sk-dark");
   await open("en", 1280);
-  assert.match(await read(rows.first()), /7 prints · 10 × 15 cm.*Received/);
+  assert.match(await read(rows.first()), /7 prints · 10 × 15 cm.*Received$/);
+  assert.match(await read(rows.nth(1)), /Delivered$/);
+  assert.match(await read(rows.last()), /Delivered · Archived$/);
   await capture("history-en");
 
   await db
     .prepare('UPDATE "order" SET photoHold=1 WHERE id=?')
-    .bind(earlier)
+    .bind(oldest)
     .run();
   await db
     .prepare('UPDATE "order" SET cancelledAt=? WHERE id=?')
@@ -597,7 +596,7 @@ test("history groups saved print sizes, keeps old orders and separates sets", as
   await purchase("2604110004", 1200, [print(1, null)], 99);
   await open("en", 390);
   assert.match(await read(rows.first()), /Cancelled/);
-  assert.doesNotMatch(await read(rows.nth(1)), /Photos/);
+  assert.match(await read(rows.nth(2)), /Delivered$/);
   assert.match(await read(rows.nth(3)), /4 prints · 2 sizes/);
   assert.match(await read(rows.nth(4)), /2 × Calendar · 21 × 29.7 cm/);
   assert.match(await read(rows.nth(5)), /1 print · 2 sets/);

@@ -72,9 +72,8 @@ export default async function History({ user }: { user: Session["user"] }) {
       </div>
     );
 
-  const photos = await getTranslations("Retention.history");
   const now = await getNow();
-  const date = (value: string | number) =>
+  const date = (value: string) =>
     format.dateTime(new Date(value), {
       dateStyle: "medium",
       timeZone: "Europe/Bratislava",
@@ -125,6 +124,8 @@ export default async function History({ user }: { user: Session["user"] }) {
           order;
         const title = summary(order.lines);
         const active = !cancelledAt && status !== "delivered";
+        const archived =
+          !photoHold && photoExpires != null && photoExpires <= now.getTime();
         return (
           <li key={id}>
             <Link
@@ -155,13 +156,8 @@ export default async function History({ user }: { user: Session["user"] }) {
                 >
                   {t(cancelledAt ? "status.cancelled" : `status.${status}`)}
                 </span>
-                {photoExpires != null && !photoHold && (
-                  <span className="text-[var(--muted)]">
-                    {"· "}
-                    {photoExpires <= now.getTime()
-                      ? photos("gone")
-                      : photos("until", { date: date(photoExpires) })}
-                  </span>
+                {archived && (
+                  <span className="text-[var(--muted)]">· {t("archived")}</span>
                 )}
               </span>
             </Link>
