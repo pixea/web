@@ -10,5 +10,6 @@
   "0009_order_replies.sql": "ecb20a4848c5cc25ddf3d8f81bac86fd72465e376d6a1919eb027c2489941e2b",
   "0010_staff_messages.sql": "8726f4e05cc2ce6ea0679a9fd908111a9dc1b9c042623ce9bec263b3dc782754",
   "0011_support_inbox.sql": "97af0356aa75d82757f805ea0ee8c1b33fadc25d56dbcc532d8233892363a335",
-  "0012_private_invoices.sql": "257fb1bdcf7db6b09a31f83de18f394bbe409a28b293931d9fb4c762f221d871"
+  "0012_private_invoices.sql": "257fb1bdcf7db6b09a31f83de18f394bbe409a28b293931d9fb4c762f221d871",
+  "0013_fio_refunds.sql": "a506ca4547df138c0de867efdb69efc34dc750d98f778a6bcfc3d01d703c4370"
 }
