@@ -7,6 +7,7 @@ import { guaranteeFile, termsFile } from "@/lib/policies";
 import { support, supportLinks } from "@/lib/support";
 import { getResend } from "@/emails";
 import { copy, money } from "./copy";
+import type { Line } from "./model";
 import { findOrder, type AcceptedOrder } from "./orders";
 import { cancellationId, deliver, type Message } from "./outbox";
 
@@ -22,7 +23,9 @@ const letters = {
     correction: "Please check your order",
     review: "Open your order to review the marked items.",
     delivery: "Your prints are on their way!",
-    latest: "You can check the latest update on your order page.",
+    prints: (n: number) => (n === 1 ? "1 print" : n + " prints"),
+    sets: (n: number) => (n === 1 ? "1 set" : n + " sets"),
+    more: (n: number) => "+ " + n + " more",
     feedback: "Leave feedback",
     privacy: "Your feedback is private.",
     until: "Photos available until ",
@@ -37,7 +40,11 @@ const letters = {
     correction: "Skontrolujte objednávku",
     review: "Otvorte objednávku a skontrolujte označené položky.",
     delivery: "Vaše fotografie sú na ceste!",
-    latest: "Aktuálny stav nájdete v objednávke.",
+    prints: (n: number) => n + " ks",
+    sets: (n: number) =>
+      n + (n === 1 ? " súprava" : n < 5 ? " súpravy" : " súprav"),
+    more: (n: number) =>
+      "+ " + n + (n === 1 ? " položka" : n < 5 ? " položky" : " položiek"),
     feedback: "Ohodnotiť objednávku",
     privacy: "Vaše hodnotenie je súkromné.",
     until: "Fotografie dostupné do ",
@@ -67,8 +74,16 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   let title: string = t.status[status];
   let intro: string = t.progress[status];
   let action: string = t.view;
+  let replyByEmail = false;
   let amount: string | undefined;
+  const shipment: string[] = [];
   const details: string[] = [];
+
+  function describe(line: Line) {
+    const size = sizeLabel(toSize(line.item.size.dimensions), locale);
+    const count = line.perPhoto ? letter.prints : letter.sets;
+    return `${line.name[locale]} · ${size} cm · ${count(line.quantity)}`;
+  }
 
   if (cancelled) {
     title = t.cancelled;
@@ -88,8 +103,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       if (!order.paid && payment === "transfer") intro += " " + letter.transfer;
       details.push(
         ...snapshot.lines.map(
-          (line) =>
-            `${line.name[locale]} · ${sizeLabel(toSize(line.item.size.dimensions), locale)} cm · ${line.quantity} ${line.perPhoto ? t.pieces : t.sets} · ${money(line.cents, locale)}`,
+          (line) => `${describe(line)} · ${money(line.cents, locale)}`,
         ),
         `${t[snapshot.checkout.delivery]} · ${money(snapshot.deliveryFee, locale)}`,
         snapshot.destination,
@@ -102,10 +116,14 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       action = letter.feedback;
     } else if (note) {
       title = letter.note;
-      intro = support.email ? letter.reply : "";
+      replyByEmail = !!support.email;
+      intro = replyByEmail ? letter.reply : "";
     } else if (status === "delivery") {
       title = letter.delivery;
-      intro = letter.latest;
+      intro = "";
+      shipment.push(...snapshot.lines.slice(0, 3).map(describe));
+      const remaining = snapshot.lines.length - shipment.length;
+      if (remaining) shipment.push(letter.more(remaining));
     }
     if (first || staff || (status === "delivery" && payment === "collection")) {
       const label = order.paid
@@ -146,8 +164,10 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       summary,
       note,
       intro,
+      shipment,
       href,
       action,
+      replyByEmail,
       details,
       amount,
     }),
@@ -167,6 +187,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       summary,
       note,
       intro,
+      shipment.join("\n"),
       amount,
       action + " " + href,
       ...details,

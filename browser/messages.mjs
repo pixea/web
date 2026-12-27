@@ -274,14 +274,31 @@ for (const locale of ["en", "sk"]) {
           ? /Pri prevzatí zaplatíte.*16,70/
           : /QR code and bank details.*don’t pay again/,
       );
-      assert.ok(letters[1].text.includes(question));
-      assert.match(
-        letters[1].text,
-        sk
-          ? /Čaká na kontrolu.*[^]*Odpovedať/
-          : /Awaiting review[^]*reply to this email/,
-      );
+      for (const body of [letters[1].text, letters[1].html]) {
+        assert.ok(body.includes(question));
+        assert.doesNotMatch(body, /10 × 15 cm/);
+        assert.match(
+          body,
+          sk
+            ? /Čaká na kontrolu.*[^]*Odpovedať/
+            : /Awaiting review[^]*reply to this email/,
+        );
+      }
       assert.match(letters[2].subject, sk ? /sú na ceste!/ : /on their way!/);
+      for (const body of [letters[2].text, letters[2].html]) {
+        assert.doesNotMatch(
+          body,
+          /Aktuálny stav nájdete|check the latest update|Testovacia|12[.,]00/,
+        );
+        assert.match(
+          body,
+          sk
+            ? /Fotografie · 10 × 15 cm · 6 ks/
+            : /Photo prints · 10 × 15 cm · 6 prints/,
+        );
+        assert.match(body, sk ? /Zobraziť objednávku/ : /View my order/);
+        if (sk) assert.match(body, /Pri prevzatí zaplatíte.*16,70/);
+      }
       assert.match(
         letters[3].text,
         sk ? /Ďakujeme za dôveru\./ : /Thank you for printing/,
@@ -306,9 +323,14 @@ for (const locale of ["en", "sk"]) {
         assert.equal(await letter.locator("a[href^='mailto:']").count(), 1);
         assert.equal(await letter.locator("a[href^='tel:']").count(), 1);
         assert.equal(await letter.locator("script,img").count(), 0);
-        const href = await letter
-          .locator("a[href^='https:']")
-          .getAttribute("href");
+        const orderLink = letter.locator("a[href^='https:']");
+        const href = await orderLink.getAttribute("href");
+        assert.equal(
+          await orderLink.evaluate((a) =>
+            getComputedStyle(a).textDecorationLine.includes("underline"),
+          ),
+          i === 1,
+        );
         assert.ok(msg.text.includes(href));
         assert.equal(new URL(href).searchParams.get("order"), id);
         for (const width of [320, sk ? 390 : 760]) {
