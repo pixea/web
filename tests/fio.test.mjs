@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startShop } from "../browser/local.mjs";
-import { syncFio } from "../src/shop/fio.ts";
+import { pollFio, syncFio } from "../src/shop/fio.ts";
 
 const iban = "SK5983300000000000000001";
 const now = Date.parse("2026-03-30T12:15:00Z");
@@ -278,4 +278,32 @@ test("the production minute trigger probes once and keeps payment and sweep jobs
     await db.prepare("SELECT count(*) n FROM bankMovement").first("n"),
     0,
   );
+});
+
+test("Scheduled checks expose only status transitions, including a malformed production binding", async (t) => {
+  const { db, env } = await shop(t);
+  const check = async () =>
+    await db
+      .prepare("SELECT cursor FROM bankSync WHERE source='fio:status'")
+      .first("cursor");
+  const invalid = () => {
+    throw Error("private diagnostic");
+  };
+  assert.equal(
+    await pollFio({ ...env, PIXEA_ENVIRONMENT: "preview" }, now, invalid),
+    "off",
+  );
+  assert.equal(await check(), null);
+  await pollFio({ ...env, PIXEA_FIO_TOKEN: "bad" }, now, invalid);
+  assert.equal(await check(), "configuration");
+  await pollFio(env, now, invalid);
+  assert.equal(await check(), "unavailable");
+  await pollFio(
+    { ...env, PIXEA_FIO_TOKEN: " " + token + " " },
+    now + 60000,
+    async () => statement([]),
+  );
+  assert.equal(await check(), "verified");
+  assert.equal(await pollFio(env, now + 120000, invalid), "idle");
+  assert.equal(await check(), "verified");
 });
