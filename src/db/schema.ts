@@ -519,7 +519,9 @@ export const invoices = sqliteTable(
   "invoice",
   {
     id: id(),
-    orderId: text().notNull().references(() => orders.id),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
     kind: text({ enum: ["advance", "supply", "correction"] }).notNull(),
     originalId: text().references((): AnySQLiteColumn => invoices.id),
     sellerId: text().notNull(),
@@ -541,11 +543,58 @@ export const invoices = sqliteTable(
   },
   (t) => [
     uniqueIndex("invoice_series").on(t.sellerId, t.series, t.sequence),
-    uniqueIndex("invoice_supply").on(t.orderId).where(sql`${t.kind}='supply'`),
+    uniqueIndex("invoice_supply")
+      .on(t.orderId)
+      .where(sql`${t.kind}='supply'`),
     index("invoice_order").on(t.orderId, t.issuedAt),
     index("invoice_link").on(t.originalId),
-    check("invoice_kind",sql`(${t.kind} IN ('advance','supply') AND ${t.originalId} IS NULL) OR (${t.kind}='correction' AND ${t.originalId} IS NOT NULL AND ${t.originalId}<>${t.id})`),
-    check("invoice_amounts",sql`${t.currency}='EUR' AND ${t.grossCents}=${t.netCents}+${t.vatCents} AND ${t.balanceCents}=${t.grossCents}-${t.appliedCents} AND ${t.appliedCents} BETWEEN 0 AND max(0,${t.grossCents}) AND (${t.kind}='correction' OR ${t.grossCents}>0)`),
-    check("invoice_number",sql`${t.sequence}>0 AND ${t.number}=${t.series}||'-'||printf('%06d',${t.sequence})`),
+    check(
+      "invoice_kind",
+      sql`(${t.kind} IN ('advance','supply') AND ${t.originalId} IS NULL) OR (${t.kind}='correction' AND ${t.originalId} IS NOT NULL AND ${t.originalId}<>${t.id})`,
+    ),
+    check(
+      "invoice_amounts",
+      sql`${t.currency}='EUR' AND ${t.grossCents}=${t.netCents}+${t.vatCents} AND ${t.balanceCents}=${t.grossCents}-${t.appliedCents} AND ${t.appliedCents} BETWEEN 0 AND max(0,${t.grossCents}) AND (${t.kind}='correction' OR ${t.grossCents}>0)`,
+    ),
+    check(
+      "invoice_number",
+      sql`${t.sequence}>0 AND ${t.number}=${t.series}||'-'||printf('%06d',${t.sequence})`,
+    ),
+  ],
+);
+
+export const refundDrafts = sqliteTable(
+  "refundDraft",
+  {
+    id: id(),
+    creditId: text()
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
+    paymentId: text()
+      .references(() => bankMovements.id),
+    cents: integer().notNull(),
+    beneficiary: text().notNull(),
+    iban: text().notNull(),
+    preparedBy: text().notNull(),
+    preparedAt: text().notNull().default(now),
+    submittedBy: text(),
+    submittedAt: text(),
+    instruction: text().unique(),
+    settledId: text()
+      .unique()
+      .references(() => bankMovements.id),
+    status: text().notNull().default("draft"),
+  },
+  (t) => [
+    index("refund_order").on(t.orderId),
+    check("refund_amount", sql`${t.cents}>0`),
+    check(
+      "refund_status",
+      sql`${t.status} IN ('draft','submitting','review','pending','rejected','settled')`,
+    ),
   ],
 );

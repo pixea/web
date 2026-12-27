@@ -11,6 +11,7 @@ export async function startShop({
   corrections = false,
   matchedBank = false,
   invoices = false,
+  fio,
   rejectMail,
   interpret,
   google,
@@ -95,8 +96,23 @@ export async function startShop({
           PIXEA_MAIL_ORIGIN: "https://shop.example.invalid",
           PIXEA_STAFF_EMAIL: "staff@example.invalid",
         }),
+        ...(fio && {
+          PIXEA_IBAN: "SK5983300000000000000001",
+          PIXEA_FIO_MODE: "match",
+          PIXEA_FIO_TOKEN: "t".repeat(64),
+        }),
       },
       outboundService: async (request) => {
+        if (
+          fio &&
+          request.url === "https://fioapi.fio.cz/v1/rest/import/" &&
+          request.method === "POST"
+        ) {
+          const body = await request.formData();
+          if (body.get("token") !== "t".repeat(64))
+            return new Response(null, { status: 403 });
+          return new Response(await fio(await body.get("file").text()));
+        }
         if (
           inbound &&
           request.url.startsWith("https://api.resend.com/emails/receiving/") &&

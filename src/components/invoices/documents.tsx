@@ -3,6 +3,9 @@ import {
   DocumentTextIcon,
   PrinterIcon,
 } from "@heroicons/react/24/outline";
+import RefundForm from "./refund";
+import { refunds } from "@/shop/refunds/ledger";
+import { fioCredentials } from "@/shop/fio";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
@@ -32,6 +35,13 @@ export default async function Documents({
   const active =
     staff && enabled(process.env) && order.snapshot.invoicePolicy === "PX-SK-1";
   if (!current.length && (!active || order.cancelledAt)) return null;
+  const returns =
+    active &&
+    process.env.PIXEA_FIO_MODE === "match" &&
+    fioCredentials(process.env) &&
+    current.some((doc) => doc.kind === "correction")
+      ? await refunds(getDb().$client, order.id)
+      : [];
   const sk = locale === "sk";
   const issued = current.find((d) => d.kind === "supply");
   const deposit = current.find((d) => d.kind === "advance");
@@ -127,6 +137,16 @@ export default async function Documents({
                   )}
                 </div>
               )}
+              {returns
+                .filter((refund) => refund.creditId === doc.id)
+                .map((refund) => (
+                  <RefundForm
+                    key={refund.id ?? doc.id}
+                    orderId={order.id}
+                    refund={refund}
+                    locale={locale}
+                  />
+                ))}
             </li>
           ))}
         </ul>
