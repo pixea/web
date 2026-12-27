@@ -163,13 +163,20 @@ function Fields({
   const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
-  const moveFocus = useRef(false);
+  const moveFocus = useRef<boolean | "recipient">(false);
   useEffect(() => {
-    if (!moveFocus.current) return;
+    if (!moveFocus.current || pending) return;
+    const target = moveFocus.current;
     moveFocus.current = false;
+    if (target === "recipient") {
+      details.current
+        ?.querySelector<HTMLInputElement>("input[name=email]")
+        ?.focus();
+      return;
+    }
     details.current?.querySelector("legend")?.focus({ preventScroll: true });
     details.current?.scrollIntoView({ block: "nearest" });
-  }, [review]);
+  }, [review, pending]);
   // The browser's own Back leads from the check to the delivery details.
   useEffect(() => {
     const back = () =>
@@ -330,12 +337,8 @@ function Fields({
         if (reason === "retry") return checkReceipt();
         if (reason === "recipient") {
           mark("recipient", true);
+          moveFocus.current = "recipient";
           setReview(false);
-          requestAnimationFrame(() =>
-            details.current
-              ?.querySelector<HTMLInputElement>("input[name=email]")
-              ?.focus(),
-          );
           return;
         }
         setError(reason);
