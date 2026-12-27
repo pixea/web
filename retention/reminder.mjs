@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
+import { deadline, money } from "../src/shop/copy.ts";
 import { returnToken } from "./resume.mjs";
 import support from "../content/contact.json" with { type: "json" };
 
@@ -100,20 +101,8 @@ function recap(lines) {
 
 function offerCopy(locale, offer) {
   const sk = locale === "sk";
-  const until = new Date(offer.expiresAt).toLocaleString(
-    sk ? "sk-SK" : "en-GB",
-    {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Europe/Bratislava",
-    },
-  );
-  const saving = (offer.cents / 100).toLocaleString(sk ? "sk-SK" : "en-IE", {
-    style: "currency",
-    currency: "EUR",
-  });
+  const until = deadline(offer.expiresAt, locale);
+  const saving = money(offer.cents, locale);
   return sk
     ? [
         "Dokončite objednávku teraz a získajte zľavu " +

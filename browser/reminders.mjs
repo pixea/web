@@ -31,7 +31,13 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
   const { AUTH_SECRET } = await mf.getBindings();
   const env = { AUTH_SECRET, DB: db };
   const photos = await mf.getR2Bucket("PHOTOS");
-  const file = readFileSync("public/family.jpg");
+  const samples = [
+    "family",
+    "design/butterfly",
+    "products/custom",
+    "products/panel",
+  ].map((name) => readFileSync("public/" + name + ".jpg"));
+  let index = 0;
   const day = 86400000;
   const config = [
     {
@@ -62,6 +68,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
   const line = async (count, dimensions, finish, extra = 0) => {
     const files = [];
     for (let i = 0; i < count; i++) {
+      const file = samples[index++ % samples.length];
       const s3Key = "a".repeat(64) + "/" + crypto.randomUUID();
       await photos.put("original/" + s3Key, file, {
         httpMetadata: { contentType: "image/jpeg" },
@@ -71,7 +78,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
       });
       files.push({
         id: crypto.randomUUID(),
-        name: "private-family.jpg",
+        name: "IMG_" + (1420 + index) + ".jpg",
         s3Key,
         size: file.length,
         hasThumbnail: true,
@@ -124,27 +131,37 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
       selection(db, content, locale).then((summary) =>
         reminder(origin, locale, AUTH_SECRET, id, email, content, now, summary),
       );
-    const plain = await message(bag);
-    const sent = [];
-    await notify(
-      { ...env, PHOTOS: photos },
-      now,
-      (_key, to, _title, text, _headers, html) => sent.push({ to, text, html }),
-    );
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].to, email);
-    const html = sent[0].html.replaceAll("https://pixea.sk", origin);
-    const text = sent[0].text;
+    const deliver = async (content) => {
+      await save(content);
+      const sent = [];
+      await notify(
+        { ...env, PHOTOS: photos },
+        now,
+        (_key, to, _title, text, _headers, html) =>
+          sent.push({
+            to,
+            text,
+            html: html.replaceAll("https://pixea.sk", origin),
+          }),
+      );
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].to, email);
+      return sent[0];
+    };
+    const plain = await deliver({
+      ...bag,
+      id: crypto.randomUUID(),
+      items: [{ ...items[0], galleryDiscountCents: 100 }, items[1]],
+    });
+    assert.doesNotMatch(plain.html, /5%|5 %|zľavu|off your prints/);
+    const { html, text } = await deliver(bag);
     for (const body of [html, text]) {
       assert.match(body, sk ? /5 % na tlač/ : /5% off your prints/);
       assert.match(body, sk ? /2,20/ : /2\.20/);
       assert.match(body, sk ? /Platí do/ : /until/);
     }
     for (const body of [html, text]) {
-      assert.doesNotMatch(
-        body,
-        /private-family|example\.invalid|Sign in|overiť/,
-      );
+      assert.doesNotMatch(body, /IMG_|example\.invalid|Sign in|overiť/);
       assert.ok(
         body.includes("18") &&
           body.includes("10 × 15 cm") &&
@@ -270,7 +287,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     const key = "original/" + items[0].files.items[0].s3Key;
     await photos.delete(key);
     assert.equal(await submit(scanner), 422);
-    await photos.put(key, file);
+    await photos.put(key, samples[0]);
     const visitor = await browser.newPage({
       baseURL: origin,
       viewport: { width: sk ? 390 : 1100, height: 840 },
@@ -283,7 +300,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     );
     await visitor.setContent(html);
     await visitor.locator("a.primary").click();
-    await visitor.waitForURL(origin + cart);
+    await visitor.waitForURL(origin + cart + "?bag=resume");
     await visitor.locator("main input[name=email]").waitFor();
     assert.equal(
       await visitor.locator("main input[name=email]").inputValue(),
@@ -319,9 +336,15 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
       .waitFor();
     await visitor.reload();
     await visitor.locator("main input[name=email]").waitFor();
+    if (!sk)
+      await visitor
+        .locator('main .photo[data-state="ready"]:visible')
+        .nth(5)
+        .waitFor();
     if (process.env.REMINDER_SHOTS)
       await visitor.screenshot({
         path: process.env.REMINDER_SHOTS + "/" + locale + "-return.png",
+        animations: "disabled",
       });
     const conflict = await browser.newPage({
       baseURL: origin,
@@ -374,7 +397,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
         path: process.env.REMINDER_SHOTS + "/" + locale + "-other-cart.png",
       });
     await choice.click();
-    await conflict.waitForURL(origin + cart);
+    await conflict.waitForURL(origin + cart + "?bag=resume");
     await conflict
       .getByRole("button", {
         name: sk ? "Späť k pôvodnému košíku" : "Back to previous cart",
@@ -419,7 +442,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     await page.goto(auth);
     await page.waitForURL(origin + cart);
     await page.goto(address.origin + address.pathname + "#" + fresh);
-    await page.waitForURL(origin + cart);
+    await page.waitForURL(origin + cart + "?bag=resume");
     assert.equal(
       (await page.context().cookies()).some((c) => c.name === "pixea-cart"),
       false,
@@ -441,7 +464,30 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     await page.locator("main [role=alert]").first().waitFor();
     assert.equal(new URL(page.url()).pathname, base);
     await page.close();
-    if (!sk) {
+    if (sk) {
+      const main = visitor.locator("main");
+      await main.getByRole("link", { name: "Upraviť položku" }).last().click();
+      await main.getByRole("textbox", { name: /IMG_/ }).first().fill("2");
+      await main.getByText("3 výtlačky", { exact: true }).waitFor();
+      await main
+        .getByRole("button", {
+          name: "Pokračovať",
+          exact: true,
+          disabled: false,
+        })
+        .click();
+      await main.getByText(/−2,30/).first().waitFor();
+      const updated = JSON.parse(
+        await db
+          .prepare("SELECT cart FROM user WHERE id=?")
+          .bind(id)
+          .first("cart"),
+      );
+      assert.equal(updated.id, bag.id);
+      assert.equal(updated.items[1].files.items[0].pieces, 2);
+      assert.notEqual(updated.saved, bag.saved);
+      assert.equal(await submit(visitor.context()), 410);
+    } else {
       const main = visitor.locator("main");
       const field = (name) => main.locator("input[name=" + name + "]");
       await field("email").fill("wrong@example.invalid");
@@ -458,11 +504,15 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
         if (
           process.env.REMINDER_SHOTS &&
           (await main.getByText(email, { exact: true }).count())
-        )
+        ) {
+          await visitor.evaluate(() =>
+            window.scrollTo({ top: 0, behavior: "instant" }),
+          );
           await visitor.screenshot({
             path: process.env.REMINDER_SHOTS + "/en-review.png",
             fullPage: true,
           });
+        }
         await main
           .getByRole("button", { name: "Order with obligation to pay" })
           .click();
@@ -530,6 +580,34 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
         null,
       );
     }
+    const single = {
+      ...bag,
+      id: crypto.randomUUID(),
+      items: [{ ...items[1], needsConfirmation: sk }],
+    };
+    await save(single);
+    assert.equal(await submit(visitor.context()), 410);
     await visitor.close();
+    const singlePage = await browser.newPage({ baseURL: origin });
+    singlePage.setDefaultTimeout(18000);
+    await singlePage.route("**/*", (route) =>
+      new URL(route.request().url()).origin === origin
+        ? route.continue()
+        : route.abort(),
+    );
+    await singlePage.setContent((await message(single)).html);
+    await singlePage.locator("a.primary").click();
+    await singlePage.waitForURL(origin + cart + "?bag=resume");
+    if (sk) {
+      await singlePage
+        .locator('main input[type="file"]')
+        .first()
+        .waitFor({ state: "attached" });
+      assert.equal(
+        await singlePage.locator("main input[name=email]").count(),
+        0,
+      );
+    } else await singlePage.locator("main input[name=email]").waitFor();
+    await singlePage.close();
   }
 });

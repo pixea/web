@@ -5,6 +5,23 @@ export const money = (cents: number, locale: Locales) =>
     cents / 100,
   );
 
+export function deadline(timestamp: number, locale: Locales) {
+  const timeZone = "Europe/Bratislava";
+  const date = new Date(timestamp);
+  const local = locale === "sk" ? "sk-SK" : "en-GB";
+  const day = date.toLocaleDateString(local, {
+    day: "numeric",
+    month: "long",
+    timeZone,
+  });
+  const hour = date.toLocaleTimeString(local, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+  return day + (locale === "sk" ? " o\u00a0" : " at\u00a0") + hour;
+}
+
 export const copy = {
   en: {
     delivery: "Delivery",

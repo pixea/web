@@ -22,13 +22,19 @@ export default function Resume() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ token: token.current, confirmed }),
         });
-        if (result.status === 204) return window.location.replace(cart);
+        if (result.status === 204)
+          return window.location.replace(
+            getPathname({
+              locale,
+              href: { pathname: "/order", query: { bag: "resume" } },
+            }),
+          );
         setStatus(result.status);
       } catch {
         setStatus(503);
       }
     },
-    [cart],
+    [locale],
   );
   useEffect(() => {
     function read() {

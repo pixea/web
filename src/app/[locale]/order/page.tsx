@@ -36,7 +36,14 @@ export default async function OrderPage({
   const products = await activeProducts(locale);
   const { bag } = await searchParams;
 
-  if (bag !== "1" && items.length <= 1) {
+  const lines = items.map((item) => {
+    const product = products.find((entry) => entry.id === item.productId);
+    return { item, product, quote: quoteItem(product, item) };
+  });
+  const ready =
+    lines.length > 0 &&
+    lines.every(({ quote, item }) => quote.ok && !item.needsConfirmation);
+  if (items.length <= 1 && bag !== "1" && !(bag === "resume" && ready)) {
     return (
       <OrderEditor
         cart={cart}
@@ -48,10 +55,6 @@ export default async function OrderPage({
     );
   }
 
-  const lines = items.map((item) => {
-    const product = products.find((entry) => entry.id === item.productId);
-    return { item, product, quote: quoteItem(product, item) };
-  });
   const first = items.find(
     (line) =>
       line.id && products.some((product) => product.id === line.productId),
@@ -107,9 +110,7 @@ export default async function OrderPage({
           <Undo id={cart.content.undo.id} kind={cart.content.undo.kind} />
         </div>
       )}
-      {(!cart.access || cart.access.resume) &&
-      lines.length > 0 &&
-      lines.every(({ quote, item }) => quote.ok && !item.needsConfirmation) ? (
+      {(!cart.access || cart.access.resume) && ready ? (
         <Checkout header={header} liveCart={liveCart}>
           {list}
         </Checkout>
