@@ -48,6 +48,7 @@ export const coverage = [
     [],
     "Production, communications, downloads and payments",
   ],
+  ["staff", ["orders/feedback"], [], "Anonymous feedback moderation"],
   [
     "staff",
     ["margin", "rewards", "products", "products/[id]"],
