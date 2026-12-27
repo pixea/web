@@ -430,7 +430,11 @@
       "empty": "You haven’t placed an order yet.",
       "start": "Start an order",
       "number": "Order {reference}",
+      "prints": "{count, plural, one {# print} other {# prints}}",
+      "sets": "{count, plural, one {# set} other {# sets}}",
+      "sizes": "{count, plural, one {# size} other {# sizes}}",
       "status": {
+        "cancelled": "Cancelled",
         "new": "Received",
         "processed": "In progress",
         "prepared": "Ready",
@@ -925,8 +929,8 @@
     "gone": "Your order and its details stay here. To print again, add your photos and we’ll use the same settings at today’s prices.",
     "again": "Reorder with new photos",
     "history": {
-      "until": "Photos kept until {date}",
-      "gone": "Photos have expired"
+      "until": "Photos until {date}",
+      "gone": "Photos no longer available"
     }
   }
 }

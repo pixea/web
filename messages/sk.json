@@ -430,7 +430,11 @@
       "empty": "Zatiaľ nemáte žiadne objednávky.",
       "start": "Začať objednávku",
       "number": "Objednávka {reference}",
+      "prints": "{count, plural, one {# fotka} few {# fotky} other {# fotiek}}",
+      "sets": "{count, plural, one {# sada} few {# sady} other {# sád}}",
+      "sizes": "{count, plural, one {# rozmer} few {# rozmery} other {# rozmerov}}",
       "status": {
+        "cancelled": "Zrušená",
         "new": "Prijatá",
         "processed": "Spracúva sa",
         "prepared": "Pripravená",
@@ -925,8 +929,8 @@
     "gone": "Objednávka a jej údaje tu zostávajú. Ak chcete tlačiť znova, pridajte fotky a použijeme rovnaké nastavenia za aktuálne ceny.",
     "again": "Objednať s novými fotografiami",
     "history": {
-      "until": "Fotky uchovávame do {date}",
-      "gone": "Platnosť fotiek sa skončila"
+      "until": "Fotky do {date}",
+      "gone": "Fotky už nie sú dostupné"
     }
   }
 }
