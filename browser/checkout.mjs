@@ -366,14 +366,45 @@ for (const locale of ["en", "sk"]) {
       const summaryHeading = main.getByRole("heading", {
         name: guest ? "Order summary" : "Prehľad objednávky",
       });
-      if (!guest) await viewport("offline", summaryHeading);
+      const notice = main.getByRole("status").filter({
+        hasText: guest ? /your order/i : /objednávku/i,
+      });
+      assert.equal(
+        await notice.innerText(),
+        guest
+          ? "We’ll check if your order went through when you’re back online."
+          : "Po obnovení spojenia automaticky overíme, či sme objednávku prijali.",
+      );
+      const indicator = notice.locator('[aria-hidden="true"]');
+      const animation = () =>
+        indicator.evaluate((el) => getComputedStyle(el).animationName);
+      assert.equal(await animation(), "pulse");
+      await viewport("offline", summaryHeading);
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+      assert.equal(await animation(), "none");
+      const previous = page.viewportSize();
+      await page.setViewportSize({ width: 320, height: 900 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await viewport("offline-dark", summaryHeading);
+      await page.setViewportSize(previous);
+      await page.emulateMedia({
+        reducedMotion: "no-preference",
+        colorScheme: "light",
+      });
       if (guest) await status.click();
       else await page.evaluate(() => window.dispatchEvent(new Event("online")));
-      await main
-        .getByText(
-          guest ? /haven’t found your order/ : /Objednávku sme zatiaľ nenašli/,
-        )
-        .waitFor();
+      await place.waitFor();
+      assert.equal(
+        await notice.innerText(),
+        guest
+          ? "We didn’t receive your order. You can safely place it again."
+          : "Objednávku sme neprijali. Môžete ju bezpečne odoslať znova.",
+      );
+      assert.equal(await indicator.count(), 0);
       assert.equal(attempts, 1);
       assert.equal(checks, 2);
       assert.equal(
@@ -386,7 +417,7 @@ for (const locale of ["en", "sk"]) {
       );
       assert.ok(await agree.isChecked());
       await capture("retry");
-      if (!guest) await viewport("unsent", summaryHeading);
+      await viewport("unsent", summaryHeading);
       await place.click();
       await page.waitForURL(guest ? "**/en/receipt/*" : "**/sk/potvrdenie/*");
       assert.equal(attempts, 2);
