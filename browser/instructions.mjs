@@ -418,7 +418,7 @@ test("clarification and a failed interpretation keep words editable and out of p
   assert.equal((await read()).price, 4);
   assert.equal(requests, 2);
   await button("Open on another device").click();
-  await page.getByRole("link", { name: "Confirm your email" }).click();
+  await page.getByRole("link", { name: "Sign in with email" }).click();
   await page.waitForURL(/\/en\/auth\?/);
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
@@ -767,4 +767,37 @@ test("the editor sends bounded order timings without customer fields", async (t)
   assert.equal(await post({ ...event, comment: "secret" }), 400);
   assert.equal(await post({ ...event, stage: "openai" }), 400);
   assert.equal(await post({ ...event, text: "x".repeat(900) }), 413);
+});
+
+test("photos can be added after choosing and every step leads back", async (t) => {
+  const { page, main, button, request, upload, send, read, origin } =
+    await setup(
+      t,
+      "en",
+      async () => ({ kind: "direct", choices: [print] }),
+      390,
+    );
+  await upload();
+  await request.waitFor();
+  await main.getByLabel("Add photos").setInputFiles(["public/family.jpg"]);
+  await main.getByText("3 photos", { exact: true }).waitFor();
+  await button("Two of each").click();
+  await send();
+  await button("Use these settings").click();
+  await main.locator("input[name=phone]:enabled").waitFor();
+  assert.equal((await read()).files.items.length, 3);
+  await main.getByRole("link", { name: "Back to photos" }).click();
+  await page.waitForURL("**/en/order/item/*");
+  await main.getByRole("heading", { name: "3 photos" }).waitFor();
+  assert.equal(await main.locator("#photos li").count(), 3);
+  await button("Continue").click();
+  await main.locator("input[name=phone]:enabled").waitFor();
+  await main
+    .getByRole("listitem")
+    .getByRole("link", { name: "Selection" })
+    .click();
+  await page.waitForURL("**/en/order/item/*");
+  await main.getByRole("link", { name: "Back to home" }).click();
+  await page.waitForURL(origin + "/en");
+  assert.equal((await read()).files.items.length, 3);
 });

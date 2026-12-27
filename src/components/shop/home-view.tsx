@@ -83,12 +83,16 @@ export function HomeView({
             <ProductRange products={products} sizes={pickSizes(sizes)} />
           </div>
 
-          <section id="how" className="reveal">
-            <header className="home-head">
-              <h2>{t("how")}</h2>
-            </header>
-            <HowItWorks />
-          </section>
+          {/* Links stop at this box. The section inside moves as it appears,
+              which would leave its heading under the site header. */}
+          <div id="how">
+            <section className="reveal">
+              <header className="home-head">
+                <h2>{t("how")}</h2>
+              </header>
+              <HowItWorks />
+            </section>
+          </div>
 
           <section className="reveal">
             <header className="home-head">

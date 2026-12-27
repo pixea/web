@@ -20,7 +20,7 @@ import { PhotoCard } from "./photo-card";
 import { printed, quality, sizeLabel } from "./print";
 import { PrintRoom } from "./print-room";
 import { SizePicker, type SizeOption } from "./size-picker";
-import { Steps } from "./steps";
+import { Steps, type Back } from "./steps";
 
 export type EditorPhoto = {
   id: string;
@@ -42,6 +42,7 @@ export type EditorPhoto = {
  *  render this, so they can't drift apart. */
 export function PrintEditor({
   title,
+  back,
   preparing,
   instructions,
   notes,
@@ -72,8 +73,10 @@ export function PrintEditor({
   action,
 }: {
   title: string;
+  back?: Back;
   preparing?: boolean;
-  instructions?: ReactNode;
+  /** Takes over the page. It gets a button for adding more photos. */
+  instructions?: false | ((add: ReactNode) => ReactNode);
   notes?: ReactNode;
   hint: string;
   photos: EditorPhoto[];
@@ -159,10 +162,24 @@ export function PrintEditor({
   const focus =
     "cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--link)]";
 
+  const add = (
+    <label
+      className={cn(
+        "flex min-h-[var(--control)] items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]",
+        focus,
+        dragging && "bg-[var(--tint)]",
+      )}
+    >
+      {field}
+      <PlusIcon aria-hidden className="size-5" />
+      {dragging ? t("drop") : t("add")}
+    </label>
+  );
+
   if (empty)
     return (
       <>
-        <Steps current={0} />
+        <Steps current={0} back={back} />
         <h1 className="sr-only">{title}</h1>
         <div className="flex flex-col items-center gap-4 md:mt-4">
           <label
@@ -208,9 +225,9 @@ export function PrintEditor({
   if (instructions)
     return (
       <>
-        <Steps current={0} />
+        <Steps current={0} back={back} />
         {problem && <Alert>{problem}</Alert>}
-        {instructions}
+        {instructions(add)}
         <div className="mt-4 flex justify-center md:justify-start">
           {addExtra}
         </div>
@@ -219,7 +236,7 @@ export function PrintEditor({
 
   return (
     <>
-      <Steps current={0} />
+      <Steps current={0} back={back} />
       <h1 className="break-words">{title}</h1>
       <div className="mt-4 flex flex-col gap-6 md:grid md:items-start md:gap-x-10 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -294,17 +311,7 @@ export function PrintEditor({
             )}
             {uploads}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label
-                className={cn(
-                  "flex min-h-[var(--control)] items-center justify-center gap-1.5 rounded-[0.875rem] border-[1.5px] border-dashed border-[var(--link)] px-4 font-semibold text-[var(--link)] hover:bg-[var(--tint)]",
-                  focus,
-                  dragging && "bg-[var(--tint)]",
-                )}
-              >
-                {field}
-                <PlusIcon aria-hidden className="size-5" />
-                {dragging ? t("drop") : t("add")}
-              </label>
+              {add}
               {addExtra}
             </div>
             <p className="text-sm text-[var(--muted)]">{hint}</p>

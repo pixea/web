@@ -146,6 +146,25 @@
   color: var(--muted);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* Every plain button in the site header, so they share one shape. */
+.nav-item {
+  display: inline-flex;
+  min-height: var(--control);
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.875rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.nav-item:hover,
+.nav-item[data-state="open"] {
+  background: var(--surface);
+}
 .text-link {
   display: inline-flex;
   min-width: 2.75rem;
@@ -481,9 +500,11 @@ textarea.input {
   border-radius: 50%;
   background: radial-gradient(
     circle at var(--at),
-    var(--c) 0 16%,
-    transparent 52%
+    var(--c) 0 14%,
+    transparent 62%
   );
+  /* Colours add up like light, so the middle glows. */
+  mix-blend-mode: screen;
   animation: turn var(--t) linear infinite;
 }
 .orb-ink i:nth-child(2) {
@@ -493,30 +514,28 @@ textarea.input {
   position: absolute;
   inset: 0;
 }
-.orb-drops {
-  position: absolute;
-  inset: -34%;
-  opacity: 0;
-  transform: scale(0.55);
-  transition:
-    opacity 0.4s,
-    transform 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
-}
-.orb-drops b {
-  position: absolute;
-  inset: 0;
-  rotate: var(--a);
-}
-.orb-drops b::before {
+.orb-ink::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 50%;
-  width: 13%;
-  aspect-ratio: 1;
-  margin-left: -6.5%;
+  inset: 0;
   border-radius: 50%;
-  background: var(--c);
+  background: radial-gradient(circle at 34% 28%, #ffffffa6, transparent 46%);
+}
+/* Soft light around the drop. Only seen while it works. */
+.orb::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--brand-blue),
+    var(--brand-pink),
+    var(--brand-yellow),
+    var(--brand-blue)
+  );
+  filter: blur(calc(var(--s) * 0.2));
+  opacity: 0;
+  transition: opacity 0.5s;
 }
 .orb[data-state="ready"] {
   transform: scale(1.1);
@@ -524,20 +543,18 @@ textarea.input {
 .orb[data-state="working"] {
   --s: 3rem;
 }
-.orb[data-state="working"] .orb-drops {
-  opacity: 1;
-  transform: none;
+.orb[data-state="working"]::before {
+  opacity: 0.6;
 }
 @media (prefers-reduced-motion: no-preference) {
   .orb[data-state="working"] .orb-fast {
-    animation: turn 1.6s linear infinite;
+    animation: turn 3.2s linear infinite;
   }
   .orb[data-state="working"] .orb-ink {
-    animation: breathe 1.4s ease-in-out infinite alternate;
+    animation: pulse-ink 2.6s ease-in-out infinite;
   }
-  .orb[data-state="working"] .orb-drops b {
-    animation: orbit 2.4s calc(var(--n) * -0.18s)
-      cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+  .orb[data-state="working"]::before {
+    animation: pulse-glow 2.6s ease-in-out infinite;
   }
   .orb[data-state="done"] {
     animation: settle 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
@@ -545,7 +562,7 @@ textarea.input {
 }
 @media (prefers-reduced-motion: reduce) {
   .orb,
-  .orb-drops,
+  .orb::before,
   .room-a4 {
     transition: none;
   }
@@ -558,14 +575,42 @@ textarea.input {
     transform: rotate(1turn);
   }
 }
-@keyframes breathe {
-  to {
-    transform: scale(0.88);
+/* Uneven on purpose, like a voice, and the glow follows a moment later. */
+@keyframes pulse-ink {
+  0%,
+  100% {
+    transform: scale(0.92);
+  }
+  22% {
+    transform: scale(1.1);
+  }
+  42% {
+    transform: scale(0.98);
+  }
+  64% {
+    transform: scale(1.16);
   }
 }
-@keyframes orbit {
-  to {
-    transform: rotate(1turn);
+@keyframes pulse-glow {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.88) rotate(0);
+  }
+  28% {
+    opacity: 0.65;
+    transform: scale(1.12) rotate(90deg);
+  }
+  48% {
+    opacity: 0.45;
+    transform: scale(0.98) rotate(180deg);
+  }
+  70% {
+    opacity: 0.8;
+    transform: scale(1.24) rotate(270deg);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(0.88) rotate(1turn);
   }
 }
 @keyframes settle {

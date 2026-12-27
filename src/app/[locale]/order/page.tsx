@@ -60,6 +60,7 @@ export default async function OrderPage({
     (line) =>
       line.id && products.some((product) => product.id === line.productId),
   );
+  const otherDevice = !!first && !cart.access;
   const header = (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4">
       <h1>{t("title")}</h1>
@@ -80,27 +81,12 @@ export default async function OrderPage({
   );
   return (
     <Container className="w-full" mt="4">
-      {cart.access?.resume ? (
-        cart.access.resume.previous && <PreviousCart />
-      ) : first && !cart.access ? (
-        <div className="mb-3">
-          <Phone
-            view={{
-              cartId: cart.content.id,
-              share,
-              item: { id: first.id!, productId: first.productId! },
-            }}
-            authenticated={cart.source === "user"}
-            shared={false}
-            redirect={getPathname({
-              locale,
-              href: { pathname: "/order", query: { bag: 1 } },
-            })}
-          />
-        </div>
-      ) : (
-        share && <AccessControl share={share} shared={!!cart.access} />
-      )}
+      {cart.access?.resume
+        ? cart.access.resume.previous && <PreviousCart />
+        : share &&
+          (!otherDevice || share.joined) && (
+            <AccessControl share={share} shared={!!cart.access} />
+          )}
       {cart.access && !cart.access.resume && (
         <p className="mb-4 text-sm">{sharing("owner")}</p>
       )}
@@ -139,6 +125,23 @@ export default async function OrderPage({
             <OrderItems lines={lines} />
           </div>
         </>
+      )}
+      {otherDevice && !share?.joined && (
+        <div className="mt-8 border-t border-[var(--line)] pt-4">
+          <Phone
+            view={{
+              cartId: cart.content.id,
+              share,
+              item: { id: first!.id!, productId: first!.productId! },
+            }}
+            authenticated={cart.source === "user"}
+            shared={false}
+            redirect={getPathname({
+              locale,
+              href: { pathname: "/order", query: { bag: 1 } },
+            })}
+          />
+        </div>
       )}
     </Container>
   );

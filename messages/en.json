@@ -125,7 +125,8 @@
       "read": "Interpreting your request",
       "photos": "Waiting for your photos to upload",
       "price": "Checking sizes and price"
-    }
+    },
+    "photos": "Edit photos"
   },
   "Phone": {
     "title": "Open on another device",
@@ -148,11 +149,11 @@
     "owner": "Complete checkout on the original device.",
     "privacy": "Your own bag stays separate.",
     "once": "Single use · valid for 10 minutes",
-    "email": "Confirm your email",
-    "benefit": "For secure access to your whole bag, confirm the same email address on each device.",
-    "account": "Confirm the same email address on your other device to open your whole bag.",
+    "email": "Sign in with email",
+    "benefit": "Start on one device and continue on another. For example, add photos from your phone and finish the order on your computer. Just sign in with the same email on both.",
+    "account": "Sign in with the same email on your other device to open this bag with all your photos.",
     "qr": "Show QR code",
-    "qrHint": "24-hour access without email.",
+    "qrHint": "No sign-in needed. Access lasts 24 hours.",
     "here": "Continue on this device",
     "back": "Back",
     "expiry": "24-hour access"
@@ -482,12 +483,9 @@
       "profile": "Go to account"
     },
     "access": "Use your email or Google account. New here? We’ll create your account.",
-    "resume": "Continue elsewhere",
-    "resumeHint": "Use the same email address on another device to open your whole bag.",
+    "resume": "You’ll then return to your order, with your photos still in the bag.",
     "or": "or",
     "googleError": "Google sign-in didn’t work. Try again or use your email.",
-    "savePrint": "We’ll send you a code. Confirm the same email address on another device to open your whole bag.",
-    "guest": "Continue as a guest",
     "view": "Use the email from your order to see its status.",
     "saved": "Changes saved.",
     "saveFailed": "Couldn’t save your changes. Try again.",
@@ -497,7 +495,8 @@
       "password": "No password to remember",
       "orders": "All your orders and their status",
       "devices": "Start an order on your phone, finish on a computer"
-    }
+    },
+    "backToOrder": "Back to your order"
   },
   "AuthVerify": {
     "linkGoogle": "Enter the code we sent to <address>{email}</address>. Next time you can sign in directly with Google.",
@@ -508,8 +507,6 @@
     "back": "Back",
     "resend": "Send a new code",
     "sent": "New code sent.",
-    "cartCode": "Verification code",
-    "openCart": "Open bag",
     "spam": "Didn’t get it? Check your spam folder too."
   },
   "VerificationEmail": {
@@ -893,7 +890,13 @@
     "next": "Next step",
     "total": "Total so far",
     "copiesOf": "Copies of {name}",
-    "settings": "Print settings"
+    "settings": "Print settings",
+    "back": {
+      "home": "Back to home",
+      "bag": "Back to your bag",
+      "photos": "Back to photos",
+      "delivery": "Back to delivery"
+    }
   },
   "Try": {
     "size": "Print size",

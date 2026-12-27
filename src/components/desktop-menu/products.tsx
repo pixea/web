@@ -28,7 +28,7 @@ export function ProductsMenu({ products }: Pick<NavigationProps, "products">) {
   ] as const;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className="group/products flex min-h-11 items-center gap-1.5 hover:underline underline-offset-4 data-[state=open]:text-[var(--link)]">
+      <Popover.Trigger className="group/products nav-item">
         {t("items.products")}
         <ChevronDownIcon
           aria-hidden

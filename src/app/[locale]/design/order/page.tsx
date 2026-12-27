@@ -69,6 +69,10 @@ export default function OrderScreen() {
   return (
     <CheckoutForm
       header={header}
+      back={() => {
+        editLine(lines.at(-1)!);
+        router.push("/design/photos");
+      }}
       locale={locale}
       config={delivery}
       subtotal={total * 100}

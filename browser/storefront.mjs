@@ -387,3 +387,40 @@ test("the starting price is attainable and never guesses a configurable quote", 
     assert.doesNotMatch(text, /configTotals|files\.count/);
   }
 });
+
+test("links to a section show its heading and closing a header menu keeps the place", async (t) => {
+  const { origin, close } = await startShop();
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    await page.goto(origin + "/en");
+    await page.waitForLoadState("networkidle");
+    const header = page.locator("header").first();
+    const phone = width < 768;
+    // The second click asks for the same address again.
+    for (let visit = 0; visit < 2; visit++) {
+      if (phone) await header.getByRole("button", { name: "Menu" }).click();
+      await (phone ? page.getByRole("dialog") : header.getByRole("navigation"))
+        .getByRole("link", { name: "How it works" })
+        .click();
+      if (phone) await page.getByRole("dialog").waitFor({ state: "detached" });
+      await page.waitForTimeout(400);
+      const [bar, title] = await Promise.all([
+        header.boundingBox(),
+        page.locator("#how h2").boundingBox(),
+      ]);
+      assert.ok(title.y >= bar.y + bar.height, "The header covers the title");
+      assert.ok(title.y < 200, "The title is too far down");
+      await page.evaluate(() => scrollTo(0, 2000));
+    }
+    await header.getByRole("button", { name: /^Language/ }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => scrollY), 2000);
+    await page.close();
+  }
+});

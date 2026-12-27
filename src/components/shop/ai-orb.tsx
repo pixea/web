@@ -7,9 +7,8 @@ const ink = [
   [brandColors[1], "72% 34%", "9s"],
   [brandColors[2], "50% 76%", "11s"],
 ];
-const drops = [...brandColors, "var(--ink)"];
 
-/** The AI as a drop of living ink. "ready" once there is something to send,
+/** The AI as a drop of living ink, which glows and pulses as it thinks. "ready" once there is something to send,
  *  "working" while a request is being handled, "done" with an answer. */
 export function AiOrb({
   state,
@@ -29,16 +28,6 @@ export function AiOrb({
             />
           ))}
         </span>
-      </span>
-      <span className="orb-drops">
-        {drops.map((color, n) => (
-          <b
-            key={color}
-            style={
-              { "--c": color, "--a": `${n * 90}deg`, "--n": n } as CSSProperties
-            }
-          />
-        ))}
       </span>
     </span>
   );
