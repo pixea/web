@@ -29,7 +29,7 @@ Pixea uses the accepted order and payment evidence for both formats. It checks t
 
 ## Delivery review
 
-**In transit** means the provider accepted the request. **Delivered** requires a matching document and delivery timestamp. Expand **Tax report** for handover time, delivery time, reporting status and provider reference. Reporting and customer payment are independent. Compare reservations or rejections with Verteco.
+**In transit** means the provider accepted the request. **Delivered** requires a matching document and delivery timestamp. Expand **Tax report** for handover time, delivery time, reporting status and provider reference. The Financial Administration can respond after the report was handed over, even if delivery to the buyer failed. Pixea checks for the C5 response separately from delivery and payment. Review any reservations or rejections in Verteco.
 
 Use **Check delivery** after a connection problem. The hourly job also checks outstanding submissions. If the provider reference is missing, Pixea looks up the invoice number and checks both parties, document type and the exact XML checksum. Only a confirmed absence allows a same-day staff retry. Pixea checks again before reusing the original XML and key. For a failed submission, inconsistent evidence or a missed day, review the provider record before any further action. Never create a replacement under a new number to resolve an uncertain handoff. **Resend email** sends only the private order link.
 

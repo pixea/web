@@ -113,14 +113,28 @@ for (const locale of ["sk", "en"])
       await review.getByText(sk ? /Čaká na doručenie/ : /In transit/).waitFor();
       assert.equal(mock.sends.length, 1);
       await capture(staff, locale + "-pending", review);
-      await review
-        .getByRole("button", {
-          name: sk ? "Overiť doručenie" : "Check delivery",
-        })
-        .click();
+      const delivery = [...mock.accepted.values()][0];
+      const receipt = delivery.fsReport;
+      delivery.fsReport = { state: "reported" };
+      const check = review.getByRole("button", {
+        name: sk ? "Overiť doručenie" : "Check delivery",
+      });
+      await check.click();
       await review
         .getByText(sk ? /Peppol · Doručené/ : /Peppol · Delivered/)
         .waitFor();
+      await review
+        .getByText(sk ? /Čaká na potvrdenie C5/ : /Awaiting C5 response/)
+        .waitFor();
+      delivery.fsReport = { state: "reported", c5ResponseCode: "AB" };
+      await check.click();
+      await review
+        .getByText(sk ? /Skontrolujte hlásenie/ : /Review report/)
+        .waitFor();
+      await capture(staff, locale + "-report", review);
+      delivery.fsReport = receipt;
+      await check.click();
+      await check.waitFor({ state: "detached" });
       await review
         .getByText(sk ? /Potvrdiť dodanie/ : /Confirm supply/)
         .click();

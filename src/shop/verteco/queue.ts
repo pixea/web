@@ -25,6 +25,7 @@ type Row = Omit<Packet, "documentTypeId"> & {
   issueDate: string;
   checkedAt: string | null;
   attemptedAt: string | null;
+  sentAt: string | null;
   reason: string | null;
 };
 export type Delivery = {
@@ -149,7 +150,8 @@ export async function checkDelivery(
   const row = await load(db, orderId, invoiceId);
   if (
     row.state === "ready" ||
-    row.state === "failed" ||
+    (row.state === "failed" &&
+      (!row.providerId || (row.reason === "rejected" && !row.sentAt))) ||
     (row.state === "sending" &&
       (!row.attemptedAt || time - Date.parse(row.attemptedAt) < 60000))
   )
@@ -222,12 +224,19 @@ export async function dispatch(
   }
 }
 
-export async function reconcileDeliveries(env: { DB: D1Database }) {
-  const client = provider(env);
+export async function reconcileDeliveries(
+  env: { DB: D1Database },
+  fetcher?: typeof fetch,
+) {
+  const client = provider(env, fetcher);
   if (!client) return;
   const { results } = await env.DB.prepare(
     `SELECT d.invoiceId,i.orderId,d.checkedAt FROM invoiceDelivery d JOIN invoice i ON i.id=d.invoiceId
-  WHERE d.state IN ('pending','sending','unknown') OR (d.state='delivered' AND coalesce(json_extract(report,'$.state'),'pending')='pending')
+  WHERE d.state IN ('pending','sending','unknown') OR (
+    (d.state='delivered' OR (d.state='failed' AND d.providerId IS NOT NULL AND (d.reason IS NOT 'rejected' OR d.sentAt IS NOT NULL)))
+    AND json_extract(d.report,'$.state') IS NOT 'not_required'
+    AND coalesce(json_extract(d.report,'$.outcome'),json_extract(d.report,'$.c5ResponseCode')) IS NULL
+  )
   ORDER BY d.checkedAt LIMIT 8`,
   ).all<{ invoiceId: string; orderId: string; checkedAt: string | null }>();
   for (const row of results) {

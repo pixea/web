@@ -116,10 +116,13 @@ export function network() {
           documentId: providerDocumentId,
           invoiceNumber: body.payload.match(/<cbc:ID>([^<]+)<\/cbc:ID>/)[1],
           xmlSha256: body.checksum,
-          status: "delivered",
+          status: mock.mode === "undeliverable" ? "undeliverable" : "delivered",
           peppolMessageId: "message-1",
           sentAt: new Date(now).toISOString(),
-          deliveredAt: new Date(now + 10000).toISOString(),
+          deliveredAt:
+            mock.mode === "undeliverable"
+              ? null
+              : new Date(now + 10000).toISOString(),
           fsReport: {
             state: "reported",
             reportedAt: new Date(now + 11000).toISOString(),
@@ -134,6 +137,7 @@ export function network() {
           {
             providerDocumentId,
             status: mock.mode === "reject" ? "REJECTED" : "ACCEPTED",
+            undeliverable: mock.mode === "undeliverable",
             retrying: true,
           },
           202,

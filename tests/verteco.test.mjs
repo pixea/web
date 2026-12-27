@@ -7,6 +7,7 @@ import {
   deliveries,
   dispatch,
   checkDelivery,
+  reconcileDeliveries,
 } from "../src/shop/verteco/queue.ts";
 import { ubl } from "../src/shop/verteco/ubl.ts";
 import {
@@ -229,6 +230,46 @@ test("synchronous and accepted-envelope rejections preserve the provider ID and 
     assert.equal(delivery.deliveredAt, null);
   }
   assert.equal(mock.sends.length, 2);
+});
+
+test("hourly checks follow late C5 verdicts even when delivery to the buyer fails", async (t) => {
+  const { db, mock, post } = await shop(t);
+  const poll = () => reconcileDeliveries({ ...env, DB: db }, mock.fetch);
+  for (const [index, mode] of ["normal", "undeliverable", "refuse"].entries()) {
+    const id = String(index + 1);
+    await insert(db, id);
+    mock.mode = mode;
+    await post(id);
+  }
+  const [delivered, failed] = [...mock.accepted.values()];
+  delivered.fsReport = { state: "reported", outcome: null };
+  failed.fsReport = { state: "pending" };
+  await poll();
+  const current = async (id) => (await deliveries(db, id))[0];
+  assert.equal((await current("1")).state, "delivered");
+  assert.equal((await current("1")).report.outcome, null);
+  assert.equal((await current("2")).state, "failed");
+  assert.equal((await current("2")).report.state, "pending");
+  assert.equal((await current("3")).report, null);
+  delivered.fsReport = {
+    state: "reported",
+    c5ResponseCode: "RE",
+    outcome: "rejected",
+  };
+  failed.fsReport = {
+    state: "reported",
+    c5ResponseCode: "AP",
+    outcome: "accepted",
+  };
+  await poll();
+  assert.equal((await current("1")).state, "delivered");
+  assert.equal((await current("1")).report.outcome, "rejected");
+  assert.equal((await current("2")).state, "failed");
+  assert.equal((await current("2")).report.outcome, "accepted");
+  const count = mock.calls.length;
+  await poll();
+  assert.equal(mock.calls.length, count);
+  assert.equal(mock.sends.length, 3);
 });
 
 test("number contention and a failed delivery insert leave no orphan invoices", async (t) => {

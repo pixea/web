@@ -52,8 +52,9 @@ export default function DeliveryStatus({
   const warning =
     report?.outcome === "rejected" ||
     report?.outcome === "accepted_with_reservations" ||
+    report?.c5ResponseCode === "AB" ||
     report?.c5ResponseCode === "RE";
-  const alert = warning || state === "failed" || state === "unknown";
+  const alert = state === "failed" || state === "unknown";
   const Icon = alert
     ? ExclamationTriangleIcon
     : state === "delivered"
@@ -67,15 +68,28 @@ export default function DeliveryStatus({
     }).format(new Date(at));
   let fs = sk ? "Čaká na potvrdenie" : "Pending";
   if (warning) fs = sk ? "Skontrolujte hlásenie" : "Review report";
+  else if (
+    report?.state === "reported" &&
+    !report.outcome &&
+    !report.c5ResponseCode
+  )
+    fs = sk ? "Čaká na potvrdenie C5" : "Awaiting C5 response";
   else if (report?.state === "reported") fs = sk ? "Nahlásené" : "Reported";
   else if (report?.state === "not_required")
     fs = sk ? "Nevyžaduje sa" : "Not required";
   else if (state === "failed" && !report)
     fs = sk ? "Nepotvrdené" : "Unconfirmed";
+  const settledReport =
+    report?.state === "not_required" ||
+    (!warning &&
+      (report?.outcome === "accepted" || report?.c5ResponseCode === "AP"));
   const complete =
-    state === "delivered" && report && report.state !== "pending" && !warning;
-  const canReview =
-    enabled && !complete && state !== "failed" && (!send || today);
+    (state === "delivered" && settledReport) ||
+    (state === "failed" &&
+      (!providerId ||
+        (delivery.reason === "rejected" && !sentAt) ||
+        settledReport));
+  const canReview = enabled && !complete && (!send || today);
   return (
     <div className="mt-2 grid gap-1 rounded-3 border border-gray-6 bg-gray-2 px-3 py-2 text-sm">
       <div className="flex items-center justify-between gap-2">
@@ -109,7 +123,12 @@ export default function DeliveryStatus({
       </div>
       {providerId && (
         <details className="text-gray-11">
-          <summary className="cursor-pointer py-1 hover:underline">
+          <summary
+            className={
+              "cursor-pointer py-1 hover:underline" +
+              (warning ? " font-medium text-red-11" : "")
+            }
+          >
             {sk ? "Finančná správa" : "Tax report"} · {fs}
           </summary>
           <div className="grid gap-1 py-1 text-xs tabular-nums [overflow-wrap:anywhere]">
