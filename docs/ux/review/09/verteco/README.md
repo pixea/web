@@ -1,11 +1,11 @@
 # Outbound eFaktúra · #65
 
-Synthetic D.MEDIA order, local Worker, January 2027. The test service accepted a €12 advance, returned delivery and tax receipts for it and rejected the subsequent €30 supply. The payment stayed at €12 throughout.
+Synthetic D.MEDIA order, local Worker, January 2027. The test service accepted a €12 advance, returned delivery and separate tax responses for it and rejected the subsequent €30 supply. The payment stayed at €12 throughout.
 
-| Staff view | Pending | Advance delivered | Review the rejected supply |
-| --- | --- | --- | --- |
-| Slovak · mobile dark | [Submission](sk-pending.png) | [Supply](sk-delivered.png) | [Delivery issue](sk-review.png) |
-| English · desktop | [Submission](en-pending.png) | [Supply](en-delivered.png) | [Delivery issue](en-review.png) |
+| Staff view | Pending | Delivered with C5 reservation | Advance accepted | Rejected supply |
+| --- | --- | --- | --- | --- |
+| Slovak · mobile dark | [Submission](sk-pending.png) | [Tax report](sk-report.png) | [Supply](sk-delivered.png) | [Delivery issue](sk-review.png) |
+| English · desktop | [Submission](en-pending.png) | [Tax report](en-report.png) | [Supply](en-delivered.png) | [Delivery issue](en-review.png) |
 
 [Setup and verification](../../../../verteco.md)
 
