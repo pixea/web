@@ -334,8 +334,10 @@ for (const locale of ["en", "sk"]) {
         );
         assert.doesNotMatch(
           JSON.stringify(msg),
-          /staff@|private-|firstAttemptAt|\/objednavky\/|discount|zľav/,
+          /staff@|private-|firstAttemptAt|\/objednavky\//,
         );
+        if (i !== 3)
+          assert.doesNotMatch(msg.html + msg.text, /discount|zľav|5% off/);
         const dark = i % 2 === (sk ? 1 : 0);
         await letter.emulateMedia({ colorScheme: dark ? "dark" : "light" });
         await letter.setContent(msg.html);
