@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Head from "next/head";
-import "@fontsource-variable/raleway";
+import "@pixea/brand/fonts.css";
 import "../globals.css";
 import { Flex, Theme } from "@radix-ui/themes";
 import { ThemeProvider } from "next-themes";
 
 import { NextIntlClientProvider } from "next-intl";
 import { routing } from "@/i18n/routing";
+import { siteIcons } from "@/lib/icons";
 import { notFound } from "next/navigation";
 import { getMessages } from "next-intl/server";
 import { LoadingBar } from "@/components/loading-bar";
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pixea",
+  ...siteIcons,
   robots: { index: false, follow: false },
   description: "Pixea",
 };

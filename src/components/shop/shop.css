@@ -1,21 +1,7 @@
-/* The one place Pixea's look is defined. Every page, menu and dialog reads
-   these tokens. Text pairs reach 7:1 and control edges 3:1 in both themes.
-   tests/contrast.test.mjs checks them. */
+/* The colours, fonts and control sizes come from @pixea/brand, shared by every
+   Pixea site and app. Only what is special to this shop is added here. Text
+   pairs reach 7:1 and control edges 3:1. tests/contrast.test.mjs checks them. */
 :root {
-  --ink: #14161c;
-  --muted: #454a55;
-  --page: #ffffff;
-  --surface: #eff2f8;
-  --tint: #e6edff;
-  --line: #d9dee7;
-  --edge: #727988;
-  --action: #1c47c7;
-  --action-hover: #163aa8;
-  --on-action: #ffffff;
-  --link: #173ba8;
-  --danger: #98121d;
-  --danger-tint: #fdecee;
-  --ok: #0a5c36;
   --wall: #e3e7ee;
   --wall-light: #f6f8fb;
   --glow: 0.42;
@@ -23,20 +9,6 @@
   --bone-light: #eaedf3;
 }
 .dark {
-  --ink: #f3f4f7;
-  --muted: #bcc2cd;
-  --page: #111111;
-  --surface: #1c1e24;
-  --tint: #1a2744;
-  --line: #32363f;
-  --edge: #858c9b;
-  --action: #a9c6ff;
-  --action-hover: #c6d9ff;
-  --on-action: #0a1533;
-  --link: #a9c6ff;
-  --danger: #ffabb0;
-  --danger-tint: #3a1518;
-  --ok: #86dfac;
   --wall: #1d2027;
   --wall-light: #2b2f39;
   --glow: 0.5;
@@ -69,17 +41,10 @@
   --gray-11: var(--muted);
   --gray-a11: var(--muted);
   --gray-12: var(--ink);
-  --control: 2.75rem;
 }
 .radix-themes {
   --color-background: var(--page);
   --color-panel-solid: var(--page);
-}
-@media (pointer: coarse) {
-  :root,
-  .radix-themes {
-    --control: 3rem;
-  }
 }
 /* Radix controls in the same size and shape as .btn and .input. */
 .radix-themes .rt-BaseButton:not(.rt-variant-ghost) {
@@ -505,7 +470,7 @@ textarea.input {
   inset: 0;
   overflow: hidden;
   border-radius: 50%;
-  background: #0a0a0a;
+  background: var(--brand-ink);
   box-shadow:
     inset 0 0 calc(var(--s) * 0.16) #ffffff80,
     0 calc(var(--s) * 0.08) calc(var(--s) * 0.3) #3269ff4d;

@@ -5,6 +5,7 @@
 @import "./_themes/blue.css";
 @import "./_themes/pink.css";
 @import "./_themes/yellow.css";
+@import "@pixea/brand/dist/brand.css";
 @import "../components/shop/shop.css";
 @import "../components/shop/print-3d.css";
 @import "../components/shop/home.css";
@@ -42,15 +43,15 @@ html {
   width: 266.67%;
   background: linear-gradient(
     90deg,
-    #3269ff,
-    #f43072 12.5%,
-    #ffc640 25%,
-    #14161c 37.5%,
-    #3269ff 50%,
-    #f43072 62.5%,
-    #ffc640 75%,
-    #14161c 87.5%,
-    #3269ff
+    var(--brand-blue),
+    var(--brand-pink) 12.5%,
+    var(--brand-yellow) 25%,
+    var(--brand-ink) 37.5%,
+    var(--brand-blue) 50%,
+    var(--brand-pink) 62.5%,
+    var(--brand-yellow) 75%,
+    var(--brand-ink) 87.5%,
+    var(--brand-blue)
   );
 }
 @media (prefers-reduced-motion: no-preference) {

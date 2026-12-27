@@ -1,4 +1,4 @@
-import "@fontsource-variable/raleway";
+import "@pixea/brand/fonts.css";
 import { ThemeProvider } from "next-themes";
 import { Theme } from "@radix-ui/themes";
 import { NextIntlClientProvider } from "next-intl";
@@ -6,10 +6,12 @@ import { getMessages } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { locales, type Locales } from "@/i18n/locales";
 import theme from "@/app/_themes/config";
+import { siteIcons } from "@/lib/icons";
 import "@/app/globals.css";
 
 export const metadata = {
   title: "Pixea",
+  ...siteIcons,
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

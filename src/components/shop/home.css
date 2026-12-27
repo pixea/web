@@ -327,10 +327,10 @@
   background: #eceff5;
 }
 .how-lockers > span:nth-child(7) {
-  background: #ffc640;
+  background: var(--brand-yellow);
 }
 .how-lockers > span:nth-child(7)::after {
-  background: #f43072;
+  background: var(--brand-pink);
   transform-origin: left;
   transform: rotateY(-68deg);
 }
