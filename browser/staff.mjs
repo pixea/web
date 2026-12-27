@@ -449,7 +449,10 @@ test("private print queue, original downloads and independent payment records", 
   assert.match(notice.subject, /cancelled|zrušená/);
   assert.match(notice.text, /this paper is sold out/);
   assert.match(notice.text, /reply to this email|odpovedzte na tento e-mail/);
-  assert.match(notice.text, /Photos available until|Fotografie do/);
+  assert.doesNotMatch(
+    notice.text + notice.html,
+    /Photos available until|Fotografie dostupné do/,
+  );
   // The page is out of date now, so a second press changes nothing.
   await page.reload();
   assert.equal(await page.getByText("Record cancellation").count(), 0);

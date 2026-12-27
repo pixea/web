@@ -303,6 +303,13 @@ for (const locale of ["en", "sk"]) {
         letters[3].text,
         sk ? /Ďakujeme za dôveru\./ : /Thank you for printing/,
       );
+      for (const body of [letters[3].text, letters[3].html])
+        assert.match(
+          body,
+          sk
+            ? /Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby\./
+            : /Your feedback is private and helps us improve our service\./,
+        );
       assert.equal(
         letters.filter((m) =>
           /Leave feedback|Ohodnotiť objednávku/.test(m.text),
@@ -313,6 +320,10 @@ for (const locale of ["en", "sk"]) {
       for (const [i, msg] of letters.entries()) {
         assert.equal(msg.reply_to, "info@pixea.sk");
         assert.ok(msg.subject.includes(reference));
+        assert.doesNotMatch(
+          msg.html + msg.text,
+          /Photos available until|Photos are kept|Fotografie dostupné do|Fotografie uchovávame/,
+        );
         assert.doesNotMatch(
           JSON.stringify(msg),
           /staff@|private-|firstAttemptAt|\/objednavky\/|discount|zľav/,
@@ -377,6 +388,21 @@ for (const locale of ["en", "sk"]) {
         await submit.click();
       }
       await customer.waitForURL(receipt);
+      await customer.locator("textarea[name=response]").waitFor();
+      assert.doesNotMatch(
+        await customer.locator("main").innerText(),
+        /We keep your photos|Vaše fotky uchovávame/,
+      );
+      if (sk) {
+        const payment = customer.locator("h2[role=status]");
+        assert.match(await payment.innerText(), /^Dobierka\s*16,70/);
+        await customer.getByText("Poplatok za dobierku").waitFor();
+        await customer.goto("/en/receipt/" + id);
+        assert.match(await payment.innerText(), /^Cash on delivery\s*€16.70/);
+        await customer.getByText("Cash on delivery fee").waitFor();
+        await customer.goto(receipt);
+      }
+      await shot(customer.locator("body"), locale + "-receipt");
       const second = await buyer.newPage();
       await second.goto(receipt);
       await Promise.all(

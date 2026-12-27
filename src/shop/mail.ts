@@ -27,9 +27,7 @@ const letters = {
     sets: (n: number) => (n === 1 ? "1 set" : n + " sets"),
     more: (n: number) => "+ " + n + " more",
     feedback: "Leave feedback",
-    privacy: "Your feedback is private.",
-    until: "Photos available until ",
-    retention: "Photos are kept for 60 days after delivery or collection.",
+    privacy: "Your feedback is private and helps us improve our service.",
   },
   sk: {
     confirmed: "Ďakujeme za objednávku!",
@@ -46,9 +44,7 @@ const letters = {
     more: (n: number) =>
       "+ " + n + (n === 1 ? " položka" : n < 5 ? " položky" : " položiek"),
     feedback: "Ohodnotiť objednávku",
-    privacy: "Vaše hodnotenie je súkromné.",
-    until: "Fotografie dostupné do ",
-    retention: "Fotografie uchovávame 60 dní od doručenia alebo prevzatia.",
+    privacy: "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby.",
   },
 };
 
@@ -135,18 +131,6 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     }
   }
 
-  if (!staff && !correction && (first || status === "delivered" || cancelled)) {
-    details.push(
-      order.photoExpires
-        ? letter.until +
-            new Date(order.photoExpires).toLocaleString(locale, {
-              dateStyle: "long",
-              timeStyle: "short",
-              timeZone: "Europe/Bratislava",
-            })
-        : letter.retention,
-    );
-  }
   const summary = [
     t.order + " " + reference,
     !cancelled &&

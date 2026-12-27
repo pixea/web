@@ -6,6 +6,7 @@
 | Staff question | [Matný papier](sk-question.png)        | [Matte finish](en-question.png)      |
 | Dispatch       | [Na ceste](sk-dispatch.png)            | [On the way](en-dispatch.png)        |
 | Completion     | [Hodnotenie](sk-feedback.png)          | [Feedback](en-feedback.png)          |
+| Receipt        | [Dobierka](sk-receipt.png)             | [Bank transfer](en-receipt.png)      |
 | Staff review   | [Overte odoslanie](sk-paused.png)      | [Check delivery](en-paused.png)      |
 
 Dispatch shows the first three items and a count of the rest. [Five items at 320 px](sk-dispatch-long.png) · [English in dark mode](en-dispatch-long.png)
