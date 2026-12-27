@@ -49,7 +49,7 @@ const statement = z.object({
 });
 
 export function fioCredentials(env: Config) {
-  const token = env.PIXEA_FIO_TOKEN;
+  const token = env.PIXEA_FIO_TOKEN?.trim();
   const iban = env.PIXEA_IBAN?.replace(/\s/g, "").toUpperCase();
   if (
     env.PIXEA_ENVIRONMENT !== "production" ||
@@ -243,4 +243,24 @@ export async function syncFio(
   } catch {
     return "unavailable";
   }
+}
+
+export async function pollFio(
+  env: Config,
+  now = Date.now(),
+  send: typeof fetch = fetch,
+) {
+  if (env.PIXEA_ENVIRONMENT !== "production" || !env.PIXEA_FIO_TOKEN)
+    return "off";
+  const result = await syncFio(env, now, send);
+  if (result === "idle" || result === "busy") return result;
+  const status = result === "off" ? "configuration" : result;
+  await env.DB.prepare(
+    `INSERT INTO bankSync(source,cursor,lastSync) VALUES ('fio:status',?,?)
+     ON CONFLICT(source) DO UPDATE SET lastSync=excluded.lastSync,cursor=excluded.cursor
+     WHERE bankSync.cursor<>excluded.cursor`,
+  )
+    .bind(status, new Date(now).toISOString())
+    .run();
+  return status;
 }

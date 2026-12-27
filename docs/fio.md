@@ -11,3 +11,5 @@ A complete read updates the `fio:complete` timestamp. Recovery starts on the day
 Staff see exceptions in **Orders → Needs attention**. A matching variable symbol, destination account, currency and exact amount are required. The order must be open for transfer, unpaid and unchanged. Fio supplies a booking day for some movements. Orders dated after that day are excluded. Duplicate candidates stay in review. A payment with a Pixea mention but no matching reference also needs review. Other company transactions, sender data, messages and account balances are discarded. No amount-only matching.
 
 The synthetic checks in `tests/fio.test.mjs` exercise the Worker cron, overlap, currency and account mismatch, missed windows, duplicate candidates, unrelated transactions, partial amounts, reversals and idempotent settlement. Never pay a test QR or upload a sample payment to Fio.
+
+The scheduled Worker records its latest outcome in `bankSync` under `fio:status`. Its timestamp tracks changes of state. Use `fio:complete` for the latest successful import time. Neither marker contains statement data.
