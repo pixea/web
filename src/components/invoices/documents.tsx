@@ -80,7 +80,7 @@ export default async function Documents({
       id="documents"
       className={
         staff
-          ? "grid gap-3 border-t border-gray-6 pt-5"
+          ? "grid scroll-mt-24 gap-3 border-t border-gray-6 pt-5"
           : "scroll-mt-24 space-y-3"
       }
     >
@@ -102,7 +102,11 @@ export default async function Documents({
       {current.length > 0 && (
         <ul className="divide-y divide-gray-6">
           {current.map((doc) => (
-            <li key={doc.id} className="py-2 first:pt-0 last:pb-0">
+            <li
+              key={doc.id}
+              id={staff ? "invoice-" + doc.id : undefined}
+              className="scroll-mt-24 py-2 first:pt-0 last:pb-0"
+            >
               <a
                 download
                 href={

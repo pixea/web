@@ -35,6 +35,8 @@ export async function startShop({
         script: `const RealDate = globalThis.Date;
           globalThis.Date = class extends RealDate {
             static now(){return RealDate.now()+${verteco.now - Date.now()}}
+            static parse(value){return RealDate.parse(value)}
+            static UTC(...args){return RealDate.UTC(...args)}
             constructor(...args){super(...(args.length?args:[globalThis.Date.now()]))}
           };
           ${readFileSync(worker,"utf8")}`,

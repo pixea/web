@@ -131,7 +131,10 @@ export default function DeliveryStatus({
           >
             {sk ? "Finančná správa" : "Tax report"} · {fs}
           </summary>
-          <div className="grid gap-1 py-1 text-xs tabular-nums [overflow-wrap:anywhere]">
+          <div
+            id={"report-" + delivery.invoiceId}
+            className="grid scroll-mt-64 gap-1 py-1 text-xs tabular-nums [overflow-wrap:anywhere]"
+          >
             {sentAt && (
               <p>
                 {sk ? "Odoslané" : "Sent"} · {format(sentAt)}

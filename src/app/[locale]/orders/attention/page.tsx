@@ -13,7 +13,12 @@ import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
-import { businessMinutes, groupAttention, type Stage } from "@/shop/attention";
+import {
+  businessMinutes,
+  groupAttention,
+  receiptHours,
+  type Stage,
+} from "@/shop/attention";
 import { staff } from "../labels";
 import { checks } from "./checks";
 
@@ -51,7 +56,6 @@ export default async function AttentionPage({
   const { now, sources, limits, configured } = await checks(locale);
   const review = sk ? "Otvoriť objednávku" : "Open order";
   const mail = sk ? "Skontrolovať e-maily" : "Check emails";
-  const invoice = sk ? "Otvoriť faktúru" : "Open invoice";
   const labels = {
     reply: [
       sk ? "Správa od zákazníka" : "Customer message",
@@ -69,11 +73,15 @@ export default async function AttentionPage({
     ],
     invoice: [
       sk ? "Vystavenie faktúry zlyhalo" : "Invoice creation failed",
-      invoice,
+      sk ? "Otvoriť doklady" : "Open documents",
     ],
     verteco: [
-      sk ? "Odoslanie do Verteco zlyhalo" : "Verteco delivery failed",
-      invoice,
+      sk ? "Doručenie cez Verteco" : "Verteco delivery",
+      sk ? "Overiť doručenie" : "Check delivery",
+    ],
+    taxReport: [
+      sk ? "Hlásenie finančnej správe" : "Tax report",
+      sk ? "Otvoriť hlásenie" : "Review report",
     ],
     customer: [
       sk ? "Čaká na zákazníka" : "Waiting for customer",
@@ -98,7 +106,8 @@ export default async function AttentionPage({
     mail: sk ? "odosielanie e-mailov" : "email delivery",
     orders: sk ? "časové limity" : "waiting limits",
     bank: sk ? "platby Fio" : "Fio transfers",
-    invoices: sk ? "faktúry a Verteco" : "invoices and Verteco",
+    invoices: sk ? "faktúry" : "invoices",
+    verteco: "Verteco",
     corrections: sk ? "opravy" : "corrections",
   };
   const unavailable = Object.entries(names)
@@ -143,9 +152,9 @@ export default async function AttentionPage({
             ? "Pracovný čas · Po – Pi 8:00 – 16:00 okrem dní pracovného pokoja"
             : "Business hours · Mon–Fri 08:00–16:00 Bratislava time, excluding Slovak holidays"}
         </p>
-        {limits && (
+        {(limits || sources.verteco) && (
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-            {Object.entries(limits).map(([stage, hours]) => (
+            {Object.entries(limits ?? {}).map(([stage, hours]) => (
               <span key={stage} className="flex items-center gap-1">
                 {copy[locale].status[stage as Stage]}
                 <strong className="font-semibold text-gray-12">
@@ -153,6 +162,14 @@ export default async function AttentionPage({
                 </strong>
               </span>
             ))}
+            {sources.verteco && (
+              <span className="flex items-center gap-1">
+                {sk ? "Potvrdenia Peppol a C5" : "Peppol and C5 receipts"}
+                <strong className="font-semibold text-gray-12">
+                  {receiptHours} h
+                </strong>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -238,12 +255,13 @@ export default async function AttentionPage({
                           <p className="mt-0.5 break-words text-sm text-gray-11">
                             {item.reference !== first.reference &&
                               item.reference + " · "}
-                            {item.detail && item.detail + " · "}
-                            <ClockIcon className="mr-1 inline size-4 align-text-bottom" />
+                            {item.detail && item.detail + " "}
                             <time
+                              className="inline-flex items-center gap-1 whitespace-nowrap align-bottom"
                               dateTime={item.since}
                               title={format.format(new Date(item.since))}
                             >
+                              <ClockIcon className="size-4" aria-hidden />
                               {elapsed(now, item.since)}
                             </time>
                           </p>
