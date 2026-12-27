@@ -1,3 +1,4 @@
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import type { Locales } from "@/i18n/locales";
@@ -43,24 +44,34 @@ export async function ShopInfo({ page }: { page: PageName }) {
   const { content, draft } = (await readPage(page)) ?? {};
   const canOrder = page === "about" && (await getCatalog()).length > 0;
   return (
-    <article className="my-8 w-full max-w-2xl break-words md:my-16">
-      <h1>{t(page)}</h1>
-      {draft && <p className="panel mt-4 font-medium">{t("draft")}</p>}
-      {content ? (
-        <div className="mt-6 space-y-4 leading-relaxed [&_a]:text-[var(--link)] [&_a]:underline [&_h2]:pt-3 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
-          {content}
-        </div>
-      ) : (
-        <p className="mt-4 text-[var(--muted)]">{t("unpublished")}</p>
-      )}
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        {canOrder && (
-          <Link href="/order" prefetch={false} className="btn btn-main">
-            {t("start")}
+    <Container className="w-full">
+      <div className="grid gap-x-16 gap-y-10 break-words py-4 md:py-10 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <article className="min-w-0">
+          <h1 className="display">{t(page)}</h1>
+          {draft && <p className="panel mt-4 font-medium">{t("draft")}</p>}
+          {content ? (
+            <div className="mt-6 space-y-4 leading-relaxed [&_a]:text-[var(--link)] [&_a]:underline [&_h2]:pt-3 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
+              {content}
+            </div>
+          ) : (
+            <p className="mt-4 text-[var(--muted)]">{t("unpublished")}</p>
+          )}
+          {canOrder && (
+            <Link href="/order" prefetch={false} className="btn btn-main mt-6">
+              {t("start")}
+            </Link>
+          )}
+        </article>
+        <aside className="flex flex-col items-start gap-1 border-t border-[var(--line)] pt-6 lg:sticky lg:top-24 lg:self-start lg:border-l lg:border-t-0 lg:pl-8 lg:pt-1">
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 items-center font-semibold"
+          >
+            {t("contact")}
           </Link>
-        )}
-        <SupportLinks />
+          <SupportLinks />
+        </aside>
       </div>
-    </article>
+    </Container>
   );
 }

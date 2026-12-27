@@ -170,7 +170,7 @@ export default async function OrderPage({
     </Button>
   );
   return (
-    <div className="my-5 w-full max-w-5xl">
+    <div className="my-5 w-full max-w-[1136px]">
       <StaffHeading
         back={{ href: "/orders", label: t.title }}
         title={labels.order + " #" + order.reference}

@@ -10,3 +10,6 @@ export const seller = {
   register:
     "Obchodný register Okresného súdu Prešov, oddiel Sro, vložka č. 14342/P",
 } as const;
+
+/** Where customers can come in person. The registered office is elsewhere. */
+export const shopAddress = "Dukelská 57/64, 087 01 Giraltovce";

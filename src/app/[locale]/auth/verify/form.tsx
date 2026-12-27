@@ -75,6 +75,7 @@ const VerifyForm = ({
           name="token"
           onChange={() => setError(undefined)}
           required
+          autoFocus
           autoComplete="one-time-code"
           autoCapitalize="characters"
           spellCheck={false}
@@ -117,6 +118,7 @@ const VerifyForm = ({
         >
           {t("resend")}
         </button>
+        <p className="col-span-2 text-sm text-[var(--muted)]">{t("spam")}</p>
         {!pending && !error && resend.result === "success" && (
           <p className="col-span-2 text-[var(--ok)]" role="status">
             {t("sent")}

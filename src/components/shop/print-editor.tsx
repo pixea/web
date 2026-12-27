@@ -164,7 +164,7 @@ export function PrintEditor({
       <>
         <Steps current={0} />
         <h1 className="sr-only">{title}</h1>
-        <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 md:mt-10">
+        <div className="flex flex-col items-center gap-4 md:mt-4">
           <label
             className={cn(
               focus,
@@ -209,13 +209,9 @@ export function PrintEditor({
     return (
       <>
         <Steps current={0} />
-        {problem && (
-          <div className="mx-auto max-w-4xl">
-            <Alert>{problem}</Alert>
-          </div>
-        )}
+        {problem && <Alert>{problem}</Alert>}
         {instructions}
-        <div className="mx-auto mt-4 flex max-w-4xl justify-center md:justify-start">
+        <div className="mt-4 flex justify-center md:justify-start">
           {addExtra}
         </div>
       </>
@@ -243,7 +239,7 @@ export function PrintEditor({
               />
               <figcaption className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
                 <span>
-                  <strong>{sizeLabel(shown, locale)} cm</strong> {t("a4")}
+                  <strong>{sizeLabel(shown, locale)} cm</strong>
                 </span>
                 {soft && (
                   <span className="font-semibold text-[var(--danger)]">

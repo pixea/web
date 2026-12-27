@@ -23,7 +23,7 @@ export default async function GalleriesPage() {
     .where(eq(galleries.photographerId, owner.userId))
     .orderBy(desc(galleries.created));
   return (
-    <Container size="2" className="w-full mt-6">
+    <Container className="w-full mt-6">
       <Heading as="h1" size="7">
         {sk ? "Moje galérie" : "My galleries"}
       </Heading>

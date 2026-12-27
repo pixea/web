@@ -327,10 +327,10 @@
   background: #eceff5;
 }
 .how-lockers > span:nth-child(7) {
-  background: #ffc640;
+  background: var(--brand-yellow);
 }
 .how-lockers > span:nth-child(7)::after {
-  background: #f43072;
+  background: var(--brand-pink);
   transform-origin: left;
   transform: rotateY(-68deg);
 }
@@ -389,8 +389,9 @@
 .question {
   border-bottom: 1px solid var(--line);
 }
-.question summary {
+.question h3 button {
   display: flex;
+  width: 100%;
   min-height: 3.5rem;
   align-items: center;
   justify-content: space-between;
@@ -398,13 +399,28 @@
   padding-block: 0.75rem;
   font-size: 1.125rem;
   font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  list-style: none;
 }
-.question summary::-webkit-details-marker {
-  display: none;
+/* The row grows from nothing to the answer's own height. */
+.question-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
 }
-.question summary::after {
+.question-answer > div {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.question[data-open="true"] .question-answer {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.question[data-open="true"] .question-answer > div {
+  opacity: 1;
+}
+.question h3 button::after {
   content: "";
   flex: none;
   width: 0.65rem;
@@ -414,7 +430,7 @@
   border-width: 0 2px 2px 0;
   transform: translateY(-25%) rotate(45deg);
 }
-.question[open] summary::after {
+.question[data-open="true"] h3 button::after {
   transform: translateY(25%) rotate(225deg);
 }
 .question p {
@@ -469,8 +485,16 @@
       animation-range: entry 0% cover 35%;
     }
   }
-  .question summary::after {
-    transition: transform 0.2s;
+  .question h3 button::after {
+    transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .question-answer {
+    transition:
+      grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0.32s;
+  }
+  .question-answer > div {
+    transition: opacity 0.24s ease-out;
   }
 }
 @keyframes rise {

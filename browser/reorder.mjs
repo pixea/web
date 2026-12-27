@@ -104,7 +104,7 @@ for (const locale of ["en", "sk"]) {
         sk ? "Objednať s novými fotografiami" : "Reorder with new photos",
       );
       const stop = action(sk ? "Ukončiť zdieľanie" : "Stop sharing");
-      const back = action(sk ? "Použiť môj košík" : "Use my cart");
+      const back = action(sk ? "Použiť môj košík" : "Use my bag");
       const shot = async (name) => {
         await customer.evaluate(() => document.fonts.ready);
         assert.ok(

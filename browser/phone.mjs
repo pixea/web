@@ -9,9 +9,7 @@ import { startShop } from "./local.mjs";
 async function pair(page, origin, locale) {
   const button = page.getByRole("button", {
     name:
-      locale === "en"
-        ? "Open on another device"
-        : "Otvoriť na inom zariadení",
+      locale === "en" ? "Open on another device" : "Otvoriť na inom zariadení",
   });
   let token;
   const route = async (request) => {
@@ -436,9 +434,7 @@ test("email and QR open every item, with live edits and owner-only checkout", as
     await first.waitForURL(/bag=1/);
   }
   async function verify(page) {
-    await page
-      .getByRole("button", { name: "Open on another device" })
-      .click();
+    await page.getByRole("button", { name: "Open on another device" }).click();
     const dialog = page.getByRole("dialog");
     if (process.env.PIXEA_REVIEW_EVIDENCE && page === first)
       await page.screenshot({
@@ -584,5 +580,5 @@ test("the first photo can come from a phone, and the size shown is the size save
   await picked("20 × 30 cm").waitFor();
   await next.waitFor();
   assert.deepEqual(await saved(), [200, 300]);
-  await main.getByText("20 × 30 cm next to").waitFor();
+  await main.locator("figcaption").getByText("20 × 30 cm").waitFor();
 });

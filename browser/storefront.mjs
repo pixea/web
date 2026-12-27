@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
-import { startShop } from "./local.mjs";
+import { language, startShop } from "./local.mjs";
 
 test("the public catalog follows availability, language and product identity", async (t) => {
   const { db, origin, close, mail } = await startShop({ catalog: false });
@@ -67,7 +67,7 @@ test("the public catalog follows availability, language and product identity", a
       await main.locator('a[href^="mailto:"]').getAttribute("href"),
       await page.locator('footer a[href^="mailto:"]').getAttribute("href"),
     );
-    await page.getByRole("link", { name: locale.language }).click();
+    await language(page, locale.language);
     await page.waitForURL(other.contact);
     await checkWidth();
     await page.goto(locale.home + "/missing/path");
@@ -133,10 +133,18 @@ test("the public catalog follows availability, language and product identity", a
       await main.locator(`a[href="${locale.order}"]`).first().waitFor();
       const menu = width < 1000 ? "Menu" : /Products|Produkty/;
       await page.getByRole("button", { name: menu }).click();
-      await page
-        .getByRole(width < 1000 ? "dialog" : "menu")
-        .getByText(locale.item)
-        .click();
+      if (width >= 1000) {
+        // The products span the page and hang right under the header.
+        const menu = page.getByRole("dialog");
+        await menu.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished)),
+        );
+        const panel = await menu.boundingBox();
+        const header = await page.locator("header").first().boundingBox();
+        assert.deepEqual([panel.x, panel.width], [0, width]);
+        assert.ok(Math.abs(panel.y - header.y - header.height) <= 1);
+      }
+      await page.getByRole("dialog").getByText(locale.item).click();
       await page.waitForURL(locale.product + locale.slug);
       await main.getByRole("heading", { name: locale.item }).waitFor();
       await checkWidth();
@@ -162,7 +170,7 @@ test("the public catalog follows availability, language and product identity", a
       );
       const entry = entries.first();
       assert.match(await entry.getAttribute("href"), /\?productId=one$/);
-      await page.getByRole("link", { name: locale.language }).click();
+      await language(page, locale.language);
       await page.waitForURL(other.product + other.slug);
       await main.getByRole("link", { name: other.second }).click();
       await page.waitForURL(other.product + other.slug + "-2");

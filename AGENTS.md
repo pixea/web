@@ -21,6 +21,10 @@ Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” a
 - Keep localized paths in `src/i18n/routing.ts`. OpenNext currently treats Node.js proxy support as experimental. Test `src/proxy.ts` changes in the built Worker.
 - Use only local credentials and synthetic data for routine tests. Keep `.env.local`, `.dev.vars`, build output and local Wrangler state out of commits.
 
+## Brand
+
+Colours, fonts, logos and app icons come from `@pixea/brand` in [pixea/resources](https://github.com/pixea/resources). Change them there. After installing a new version, run `node scripts/brand.mjs` to copy the logos and icons into `public/`.
+
 ## Remote effects
 
 `npm run cf:branch` creates or updates a remote Worker Preview. All branches currently share a dedicated preview D1 database and private R2 bucket. A database migration affects every preview using that database. Follow the [remote setup](README.md#remote-branch-previews) only when remote work is intended. Local validation requires no deployment or real email delivery.

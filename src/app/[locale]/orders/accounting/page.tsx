@@ -74,7 +74,7 @@ export default async function Accounting({
   ];
   const older = revision !== current.revision;
   return (
-    <Container size="2" className="my-5 w-full">
+    <Container className="my-5 w-full">
       <StaffHeading
         title={sk ? "Účtovníctvo" : "Accounting"}
         back={{ href: "/orders", label: sk ? "Objednávky" : "Orders" }}

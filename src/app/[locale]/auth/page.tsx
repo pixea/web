@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Badge } from "@radix-ui/themes";
+import { Badge, Container } from "@radix-ui/themes";
 
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -60,29 +60,31 @@ const AuthPage = async ({
   const { name, email, role } = session.user;
 
   return (
-    <section className="my-5 w-full max-w-3xl sm:my-10">
-      <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1>
-            {name || t("my") + " Pixea"}
-            {role === "admin" && (
-              <Badge color="yellow" className="ml-3 align-middle">
-                Admin
-              </Badge>
-            )}
-          </h1>
-          <p className="mt-1 text-[var(--muted)]">{email}</p>
-        </div>
-        {(await photographer()) && (
-          <Link href="/gallery/manage" className="text-link">
-            {locale === "sk" ? "Moje galérie" : "My galleries"} →
-          </Link>
-        )}
-      </header>
-      <Profile session={session}>
-        {tab === "orders" && <History user={session.user} />}
-      </Profile>
-    </section>
+    <Container className="w-full">
+      <section className="my-5 sm:my-10">
+        <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <h1>
+              {name || t("my") + " Pixea"}
+              {role === "admin" && (
+                <Badge color="yellow" className="ml-3 align-middle">
+                  Admin
+                </Badge>
+              )}
+            </h1>
+            <p className="mt-1 text-[var(--muted)]">{email}</p>
+          </div>
+          {(await photographer()) && (
+            <Link href="/gallery/manage" className="text-link">
+              {locale === "sk" ? "Moje galérie" : "My galleries"} →
+            </Link>
+          )}
+        </header>
+        <Profile session={session}>
+          {tab === "orders" && <History user={session.user} />}
+        </Profile>
+      </section>
+    </Container>
   );
 };
 

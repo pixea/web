@@ -21,7 +21,7 @@ export default async function RewardsPage() {
   const policy = await getDb().query.feedbackPolicy.findFirst();
   const t = await getTranslations("Rewards");
   return (
-    <Container className="w-full" size="2" mt="5">
+    <Container className="w-full" mt="5">
       <StaffHeading
         back={{ href: "/orders", label: staff[locale].title }}
         title={t("title")}
