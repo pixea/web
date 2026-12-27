@@ -109,8 +109,16 @@ export function changes(before: Snapshot, after: Snapshot, locale: Locales) {
   return result;
 }
 
-export function adjustment(original: number, revised: number, paid: number) {
-  return { difference: revised - original, balance: revised - paid };
+export function priceChange(
+  original: number,
+  proposed: number,
+  locale: Locales,
+) {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "EUR",
+    signDisplay: "exceptZero",
+  }).format((proposed - original) / 100);
 }
 
 export function draftItem(item: Snapshot["lines"][number]["item"]) {

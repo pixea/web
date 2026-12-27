@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changes, adjustment, draft } from "../src/shop/corrections/compare.ts";
+import {
+  changes,
+  priceChange,
+  draft,
+} from "../src/shop/corrections/compare.ts";
 
 const original = {
   checkout: {
@@ -57,14 +61,15 @@ test("a replacement, approval and unrequested quantity change among 100 photos s
   );
   assert.equal(delta[0].before, delta[0].after);
   assert.deepEqual(changes(original, original, "sk"), []);
-  assert.deepEqual(adjustment(3000, 3500, 3000), {
-    difference: 500,
-    balance: 500,
-  });
-  assert.deepEqual(adjustment(3000, 2600, 3000), {
-    difference: -400,
-    balance: -400,
-  });
+});
+
+test("proposal prices compare the two totals in cents without charging the customer", () => {
+  assert.equal(priceChange(3000, 3110, "en"), "+€1.10");
+  assert.equal(priceChange(3000, 2600, "en"), "-€4.00");
+  assert.equal(priceChange(3000, 3000, "en"), "€0.00");
+  assert.equal(priceChange(3000, 3001, "sk"), "+0,01\u00a0€");
+  assert.equal(priceChange(3000, 2999, "sk"), "-0,01\u00a0€");
+  assert.equal(priceChange(3000, 3000, "sk"), "0,00\u00a0€");
 });
 
 test("photo additions, deletions, options and automatic consequences stay visible", () => {

@@ -2,13 +2,9 @@ import { download } from "@/shop/download";
 import { auth } from "@/auth";
 import { getPhotos } from "@/utils/s3";
 import { findOrder } from "@/shop/orders";
-import { fitsZip, streamArchive } from "@/shop/archive";
+import { fitsZip, printFile, streamArchive } from "@/shop/archive";
 import { staff } from "@/app/[locale]/orders/labels";
-import {
-  archivePath,
-  missingPhotos,
-  printJob,
-} from "@/app/[locale]/orders/photos";
+import { missingPhotos, printJob } from "@/app/[locale]/orders/photos";
 
 function index(value: string | null) {
   return value && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : -1;
@@ -59,7 +55,8 @@ export async function GET(
   }
   const line = index(query.get("line"));
   const photo = index(query.get("photo"));
-  const file = order.snapshot.lines[line]?.item.files.items[photo];
+  const product = order.snapshot.lines[line];
+  const file = product?.item.files.items[photo];
   if (!file) return deny();
   const preview = query.get("preview") === "1";
   const object = await photos.get(
@@ -75,7 +72,7 @@ export async function GET(
         ? "inline"
         : "attachment; filename*=UTF-8''" +
           encodeURIComponent(
-            archivePath(line, photo, file.name).replace("/", "-"),
+            printFile(product, line, photo).name.replace("/", "-"),
           ),
     },
   });

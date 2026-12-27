@@ -514,14 +514,15 @@ test("ten originals give eight small prints and three large prints through sign-
   assert.equal(archive.status(), 200);
   const entries = unzipSync(await archive.body());
   const manifest = new TextDecoder().decode(entries["Pixea.txt"]);
-  assert.match(manifest, /100 × 150 mm[\s\S]*1\/1-portrait.jpg × 1/);
-  assert.match(manifest, /200 × 200 mm[\s\S]*2\/3-portrait.jpg × 1/);
+  assert.match(manifest, /100 × 150 mm[\s\S]*1\/1-1x-portrait.jpg/);
+  assert.match(manifest, /200 × 200 mm[\s\S]*2\/3-1x-portrait.jpg/);
   assert.match(
     manifest,
-    /2\/3-portrait.jpg × 1\s+Crop from left 0 px, top 500 px · print area 1000 × 1000 px/,
+    /2\/3-1x-portrait.jpg\s+Crop from left 0 px, top 500 px · print area 1000 × 1000 px/,
   );
   assert.equal(manifest.match(/Crop from left/g).length, 1);
-  assert.deepEqual(entries["1/1-portrait.jpg"], entries["2/3-portrait.jpg"]);
+  assert.ok(entries["1/1-1x-portrait.jpg"].length);
+  assert.deepEqual(entries["1/1-1x-portrait.jpg"], entries["2/3-1x-portrait.jpg"]);
 });
 
 test("Slovak size changes retain existing copies, combine duplicates, and reject a changed price", async (t) => {
