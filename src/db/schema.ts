@@ -680,6 +680,11 @@ export const invoiceDeliveries = sqliteTable(
   },
   (t) => [
     index("invoice_delivery_state").on(t.state, t.checkedAt),
+    index("invoice_delivery_attention")
+      .on(t.attemptedAt)
+      .where(
+        sql`${t.state}<>'delivered' OR (json_extract(${t.report},'$.state') IS NOT 'not_required' AND coalesce(json_extract(${t.report},'$.outcome'),json_extract(${t.report},'$.c5ResponseCode'),'') NOT IN ('accepted','AP'))`,
+      ),
     check(
       "invoice_delivery_state_valid",
       sql`${t.state} IN ('ready','sending','unknown','pending','delivered','failed') AND (${t.state} NOT IN ('pending','delivered') OR ${t.providerId} IS NOT NULL) AND (${t.state}<>'delivered' OR ${t.deliveredAt} IS NOT NULL)`,
@@ -705,6 +710,30 @@ export const accountingReports = sqliteTable(
     check(
       "accounting_period",
       sql`length(${t.period})=7 AND length(${t.revision})=64 AND json_valid(${t.report}) AND json_extract(${t.report}, '$.period') IS ${t.period}`,
+    ),
+  ],
+);
+
+export const invoiceFailures = sqliteTable(
+  "invoiceFailure",
+  {
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
+    kind: text().notNull(),
+    previousId: text().references(() => invoices.id),
+    reason: text().notNull(),
+    attemptedAt: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orderId, t.kind] }),
+    check(
+      "invoice_failure_kind",
+      sql`${t.kind} IN ('advance','supply','correction') AND (${t.kind}='correction')=(${t.previousId} IS NOT NULL)`,
+    ),
+    check(
+      "invoice_failure_reason",
+      sql`${t.reason} IN ('ledger','provider','validation')`,
     ),
   ],
 );

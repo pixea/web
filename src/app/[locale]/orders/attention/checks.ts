@@ -6,8 +6,12 @@ import { orders } from "@/db/schema";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
+import { enabled as issuesInvoices } from "@/shop/invoices/ledger";
+import { deliveryFailures, issueFailures } from "@/shop/invoices/attention";
+import { configured } from "@/shop/verteco/client";
 import {
   businessCutoff,
+  receiptHours,
   stageLimits,
   stages,
   type Stage,
@@ -121,11 +125,13 @@ async function bankReview(
     return;
   const { results } = await db
     .prepare(
-      "SELECT id, booked, reference, reason, orderId FROM bankMovement WHERE reviewed IS NULL AND reason!='matched' ORDER BY booked",
+      "SELECT id, booked, reference, reason, orderId, cents, currency FROM bankMovement WHERE reviewed IS NULL AND reason!='matched' ORDER BY booked",
     )
     .all<{
       id: string;
       booked: string;
+      cents: number;
+      currency: string;
       reference: string | null;
       reason: string;
       orderId: string | null;
@@ -135,7 +141,13 @@ async function bankReview(
     since: entry.booked,
     reference: entry.reference || entry.id,
     orderId: entry.orderId ?? undefined,
-    detail: reason(entry.reason, locale === "sk"),
+    detail:
+      entry.reason === "unknown"
+        ? new Intl.NumberFormat(locale, {
+            style: "currency",
+            currency: entry.currency,
+          }).format(entry.cents / 100)
+        : reason(entry.reason, locale === "sk"),
     href: getPathname({
       locale,
       href: { pathname: "/orders/transfers", query: { id: entry.id } },
@@ -189,22 +201,91 @@ async function customerReplies(locale: Locales): Promise<AttentionItem[]> {
   }));
 }
 
+async function invoiceReview(
+  locale: Locales,
+): Promise<AttentionItem[] | undefined> {
+  if (!issuesInvoices(process.env)) return;
+  const rows = await issueFailures(getDb().$client);
+  const sk = locale === "sk";
+  const document = {
+    advance: sk ? "Preddavok" : "Advance",
+    supply: sk ? "Dodanie" : "Supply",
+    correction: sk ? "Oprava" : "Correction",
+  };
+  const causes = {
+    ledger: sk ? "Uloženie dokladu" : "Saving the document",
+    provider: sk ? "Verteco je nedostupné" : "Verteco unavailable",
+    validation: sk ? "Verteco odmietlo údaje" : "Verteco validation failed",
+  };
+  return rows.map(
+    ({ orderId, reference, attemptedAt, kind, reason, number }) => ({
+      reason: "invoice",
+      orderId,
+      reference,
+      since: attemptedAt,
+      detail: [document[kind], number, causes[reason]]
+        .filter(Boolean)
+        .join(" · "),
+      href: href(locale, orderId) + "#documents",
+    }),
+  );
+}
+
+async function deliveryReview(
+  locale: Locales,
+  now: number,
+): Promise<AttentionItem[] | undefined> {
+  const rows = await deliveryFailures(
+    getDb().$client,
+    now,
+    businessCutoff(now, receiptHours),
+  );
+  if (!rows.length && !configured(process.env)) return;
+  const sk = locale === "sk";
+  const statuses = {
+    ready: sk ? "Neodoslané" : "Not sent",
+    unknown: sk ? "Odoslanie nepotvrdené" : "Submission unconfirmed",
+    pending: sk ? "Doručenie nepotvrdené" : "Delivery unconfirmed",
+    failed: sk ? "Nedoručené" : "Delivery failed",
+    rejected: sk ? "Hlásenie zamietnuté" : "Report rejected",
+    reserved: sk ? "Prijaté s výhradou" : "Accepted with reservations",
+    delayed: sk ? "Čaká na potvrdenie C5" : "Awaiting C5 response",
+  };
+  return rows.map(
+    ({ orderId, reference, reason, id, number, since, status }) => ({
+      reason,
+      orderId,
+      reference,
+      since,
+      detail: number + " · " + statuses[status],
+      href:
+        href(locale, orderId) +
+        (reason === "taxReport" ? "#report-" : "#invoice-") +
+        id,
+    }),
+  );
+}
+
 export async function checks(locale: Locales) {
   const now = Date.now();
   const setting = process.env.PIXEA_ATTENTION_HOURS;
   const limits = stageLimits(setting);
-  const [mail, orders, bank, edits, replies] = await Promise.all([
-    failedMail(locale, now).catch(() => undefined),
-    limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
-    bankReview(locale).catch(() => undefined),
-    enabled() ? corrections(locale).catch(() => undefined) : undefined,
-    customerReplies(locale).catch(() => undefined),
-  ]);
+  const [mail, orders, bank, edits, replies, invoices, verteco] =
+    await Promise.all([
+      failedMail(locale, now).catch(() => undefined),
+      limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
+      bankReview(locale).catch(() => undefined),
+      enabled() ? corrections(locale).catch(() => undefined) : undefined,
+      customerReplies(locale).catch(() => undefined),
+      invoiceReview(locale).catch(() => undefined),
+      deliveryReview(locale, now).catch(() => undefined),
+    ]);
   const sources: Sources = {
     mail,
     orders,
     bank,
-    invoices: undefined,
+    invoices,
+    verteco,
     corrections: edits,
     replies,
   };

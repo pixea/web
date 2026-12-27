@@ -77,6 +77,7 @@ export function businessMinutes(since: number, now: number) {
 }
 
 export const stages = ["new", "processed", "prepared", "delivery"] as const;
+export const receiptHours = 6;
 export type Stage = (typeof stages)[number];
 
 export type AttentionItem = {
@@ -84,6 +85,7 @@ export type AttentionItem = {
     | "bank"
     | "invoice"
     | "verteco"
+    | "taxReport"
     | "customer"
     | "review"
     | "stage"
@@ -98,7 +100,13 @@ export type AttentionItem = {
   detail?: string;
 };
 export type Sources = Record<
-  "orders" | "mail" | "bank" | "invoices" | "corrections" | "replies",
+  | "orders"
+  | "mail"
+  | "bank"
+  | "invoices"
+  | "verteco"
+  | "corrections"
+  | "replies",
   AttentionItem[] | undefined
 >;
 

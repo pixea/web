@@ -1,5 +1,6 @@
-import type { Provider } from "../verteco/client.ts";
+import { ProviderError, type Provider } from "../verteco/client.ts";
 import { dispatch, plan } from "../verteco/queue.ts";
+import { noteFailure } from "./attention.ts";
 import type { Snapshot } from "../model";
 import {
   day,
@@ -131,6 +132,10 @@ export async function issue(
   }
   const id = crypto.randomUUID();
   const seller = item.snapshot.seller.companyId;
+  const failed = (reason: "provider" | "validation" | "ledger") =>
+    noteFailure(db, order, command, history.length, reason, now).catch(() =>
+      console.warn("Invoice failure could not be recorded"),
+    );
   let next: number | null = null;
   let delivery: D1PreparedStatement | undefined;
   if (structured) {
@@ -143,12 +148,20 @@ export async function issue(
     if (!next) throw Error("Series unavailable");
     const number = item.series + "-" + String(next).padStart(6, "0");
     const snapshot: Snapshot = JSON.parse(order.snapshot);
-    delivery = await plan(
-      db,
-      structured,
-      { ...item, id, number },
-      snapshot.bank?.iban,
-    );
+    try {
+      delivery = await plan(
+        db,
+        structured,
+        { ...item, id, number },
+        snapshot.bank?.iban,
+      );
+    } catch (error) {
+      if (error instanceof ProviderError) {
+        if (error.code === "unavailable") await failed("provider");
+        if (error.code === "invalid") await failed("validation");
+      }
+      throw error;
+    }
     if (day(clock()) !== item.issueDate) throw Error("Issue date changed");
   }
   const insert = db
@@ -203,7 +216,12 @@ export async function issue(
     );
   const batch = [insert, notify(db, orderId, id, id, true)];
   if (delivery) batch.push(delivery);
-  await db.batch(batch);
+  try {
+    await db.batch(batch);
+  } catch (error) {
+    await failed("ledger");
+    throw error;
+  }
   const saved = await db
     .prepare("SELECT * FROM invoice WHERE orderId=? AND event=?")
     .bind(orderId, item.event)
@@ -214,6 +232,19 @@ export async function issue(
     saved.snapshot !== JSON.stringify(item.snapshot)
   )
     throw Error("Order or document changed");
+  if (saved.id === id) {
+    await db
+      .prepare(
+        "DELETE FROM invoiceFailure WHERE orderId=? AND kind=? AND previousId IS ?",
+      )
+      .bind(
+        orderId,
+        command.kind,
+        command.kind === "correction" ? command.previousId : null,
+      )
+      .run()
+      .catch(() => console.warn("Invoice failure cleanup pending"));
+  }
   if (structured && saved.id === id) {
     await dispatch(db, structured, orderId, id, clock).catch(() =>
       console.warn("Structured invoice pending"),
