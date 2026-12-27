@@ -502,6 +502,9 @@
   },
   "Checkout": {
     "contact": "Kontakt",
+    "edit": "Upraviť",
+    "editContact": "Upraviť kontakt",
+    "editAddress": "Upraviť adresu",
     "summary": "Prehľad objednávky",
     "sample": "Ceny dopravy sú ukážkové. Objednávku nemožno odoslať.",
     "copy": "Kopírovať {field}",

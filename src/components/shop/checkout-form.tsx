@@ -14,7 +14,7 @@ import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import RewardLine from "@/components/reward-line";
 import { GuaranteeNotice } from "@/components/shop/guarantee";
-import { EMAIL, PHONE } from "@/shop/contact";
+import { EMAIL, PHONE, POSTCODE, whole } from "@/shop/contact";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
@@ -28,6 +28,40 @@ const limits = {
   zip: 6,
   city: 160,
 };
+
+const patterns = {
+  email: EMAIL,
+  phone: PHONE,
+  zip: POSTCODE,
+  street: ".*\\S.*",
+  city: ".*\\S.*",
+  additional: undefined,
+};
+
+function summarizedFields({
+  email,
+  phone,
+  address,
+}: Details): Partial<Record<keyof Address | "phone", boolean>> {
+  if (!email) return {};
+  const valid = (key: keyof Address | "phone") => {
+    const value = key === "phone" ? phone : address[key];
+    const pattern = patterns[key];
+    return (
+      typeof value === "string" &&
+      value.length <= limits[key] &&
+      (!pattern || whole(pattern).test(value))
+    );
+  };
+  const street = valid("street");
+  return {
+    phone: valid("phone"),
+    street,
+    additional: street && valid("additional"),
+    zip: valid("zip"),
+    city: valid("city"),
+  };
+}
 
 type Props = {
   config: Shipping;
@@ -110,6 +144,7 @@ function Fields({
     },
   });
   const [ready, setReady] = useState(false);
+  const [compact, setCompact] = useState(() => summarizedFields(values));
   const [review, setReview] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<
@@ -144,6 +179,15 @@ function Fields({
     values.payment === "collection" ? (rate.collection ?? 0) : 0;
   const total = subtotal + rate.fee + paymentFee;
   const address = values.address;
+  const streetLine = [
+    compact.street && address.street,
+    compact.additional && address.additional,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const cityLine = [compact.zip && address.zip, compact.city && address.city]
+    .filter(Boolean)
+    .join(" ");
   const courier = values.delivery === "courier";
   const point = config.points.find((p) => p.id === values.point);
   const currency = (n: number) => money(n, locale);
@@ -197,9 +241,14 @@ function Fields({
             ? data.point
             : "",
         email: email || data.email,
-        phone: data.phone || phone,
+        phone: claimed && !data.phone ? phone : data.phone,
+        address:
+          claimed && !Object.values(data.address).some(Boolean)
+            ? values.address
+            : data.address,
       };
       setValues(restored);
+      if (email) setCompact(summarizedFields(restored));
       if (claimed) persist(restored);
     } catch {
       return;
@@ -252,6 +301,31 @@ function Fields({
       }
     });
   }
+  function summary(first: "phone" | "street", lines: ReactNode) {
+    const contact = first === "phone";
+    return (
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">{lines}</div>
+        <button
+          type="button"
+          className="text-link -mt-2.5 shrink-0"
+          aria-label={labels(contact ? "editContact" : "editAddress")}
+          onClick={() => {
+            setCompact(
+              contact ? { ...compact, phone: false } : { phone: compact.phone },
+            );
+            requestAnimationFrame(() =>
+              details.current
+                ?.querySelector<HTMLInputElement>(`[name=${first}]`)
+                ?.focus(),
+            );
+          }}
+        >
+          {labels("edit")}
+        </button>
+      </div>
+    );
+  }
   function field(key: keyof Address | "email" | "phone", autoComplete: string) {
     const contact = key === "email" || key === "phone";
     const value = contact ? values[key] : address[key];
@@ -269,18 +343,9 @@ function Fields({
         inputMode={key === "zip" ? "numeric" : undefined}
         autoComplete={autoComplete}
         value={value}
-        readOnly={key === "email" && !!email}
         maxLength={limits[key]}
         list={key === "street" ? "streets" : undefined}
-        pattern={
-          key === "zip"
-            ? "[0-9]{3} ?[0-9]{2}"
-            : key === "phone"
-              ? PHONE
-              : key === "email"
-                ? EMAIL
-                : undefined
-        }
+        pattern={patterns[key]}
         onInvalid={(event) => {
           if (!contact) return;
           // Our own message replaces the browser's, so we also move the focus.
@@ -407,10 +472,30 @@ function Fields({
             </div>
           ) : (
             <div className="grid gap-7">
-              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-                {field("email", "email")}
-                {field("phone", "tel")}
-              </div>
+              {compact.phone ? (
+                summary(
+                  "phone",
+                  <>
+                    <p>{email}</p>
+                    <p>{values.phone}</p>
+                  </>,
+                )
+              ) : (
+                <div
+                  className={
+                    email
+                      ? "grid gap-3"
+                      : "grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2"
+                  }
+                >
+                  {email ? (
+                    <p className="[overflow-wrap:anywhere]">{email}</p>
+                  ) : (
+                    field("email", "email")
+                  )}
+                  {field("phone", "tel")}
+                </div>
+              )}
               <fieldset className="min-w-0">
                 <legend className={heading}>{t.delivery}</legend>
                 <div className={options}>
@@ -433,19 +518,40 @@ function Fields({
                 </div>
                 {courier ? (
                   <div className="mt-4 grid gap-4">
-                    {field("street", "address-line1")}
-                    <datalist id="streets">
-                      {config.suggestions.map((s) => (
-                        <option key={s.street + s.zip} value={s.street}>
-                          {s.city}
-                        </option>
-                      ))}
-                    </datalist>
-                    {field("additional", "address-line2")}
-                    <div className="grid grid-cols-[7rem_1fr] gap-3">
-                      {field("zip", "postal-code")}
-                      {field("city", "address-level2")}
-                    </div>
+                    {(streetLine || cityLine) &&
+                      summary(
+                        "street",
+                        <>
+                          {streetLine && <p>{streetLine}</p>}
+                          {cityLine && <p>{cityLine}</p>}
+                        </>,
+                      )}
+                    {!compact.street && (
+                      <>
+                        {field("street", "address-line1")}
+                        <datalist id="streets">
+                          {config.suggestions.map((s) => (
+                            <option key={s.street + s.zip} value={s.street}>
+                              {s.city}
+                            </option>
+                          ))}
+                        </datalist>
+                      </>
+                    )}
+                    {!compact.additional &&
+                      field("additional", "address-line2")}
+                    {(!compact.zip || !compact.city) && (
+                      <div
+                        className={
+                          compact.zip || compact.city
+                            ? ""
+                            : "grid grid-cols-[7rem_1fr] gap-3"
+                        }
+                      >
+                        {!compact.zip && field("zip", "postal-code")}
+                        {!compact.city && field("city", "address-level2")}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <label className="mt-4 grid gap-1.5 text-sm font-semibold">

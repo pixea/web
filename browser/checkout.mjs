@@ -76,7 +76,32 @@ for (const locale of ["en", "sk"]) {
         return page;
       }
       const page = await client(guest ? null : "customer");
+      if (!guest) {
+        await db
+          .prepare("UPDATE user SET address=? WHERE id='customer'")
+          .bind(
+            JSON.stringify({
+              country: "sk",
+              street: "Testovacia 1",
+              additional: "B",
+              zip: "811 01",
+              city: "Bratislava",
+            }),
+          )
+          .run();
+      }
       const main = page.locator("main");
+      async function viewport(name, anchor) {
+        if (!process.env.CHECKOUT_SHOTS) return;
+        await page.evaluate(() => document.fonts.ready);
+        await anchor.evaluate((el) =>
+          window.scrollBy(0, el.getBoundingClientRect().top - 98),
+        );
+        await page.screenshot({
+          path: process.env.CHECKOUT_SHOTS + "/" + locale + "-" + name + ".png",
+          animations: "disabled",
+        });
+      }
       async function capture(name) {
         if (!process.env.CHECKOUT_SHOTS) return;
         await page.evaluate(() => window.scrollTo(0, 0));
@@ -115,32 +140,83 @@ for (const locale of ["en", "sk"]) {
       await main.getByRole("textbox", { name: /family.jpg/ }).fill("4");
       await main.getByText(guest ? "7 prints" : "7 výtlačkov").waitFor();
       await proceed.click();
-      const form = main
-        .locator("form")
-        .filter({ has: page.locator("input[name=phone]") });
-      await form.waitFor();
+      const form = main.locator("form").filter({
+        has: page.locator("input[name=delivery], input[name=terms]"),
+      });
+      const field = (name) => form.locator(`input[name=${name}]`);
+      const contact = form.getByText("Kontakt", { exact: true });
+      const phone = field("phone");
+      const courier = form.locator("input[value=courier]");
+      const collection = form.locator("input[value=collection]");
+      await courier.check();
       if (guest) {
         await form.locator("input[name=email]").fill("guest@example.invalid");
-        await form.locator("input[name=phone]").fill("+421 900 000 000");
-      } else
-        assert.equal(
-          await form.locator("input[name=email]").inputValue(),
-          "customer@example.invalid",
-        );
-      await form.locator("input[value=courier]").check();
-      await form.locator("input[name=street]").fill("Testovacia 1");
-      await form.locator("input[name=additional]").fill("B");
-      await form.locator("input[value=collection]").check();
-      if (guest) {
+        await phone.fill("+421 900 000 000");
+        await field("street").fill("Testovacia 1");
+        await field("additional").fill("B");
+        await collection.check();
         await form.locator("input[value=zbox]").check();
         assert.equal(await form.locator("input[value=collection]").count(), 0);
         await form.locator("select[name=point]").selectOption("Z001");
+      } else {
+        await collection.check();
+        await form.getByText("customer@example.invalid").waitFor();
+        await form.getByText("+421 900 000 000").waitFor();
+        await form.getByText("Testovacia 1, B").waitFor();
+        await form.getByText("811 01 Bratislava").waitFor();
+        assert.equal(await form.getByRole("textbox").count(), 0);
+        await viewport("saved", contact);
+        const previous = page.viewportSize();
+        await page.setViewportSize({ width: 1280, height: 940 });
+        await capture("desktop");
+        await page.setViewportSize({ width: 320, height: 740 });
+        await page.emulateMedia({ colorScheme: "dark" });
+        await viewport("saved-dark", contact);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await page.emulateMedia({ colorScheme: "light" });
+        await page.setViewportSize(previous);
+        await form
+          .getByRole("button", { name: "Upraviť adresu" })
+          .press("Enter");
+        await form.locator("input[name=street]:focus").waitFor();
+        assert.equal(await phone.count(), 0);
+        await viewport("edit-address", contact);
+        await field("additional").fill("3A");
+        await form.locator("input[value=zbox]").check();
+        await courier.check();
+        assert.equal(await field("additional").inputValue(), "3A");
+        await collection.check();
+        await page.reload();
+        await form.getByText("Testovacia 1, 3A").waitFor();
+        await form.getByRole("button", { name: "Upraviť kontakt" }).click();
+        await form.locator("input[name=phone]:focus").waitFor();
+        assert.equal(await field("email").count(), 0);
+        assert.equal(await field("street").count(), 0);
+        await phone.fill("");
+        await page.reload();
+        await form.locator("input[name=phone]:enabled").waitFor();
+        assert.equal(await phone.inputValue(), "");
+        await phone.fill("+421 900 000 123");
+        await form.locator("input[value=transfer]").check();
+        await collection.check();
+        assert.equal(await phone.inputValue(), "+421 900 000 123");
       }
       await page.reload();
-      await form.waitFor();
-      await page.waitForFunction(() =>
-        document.querySelector("input[name=phone]")?.value.includes("900"),
-      );
+      async function checkDetails() {
+        if (guest) {
+          await form.locator("input[name=phone]:enabled").waitFor();
+          assert.equal(await phone.inputValue(), "+421 900 000 000");
+        } else {
+          await form.getByText("+421 900 000 123").waitFor();
+          await form.getByText("Testovacia 1, 3A").waitFor();
+          assert.ok(await collection.isChecked());
+        }
+      }
+      await checkDetails();
       const review = main.getByRole("button", {
         name: guest ? "Review order" : "Skontrolovať objednávku",
       });
@@ -165,10 +241,7 @@ for (const locale of ["en", "sk"]) {
       await page.getByRole("alertdialog").waitFor();
       await page.keyboard.press("Escape");
       await page.getByRole("alertdialog").waitFor({ state: "hidden" });
-      assert.equal(
-        await form.locator("input[name=phone]").inputValue(),
-        "+421 900 000 000",
-      );
+      await checkDetails();
       if (guest) {
         // Mistakes show up at the field, before anything is sent.
         const email = form.locator("input[name=email]");
@@ -224,10 +297,7 @@ for (const locale of ["en", "sk"]) {
         name: guest ? "Edit details" : "Upraviť údaje",
       });
       await edit.click();
-      assert.equal(
-        await form.locator("input[name=phone]").inputValue(),
-        "+421 900 000 000",
-      );
+      await checkDetails();
       await review.click();
       await place.waitFor();
       if (guest) {
@@ -237,6 +307,7 @@ for (const locale of ["en", "sk"]) {
           .run();
         await place.click();
         await review.waitFor();
+        await capture("changed");
         assert.equal(
           await db.prepare('SELECT count(*) n FROM "order"').first("n"),
           0,
@@ -287,11 +358,20 @@ for (const locale of ["en", "sk"]) {
       );
       assert.equal(snapshot.checkout.point, guest ? "Z001" : "");
       if (!guest) {
+        assert.equal(snapshot.checkout.phone, "+421 900 000 123");
+        assert.equal(snapshot.checkout.address.additional, "3A");
+        assert.equal(
+          await db
+            .prepare("SELECT phone FROM user WHERE id='customer'")
+            .first("phone"),
+          "+421 900 000 000",
+        );
         await page.waitForTimeout(2500);
         assert.equal(new URL(page.url()).searchParams.get("bag"), "1");
         assert.ok(await place.isEnabled());
       }
       await capture("retry");
+      if (!guest) await viewport("lost-response", main.getByRole("alert"));
       await place.click();
       const receipt =
         (guest ? "/en/receipt/" : "/sk/potvrdenie/") + accepted.id;

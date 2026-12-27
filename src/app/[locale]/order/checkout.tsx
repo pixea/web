@@ -54,6 +54,7 @@ export default async function Checkout({
   const quote = await quoteCart(cart);
   if (!quote) return waiting(<p role="status">{t.fix}</p>);
   const user = (await auth())?.user;
+  const country = user?.address?.country?.toLowerCase();
   return (
     <CheckoutForm
       header={header}
@@ -73,7 +74,7 @@ export default async function Checkout({
       ])}
       email={user?.email ?? ""}
       phone={user?.phone ?? ""}
-      saved={user?.address}
+      saved={!country || country === "sk" ? user?.address : undefined}
       terms={terms}
     />
   );

@@ -693,6 +693,100 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
 });
 
+const line = (name) => ({
+  id: name,
+  productId: "sample",
+  size: { dimensions: [100, 150] },
+  configuration: [],
+  files: {
+    items: [
+      {
+        id: name,
+        name,
+        size: 12,
+        s3Key: crypto.randomUUID(),
+        hasThumbnail: false,
+      },
+    ],
+  },
+});
+
+test("checkout asks for invalid contact and delivery details and skips foreign addresses", async (t) => {
+  const shop = await fixture(t, { checkout: true });
+  const { context, page } = await shop.visit();
+  const saved = {
+    id: crypto.randomUUID(),
+    saved: new Date().toISOString(),
+    items: [line("saved.jpg")],
+  };
+  const address = {
+    country: "sk",
+    street: "Testovacia 1",
+    zip: "81",
+    city: "Bratislava",
+  };
+  await shop.db
+    .prepare(
+      "INSERT INTO user(id,email,emailVerified,cart,phone,address) VALUES(?,?,?,?,?,?)",
+    )
+    .bind(
+      crypto.randomUUID(),
+      customer,
+      Date.now(),
+      JSON.stringify(saved),
+      "09",
+      JSON.stringify(address),
+    )
+    .run();
+  await (
+    await verify(shop, context)
+  )();
+  await page.goto("/en/order?bag=1");
+  const input = (key) => page.locator("main input[name=" + key + "]:enabled");
+  await input("phone").waitFor();
+  assert.equal(await input("phone").inputValue(), "09");
+  await page.locator("input[value=courier]").check();
+  assert.equal(await input("zip").inputValue(), "81");
+  assert.equal(await input("street").count(), 0);
+  assert.equal(await input("city").count(), 0);
+  await page.getByText("Bratislava", { exact: true }).waitFor();
+  if (process.env.IDENTITY_SHOTS) {
+    await page
+      .locator("main legend")
+      .filter({ hasText: /^Contact$/ })
+      .evaluate((el) =>
+        window.scrollBy(0, el.getBoundingClientRect().top - 98),
+      );
+    await page.screenshot({
+      path: process.env.IDENTITY_SHOTS + "/en-partial.png",
+      animations: "disabled",
+    });
+  }
+  await input("phone").fill("+421 900 000 111");
+  await input("zip").fill("811 01");
+  assert.equal(await input("zip").inputValue(), "811 01");
+  await page.getByRole("button", { name: "Edit address" }).click();
+  assert.equal(await input("street").inputValue(), "Testovacia 1");
+  assert.equal(await input("zip").inputValue(), "811 01");
+  await shop.db
+    .prepare("UPDATE user SET address=? WHERE email=?")
+    .bind(
+      JSON.stringify({
+        ...address,
+        city: "Praha",
+        country: "cz",
+        zip: "110 00",
+      }),
+      customer,
+    )
+    .run();
+  const fresh = await context.newPage();
+  await fresh.goto("/en/order?bag=1");
+  await fresh.locator("input[value=courier]").check();
+  assert.equal(await fresh.locator("input[name=street]").inputValue(), "");
+  assert.equal(await fresh.locator("input[name=city]").inputValue(), "");
+});
+
 for (const [bag, remove] of [
   ["/en/order?bag=1", "Remove item"],
   ["/sk/objednavka?bag=1", "Odstrániť položku"],
@@ -701,33 +795,31 @@ for (const [bag, remove] of [
     bag + " keeps delivery edits when signing in and removing the first print",
     async (t) => {
       const shop = await fixture(t, { checkout: true });
-      const line = (name) => ({
-        id: name,
-        productId: "sample",
-        size: { dimensions: [100, 150] },
-        configuration: [],
-        files: {
-          items: [
-            {
-              id: name,
-              name,
-              size: 12,
-              s3Key: crypto.randomUUID(),
-              hasThumbnail: false,
-            },
-          ],
-        },
-      });
       const saved = {
         id: crypto.randomUUID(),
         saved: new Date().toISOString(),
         items: [line("saved.jpg")],
       };
+      const sk = bag.startsWith("/sk");
+      const address = {
+        street: "Testovacia 1",
+        additional: sk ? "2B" : "9",
+        zip: "811 01",
+        city: "Bratislava",
+        country: "sk",
+      };
       await shop.db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,cart) VALUES(?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,cart,phone,address) VALUES(?,?,?,?,?,?)",
         )
-        .bind(crypto.randomUUID(), customer, Date.now(), JSON.stringify(saved))
+        .bind(
+          crypto.randomUUID(),
+          customer,
+          Date.now(),
+          JSON.stringify(saved),
+          sk ? "+421 900 000 111" : "+421 900 000 222",
+          JSON.stringify(address),
+        )
         .run();
 
       const { context, page } = await shop.visit(bag);
@@ -740,19 +832,30 @@ for (const [bag, remove] of [
         .run();
       await page.reload();
       const field = (name) => page.locator("main input[name=" + name + "]");
-      await field("phone").fill("+421 900 000 111");
       await page.locator("input[value=courier]").check();
-      await field("street").fill("Testovacia 1");
-      await field("additional").fill("2B");
+      if (!sk) {
+        await field("phone").fill("+421 900 000 111");
+        await field("street").fill("Testovacia 1");
+        await field("additional").fill("2B");
+      }
       await page.locator("input[value=collection]").check();
       await (
         await verify(shop, context)
       )();
       await page.reload();
       await page.getByText("saved.jpg").waitFor({ state: "attached" });
-      await page.locator("main input[name=email]:enabled").waitFor();
-      assert.equal(await field("email").inputValue(), customer);
-      assert.equal(await field("additional").inputValue(), "2B");
+      const form = page.locator("main form:has(input[name=delivery])");
+      const checkContact = async () => {
+        await form.getByText(customer, { exact: true }).waitFor();
+        await form.getByText("+421 900 000 111").waitFor();
+        assert.equal(await field("email").count(), 0);
+      };
+      const checkAddress = async () => {
+        await form.getByText("Testovacia 1, 2B").waitFor();
+        await form.getByText("811 01 Bratislava").waitFor();
+      };
+      await checkContact();
+      await checkAddress();
       const guest = page
         .locator("main section")
         .filter({ hasText: "guest.jpg", hasNotText: "saved.jpg" });
@@ -785,15 +888,21 @@ for (const [bag, remove] of [
         ? "Položka bola odstránená."
         : "Item removed.";
       await page.getByText(notice).waitFor();
-      await page.locator("main input[name=phone]:enabled").waitFor();
-      assert.equal(await field("phone").inputValue(), "+421 900 000 111");
-      assert.equal(await field("city").inputValue(), "Bratislava");
-      assert.equal(await field("additional").inputValue(), "2B");
+      await checkContact();
+      await checkAddress();
       assert.ok(await page.locator("input[value=collection]").isChecked());
       await page.reload();
-      await page.locator("main input[name=phone]:enabled").waitFor();
+      await checkContact();
+      await checkAddress();
+      await form
+        .getByRole("button", { name: sk ? "Upraviť adresu" : "Edit address" })
+        .click();
       assert.equal(await field("additional").inputValue(), "2B");
-
+      await form
+        .getByRole("button", {
+          name: sk ? "Upraviť kontakt" : "Edit contact details",
+        })
+        .click();
       await field("phone").fill("123");
       await page
         .locator("main form:has(input[name=phone]) button[type=submit]")
@@ -819,13 +928,12 @@ for (const [bag, remove] of [
         sessionStorage.setItem("pixea.checkout", JSON.stringify(draft));
       });
       await page.reload();
-      await page.locator("main input[name=phone]:enabled").waitFor();
-      assert.equal(await field("phone").inputValue(), "+421 900 000 111");
+      await checkContact();
       assert.ok(await page.locator("input[value=zbox]").isChecked());
       assert.equal(await page.locator("select[name=point]").inputValue(), "");
       assert.ok(await page.locator("input[value=transfer]").isChecked());
       await page.locator("input[value=courier]").check();
-      assert.equal(await field("additional").inputValue(), "2B");
+      await checkAddress();
 
       await context.clearCookies();
       await page.reload();
