@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { migrations } from "../scripts/migrations.mjs";
+import { readReturnToken } from "../retention/resume.mjs";
 import { day } from "../retention/storage.mjs";
 
 test("production cart notices have a private, scanner-safe opt-out at 24 hours and 7 days", async (t) => {
@@ -57,11 +58,44 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
   const bucket = await mf.getR2Bucket("PHOTOS");
   const s3Key = "a".repeat(64) + "/" + crypto.randomUUID();
   await bucket.put("original/" + s3Key, "test");
+  await db
+    .prepare(
+      "INSERT INTO product(id,name,slug,status,files,configuration) VALUES('album',?,'{}','active',?,?)",
+    )
+    .bind(
+      JSON.stringify({ sk: "Fotoalbum", en: "Album" }),
+      JSON.stringify({ piecePerFile: false }),
+      JSON.stringify([
+        {
+          id: "cover",
+          type: "radio-card",
+          options: [
+            { id: "blue", name: { sk: "Modrá & biela", en: "Blue & white" } },
+          ],
+        },
+        { id: "note", type: "textarea" },
+      ]),
+    )
+    .run();
   const cart = JSON.stringify({
     id: "private-cart",
     locale: "sk",
     saved: new Date(saved).toISOString(),
-    items: [{ files: { items: [{ s3Key, name: "family.jpg", size: 4 }] } }],
+    items: [
+      {
+        productId: "album",
+        comment: "private-free-text",
+        configuration: [
+          { id: "note", value: "private-cover-text" },
+          { id: "cover", value: "blue" },
+        ],
+        size: { dimensions: [150, 210] },
+        files: {
+          pieces: 3,
+          items: [{ s3Key, name: "family.jpg", pieces: 15, size: 4 }],
+        },
+      },
+    ],
   });
   for (const locale of ["auto", "en"]) {
     await db
@@ -87,12 +121,13 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
     const title = sk ? "Pokračovať v objednávke" : "Continue my order";
     const url =
       "https://pixea.sk/" +
-      (sk
-        ? "sk/auth?redirect=%2Fsk%2Fobjednavka"
-        : "en/auth?redirect=%2Fen%2Forder");
+      (sk ? "sk/objednavka/pokracovat#" : "en/order/resume#");
     for (const body of [html, text]) {
       assert.ok(body.includes(title) && body.includes(url));
       assert.ok(body.includes("info@pixea.sk"));
+      assert.ok(body.includes(sk ? "Fotoalbum" : "Album"));
+      assert.ok(body.includes(sk ? "3 ks" : "× 3"));
+      assert.ok(body.includes("15 × 21 cm"));
       assert.doesNotMatch(
         body,
         /private-|family\.jpg|example\.invalid|<img|dev\.pixea\.sk/,
@@ -100,6 +135,8 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
       assert.ok(!body.includes(s3Key));
       assert.equal(body.match(/\/api\/unsubscribe-bag/g)?.length, 1);
     }
+    assert.ok(html.includes(sk ? "Modrá &amp; biela" : "Blue &amp; white"));
+    assert.ok(text.includes(sk ? "Modrá & biela" : "Blue & white"));
     assert.equal(
       headers["List-Unsubscribe-Post"],
       "List-Unsubscribe=One-Click",
@@ -139,6 +176,26 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
   await advance(7 * day, 3);
   assert.equal(mail[2].to, "en@example.invalid");
   await advance(8 * day, 3);
+  const links = mail.map(
+    (message) =>
+      message.text
+        .split("\n")
+        .find((line) => line.includes("#"))
+        .split("#")[1],
+  );
+  assert.equal(new Set(links).size, 3);
+  for (const [i, link] of links.entries()) {
+    if (i === 2) {
+      const claims = await readReturnToken("fixture", link);
+      assert.equal(claims.exp - claims.iat, 48 * 3600);
+      assert.equal(claims.cart, "private-cart");
+      assert.equal(claims.email, "en@example.invalid");
+    } else {
+      await assert.rejects(readReturnToken("fixture", link), {
+        code: "ERR_JWT_EXPIRED",
+      });
+    }
+  }
   const old = mail[2].text
     .split("\n")
     .find((line) => line.includes("/api/unsubscribe-bag"));

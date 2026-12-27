@@ -96,7 +96,10 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
       .prepare("SELECT since FROM retentionLog WHERE key='cursor'")
       .first(),
   );
-  assert.match(mail[0].text, /Sign in to continue/);
+  for (const body of [mail[0].html, mail[0].text]) {
+    assert.ok(body.includes("https://dev.pixea.sk/en/order/resume#"));
+    assert.doesNotMatch(body, /Sign in|\/auth|tester@example/);
+  }
   const stop = mail[0].headers["List-Unsubscribe"].slice(1, -1);
   assert.equal((await mf.dispatchFetch(stop)).status, 405);
   const post = { method: "POST", body: "List-Unsubscribe=One-Click" };

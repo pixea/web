@@ -27,6 +27,9 @@ export type Details = {
   address: Address;
 };
 export type Saving = {
+  source?: "reminder" | "feedback";
+  reason?: string;
+  expiresAt?: number;
   percent: number;
   eligible: number;
   cents: number;

@@ -1,3 +1,4 @@
+import { applyDiscount } from "./discounts.ts";
 import type { Line, Saving } from "./model";
 
 export const rewardTestsEnabled = () =>
@@ -70,23 +71,15 @@ export function applyReward(
   lines: Line[];
   reward?: Saving;
 } {
-  if (!award) return { lines };
-  let eligible = 0;
-  let cents = 0;
-  const discounted = lines.map((line) => {
-    if (line.galleryDiscountCents || line.cents <= 0) return line;
-    eligible += line.cents;
-    const total = Math.round((eligible * award.percent) / 100);
-    const net = line.cents - (total - cents);
-    cents = total;
-    return {
-      ...line,
-      beforeReward: line.cents,
-      cents: net,
-      item: { ...line.item, price: net / 100 },
-    };
-  });
-  return cents > 0
-    ? { lines: discounted, reward: { percent: award.percent, eligible, cents } }
-    : { lines };
+  return applyDiscount(
+    lines,
+    award
+      ? {
+          source: "feedback",
+          reason: "order-feedback",
+          percent: award.percent,
+          printsOnly: false,
+        }
+      : null,
+  );
 }

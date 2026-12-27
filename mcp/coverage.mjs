@@ -19,9 +19,9 @@ export const coverage = [
   ],
   [
     "customer",
-    ["auth", "auth/verify", "receipt/[id]"],
+    ["auth", "auth/verify", "order/resume", "receipt/[id]"],
     [],
-    "Verified recovery, order status, corrections and feedback",
+    "Cart and account recovery, order status, corrections and feedback",
   ],
   ["guest", ["phone/[locale]"], [], "Scoped phone pairing"],
   [

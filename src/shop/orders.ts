@@ -5,6 +5,12 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { guestCartId, type ActiveCart } from "@/db/cart";
 import { orders, products, type Order, type Product } from "@/db/schema";
+import {
+  applyDiscount,
+  offerKey,
+  reminderDiscount,
+  reminderLifetime,
+} from "./discounts";
 import { quoteItem } from "@/utils/pricing";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import {
@@ -135,7 +141,39 @@ export async function quoteCart(cart: ActiveCart) {
           .bind(cart.userId)
           .first<Reward>()
       : null;
-  const priced = applyReward(lines, award);
+  let priced = applyReward(lines, award);
+  if (
+    !award &&
+    cart.source === "user" &&
+    (!cart.access || cart.access.resume)
+  ) {
+    const row = await getDb()
+      .$client.prepare(
+        `
+      SELECT l.since,l.reason,u.email FROM retentionLog l JOIN user u ON u.id=?
+      WHERE l.key=? AND l.state='offered' AND l.since>? AND u.emailVerified IS NOT NULL
+      AND NOT EXISTS (${bestReward})
+    `,
+      )
+      .bind(
+        cart.userId,
+        offerKey(cart.userId, cart.content),
+        Date.now() - reminderLifetime,
+        cart.userId,
+      )
+      .first<{ since: number; reason: string; email: string }>();
+    if (row?.email) {
+      const discount = reminderDiscount(
+        cart.userId,
+        row.email,
+        cart.content,
+        catalog,
+        row.since,
+      );
+      if (discount && discount.proof === row.reason)
+        priced = applyDiscount(lines, discount.offer);
+    }
+  }
   const subtotal = priced.lines.reduce((sum, line) => sum + line.cents, 0);
   if (!Number.isSafeInteger(subtotal)) return;
   const revision = digest([
@@ -144,6 +182,7 @@ export async function quoteCart(cart: ActiveCart) {
     cart.content.saved,
     priced.lines,
     ...(award ? [award] : []),
+    ...(priced.reward?.expiresAt ? [priced.reward] : []),
   ]);
   return { catalog, ...priced, award, subtotal, revision };
 }
