@@ -2,6 +2,10 @@
 
 Pixea is a single Next.js 16 App Router project for photo printing. Use npm and Node.js 24. Start with [the local testing guide](CLOUD_AGENT_STARTER_SKILL.md) and [the setup and preview instructions](README.md).
 
+## Project name and pronunciation
+
+Say **Pixea** (P-I-X-E-A) as **Pix-ea**. The first part sounds like “pics”, short for “pictures”. The ending differs from the “ie” in “pixie”. In voice transcripts, use **Pixea** when “Pixar” refers to the photo printing service.
+
 ## Local workflow
 
 1. Run `npm ci`. Generate a local `AUTH_SECRET` from `.env.template` using the README command for the first interactive run.
