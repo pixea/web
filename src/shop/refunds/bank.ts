@@ -4,7 +4,6 @@ import { SaxesParser } from "saxes";
 import { z } from "zod";
 
 export const recipient = z.strictObject({
-  verified: z.literal(true),
   beneficiary: z
     .string()
     .trim()
@@ -35,7 +34,7 @@ export function file(from: string, payment: Payment, now: number) {
   if (
     !/^SK\d{2}83300{6}\d{10}$/.test(from) ||
     from === iban ||
-    !recipient.safeParse({ iban, beneficiary, verified: true }).success ||
+    !recipient.safeParse({ iban, beneficiary }).success ||
     !/^PX-D-\d{4}-\d{6}$/.test(number) ||
     !/^\d{10}$/.test(reference) ||
     !Number.isSafeInteger(cents) ||

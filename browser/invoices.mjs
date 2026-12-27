@@ -260,9 +260,8 @@ for (const locale of ["sk", "en"])
         await refund
           .locator("input[name=iban]")
           .fill("SK31 1200 0000 1987 4263 7541");
-        await button(refund, "Skontrolovať návrh").click();
+        assert.equal(await refund.getByRole("checkbox").count(), 0);
         assert.equal(imports.length, 0);
-        await refund.getByRole("checkbox").check();
         await capture(staff, "sk-refund", refund.locator(".."));
         await button(refund, "Skontrolovať návrh").click();
         const submit = button(refund, "Odoslať do Fio na podpis");
@@ -278,7 +277,7 @@ for (const locale of ["sk", "en"])
         await capture(
           staff,
           "sk-refund-pending",
-          review.getByText(/Čaká na podpis/).locator(".."),
+          review.getByText(/Čaká na podpis/).locator("../.."),
         );
         await staff.reload();
         assert.equal(await submit.count(), 0);
