@@ -18,7 +18,11 @@ for (const locale of ["sk", "en"]) {
     locale +
       " searches local Z-BOXes, replaces a stale location and keeps the bag",
     async (t) => {
-      const { db, customer: page, errors } = await purchase(t, dir, { points });
+      const {
+        db,
+        customer: page,
+        errors,
+      } = await purchase(t, dir, { points, hasTouch: true });
       const sk = locale === "sk";
       const main = page.locator("main");
       const file = {
@@ -85,9 +89,50 @@ for (const locale of ["sk", "en"]) {
       const edit = main.getByRole("button", {
         name: sk ? /Upraviť výber/ : /Edit Z-BOX/,
       });
+      const cancel = main.getByRole("button", {
+        name: sk ? "Zrušiť" : "Cancel",
+        exact: true,
+      });
+      const savedPoint = () =>
+        page.evaluate(
+          () =>
+            JSON.parse(sessionStorage.getItem("pixea.checkout")).values.point,
+        );
+      const waitForFocus = (control) =>
+        control.and(page.locator(":focus")).waitFor();
+      await edit.tap();
+      await input.waitFor();
+      assert.equal(await savedPoint(), points[1].id);
+      await input.fill("giraltovce");
+      await shot("edit");
+      await cancel.tap();
+      await waitForFocus(edit);
+      assert.equal(await savedPoint(), points[1].id);
+      await shot("kept");
+      await edit.press("Enter");
+      await waitForFocus(input);
+      assert.equal(await input.inputValue(), "");
+      await input.fill("presov");
+      await input.press("Enter");
+      const first = main.getByRole("button", { name: points[0].label });
+      await waitForFocus(first);
+      await first.press("Escape");
+      await waitForFocus(edit);
+      assert.equal(await savedPoint(), points[1].id);
+      await edit.click();
+      await input.fill("giraltovce");
+      await review.click();
+      assert.equal(await input.getAttribute("aria-invalid"), "true");
+      assert.equal(await savedPoint(), points[1].id);
+      await page.reload();
+      await edit.waitFor();
+      await main.getByText(points[1].label, { exact: true }).waitFor();
+      assert.equal(await input.count(), 0);
       await edit.click();
       await input.fill("giraltovce dukel");
-      await main.getByRole("button", { name: points[2].label }).click();
+      await main.getByRole("button", { name: points[2].label }).tap();
+      await waitForFocus(edit);
+      assert.equal(await savedPoint(), points[2].id);
       await page.reload();
       await edit.waitFor();
       await shot("selected");
@@ -117,7 +162,10 @@ for (const locale of ["sk", "en"]) {
           .count(),
         0,
       );
+      await edit.click();
+      await input.fill("presov");
       await main.locator("input[value=courier]").check();
+      assert.equal(await savedPoint(), "");
       await main.locator("input[name=street]").fill("Testovacia 1");
       await main.locator("input[value=collection]").check();
       await main.locator("input[value=zbox]").check();

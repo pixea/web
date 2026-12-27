@@ -30,4 +30,11 @@ The browser tests disconnect a guest and an account holder before and after acce
 
 Small lists use the native picker. With more than eight locations the customer can search by town, street or postcode. Typing a street name never counts as picking a locker. The server checks its identifier and the current delivery fee at submission. A missing location prompts a new choice.
 
-The 23 test locations come from the local Worker fixture. No live carrier service is connected. Run `node --test browser/delivery.mjs browser/checkout.mjs` after the Worker build.
+The current locker stays visible and saved until the customer chooses a replacement. Cancel or Escape returns focus to Edit. Reloading during the search keeps the original locker.
+
+| Screen | Searching for a replacement | After Cancel |
+| --- | --- | --- |
+| Slovak, 390 px | [Zrušiť](sk-pickup-edit.png) | [Upraviť](sk-pickup-kept.png) |
+| English, 320 px, dark | [Cancel](en-pickup-edit.png) | [Edit](en-pickup-kept.png) |
+
+The 23 test locations come from the local Worker fixture. No live carrier service is connected. Run `CHECKOUT_SHOTS=/tmp node --test browser/delivery.mjs browser/checkout.mjs` after the Worker build.

@@ -5,7 +5,7 @@ import { startShop } from "./local.mjs";
 export async function purchase(
   t,
   screenshots,
-  { pricingTests = false, points } = {},
+  { pricingTests = false, points, hasTouch = false } = {},
 ) {
   const { db, origin, mf, mail, close } = await startShop({
     checkout: true,
@@ -38,6 +38,7 @@ export async function purchase(
       .run();
     const context = await browser.newContext({
       baseURL: origin,
+      hasTouch,
       viewport: { width: 1280, height: 940 },
     });
     await context.addCookies([
