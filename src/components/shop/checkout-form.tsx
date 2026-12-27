@@ -25,7 +25,7 @@ import BillingFields, {
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
 import PickupPoint from "./pickup-point";
-import { Steps } from "./steps";
+import { Steps, type Target } from "./steps";
 
 const limits = {
   email: 254,
@@ -87,6 +87,8 @@ type Props = {
   /** The exact terms and privacy texts the customer agrees to. */
   terms: string;
   liveCart?: ReactNode;
+  /** Where the photos can be changed. */
+  back: Target;
   /** The title and anything above the items. */
   header: ReactNode;
   place?: (
@@ -131,6 +133,7 @@ function Fields({
   items,
   terms,
   liveCart,
+  back,
   header,
   place,
   recover,
@@ -322,6 +325,10 @@ function Fields({
     window.addEventListener("online", online);
     return () => window.removeEventListener("online", online);
   }, []);
+  function editDetails() {
+    setError(undefined);
+    window.history.back();
+  }
   function submit(e: FormEvent) {
     e.preventDefault();
     if (pending) return;
@@ -485,7 +492,14 @@ function Fields({
     >
       <div className="-mb-7 md:col-span-2">
         {!pending && !recovering && liveCart}
-        <Steps current={review ? 2 : 1} />
+        <Steps
+          current={review ? 2 : 1}
+          back={
+            pending || recovering
+              ? undefined
+              : { to: review ? editDetails : back }
+          }
+        />
         {header}
         {!place && (
           <p className="mb-5 text-sm text-[var(--muted)]">{labels("sample")}</p>
@@ -542,10 +556,7 @@ function Fields({
               <button
                 type="button"
                 className="btn btn-quiet"
-                onClick={() => {
-                  setError(undefined);
-                  window.history.back();
-                }}
+                onClick={editDetails}
               >
                 {t.edit}
               </button>

@@ -65,6 +65,7 @@ export default function PhotosScreen() {
   return (
     <PrintEditor
       title={order("title")}
+      back={{ to: "/design/home", place: "home" }}
       hint={t.photos.hint}
       photos={draft.photos.map((photo) => ({
         ...photo,

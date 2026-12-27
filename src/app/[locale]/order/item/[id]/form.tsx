@@ -83,6 +83,7 @@ export default function Form({
   shared,
   initial,
   products,
+  others: otherItems,
 }: {
   assisted: boolean;
   resumed?: boolean;
@@ -90,6 +91,8 @@ export default function Form({
   shared: boolean;
   initial: EditorView;
   products: PrintOptions[];
+  /** The bag holds more than this item. */
+  others: boolean;
 }) {
   const t = useTranslations("OrderItem");
   const help = useTranslations("Instructions");
@@ -246,11 +249,11 @@ export default function Form({
         .slice(0, 4)
         .flatMap((id) => thumbnails.find((photo) => photo.id === id) ?? [])
     : thumbnails;
-  const manual = (failed = false) => {
+  const manual = (failed = false, section = "settings") => {
     setFallback(failed);
     setGuided(false);
     requestAnimationFrame(() =>
-      document.getElementById("settings")?.scrollIntoView({ block: "start" }),
+      document.getElementById(section)?.scrollIntoView({ block: "start" }),
     );
   };
   async function review() {
@@ -319,10 +322,17 @@ export default function Form({
       />
       <PrintEditor
         title={order("title")}
+        back={
+          otherItems
+            ? { to: { pathname: "/order", query: { bag: 1 } }, place: "bag" }
+            : { to: "/", place: "home" }
+        }
         preparing={!hasSelection && saving}
         instructions={
-          open && (
+          open &&
+          ((add) => (
             <Instructions
+              add={add}
               timing={timing}
               view={view}
               sync={sync}
@@ -334,7 +344,7 @@ export default function Form({
                 (f) => !!uploads[f.id]?.error || !uploads[f.id],
               )}
             />
-          )
+          ))
         }
         notes={
           hasSelection && (

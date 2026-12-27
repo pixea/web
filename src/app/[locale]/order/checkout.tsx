@@ -60,6 +60,10 @@ export default async function Checkout({
     <CheckoutForm
       header={header}
       liveCart={liveCart}
+      back={{
+        pathname: "/order/item/[id]",
+        params: { id: lines.at(-1)!.item.id! },
+      }}
       place={sample ? undefined : placeOrder}
       recover={sample ? undefined : recoverOrder}
       items={<OrderItems lines={lines} priced={quote.lines} />}

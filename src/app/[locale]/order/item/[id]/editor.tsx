@@ -60,6 +60,7 @@ export default async function OrderEditor({
         shared={!!cart.access}
         initial={await editorView(cart.content, product, item)}
         products={products.map(printOptions)}
+        others={!!cart.content.items?.some((line) => line.id !== item.id)}
       />
     </Container>
   );

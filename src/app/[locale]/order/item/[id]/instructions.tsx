@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
@@ -41,13 +41,16 @@ export function Instructions({
   onApplied,
   timing,
   photos,
+  add,
   product,
   errors,
 }: Props & {
   timing: ReturnType<typeof orderTiming>;
-  manual: (fallback?: boolean) => void;
+  manual: (fallback?: boolean, section?: string) => void;
   onApplied: () => void;
   photos: { id: string; src?: string; thumb?: string; name: string }[];
+  /** The button for adding more photos. */
+  add: ReactNode;
   product: PrintOptions;
   errors: boolean;
 }) {
@@ -139,10 +142,10 @@ export function Instructions({
     setReason(undefined);
     requestAnimationFrame(() => field.current?.focus());
   }
-  function leave() {
+  function leave(section?: string) {
     controller.current?.abort();
     timing.manual();
-    manual();
+    manual(false, section);
   }
   async function submit() {
     if (!message.trim() || pending) return;
@@ -340,11 +343,22 @@ export function Instructions({
             max={ids.length}
           />
         )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {add}
+          <button
+            type="button"
+            className="text-link"
+            disabled={applying}
+            onClick={() => leave("photos")}
+          >
+            {t("photos")}
+          </button>
+        </div>
         {errors && (
           <button
             type="button"
             className="text-link justify-self-start"
-            onClick={leave}
+            onClick={() => leave()}
           >
             {t("failedUploads")}
           </button>
@@ -566,7 +580,7 @@ export function Instructions({
           type="button"
           className="text-link min-h-11 justify-self-center"
           disabled={applying}
-          onClick={leave}
+          onClick={() => leave()}
         >
           {t("manual")}
         </button>

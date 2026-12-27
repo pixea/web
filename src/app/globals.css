@@ -15,8 +15,12 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
-  scroll-padding-block: 5.5rem 6rem;
+/* Keeps anything scrolled to clear of the sticky header and bottom bars. Set on
+   the content, not as padding on the page: that would also count the header's
+   own buttons as hidden, and closing a menu there would move the page. */
+:where(main)
+  :where(a, button, input, select, textarea, summary, [id], [tabindex]) {
+  scroll-margin-block: 5.5rem 6rem;
 }
 
 .radix-themes {

@@ -441,7 +441,7 @@ test("email and QR open every item, with live edits and owner-only checkout", as
         path: "docs/ux/review/02/en-email-choice.png",
         animations: "disabled",
       });
-    await dialog.getByRole("link", { name: "Confirm your email" }).click();
+    await dialog.getByRole("link", { name: "Sign in with email" }).click();
     await page.waitForURL(/\/en\/auth\?/);
     const main = page.locator("main");
     const submit = main.locator(

@@ -125,7 +125,8 @@
       "read": "Spracúvame vaše zadanie",
       "photos": "Čakáme na nahratie fotiek",
       "price": "Overujeme rozmery a cenu"
-    }
+    },
+    "photos": "Upraviť fotky"
   },
   "Phone": {
     "title": "Otvoriť na inom zariadení",
@@ -148,11 +149,11 @@
     "owner": "Objednávku dokončíte na pôvodnom zariadení.",
     "privacy": "Váš vlastný košík zostane uložený.",
     "once": "Jedno použitie · platí 10 minút",
-    "email": "Overiť e-mail",
-    "benefit": "Pre bezpečný prístup k celému košíku overte rovnaký e-mail na každom zariadení.",
-    "account": "Na druhom zariadení overte rovnaký e-mail. Otvorí sa vám celý košík.",
+    "email": "Prihlásiť sa e-mailom",
+    "benefit": "Začnite na jednom zariadení a pokračujte na druhom. Napríklad pridajte fotky z mobilu a objednávku dokončite na počítači. Stačí sa na oboch prihlásiť rovnakým e-mailom.",
+    "account": "Na druhom zariadení sa prihláste rovnakým e-mailom. Otvorí sa vám tento istý košík aj s fotkami.",
     "qr": "Zobraziť QR kód",
-    "qrHint": "Prístup na 24 hodín bez e-mailu.",
+    "qrHint": "Bez prihlásenia. Prístup platí 24 hodín.",
     "here": "Pokračovať na tomto zariadení",
     "back": "Späť",
     "expiry": "Prístup na 24 hodín"
@@ -482,12 +483,9 @@
       "profile": "Prejsť na účet"
     },
     "access": "Stačí e-mail alebo účet Google. Ak účet ešte nemáte, vytvoríme vám ho.",
-    "resume": "Pokračovať inde",
-    "resumeHint": "S rovnakým e-mailom otvoríte celý košík aj na inom zariadení.",
+    "resume": "Potom sa vrátite k objednávke a fotky zostanú v košíku.",
     "or": "alebo",
     "googleError": "Prihlásenie cez Google sa nepodarilo. Skúste to znova alebo použite e-mail.",
-    "savePrint": "Pošleme vám overovací kód. S rovnakým e-mailom otvoríte celý košík aj na inom zariadení.",
-    "guest": "Pokračovať bez prihlásenia",
     "view": "Zadajte e-mail z objednávky a skontrolujte jej stav.",
     "saved": "Zmeny sme uložili.",
     "saveFailed": "Zmeny sa nepodarilo uložiť. Skúste to znova.",
@@ -497,7 +495,8 @@
       "password": "Žiadne heslo, ktoré by ste si museli pamätať",
       "orders": "Prehľad objednávok a ich stavu",
       "devices": "Rozpracovaná objednávka v mobile aj v počítači"
-    }
+    },
+    "backToOrder": "Späť k objednávke"
   },
   "AuthVerify": {
     "linkGoogle": "Na <address>{email}</address> sme poslali kód. Zadajte ho a nabudúce sa prihlásite priamo cez Google.",
@@ -508,8 +507,6 @@
     "back": "Späť",
     "resend": "Poslať nový kód",
     "sent": "Nový kód sme odoslali.",
-    "cartCode": "Overovací kód",
-    "openCart": "Otvoriť košík",
     "spam": "Neprišiel vám? Pozrite sa aj do spamu."
   },
   "VerificationEmail": {
@@ -893,7 +890,13 @@
     "next": "V ďalšom kroku",
     "total": "Zatiaľ spolu",
     "copiesOf": "Počet kópií súboru {name}",
-    "settings": "Nastavenia tlače"
+    "settings": "Nastavenia tlače",
+    "back": {
+      "home": "Späť na úvod",
+      "bag": "Späť do košíka",
+      "photos": "Späť na výber fotiek",
+      "delivery": "Späť na dodanie"
+    }
   },
   "Try": {
     "size": "Rozmer výtlačku",

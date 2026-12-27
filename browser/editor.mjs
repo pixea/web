@@ -442,7 +442,7 @@ test("ten originals give eight small prints and three large prints through sign-
   await main
     .getByRole("button", { name: "Open on another device" })
     .click();
-  await dialog.getByRole("link", { name: "Confirm your email" }).click();
+  await dialog.getByRole("link", { name: "Sign in with email" }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
