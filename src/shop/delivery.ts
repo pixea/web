@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMAIL, PHONE, whole } from "./contact.ts";
+import { EMAIL, PHONE, POSTCODE, whole } from "./contact.ts";
 import type { Details, Shipping } from "./model";
 
 const text = z.string().trim().min(1).max(160);
@@ -9,10 +9,7 @@ const address = z.object({
   street: text,
   additional: z.string().trim().max(100).default(""),
   city: text,
-  zip: z
-    .string()
-    .trim()
-    .regex(/^\d{3} ?\d{2}$/),
+  zip: z.string().trim().regex(whole(POSTCODE)),
 });
 const settings = z.object({
   courier: rate.optional(),

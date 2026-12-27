@@ -502,6 +502,9 @@
   },
   "Checkout": {
     "contact": "Contact",
+    "edit": "Edit",
+    "editContact": "Edit contact details",
+    "editAddress": "Edit address",
     "summary": "Order summary",
     "sample": "Delivery prices are examples. Orders can’t be placed in this preview.",
     "copy": "Copy {field}",
