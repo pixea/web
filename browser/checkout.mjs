@@ -829,8 +829,8 @@ for (const locale of ["en", "sk"]) {
       await viaMail
         .getByRole("heading", {
           name: guest
-            ? "The photos from this order have expired"
-            : "Platnosť fotiek z tejto objednávky sa skončila",
+            ? "These photos are no longer available"
+            : "Fotky už nie sú dostupné",
         })
         .waitFor();
       if (process.env.PIXEA_SHOTS)

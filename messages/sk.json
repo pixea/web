@@ -952,8 +952,12 @@
     "text": "ZÁKONNÁ ZÁRUKA Minimálne dvojročná zákonná záruka na tovar predávaný v Európskej únii. Spotrebitelia si môžu uplatniť svoje práva na základe zákonnej záruky súladu, napríklad ak tovar: nezodpovedá opisu, nefunguje tak, ako má. Predajcovia sú zodpovední za akýkoľvek nesúlad, ktorý existoval v čase dodania tovaru a ktorý sa prejaví v zákonnej záručnej lehote. Predajcovia sú v takejto situácii povinní ponúknuť: bezplatnú opravu alebo bezplatnú výmenu, v niektorých prípadoch zníženú cenu alebo úplné vrátenie peňazí. Čo robiť, ak dostanete tovar, ktorý nie je v súlade so zmluvou: čo najskôr kontaktujte predajcu a nahláste chybu; poskytnite doklad o kúpe, ako napríklad potvrdenie o zaplatení, faktúru alebo výpis z bankového účtu. Niektoré krajiny majú dlhšiu zákonnú záručnú lehotu. Na použitý tovar sa môže uplatňovať kratšia lehota, nie však kratšia než jeden rok. Ak sa chcete dozvedieť viac o svojich právach v konkrétnej krajine, naskenujte kód QR uvedený nižšie alebo sa opýtajte predajcu. europa.eu/youreurope/záruky_sk Predajcovia a výrobcovia môžu ponúkať aj obchodné záruky, ktoré sa uplatňujú nezávisle od zákonnej záruky. Môžete si napríklad všimnúť toto označenie GARAN. Predstavuje obchodnú záruku životnosti, ktorú ponúka výrobca bez dodatočných nákladov a ktorá sa vzťahuje na celý tovar."
   },
   "Retention": {
-    "goneTitle": "Platnosť fotiek z tejto objednávky sa skončila",
-    "gone": "Objednávka a jej údaje tu zostávajú. Ak chcete tlačiť znova, pridajte fotky a použijeme rovnaké nastavenia za aktuálne ceny.",
+    "goneTitle": "Fotky už nie sú dostupné",
+    "gone": "Pridajte nové fotky. Použijeme pôvodné nastavenia a aktuálne ceny.",
+    "joined": "Ak chcete objednať znova, vráťte sa do svojho košíka. Obsah oboch košíkov zostane zachovaný.",
+    "own": "Použiť môj košík",
+    "sharing": "Ak chcete objednať znova, ukončite zdieľanie košíka. Druhé zariadenie k nemu stratí prístup.",
+    "stop": "Ukončiť zdieľanie",
     "again": "Objednať s novými fotografiami"
   },
   "Feedback": {
