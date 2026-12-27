@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import getDb from "@/db";
 
-export const replyDomain = "reply.pixea.sk";
+export const replyDomain = "pixea.sk";
 
 export async function replyAddress(id: string) {
   if (

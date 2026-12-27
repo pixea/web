@@ -12,7 +12,11 @@ import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
 import { history, send } from "./actions";
 
+type Reply = { id: string; email: string; subject: string };
 type Props = {
+  reply?: Reply;
+  write?: boolean;
+  tabbed?: boolean;
   locale: Locales;
   query: string;
   items: Awaited<ReturnType<typeof history>>;
@@ -28,13 +32,16 @@ export default function Mailbox({
   matches,
   children,
   preview,
+  reply,
+  write,
+  tabbed,
 }: Props) {
   const sk = locale === "sk";
   const [target, setTarget] = useState<Recipient>();
-  const [compose, setCompose] = useState(false);
+  const [compose, setCompose] = useState(!!write);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [nonce, setNonce] = useState("");
+  const [nonce, setNonce] = useState(() => (write ? crypto.randomUUID() : ""));
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState<Awaited<ReturnType<typeof send>>>();
   const [busy, start] = useTransition();
@@ -60,7 +67,7 @@ export default function Mailbox({
   }
   function create(selected?: Recipient) {
     setTarget(selected);
-    setSubject("");
+    setSubject(reply?.subject ?? "");
     setBody("");
     setNonce(crypto.randomUUID());
     setReview(false);
@@ -72,6 +79,7 @@ export default function Mailbox({
     start(async () => {
       const result = await send({
         nonce,
+        replyId: reply?.id,
         subject,
         body,
         email: target.email,
@@ -81,6 +89,7 @@ export default function Mailbox({
       setStatus(result);
       if (result === "sent" || result === "pending") {
         setCompose(false);
+        if (reply) return;
         const value = target.order
           ? "#" + target.order.reference
           : result === "pending"
@@ -91,7 +100,25 @@ export default function Mailbox({
     });
   }
   const selected = query && query === list.query ? matches[0] : undefined;
-  const title = sk ? "Nová správa" : "New message";
+  const title = reply
+    ? sk
+      ? "Odpoveď"
+      : "Reply"
+    : sk
+      ? "Nová správa"
+      : "New message";
+  if (reply && !compose)
+    return (
+      <div className="flex flex-wrap items-center gap-3 border-t border-gray-6 pt-4">
+        <Button size="3" onClick={() => create({ email: reply.email, locale })}>
+          {sk ? "Odpovedať" : "Reply"}
+        </Button>
+        {children}
+        {status === "sent" && (
+          <span role="status">{sk ? "E-mail odoslaný." : "Email sent."}</span>
+        )}
+      </div>
+    );
   const email = sk ? "Príjemca" : "Recipient";
   const language = sk ? "Jazyk" : "Language";
   if (compose)
@@ -127,7 +154,7 @@ export default function Mailbox({
                   {target.email}
                 </p>
               </div>
-              {!review && (
+              {!review && !reply && (
                 <Button
                   variant="ghost"
                   type="button"
@@ -153,6 +180,7 @@ export default function Mailbox({
                     <TextField.Root
                       size="3"
                       value={subject}
+                      readOnly={!!reply}
                       onChange={(e) => setSubject(e.target.value)}
                       required
                       maxLength={140}
@@ -248,9 +276,12 @@ export default function Mailbox({
   return (
     <section className="mt-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{sk ? "Odoslané" : "Sent"}</h2>
+        <h2 className={tabbed ? "sr-only" : "text-lg font-semibold"}>
+          {sk ? "Odoslané" : "Sent"}
+        </h2>
         <Button
           size="3"
+          className="ml-auto"
           onClick={() =>
             create(
               selected
@@ -333,6 +364,18 @@ export default function Mailbox({
                         ? "E-mail"
                         : "Email")}
               </h3>
+              {item.threadId && (
+                <Link
+                  prefetch={false}
+                  href={{
+                    pathname: "/orders/messages",
+                    query: { thread: item.threadId },
+                  }}
+                  className="text-sm text-blue-11 hover:underline"
+                >
+                  {sk ? "Konverzácia" : "Conversation"}
+                </Link>
+              )}
               {item.orderId && (
                 <Link
                   href={{
@@ -380,5 +423,25 @@ export default function Mailbox({
         )}
       </div>
     </section>
+  );
+}
+
+export function Compose({
+  locale,
+  children,
+  ...reply
+}: Reply & { locale: Locales; children: ReactNode }) {
+  return (
+    <Mailbox
+      key={reply.id}
+      locale={locale}
+      query=""
+      matches={[]}
+      items={[]}
+      preview={false}
+      reply={reply}
+    >
+      {children}
+    </Mailbox>
   );
 }

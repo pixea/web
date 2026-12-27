@@ -10,6 +10,7 @@ import { copy, money } from "./copy";
 import type { Line } from "./model";
 import { findOrder, type AcceptedOrder } from "./orders";
 import { cancellationId, deliver, queue, type Message } from "./outbox";
+import { canReply, replyMetadata } from "./support-mail";
 import { replyAddress } from "./reply-address";
 
 export { cancellationId };
@@ -207,15 +208,25 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
 
 async function direct(message: Message) {
   const { locale, subject, note } = message;
-  const to = await getDb()
-    .$client.prepare("SELECT recipient FROM directMail WHERE id=?")
+  const db = getDb().$client;
+  const row = await db
+    .prepare("SELECT recipient,replyId FROM directMail WHERE id=?")
     .bind(message.id)
-    .first<string>("recipient");
-  if (!to || !locale || !subject || !note) throw Error("Missing message");
+    .first<{ recipient: string; replyId: string | null }>();
+  if (!row || !locale || !subject || !note) throw Error("Missing message");
+  const to = row.recipient;
+  const reply =
+    row.replyId && canReply() ? await replyMetadata(db, row.replyId) : null;
+  if (
+    row.replyId &&
+    (!reply || reply.contact !== to || reply.subject !== subject)
+  )
+    throw Error("Missing reply address");
   const intro = support.email ? letters[locale].reply : "";
   return {
     from: "Pixea <no-reply@pixea.sk>",
-    replyTo: support.email ?? undefined,
+    replyTo: reply?.replyTo ?? support.email ?? undefined,
+    headers: reply?.headers,
     to,
     subject,
     html: await render(

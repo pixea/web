@@ -5,6 +5,7 @@ type HistoryItem = {
   id: string;
   orderId: string | null;
   reference: string | null;
+  threadId: string | null;
   recipient: string;
   status: Order["status"] | null;
   sent: string;
@@ -26,13 +27,13 @@ export async function messageHistory(db: D1Database, query: string, page = 0) {
   const filter = orderFilter(query);
   if (!filter || !Number.isSafeInteger(page) || page < 0 || page > 1000)
     return [];
-  const order = `SELECT q.id AS id,q.orderId,o.reference,o.email recipient,q.status,q.sent,q.subject,q.note,q.id='cancelled-'||o.id cancelled
+  const order = `SELECT q.id AS id,q.orderId,o.reference,NULL AS threadId,o.email recipient,q.status,q.sent,q.subject,q.note,q.id='cancelled-'||o.id cancelled
     FROM outbox q JOIN "order" o ON o.id=q.orderId
     WHERE q.staff=0 AND q.sent IS NOT NULL AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL
     AND ${filter.sql}`;
   const direct =
     !query.trim() || filter.email
-      ? `UNION ALL SELECT id,NULL,NULL,recipient,NULL,sent,subject,note,0 FROM directMail
+      ? `UNION ALL SELECT id,NULL,NULL,(SELECT threadId FROM supportMessage WHERE id=directMail.replyId),recipient,NULL,sent,subject,note,0 FROM directMail
     WHERE sent IS NOT NULL ${filter.email ? "AND recipient=?" : ""}`
       : "";
   const { results } = await db
