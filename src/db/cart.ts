@@ -29,12 +29,12 @@ function allowed(content: ShoppingCart, access: Grant) {
 }
 
 export async function hasSharedCart() {
-  return (await cookies()).has(shareCookie);
+  return !!(await cookies()).get(shareCookie)?.value;
 }
 
 export async function readCart(): Promise<ActiveCart | undefined> {
   const token = (await cookies()).get(shareCookie);
-  if (token) {
+  if (token?.value) {
     const access = await openGrant(token.value, "access");
     if (!access) return;
     const { source, account } = access;

@@ -2,7 +2,17 @@ import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
-import { readCart, startCart, editCart } from "@/db/cart";
+import {
+  CartExpired,
+  hasSharedCart,
+  readCart,
+  startCart,
+  editCart,
+} from "@/db/cart";
+import {
+  endSharingAction,
+  leaveSharedCartAction,
+} from "@/hooks/useCart/sharing";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -79,6 +89,15 @@ async function revoke(id: string) {
   revalidatePath("/[locale]/receipt/[id]", "page");
 }
 
+async function cartAccess() {
+  const cart = await readCart();
+  if (await hasSharedCart())
+    return { mode: "joined", id: cart?.access?.id } as const;
+  const share = cart?.content.share;
+  if (share && share.expires > Date.now())
+    return { mode: "sharing", id: share.id } as const;
+}
+
 export default async function Receipt({
   params,
 }: {
@@ -125,32 +144,50 @@ export default async function Receipt({
     order.photoExpires !== null &&
     order.photoExpires <= new Date().getTime() &&
     !order.photoHold;
+  const access = expired ? await cartAccess() : undefined;
   async function reorder() {
     "use server";
     const original = await personalOrder(id);
+    const refresh = () => revalidatePath("/[locale]/receipt/[id]", "page");
     if (
       !original ||
       !original.photoExpires ||
       original.photoExpires > new Date().getTime() ||
       original.photoHold
     )
-      return;
-    const bag = (await readCart()) ?? (await startCart());
-    if (bag.access) return;
-    await editCart((draft) => {
-      for (const { item } of original.snapshot.lines) {
-        (draft.items ??= []).push({
-          id: crypto.randomUUID(),
-          productId: item.productId,
-          size: item.size,
-          configuration: item.configuration,
-          replacementCopies: item.files.items.map(
-            (f) => f.pieces ?? item.files.pieces ?? 1,
-          ),
-          files: { pieces: item.files.pieces, items: [] },
-        });
+      return refresh();
+    try {
+      if (access) {
+        const current = await cartAccess();
+        if (current?.mode === access.mode && current.id === access.id) {
+          if (access.mode === "joined") await leaveSharedCartAction();
+          else await endSharingAction(access.id);
+        }
+        return refresh();
       }
-    }, bag.content.id);
+      if (await hasSharedCart()) return refresh();
+      const bag = (await readCart()) ?? (await startCart());
+      if (bag.access) return refresh();
+      await editCart((draft) => {
+        if (draft.share && draft.share.expires > new Date().getTime())
+          throw new CartExpired();
+        for (const { item } of original.snapshot.lines) {
+          (draft.items ??= []).push({
+            id: crypto.randomUUID(),
+            productId: item.productId,
+            size: item.size,
+            configuration: item.configuration,
+            replacementCopies: item.files.items.map(
+              (f) => f.pieces ?? item.files.pieces ?? 1,
+            ),
+            files: { pieces: item.files.pieces, items: [] },
+          });
+        }
+      }, bag.content.id);
+    } catch (error) {
+      if (error instanceof CartExpired) return refresh();
+      throw error;
+    }
     navigate(getPathname({ locale, href: "/order" }));
   }
   const complete = !order.cancelledAt && status === "delivered";
@@ -477,17 +514,22 @@ export default async function Receipt({
         )
       )}
       {expired && (
-        <section className="panel flex flex-wrap items-center gap-4">
+        <section
+          id="reorder"
+          className="panel scroll-mt-24 flex flex-wrap items-center gap-4"
+        >
           <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">
             <PhotoIcon aria-hidden className="size-7" />
           </span>
           <div className="min-w-0 flex-[1_1_16rem]">
             <h2>{photos("goneTitle")}</h2>
-            <p className="mt-1">{photos("gone")}</p>
+            <p className="mt-1">{photos(access?.mode ?? "gone")}</p>
           </div>
           <form action={reorder}>
             <button type="submit" className="btn btn-main">
-              {photos("again")}
+              {photos(
+                access?.mode === "joined" ? "own" : access ? "stop" : "again",
+              )}
             </button>
           </form>
         </section>
