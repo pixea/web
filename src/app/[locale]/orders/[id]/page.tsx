@@ -33,6 +33,7 @@ import { staff } from "../labels";
 import { missingPhotos, printJob } from "../photos";
 import RewardLine from "@/components/reward-line";
 import Materials from "./materials";
+import PhotoDetails from "./photo-details";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
 import { cancellationId, flush } from "@/shop/mail";
@@ -318,27 +319,7 @@ export default async function OrderPage({
                         <p className="break-all text-sm font-medium">
                           {photo + 1}. {source.name}
                         </p>
-                        {source.metadata && (
-                          <small className="break-all">
-                            {[
-                              "width",
-                              "height",
-                              "format",
-                              "type",
-                              "checksum",
-                              "Make",
-                              "Model",
-                              "ISO",
-                              "FNumber",
-                              "ExposureTime",
-                              "FocalLength",
-                            ]
-                              .map((k) => source.metadata?.[k])
-                              .filter(Boolean)
-                              .join(" · ")}{" "}
-                            · {source.size} B
-                          </small>
-                        )}
+                        <PhotoDetails file={source} locale={locale} />
                         {crop && (
                           <p className="mt-1 text-sm font-semibold">{crop}</p>
                         )}

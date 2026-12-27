@@ -16,6 +16,7 @@ import {
   splitDelivery,
 } from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
+import { camera, headerBytes } from "@/utils/camera";
 
 type Context = { params: Promise<{ id: string }> };
 const privateHeaders = {
@@ -103,11 +104,16 @@ export async function PUT(request: Request, { params }: Context) {
   const checksum = createHash("sha256")
     .update(new Uint8Array(data))
     .digest("hex");
+  const settings =
+    type === "image/jpeg" ? await camera(data.slice(0, headerBytes)) : {};
   const original = await bucket.put("original/" + key, data, {
     onlyIf: { etagDoesNotMatch: "*" },
     httpMetadata: { contentType: type },
     customMetadata: {
       checksum,
+      ...(Object.keys(settings).length
+        ? { camera: JSON.stringify(settings) }
+        : {}),
       width: String(info.width),
       height: String(info.height),
     },

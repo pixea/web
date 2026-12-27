@@ -107,7 +107,22 @@ test("private print queue, original downloads and independent payment records", 
       size: data.length,
       hasThumbnail: true,
       pieces: index + 2,
-      metadata: { width: 300, height: index ? 160 : 200, type: "jpeg" },
+      metadata: {
+        width: 300,
+        height: index ? 160 : 200,
+        type: "jpeg",
+        ...(index
+          ? { multipartETag: "6f3460c967bf6a7e40c9eceafe465bf1-2" }
+          : {
+              Make: "Nikon",
+              Model: "Z 6",
+              ISO: 800,
+              FNumber: 4,
+              ExposureTime: 0.004,
+              FocalLength: 50,
+              checksum: "830f16b7bebfbc75f3b147304bcdf3ad",
+            }),
+      },
       ...(index && { crop: { x: 25, y: 50 } }),
     });
   }
@@ -312,8 +327,45 @@ test("private print queue, original downloads and independent payment records", 
     await dialog.waitFor({ state: "hidden" });
     await page.locator("#photo-0-1 button:focus").waitFor({ timeout: 3000 });
     loaded.length = 0;
-    await page.locator("main details summary").first().click();
+    await page
+      .getByText(width === 390 ? "Zaznamenať platbu" : "Record payment", {
+        exact: true,
+      })
+      .click();
+    const details = page
+      .locator("section")
+      .filter({ has: page.locator("#photo-0-1") })
+      .last();
+    const camera = page.locator("#photo-0-0 summary");
+    const multipart = page.locator("#photo-0-1 summary");
+    assert.equal(
+      await camera.innerText(),
+      width === 390 ? "Technické údaje" : "Technical details",
+    );
+    assert.doesNotMatch(await details.innerText(), /Nikon|Multipart ETag/);
     await capture("review-" + width);
+    const record = async (name) => {
+      if (process.env.STAFF_SHOTS)
+        await details.screenshot({
+          path:
+            process.env.STAFF_SHOTS + "/records-" + name + "-" + width + ".png",
+          animations: "disabled",
+        });
+    };
+    await record("collapsed");
+    await camera.press("Enter");
+    await multipart.press("Space");
+    assert.match(
+      await details.innerText(),
+      /Nikon Z 6 · 50 mm · ƒ\/4 · 1\/250 s · ISO 800/,
+    );
+    assert.match(
+      await details.innerText(),
+      /Multipart ETag\s+6f3460c967bf6a7e40c9eceafe465bf1-2/,
+    );
+    await record("open");
+    await camera.click();
+    await multipart.click();
     if (width === 390) {
       await page.locator('a[href="#delivery"]').press("Enter");
       await page.waitForURL(/#delivery$/);
@@ -497,7 +549,7 @@ test("private print queue, original downloads and independent payment records", 
   assert.deepEqual(await lookup(), paid);
 
   await page.goto("/en/orders/C");
-  await page.locator("main details summary").first().click();
+  await page.getByText("Record payment", { exact: true }).click();
   await page
     .getByRole("button", { name: /Confirm carrier collection/ })
     .click();
@@ -704,5 +756,12 @@ test("private print queue, original downloads and independent payment records", 
     await page.getByRole("button", { name: /Landscape/ }).count(),
     0,
   );
+  await page.locator("#photo-0-1 summary").click();
+  assert.match(
+    await page.locator("#photo-0-1").innerText(),
+    /Multipart ETag\s+6f3460c967bf6a7e40c9eceafe465bf1-2/,
+  );
+  await page.locator("#photo-0-0 summary").click();
+  assert.match(await page.locator("#photo-0-0").innerText(), /Nikon/);
   await capture("expired-320");
 });

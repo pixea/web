@@ -1,3 +1,16 @@
+import type { OrderItemFilePayload } from "@/db/validation";
+
+export function editorPhoto(file: OrderItemFilePayload): OrderItemFilePayload {
+  const { width, height } = file.metadata ?? {};
+  return {
+    ...file,
+    metadata:
+      typeof width === "number" && typeof height === "number"
+        ? { width, height }
+        : undefined,
+  };
+}
+
 export function photoFit(
   metadata: Record<string, unknown> | undefined,
   dimensions: number[],

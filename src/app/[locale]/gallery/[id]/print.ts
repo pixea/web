@@ -10,6 +10,7 @@ import type { Locales } from "@/i18n/locales";
 import { sharedGallery, originals, site } from "@/studios/server";
 import { keyFor, printLimit, selectPhotos } from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
+import { photoIdentity, storedCamera } from "@/utils/camera";
 import { resolveOptions } from "@/utils/pricing";
 
 export async function printSelection(
@@ -55,8 +56,8 @@ export async function printSelection(
         s3Key: keyFor(id, photo.id),
         hasThumbnail: true,
         metadata: {
-          checksum: object.customMetadata?.checksum ?? object.etag,
-          format: object.httpMetadata?.contentType,
+          ...photoIdentity(object),
+          ...storedCamera(object.customMetadata?.camera),
           gallery: current.gallery.title,
           studio: current.owner.name,
           ...(width && height

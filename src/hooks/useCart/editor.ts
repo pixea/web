@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { editorPhoto } from "@/utils/photo-fit";
 import getDb from "@/db";
 import { auth } from "@/auth";
 import { hasSharedCart } from "@/db/cart";
@@ -93,7 +94,10 @@ export async function editorView(
     cartId: cart.id,
     stored: !!cart.items?.some((line) => line.id === item.id),
     share: shareView(cart),
-    item: draft,
+    item: {
+      ...draft,
+      files: { ...draft.files, items: draft.files.items.map(editorPhoto) },
+    },
     cents,
     percent: quote.ok && cents !== quote.cents ? percent : undefined,
     error: quote.ok ? null : quote.error,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
+import { cameraJpeg, checkRecord } from "./photo-metadata.mjs";
 import { startShop } from "../browser/local.mjs";
 import { previewName } from "../scripts/preview.mjs";
 
@@ -84,7 +85,7 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
   const guest = client();
   const other = client();
   const user = client();
-  const photo = readFileSync("public/family.jpg");
+  const photo = await cameraJpeg("public/family.jpg");
   const metadata = { contentType: "image/jpeg", fileSize: photo.length };
 
   const manifest = JSON.parse(
@@ -97,8 +98,8 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
     assert.ok(match, "Missing server action " + name);
     return match[0];
   };
-  const save = async (name, value) => {
-    const response = await guest(
+  const save = async (name, value, request = guest) => {
+    const response = await request(
       "/en/order/item/test?productId=sample",
       "POST",
       ["test", "sample", value],
@@ -236,6 +237,46 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
   );
 
   await t.test(
+    "an original over the guest preview limit retains its measurements and ignores supplied metadata",
+    async () => {
+      const bytes = Buffer.concat([photo, Buffer.alloc(12 * 1024 * 1024)]);
+      const { url } = await (
+        await guest("/api/s3/single-part", "POST", {
+          ...metadata,
+          fileSize: bytes.length,
+        })
+      ).json();
+      assert.equal((await guest(url, "PUT", bytes)).status, 200);
+      const s3Key = new URL(url, base).searchParams.get("key");
+      await save("addFileToCartItemAction", {
+        id: "large",
+        name: "large.jpg",
+        size: bytes.length,
+        s3Key,
+        hasThumbnail: true,
+        metadata: {
+          checksum: "not from storage",
+          GPSLatitude: 50,
+          SerialNumber: "private",
+        },
+      });
+      const cart = JSON.parse(
+        await db
+          .prepare(
+            `SELECT content FROM "guest-cart" WHERE json_extract(content,'$.items[0].id')='test'`,
+          )
+          .first("content"),
+      );
+      const file = cart.items[0].files.items.find(
+        (item) => item.id === "large",
+      );
+      assert.equal(file.hasThumbnail, false);
+      await checkRecord(file, bytes);
+      assert.equal((await guest("/api/s3/thumbnail/" + s3Key)).status, 404);
+    },
+  );
+
+  await t.test(
     "a successful PUT persists a staged photo without a browser callback",
     async () => {
       const read = async () =>
@@ -269,8 +310,16 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       const [saved] = line.files.items.filter((f) => f.id === staged);
       assert.equal(saved.name, "restored.jpg");
       assert.equal(saved.s3Key, new URL(url, base).searchParams.get("key"));
-      assert.ok(saved.metadata.checksum);
-      assert.equal(saved.metadata.GPSLatitude, undefined);
+      await checkRecord(saved, photo);
+      const html = await (
+        await guest("/en/order/item/test?productId=sample")
+      ).text();
+      assert.match(html, /restored\.jpg/);
+      assert.doesNotMatch(
+        html,
+        /Fixture Camera|Private Author|Private Lens|ExposureTime|checksum/,
+      );
+      assert.ok(!html.includes(saved.metadata.checksum));
       assert.equal(
         (await other("/api/s3/download?key=" + saved.s3Key)).status,
         404,
@@ -380,6 +429,34 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
         Buffer.concat([a, b]),
       );
       assert.equal((await guest(location)).status, 404);
+      await save(
+        "addFileToCartItemAction",
+        {
+          id: "multi-photo",
+          name: "multi.jpg",
+          size: a.length + b.length,
+          s3Key: key,
+          hasThumbnail: false,
+        },
+        user,
+      );
+      const cart = JSON.parse(
+        await db
+          .prepare(
+            "SELECT cart FROM user WHERE email='customer@example.invalid'",
+          )
+          .first("cart"),
+      );
+      const file = cart.items.find((line) => line.id === "test").files.items[0];
+      assert.equal(file.hasThumbnail, false);
+      assert.equal(file.metadata.format, "image/jpeg");
+      assert.equal(file.metadata.checksum, undefined);
+      assert.match(file.metadata.multipartETag, /^[a-f0-9]{32}-2$/);
+      assert.ok(
+        !(
+          await (await user("/en/order/item/test?productId=sample")).text()
+        ).includes(file.metadata.multipartETag),
+      );
     },
   );
 });

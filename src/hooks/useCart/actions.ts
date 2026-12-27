@@ -15,8 +15,7 @@ import {
   type ShoppingCartItem,
 } from "@/db/validation";
 import { photoFit, type Crop } from "@/utils/photo-fit";
-import { camera } from "@/utils/camera";
-import { createThumbnail } from "@/utils/thumbnail";
+import { uploadDetails } from "@/utils/thumbnail";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { quoteItem, resolveOptions } from "@/utils/pricing";
@@ -136,36 +135,11 @@ export async function addFileToCartItemAction(
     name,
     size,
     s3Key,
-    hasThumbnail: false,
     pieces: 1,
+    ...(existing
+      ? { hasThumbnail: existing.hasThumbnail, metadata: existing.metadata }
+      : await uploadDetails(photo, cart.source === "user" && !cart.access)),
   };
-  file.metadata = {
-    checksum: photo.etag,
-    format: photo.httpMetadata?.contentType,
-  };
-  if (!existing && photo.httpMetadata?.contentType === "image/jpeg") {
-    const header = await getPhotos()
-      .get("original/" + s3Key, {
-        range: { offset: 0, length: Math.min(size, 131072) },
-      })
-      .catch(() => null);
-    if (header)
-      Object.assign(file.metadata, await camera(await header.arrayBuffer()));
-  }
-  if (!existing) {
-    try {
-      file.metadata = {
-        ...file.metadata,
-        ...(await createThumbnail(
-          file,
-          cart.source === "user" && !cart.access,
-        )),
-      };
-      file.hasThumbnail = true;
-    } catch {
-      // Originals without a preview remain available for printing.
-    }
-  }
 
   return changeItem(
     cartItemId,
