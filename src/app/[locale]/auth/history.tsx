@@ -11,6 +11,7 @@ import { sizeLabel, toSize } from "@/components/shop/print";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
 import { Link } from "@/i18n/navigation";
+import { getCatalog } from "@/lib/catalog";
 
 type HistoryLine = {
   quantity: number;
@@ -62,15 +63,18 @@ export default async function History({ user }: { user: Session["user"] }) {
           )
           .orderBy(desc(orders.created), desc(orders.id))
       : [];
-  if (!purchases.length)
+  if (!purchases.length) {
+    const canOrder = (await getCatalog()).length > 0;
+    const order = await getTranslations("Order");
     return (
-      <div className="flex flex-col items-center gap-5 py-12">
+      <div className="flex flex-col items-center gap-5 py-12 text-center">
         <p>{t("empty")}</p>
-        <Link href="/order" className="btn btn-main">
-          {t("start")}
+        <Link href={canOrder ? "/order" : "/contact"} className="btn btn-main">
+          {canOrder ? t("start") : order("contact")}
         </Link>
       </div>
     );
+  }
 
   const now = await getNow();
   const date = (value: string) =>
