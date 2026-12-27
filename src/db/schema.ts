@@ -382,6 +382,41 @@ export const feedback = sqliteTable(
   ],
 );
 
+export const feedbackPublication = sqliteTable(
+  "feedbackPublication",
+  {
+    orderId: text()
+      .primaryKey()
+      .references(() => feedback.orderId),
+    locale: text({ enum: ["sk", "en"] }).notNull(),
+    permissionVersion: text().notNull(),
+    consentedAt: text().notNull().default(now),
+    withdrawnAt: text(),
+    excerpt: text(),
+    publishedAt: text(),
+    publishedBy: text(),
+    hiddenAt: text(),
+    hiddenBy: text(),
+    revision: integer().notNull().default(0),
+  },
+  (table) => [
+    index("visible_feedback")
+      .on(table.locale, table.publishedAt)
+      .where(
+        sql`${table.publishedAt} IS NOT NULL AND ${table.withdrawnAt} IS NULL AND ${table.hiddenAt} IS NULL`,
+      ),
+    check("feedback_language", sql`${table.locale} IN ('sk','en')`),
+    check(
+      "feedback_publication",
+      sql`(${table.publishedAt} IS NULL AND ${table.publishedBy} IS NULL AND ${table.excerpt} IS NULL) OR (${table.publishedAt} IS NOT NULL AND ${table.publishedBy} IS NOT NULL AND ${table.excerpt} IS NOT NULL AND length(trim(${table.excerpt})) BETWEEN 1 AND 300)`,
+    ),
+    check(
+      "feedback_hidden",
+      sql`(${table.hiddenAt} IS NULL) = (${table.hiddenBy} IS NULL)`,
+    ),
+  ],
+);
+
 export const feedbackPolicy = sqliteTable(
   "feedbackPolicy",
   {

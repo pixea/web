@@ -692,7 +692,7 @@
     "forbidden": "Odmeny môže meniť len personál.",
     "retry": "Nastavenia sa nepodarilo uložiť. Skúste to znova.",
     "saving": "Zľava za hodnotenie · {percent} % zo sumy {eligible}",
-    "earned": "Získali ste zľavu {percent} %. Pri ďalšej objednávke sa prihláste do tohto účtu. Najvyššia dostupná odmena sa automaticky uplatní na produkty bez zľavy z galérie.",
+    "earned": "Získali ste zľavu {percent} %. Pri ďalšej objednávke cez tento účet ju automaticky uplatníme na tlač fotiek. Zľavy sa nekombinujú.",
     "redeemed": "Zľavu {percent} % ste už využili."
   },
   "Comparison": {
@@ -945,5 +945,26 @@
     "goneTitle": "Platnosť fotiek z tejto objednávky sa skončila",
     "gone": "Objednávka a jej údaje tu zostávajú. Ak chcete tlačiť znova, pridajte fotky a použijeme rovnaké nastavenia za aktuálne ceny.",
     "again": "Objednať s novými fotografiami"
+  },
+  "Feedback": {
+    "permission": "Súhlasím, aby Pixea po kontrole zverejnila anonymný úryvok môjho hodnotenia na stránke Kontakt.",
+    "offer": "Za súhlas získate 5 % na ďalšiu tlač fotiek bez ohľadu na hodnotenie.",
+    "optional": "Súhlas môžete kedykoľvek odvolať.",
+    "terms": "Podmienky",
+    "withdraw": "Odvolať súhlas so zverejnením",
+    "withdrawn": "Súhlas ste odvolali. Hodnotenie je súkromné.",
+    "private": "Hodnotenie zostáva súkromné.",
+    "disclosure": "Overený nákup · Za súhlas so zverejnením sme ponúkli zľavu 5 %.",
+    "title": "Hodnotenia",
+    "instructions": "Ponechajte len súvislý úryvok bez mien a osobných údajov. Zachovajte pôvodný význam. Na stránke Kontakt nahradí predošlý úryvok v rovnakom jazyku.",
+    "published": "Na stránke Kontakt",
+    "original": "Hodnotenie",
+    "excerpt": "Úryvok na zverejnenie",
+    "publish": "Zverejniť úryvok",
+    "hide": "Skryť",
+    "skip": "Nezverejniť",
+    "invalid": "Vyberte súvislý úryvok do 300 znakov bez osobných údajov a odkazov.",
+    "changed": "Hodnotenie sa zmenilo. Obnovte stránku.",
+    "empty": "Na kontrolu nečakajú žiadne hodnotenia."
   }
 }

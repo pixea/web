@@ -7,7 +7,7 @@ import {
 import { estimateMaterials } from "./materials.ts";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
-import { bestReward, rewardTestsEnabled, type Reward } from "./rewards.ts";
+import { applyReward, checkoutReward, type Reward } from "./rewards.ts";
 import type { Snapshot } from "./model";
 
 export async function commitOrder(
@@ -39,7 +39,7 @@ export async function commitOrder(
   )
     return null;
   const cartOwner = resume && user ? cart.userId : account;
-  if (award && !rewardTestsEnabled()) return null;
+  if (award && (!user || cart.userId !== account)) return null;
   const { email, phone, delivery, address } = snapshot.checkout;
   const reward = snapshot.reward;
   const offer =
@@ -77,7 +77,33 @@ export async function commitOrder(
         )
     )
       return null;
-  } else if (reward && (!user || award?.percent !== reward.percent))
+  } else if (reward) {
+    if (!user || !award || reward.source !== "feedback") return null;
+    const original = snapshot.lines.map(({ beforeReward, ...line }) => ({
+      ...line,
+      cents: beforeReward ?? line.cents,
+    }));
+    const priced = applyReward(original, award);
+    if (
+      !priced.reward ||
+      reward.percent !== priced.reward.percent ||
+      reward.reason !== priced.reward.reason ||
+      reward.eligible !== priced.reward.eligible ||
+      reward.cents !== priced.reward.cents ||
+      reward.expiresAt !== undefined ||
+      priced.lines.some(
+        (line, i) =>
+          line.cents !== snapshot.lines[i].cents ||
+          line.beforeReward !== snapshot.lines[i].beforeReward,
+      ) ||
+      snapshot.total !==
+        priced.lines.reduce(
+          (sum, line) => sum + line.cents,
+          snapshot.deliveryFee + snapshot.paymentFee,
+        )
+    )
+      return null;
+  } else if (snapshot.lines.some((line) => line.beforeReward !== undefined))
     return null;
   const matches = user
     ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?' +
@@ -88,7 +114,7 @@ export async function commitOrder(
       `
     INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress,materialEstimates)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
-    AND (SELECT json_array(orderId,percent) FROM (${bestReward})) IS ?
+    AND (SELECT json_array(orderId,percent) FROM (${checkoutReward()})) IS ?
     AND ${catalogMatches}
     ${
       offer
@@ -120,11 +146,7 @@ export async function commitOrder(
       cartOwner,
       JSON.stringify(cart.content),
       ...(resume ? [resume.email] : []),
-      offer
-        ? cartOwner
-        : user && !resume && rewardTestsEnabled()
-          ? account
-          : null,
+      user && !resume ? account : null,
       award ? JSON.stringify([award.orderId, award.percent]) : null,
       catalogSnapshot(products),
       ...(offer

@@ -85,6 +85,10 @@ export const routing = defineRouting({
     },
     "/rewards": { en: "/rewards", sk: "/odmeny" },
     "/margin": { en: "/margin", sk: "/marza" },
+    "/orders/feedback": {
+      en: "/orders/feedback",
+      sk: "/objednavky/hodnotenia",
+    },
     "/orders/messages": { en: "/orders/messages", sk: "/objednavky/spravy" },
     "/orders/transfers": { en: "/orders/transfers", sk: "/objednavky/prevody" },
     "/orders/attention": {

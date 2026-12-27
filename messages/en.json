@@ -692,7 +692,7 @@
     "forbidden": "Only staff can change rewards.",
     "retry": "Couldn’t save. Try again.",
     "saving": "Feedback discount · {percent}% of {eligible}",
-    "earned": "You earned {percent}% off. Sign in with this account for your next order. The highest available discount applies automatically to prints without a gallery discount.",
+    "earned": "You earned {percent}% off. We’ll apply it automatically to your next prints when you use this account. Discounts can’t be combined.",
     "redeemed": "Your {percent}% discount has been used."
   },
   "Comparison": {
@@ -945,5 +945,26 @@
     "goneTitle": "The photos from this order have expired",
     "gone": "Your order and its details stay here. To print again, add your photos and we’ll use the same settings at today’s prices.",
     "again": "Reorder with new photos"
+  },
+  "Feedback": {
+    "permission": "I allow Pixea to review my feedback and post an anonymous excerpt on the Contact page.",
+    "offer": "Give permission to get 5% off your next prints, whatever your feedback.",
+    "optional": "You can withdraw permission at any time.",
+    "terms": "Terms",
+    "withdraw": "Withdraw permission to publish",
+    "withdrawn": "Permission withdrawn. Your feedback is private.",
+    "private": "Your feedback stays private.",
+    "disclosure": "Verified purchase · We offered 5% off for permission to quote.",
+    "title": "Feedback",
+    "instructions": "Keep one exact excerpt without names or personal details. Preserve the original meaning. It replaces the current quote in this language on the Contact page.",
+    "published": "On the Contact page",
+    "original": "Feedback",
+    "excerpt": "Excerpt to publish",
+    "publish": "Publish excerpt",
+    "hide": "Hide",
+    "skip": "Skip",
+    "invalid": "Use one exact excerpt of up to 300 characters without personal details or links.",
+    "changed": "This feedback changed. Reload the page.",
+    "empty": "No feedback waiting for review."
   }
 }

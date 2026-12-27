@@ -4,6 +4,8 @@ import { Photo } from "@/components/shop/photo";
 import { PrintPair } from "@/components/print-pair";
 import type { Locales } from "@/i18n/locales";
 import { support, supportLinks } from "@/lib/support";
+import getDb from "@/db";
+import { publicExcerpt } from "@/shop/feedback";
 import ContactForm from "./form";
 import styles from "./contact.module.css";
 
@@ -11,6 +13,8 @@ export default async function ContactPage() {
   const locale = (await getLocale()) as Locales;
   const t = await getTranslations("Contact");
   const links = supportLinks(locale);
+  const feedback = await getTranslations("Feedback");
+  const excerpt = await publicExcerpt(getDb().$client, locale);
   const preview = process.env.PIXEA_ENVIRONMENT !== "production";
   return (
     <article className={styles.card}>
@@ -36,7 +40,8 @@ export default async function ContactPage() {
       </div>
       <div className={styles.details}>
         <h1 className="display">
-          {t("title")} <span className="block text-[var(--link)]">{t("help")}</span>
+          {t("title")}{" "}
+          <span className="block text-[var(--link)]">{t("help")}</span>
         </h1>
         {links.map(({ label, href }) => {
           const Icon = href.startsWith("tel:") ? PhoneIcon : EnvelopeIcon;
@@ -46,12 +51,27 @@ export default async function ContactPage() {
               href={href}
               className="flex items-center gap-3 min-h-11 w-fit text-lg md:text-xl hover:underline underline-offset-4"
             >
-              <Icon className="size-6 shrink-0 text-[var(--link)]" aria-hidden />
+              <Icon
+                className="size-6 shrink-0 text-[var(--link)]"
+                aria-hidden
+              />
               {label}
             </a>
           );
         })}
         {!links.length && <p>{t("unavailable")}</p>}
+        {excerpt && (
+          <figure className="mt-6 mb-3 max-w-sm">
+            <blockquote className="text-lg leading-snug italic [overflow-wrap:anywhere]">
+              {locale === "sk" ? "„" : "“"}
+              {excerpt}
+              {locale === "sk" ? "“" : "”"}
+            </blockquote>
+            <figcaption className="mt-2 text-sm text-[var(--muted)]">
+              {feedback("disclosure")}
+            </figcaption>
+          </figure>
+        )}
         <div className={styles.photos}>
           <PrintPair />
         </div>
