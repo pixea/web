@@ -1,3 +1,4 @@
+import { download } from "@/shop/download";
 import { auth } from "@/auth";
 import { createHash } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -214,7 +215,7 @@ export async function GET(request: Request, { params }: Context) {
     );
     if (!object || (!preview && object.size !== photo.size))
       return preview ? denied() : missing();
-    return new Response(preview ? object.body : await track(object.body), {
+    return download(preview ? object.body : await track(object.body), {
       headers: {
         ...privateHeaders,
         "Content-Type": preview ? "image/jpeg" : "application/octet-stream",
@@ -267,7 +268,7 @@ export async function GET(request: Request, { params }: Context) {
     "-" +
     parts.length +
     ".zip";
-  return new Response(await track(body), {
+  return download(await track(body), {
     headers: {
       ...privateHeaders,
       "Content-Type": "application/zip",

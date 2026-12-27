@@ -1,3 +1,4 @@
+import { download } from "@/shop/download";
 import { auth } from "@/auth";
 import { getPhotos } from "@/utils/s3";
 import { findOrder } from "@/shop/orders";
@@ -48,7 +49,7 @@ export async function GET(
       entries,
       async (key) => (await photos.get("original/" + key))?.body,
     );
-    return new Response(body, {
+    return download(body, {
       headers: {
         ...headers,
         "Content-Type": "application/zip",
@@ -65,7 +66,7 @@ export async function GET(
     (preview ? "thumbnail/" : "original/") + file.s3Key,
   );
   if (!object || (!preview && object.size !== file.size)) return deny();
-  return new Response(object.body, {
+  return download(object.body, {
     headers: {
       ...headers,
       "Content-Type": preview ? "image/jpeg" : "application/octet-stream",

@@ -43,11 +43,13 @@ Each ZIP part contains at most 100 files and 1,000,000,000 original bytes. A ful
 | 500 simulated originals of 10 MB | 5 parts, each within the ZIP32 limit |
 | 51 simulated originals of 20 MB | One 1 GB part and one 20 MB part |
 
-### Slow downloads block the pilot
+### Slow and interrupted downloads
 
-The local Worker read ahead while the client paused. In a separate probe, 20 generated 9,002,954-byte PNGs produced one 180,061,462-byte ZIP. After reading the first chunk, the client waited nine seconds. The built app's `workerd` process grew from 294,348 KiB before the GET to 569,824 KiB by the end of the pause. A temporary native Miniflare handler returning the same `streamArchive` directly opened only one original during the pause. Its process went from 242,592 to 239,312 KiB. Both responses finished with the expected byte count.
+The first two large runs above used the standard adapter. It acknowledged writes while the client was paused. In a separate local check, a client read the first chunk of a 180,061,462-byte ZIP containing 20 PNGs and waited nine seconds. The Worker’s resident memory grew from 294,348 to 569,824 KiB between the request and the end of the pause.
 
-OpenNext's installed `cloudflare-node` wrapper enqueues output and immediately acknowledges each write, even if the downstream queue is full. Before inviting photographers, test a path that respects backpressure through the final response, retaining the existing host, invitation, expiry and revision checks. Include slow clients, cancellation, retry and signed-in download tracking. A completed server stream alone cannot prove a client saved the ZIP.
+The Worker now passes a request-local callback to the two file routes. The route makes the same access, expiry, revision and file checks before handing off an attachment stream. The Worker waits for the application’s successful response with attachment headers and streams the body directly to the reader. Previews and error responses use the normal path. Production, persistent dev, feature previews and the local test bundle share this entry point.
+
+On the same slow-reader check, memory went from 292,956 to 298,596 KiB. The ZIP completed at the expected byte count. A second full run after the change verified 500 names and hashes across five ZIPs, 4,501,536,110 bytes in total. Reading and verifying the parts took 176.88 s, with 338 s for the full check including staging. Concurrent work varied between runs. The routine test pauses a signed-in 24 MiB ZIP, cancels and retries. Only the completed stream marks that recipient. A completed server stream cannot prove that the client saved a file.
 
 The measurements came from a shared local machine. Sampling recorded process RSS every half second, including local runtime and storage emulation. The 1 GB limit remains provisional. Verify edge CPU, peak memory, subrequest limits, read costs and transfer times on an approved isolated preview. No multi-gigabyte remote transfer was performed.
 

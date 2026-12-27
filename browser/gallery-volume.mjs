@@ -35,11 +35,19 @@ async function fixture(t, name, size) {
     .run();
   const route = origin + "/api/gallery/" + album + "?v=0";
   const cookie = "gallery-" + album + "=" + key;
-  const read = (query) => fetch(route + query, { headers: { cookie } });
+  const read = (query, session) =>
+    fetch(route + query, {
+      headers: {
+        cookie: session ? cookie + "; authjs.session-token=" + session : cookie,
+      },
+    });
   return {
     db,
     bucket,
     read,
+    album,
+    share,
+    route,
     keys: ids.map((id) => "original/gallery/" + album + "/" + id),
   };
 }
@@ -195,3 +203,58 @@ if (process.env.GALLERY_FULL_SIZE === "1") {
     assert.ok(index * size > 2 ** 32);
   });
 }
+
+test("cancelling a signed-in ZIP leaves the invitation undelivered until a full retry", async (t) => {
+  const size = 3 * 1024 * 1024;
+  const { db, bucket, keys, read, album, share, route } = await fixture(
+    t,
+    "print.png",
+    size,
+  );
+  const session = crypto.randomUUID();
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO user(id,email,emailVerified,role) VALUES ('client','client@example.invalid',?,'customer')",
+      )
+      .bind(Date.now()),
+    db
+      .prepare(
+        "INSERT INTO session(sessionToken,userId,expires) VALUES (?,'client',?)",
+      )
+      .bind(session, Date.now() + 600000),
+    db
+      .prepare(
+        "INSERT INTO galleryRecipient(galleryId,userId,invitation,locale) VALUES (?,'client',?,'en')",
+      )
+      .bind(album, share),
+  ]);
+  const downloaded = () =>
+    db
+      .prepare(
+        "SELECT downloaded FROM galleryRecipient WHERE galleryId=? AND userId='client'",
+      )
+      .bind(album)
+      .first("downloaded");
+  for (const [i, key] of keys.slice(0, 8).entries())
+    await bucket.put(key, Buffer.alloc(size, i));
+  const query = "&part=1&only=0,1,2,3,4,5,6,7";
+  const first = await read(query, session);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("content-type"), "application/zip");
+  assert.match(first.headers.get("cache-control"), /private, no-store/);
+  const reader = first.body.getReader();
+  assert.ok((await reader.read()).value.length);
+  const denied = await fetch(route + query);
+  assert.equal(denied.status, 404);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(await downloaded(), null);
+  await reader.cancel();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(await downloaded(), null);
+  const retry = await read(query, session);
+  let length = 0;
+  for await (const chunk of retry.body) length += chunk.byteLength;
+  assert.ok(length > 8 * size);
+  assert.ok(await downloaded());
+});
