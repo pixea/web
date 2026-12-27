@@ -2,4 +2,4 @@
 
 - [ ] Link the issue, checks run and any remaining release decisions.
 - [ ] For UI changes, show desktop and phone captures and check both languages.
-- [ ] For changes to customer, studio or staff actions, update the role and tool mapping in `mcp/coverage.mjs`, its tests and the connection guide. Identify any missing capability.
+- [ ] For a changed customer, Galleries or staff action, link the shared operation used by the web UI and MCP. Update `mcp/coverage.mjs`, tests and the connection guide in `mcp/README.md`. Record any gap and verify other audiences cannot call the tool.

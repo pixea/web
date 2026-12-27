@@ -64,6 +64,10 @@ Set `PIXEA_MAIL_ORIGIN` to the canonical HTTPS origin without a trailing slash a
 
 Uppy uploads to the Worker on the same origin. The `/api/s3` routes validate the current cart and use the native R2 binding. Guests can upload up to 32 MiB per file. Signed-in uploads above 48 MiB use 8 MiB parts, up to 10 GiB. Thumbnail generation is best effort. The guest threshold is 12 MiB and the [Images binding](https://developers.cloudflare.com/images/optimization/binding/) accepts inputs up to 20 MB. Unsupported files retain their originals. Preview metadata contains format and dimensions.
 
+## MCP servers
+
+[Run the local MCP demos and parity checks](mcp/README.md) for customers, Galleries partners and back-office staff. The demos use synthetic records. Live connections are disabled.
+
 ## Verify a change
 
 ```sh

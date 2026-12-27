@@ -23,28 +23,35 @@ export const coverage = [
     [],
     "Cart and account recovery, order status, corrections and feedback",
   ],
-  ["guest", ["phone/[locale]"], [], "Scoped phone pairing"],
+  ["customer", ["phone/[locale]"], [], "Scoped guest phone pairing"],
   [
-    "invitee",
+    "customer",
     ["gallery", "gallery/[id]"],
     [],
-    "Gallery access, downloads and print selection",
+    "Invitation access, favourites, downloads and print selection",
   ],
   [
-    "photographer",
-    ["gallery/manage", "gallery/manage/[id]"],
+    "partner",
+    ["gallery/manage"],
+    ["list_galleries"],
+    "Studio settings and creating galleries",
+  ],
+  [
+    "partner",
+    ["gallery/manage/[id]"],
     [],
-    "Studio and gallery management",
+    "Uploads, delivery, sharing, expiry changes and revocation",
   ],
+  ["staff", ["orders"], ["pending_orders", "order_history"], "Order search"],
   [
     "staff",
-    ["orders"],
-    ["pending_orders"],
-    "Search, pagination and fulfilled order history",
-  ],
-  [
-    "staff",
-    ["orders/[id]", "orders/accounting", "orders/attention", "orders/messages", "orders/transfers"],
+    [
+      "orders/[id]",
+      "orders/accounting",
+      "orders/attention",
+      "orders/messages",
+      "orders/transfers",
+    ],
     [],
     "Production, communications, downloads and payments",
   ],
@@ -71,10 +78,18 @@ export const coverage = [
 ];
 
 export function verifyCoverage(routes, tools, matrix = coverage) {
+  const audiences = ["customer", "partner", "staff"];
+  for (const audience of audiences)
+    if (!Array.isArray(tools[audience]))
+      throw Error("Missing server " + audience);
+  for (const role of Object.keys(tools))
+    if (!audiences.includes(role)) throw Error("Unknown server " + role);
   const paths = matrix.flatMap(([, screens]) => screens);
   for (const path of routes)
     if (!paths.includes(path)) throw Error("Unmapped page " + path);
   for (const [role, , names] of matrix) {
+    if (!audiences.includes(role) && !(role === "reviewer" && !names.length))
+      throw Error("Unknown audience " + role);
     for (const name of names)
       if (!tools[role]?.includes(name))
         throw Error("Missing " + role + " tool " + name);

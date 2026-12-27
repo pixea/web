@@ -4,6 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { galleries, galleryPhotos, photographers } from "@/db/schema";
+import { approvedPhotographer } from "./gallery-list";
 import { uuidV4 } from "@/utils/uuid";
 
 export async function site() {
@@ -15,17 +16,14 @@ export async function site() {
   return { host, root, protocol: local ? "http://" : "https://" };
 }
 
-export async function photographer() {
+export async function studioUser() {
   const { root, host } = await site();
   if (root !== host) return;
-  const user = (await auth())?.user;
-  if (!user?.verified || !user.id) return;
-  return getDb().query.photographers.findFirst({
-    where: and(
-      eq(photographers.userId, user.id),
-      eq(photographers.enabled, true),
-    ),
-  });
+  return (await auth())?.user;
+}
+
+export async function photographer() {
+  return approvedPhotographer(getDb(), await studioUser());
 }
 
 export async function managedGallery(id: string) {
