@@ -1,3 +1,4 @@
+import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
 import { revalidatePath } from "next/cache";
 import getDb from "@/db";
@@ -53,6 +54,7 @@ export default async function OrderPage({
   const order = await findOrder(id);
   if (!order) notFound();
   const { revision, photoHold } = order;
+  const adjusted = !order.paid && (await credited(getDb().$client, id));
   const t = staff[locale];
   const labels = copy[locale];
   const date = new Intl.DateTimeFormat(locale, {
@@ -418,7 +420,7 @@ export default async function OrderPage({
             <Heading as="h2" size="4" className="flex items-center gap-2">
               <CreditCardIcon className="size-5" /> {labels[checkout.payment]}{" "}
               <span className="ml-auto whitespace-nowrap">
-                {money(order.total, locale)}
+                {!adjusted && money(order.settledCents ?? order.total, locale)}
               </span>
             </Heading>
             {checkout.payment === "transfer" && (
@@ -426,7 +428,13 @@ export default async function OrderPage({
                 {labels.reference} {order.reference}
               </p>
             )}
-            {order.cancelledAt ? null : order.paid ? (
+            {order.cancelledAt ? null : adjusted ? (
+              <p className="mt-2 text-sm text-gray-11">
+                {sk
+                  ? "Po oprave faktúry overte sumu platby."
+                  : "Review the payment amount after the invoice correction."}
+              </p>
+            ) : order.paid ? (
               <p className="mt-1 flex items-center gap-2 font-medium text-green-12">
                 <CheckCircleIcon className="size-5 shrink-0" />
                 {labels.received}

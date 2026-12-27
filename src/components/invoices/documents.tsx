@@ -6,7 +6,7 @@ import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { documents, enabled } from "@/shop/invoices/ledger";
-import { day, terms } from "@/shop/invoices/model";
+import { day, supported, terms } from "@/shop/invoices/model";
 import type { AcceptedOrder } from "@/shop/orders";
 import { Issue, Resend } from "./actions";
 import { BillingSummary } from "./billing";
@@ -21,8 +21,10 @@ export default async function Documents({
   staff?: boolean;
 }) {
   const { billing, payment } = order.snapshot.checkout;
+
   const current = await documents(getDb().$client, order.id);
-  const active = staff && enabled(process.env);
+  const active =
+    staff && enabled(process.env) && order.snapshot.invoicePolicy === "PX-SK-1";
   if (!current.length && (!active || order.cancelledAt)) return null;
   const sk = locale === "sk";
   const issued = current.find((d) => d.kind === "supply");
@@ -72,6 +74,12 @@ export default async function Documents({
                 {date.format(new Date(doc.issueDate))} ·{" "}
                 {money(doc.grossCents, locale)}
               </p>
+              {doc.snapshot.advance && (
+                <p className="mt-1 text-sm">
+                  {sk ? "Po odpočítaní preddavku" : "After the advance"} ·{" "}
+                  {money(doc.balanceCents, locale)}
+                </p>
+              )}
               {doc.snapshot.original && (
                 <p className="mt-1 text-sm [overflow-wrap:anywhere]">
                   {doc.snapshot.original.reason} ·{" "}
@@ -95,26 +103,35 @@ export default async function Documents({
                   : "Check whether structured delivery is required."}
               </p>
             )}
-            {total > 0 && (!order.cancelledAt || issued) && (
-              <Issue
-                key={last?.id ?? "first"}
-                locale={locale}
-                orderId={order.id}
-                revision={order.revision}
-                total={advance ? (order.settledCents ?? total) : total}
-                advance={advance}
-                min={deposit?.supplyDate ?? day(order.created)}
-                max={day(Date.now())}
-                credit={
-                  issued && last
-                    ? {
-                        originalId: issued.id,
-                        number: issued.number,
-                        previousId: last.id,
-                      }
-                    : undefined
-                }
-              />
+            {!supported(order.snapshot) ? (
+              <p role="status" className="text-sm text-gray-11">
+                {sk
+                  ? "Doklady si vyžadujú individuálnu kontrolu."
+                  : "This order needs manual invoice review."}
+              </p>
+            ) : (
+              total > 0 &&
+              (!order.cancelledAt || issued) && (
+                <Issue
+                  key={last?.id ?? "first"}
+                  locale={locale}
+                  orderId={order.id}
+                  revision={order.revision}
+                  total={advance ? (order.settledCents ?? total) : total}
+                  advance={advance}
+                  min={deposit?.supplyDate ?? day(order.created)}
+                  max={day(new Date().getTime())}
+                  credit={
+                    issued && last
+                      ? {
+                          originalId: issued.id,
+                          number: issued.number,
+                          previousId: last.id,
+                        }
+                      : undefined
+                  }
+                />
+              )
             )}
           </>
         ) : (

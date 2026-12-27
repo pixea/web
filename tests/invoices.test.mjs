@@ -4,11 +4,15 @@ import { startShop } from "../browser/local.mjs";
 import { importBooked } from "../src/shop/transfers.ts";
 import {
   documents,
+  enabled,
   issue,
   reconcileAdvances,
   resendInvoice,
 } from "../src/shop/invoices/ledger.ts";
-import { enabled } from "../src/shop/invoices/ledger.ts";
+import { readFile } from "node:fs/promises";
+import { renderInvoice } from "../src/shop/invoices/pdf.ts";
+import { notifyInvoices } from "../src/shop/invoices/notice.ts";
+import { shippingQuote } from "../src/shop/delivery.ts";
 
 const now = Date.parse("2026-01-03T11:00:00Z");
 const staff = "test-staff";
@@ -23,6 +27,7 @@ const buyer = {
   country: "SK",
 };
 const purchase = {
+  invoicePolicy: "PX-SK-1",
   locale: "sk",
   checkout: { email, delivery: "zbox", payment: "transfer", billing: buyer },
   total: 3000,
@@ -224,4 +229,207 @@ test("partial advance and collection stay separate from the supply date and paid
     false,
   );
   assert.equal(enabled({ PIXEA_ENVIRONMENT: "production" }), false);
+});
+
+test("failed assets and PDF retries reuse the issued snapshot and number", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  await insert(db, "7", {
+    ...purchase,
+    locale: "en",
+    checkout: {
+      ...purchase.checkout,
+      billing: {
+        ...buyer,
+        type: "business",
+        companyId: "00000000",
+        taxId: "0000000000",
+      },
+    },
+  });
+  const doc = await issue(db, "7", supply, staff, now);
+  assert.equal(doc.snapshot.structuredDelivery, "review");
+  await assert.rejects(
+    renderInvoice(doc, async () => {
+      throw Error("Missing font");
+    }),
+  );
+  const render = async () =>
+    renderInvoice(
+      (await documents(db, "7"))[0],
+      (file) => readFile("public" + file),
+      true,
+    );
+  const bytes = await render();
+  assert.equal(Buffer.from(bytes.slice(0, 5)).toString(), "%PDF-");
+  await db
+    .prepare(
+      `UPDATE "order" SET snapshot=json_set(snapshot,'$.checkout.billing.name','New name') WHERE id='7'`,
+    )
+    .run();
+  assert.deepEqual(await render(), bytes);
+  assert.deepEqual(await documents(db, "7"), [doc]);
+  await assert.rejects(
+    renderInvoice({ ...doc, grossCents: 1000 }, (file) =>
+      readFile("public" + file),
+    ),
+  );
+});
+
+test("notification retries use the same provider key and never release unrelated pending mail", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  await insert(db, "5");
+  await db
+    .prepare(
+      `INSERT INTO outbox(id,orderId,staff,status,revision) VALUES ('other','5',0,'new',0)`,
+    )
+    .run();
+  await issue(db, "5", supply, staff, now);
+  const calls = [];
+  const deliver = () =>
+    notifyInvoices(db, "https://shop.example.invalid", async (payload, key) => {
+      calls.push({ payload, key });
+      if (calls.length === 1) throw Error("Provider unavailable");
+      return { data: { id: "local" }, error: null };
+    });
+  await deliver();
+  assert.equal(calls.length, 0);
+  await db.prepare(`UPDATE outbox SET sent='sent' WHERE id='other'`).run();
+  await deliver();
+  await deliver();
+  await deliver();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], calls[1]);
+  assert.match(calls[0].key, /^invoice-/);
+  assert.equal(calls[0].payload.to, email);
+  assert.match(calls[0].payload.text, /PX-F-2026-000001/);
+  assert.match(calls[0].payload.text, /0917 689 801/);
+  assert.match(calls[0].payload.text, /#documents/);
+  assert.doesNotMatch(
+    calls[0].payload.html,
+    /secret.jpg|Júlia|SK2020015547|IBAN/,
+  );
+});
+
+test("billing is required only when enabled and private orders never retain company IDs", () => {
+  const config = { courier: { fee: 100, collection: 0 }, billing: true };
+  const details = {
+    email,
+    phone: "+421 900 000 000",
+    delivery: "courier",
+    payment: "collection",
+    address: { street: buyer.street, city: buyer.city, zip: buyer.zip },
+  };
+  assert.equal(shippingQuote(config, details), undefined);
+  assert.equal(
+    shippingQuote(config, {
+      ...details,
+      billing: { ...buyer, type: "business" },
+    }),
+    undefined,
+  );
+  assert.equal(
+    shippingQuote(config, { ...details, billing: { ...buyer, country: "AT" } }),
+    undefined,
+  );
+  assert.deepEqual(
+    shippingQuote(config, {
+      ...details,
+      billing: { ...buyer, taxId: "123extra" },
+    }).checkout.billing,
+    buyer,
+  );
+  assert.equal(
+    shippingQuote(
+      { ...config, billing: false },
+      { ...details, billing: buyer },
+    ),
+    undefined,
+  );
+  assert.equal(
+    shippingQuote({ ...config, billing: false }, details).checkout.billing,
+    undefined,
+  );
+});
+
+test("neither historical orders nor unprintable or unsupported purchases can consume a number", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  await insert(db, "1", { ...purchase, invoicePolicy: undefined });
+  await insert(db, "2", {
+    ...purchase,
+    lines: [{ ...purchase.lines[0], perPhoto: false }],
+  });
+  await insert(db, "3", {
+    ...purchase,
+    checkout: { ...purchase.checkout, billing: { ...buyer, name: "𓆉" } },
+  });
+  await db
+    .prepare(
+      `UPDATE "order" SET paid=1,settledBy='local',settledAt='2026-01-02T11:00:00Z',settledCents=3000`,
+    )
+    .run();
+  assert.deepEqual(await reconcileAdvances(db, { now }), {
+    issued: 0,
+    failed: 2,
+  });
+  for (const id of ["1", "2", "3"]) {
+    await assert.rejects(issue(db, id, { kind: "advance" }, staff, now));
+    assert.deepEqual(await documents(db, id), []);
+  }
+  await insert(db, "4");
+  await assert.rejects(issue(db, "4", supply, staff, now, 1));
+  assert.equal(
+    (await issue(db, "4", supply, staff, now, 0)).number,
+    "PX-F-2026-000001",
+  );
+});
+
+test("an unpaid correction blocks stale bank instructions and sends incoming money to manual review", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  await insert(db, "4");
+  await db
+    .prepare(
+      `INSERT INTO outbox(id,orderId,staff,status,revision) VALUES ('confirmation','4',0,'new',0)`,
+    )
+    .run();
+  const original = await issue(db, "4", supply, staff, now);
+  const correction = {
+    kind: "correction",
+    originalId: original.id,
+    previousId: original.id,
+    total: 2800,
+    reason: "Oprava ceny",
+  };
+  await assert.rejects(issue(db, "4", correction, staff, now));
+  await db
+    .prepare(`UPDATE outbox SET sent='sent' WHERE id='confirmation'`)
+    .run();
+  const credit = await issue(db, "4", correction, staff, now);
+  assert.equal(credit.grossCents, -200);
+  assert.equal(
+    await importBooked(db, {
+      source: "fio",
+      after: "",
+      cursor: "later",
+      movements: [
+        {
+          id: "tx",
+          reference: "4",
+          cents: 3000,
+          currency: "EUR",
+          booked: "2026-01-04T11:00:00Z",
+        },
+      ],
+    }),
+    true,
+  );
+  assert.equal(
+    await db.prepare("SELECT reason FROM bankMovement").first("reason"),
+    "changed",
+  );
+  assert.equal(await db.prepare('SELECT paid FROM "order"').first("paid"), 0);
+  assert.deepEqual(await documents(db, "4"), [original, credit]);
 });

@@ -1,3 +1,4 @@
+import { credited } from "./invoices/ledger";
 import { invoiceNotice } from "./invoices/notice";
 import { render } from "@react-email/render";
 import { OrderEmail } from "../../emails/_order";
@@ -80,6 +81,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     !staff && !cancelled ? await replyAddress(order.id) : undefined;
   const address = replyTo ?? support.email ?? undefined;
   const payment = snapshot.checkout.payment;
+  const adjusted = !order.paid && (await credited(getDb().$client, order.id));
   let title: string = t.status[status];
   let intro: string = t.progress[status];
   let action: string = t.view;
@@ -113,7 +115,8 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     } else if (first) {
       title = letter.confirmed;
       intro = t.next;
-      if (!order.paid && payment === "transfer") intro += " " + letter.transfer;
+      if (!adjusted && !order.paid && payment === "transfer")
+        intro += " " + letter.transfer;
       details.push(
         ...snapshot.lines.map(
           (line) => `${describe(line)} · ${money(line.cents, locale)}`,
@@ -148,7 +151,9 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
         : payment === "collection"
           ? t.due
           : t.transfer;
-      amount = label + " · " + money(order.total, locale);
+      if (!adjusted)
+        amount =
+          label + " · " + money(order.settledCents ?? order.total, locale);
     }
   }
 

@@ -41,6 +41,7 @@ export async function importBooked(db: D1Database, input: unknown) {
       WHEN json_extract(o.snapshot,'$.checkout.payment') IS NOT 'transfer' THEN 'method'
       WHEN m.iban IS NOT NULL AND json_extract(o.snapshot,'$.bank.iban') IS NOT m.iban THEN 'changed'
       WHEN o.cancelledAt IS NOT NULL OR o.total IS NULL OR o.total IS NOT json_extract(o.snapshot,'$.total') OR o.status='delivered' OR julianday(o.created)>julianday(m.through) THEN 'changed'
+      WHEN EXISTS (SELECT 1 FROM invoice i WHERE i.orderId=o.id AND i.kind='correction') THEN 'changed'
       WHEN m.cents<o.total THEN 'partial'
       WHEN m.cents>o.total THEN 'excess'
       WHEN m.ambiguous OR EXISTS (SELECT 1 FROM bankMovement p WHERE p.orderId=o.id AND p.reviewed IS NULL) THEN 'ambiguous'

@@ -103,5 +103,11 @@ export function shippingQuote(config: Shipping, raw: unknown) {
     d.delivery === "zbox"
       ? { ...d, address: { street: "", city: "", zip: "", additional: "" } }
       : { ...d, point: "" };
-  return { checkout, destination, ...fees, bank };
+  return {
+    checkout,
+    destination,
+    ...fees,
+    bank,
+    ...(config.billing && { invoicePolicy: "PX-SK-1" as const }),
+  };
 }

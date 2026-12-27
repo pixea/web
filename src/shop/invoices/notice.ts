@@ -24,8 +24,7 @@ export function invoiceNotice(
     (sk ? "/sk/potvrdenie/" : "/en/receipt/") +
     encodeURIComponent(order.id) +
     "#documents";
-  const href =
-    origin + "/" + locale + "/auth?" + new URLSearchParams({ redirect: path });
+  const href = origin + path;
   const help = contacts(locale);
   const html = render(
     locale,

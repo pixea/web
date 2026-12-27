@@ -49,13 +49,13 @@ function notify(
   return db
     .prepare(
       `INSERT INTO outbox(id,orderId,staff,status,revision,created,subject,locale)
-  SELECT ?,i.orderId,0,o.status,o.revision,datetime('now'),
+  SELECT ?,i.orderId,0,o.status,o.revision,strftime('%Y-%m-%dT%H:%M:%fZ','now'),
     CASE json_extract(i.snapshot,'$.locale')
     WHEN 'sk' THEN CASE i.kind WHEN 'advance' THEN 'Faktúra k prijatej platbe' WHEN 'supply' THEN 'Faktúra' ELSE 'Opravná faktúra' END
     ELSE CASE i.kind WHEN 'advance' THEN 'Advance payment invoice' WHEN 'supply' THEN 'Invoice' ELSE 'Corrective invoice' END END ||' '||i.number,
     json_extract(i.snapshot,'$.locale')
   FROM invoice i JOIN "order" o ON o.id=i.orderId
-  WHERE i.id=? AND i.orderId=? AND o.email=json_extract(o.snapshot,'$.checkout.email')
+  WHERE i.id=? AND i.orderId=? AND o.email=json_extract(o.snapshot,'$.checkout.email') AND o.email=json_extract(i.snapshot,'$.email')
     AND (?=0 OR changes()=1) ON CONFLICT(id) DO NOTHING`,
     )
     .bind("invoice-" + key, id, orderId, Number(issued));
@@ -132,6 +132,8 @@ export async function issue(
     WHERE o.id=? AND o.revision=? AND o.snapshot=? AND o.total=? AND o.paid=? AND o.settledAt IS ?
       AND o.settledCents IS ? AND o.settledBy IS ? AND o.cancelledAt IS ?
       AND (SELECT count(*) FROM invoice i WHERE i.orderId=o.id)=?
+      AND (?=0 OR NOT EXISTS (SELECT 1 FROM outbox q WHERE q.orderId=o.id AND q.staff=0 AND q.sent IS NULL
+      AND q.id NOT LIKE 'invoice-%' AND (q.revision=0 OR q.status='delivery')))
     ON CONFLICT(event) DO NOTHING`,
     )
     .bind(
@@ -164,6 +166,7 @@ export async function issue(
       order.settledBy,
       order.cancelledAt,
       history.length,
+      Number(command.kind === "correction" && !order.paid),
     );
   await db.batch([insert, notify(db, orderId, id, id, true)]);
   const saved = await db
@@ -187,10 +190,11 @@ export async function reconcileAdvances(
     .prepare(
       `SELECT o.id, o.settledBy FROM "order" o
     WHERE (? IS NULL OR o.id=?) AND o.paid=1 AND o.cancelledAt IS NULL AND o.settledCents>0
+    AND json_extract(o.snapshot,'$.invoicePolicy')='PX-SK-1'
     AND json_extract(o.snapshot,'$.checkout.payment')='transfer'
     AND json_extract(o.snapshot,'$.checkout.billing.country')='SK'
     AND NOT EXISTS(SELECT 1 FROM invoice WHERE orderId=o.id)
-    ORDER BY o.settledAt,o.id LIMIT 15`,
+    ORDER BY random() LIMIT 15`,
     )
     .bind(orderId ?? null, orderId ?? null)
     .all<{ id: string; settledBy: string }>();
@@ -205,4 +209,12 @@ export async function reconcileAdvances(
     }
   }
   return { issued, failed };
+}
+
+export async function credited(db: D1Database, orderId: string) {
+  const correction = await db
+    .prepare("SELECT 1 FROM invoice WHERE orderId=? AND kind='correction'")
+    .bind(orderId)
+    .first();
+  return Boolean(correction);
 }

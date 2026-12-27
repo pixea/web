@@ -40,6 +40,7 @@ export async function settleOrder(id: string, method: Payment, cents: number) {
         isNull(orders.settledCents),
         sql`json_extract(${orders.snapshot}, '$.checkout.payment') = ${method}`,
         sql`json_extract(${orders.snapshot}, '$.total') = ${cents}`,
+        sql`NOT EXISTS(SELECT 1 FROM invoice WHERE orderId=${id} AND kind='correction')`,
       ),
     )
     .run();

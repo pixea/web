@@ -49,6 +49,7 @@ export type Line = {
 };
 export type Bank = { name: string; iban: string };
 export type Snapshot = {
+  invoicePolicy?: "PX-SK-1";
   locale: Locales;
   lines: Line[];
   reward?: Saving;

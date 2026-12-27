@@ -114,6 +114,7 @@ export type Details = {
   reference: string;
   seller: typeof seller;
   buyer: Billing;
+  email: string;
   structuredDelivery: "outside" | "review";
   orderLines?: Position[];
   vatRate: 23;
@@ -204,6 +205,31 @@ function positions(snapshot: Snapshot, locale: Locales): Position[] {
   return lines;
 }
 
+const printable =
+  /^[\x20-\x7e\u00a0-\u024f\u0300-\u034f\u038e-\u03a1\u03a3-\u0525\u1e00-\u1efb\u2000-\u2027\u202f-\u205f€№™−]+$/u;
+
+export function supported(snapshot: Snapshot) {
+  if (snapshot.invoicePolicy !== "PX-SK-1") return false;
+
+  try {
+    const buyer = billing.parse(snapshot.checkout.billing);
+    const fields = [
+      buyer.name,
+      buyer.street,
+      buyer.city,
+      buyer.additional || " ",
+    ];
+    return (
+      fields.every((field) => printable.test(field)) &&
+      positions(snapshot, snapshot.locale).every(
+        (row) => row.label.length <= 360 && printable.test(row.label),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function prepare(
   sale: Sale,
   command: Instruction,
@@ -215,6 +241,7 @@ export function prepare(
   const buyer = billing.parse(checkout.billing);
   const issueDate = day(now);
   if (
+    !supported(snapshot) ||
     !["sk", "en"].includes(locale) ||
     !["transfer", "collection"].includes(checkout.payment) ||
     !["courier", "zbox"].includes(checkout.delivery) ||
@@ -224,7 +251,11 @@ export function prepare(
     history.some(
       (doc) =>
         doc.orderId !== sale.id ||
-        doc.snapshot.seller.companyId !== seller.companyId ||
+        JSON.stringify(doc.snapshot.seller) !== JSON.stringify(seller) ||
+        doc.snapshot.email !== sale.email ||
+        doc.snapshot.reference !== sale.reference ||
+        doc.snapshot.locale !== locale ||
+        doc.snapshot.payment !== checkout.payment ||
         JSON.stringify(doc.snapshot.buyer) !== JSON.stringify(buyer) ||
         doc.issueDate > issueDate,
     )
@@ -262,6 +293,7 @@ export function prepare(
     reference: sale.reference,
     seller,
     buyer,
+    email: sale.email,
     vatRate: 23,
     lines: items,
     ...(kind !== "supply" && { orderLines: items }),
@@ -319,11 +351,14 @@ export function prepare(
       };
   } else {
     if (
+      !printable.test(command.reason) ||
       !original ||
       original.id !== command.originalId ||
       history.at(-1)?.id !== command.previousId
     )
       throw Error("Check original");
+    if (JSON.stringify(original.snapshot.lines) !== JSON.stringify(items))
+      throw Error("Check original items");
     const before =
       original.grossCents +
       history
