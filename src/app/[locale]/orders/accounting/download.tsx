@@ -55,7 +55,11 @@ export default function Download({
           if (!res.ok || res.headers.get("content-type") !== "application/pdf")
             throw Error();
           const bytes = new Uint8Array(await res.arrayBuffer());
-          if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-")
+          const decode = new TextDecoder();
+          if (
+            decode.decode(bytes.subarray(0, 5)) !== "%PDF-" ||
+            !decode.decode(bytes.subarray(-32)).trimEnd().endsWith("%%EOF")
+          )
             throw Error();
           files["PDF/" + doc.reference + ".pdf"] = bytes;
         }

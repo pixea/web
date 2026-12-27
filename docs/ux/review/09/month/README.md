@@ -21,7 +21,7 @@ A payment reduces the amount due. The advance document acknowledges that payment
 
 ## Reopening a month
 
-Each distinct set of figures has a saved version. Repeated downloads of unchanged figures use the same CSV data, timestamp and document references. A later posting creates a new version on download. The previous report remains available in **Saved versions**. The browser retrieves each PDF using the existing authenticated invoice route. If a PDF fails to load the download stops before creating a partial ZIP. Reopen the report and retry.
+Each distinct set of figures has a saved version. Repeated downloads of unchanged figures use the same CSV data, timestamp and document references. A later posting creates a new version on download. The previous report remains available in **Saved versions**. The browser retrieves each PDF using the existing authenticated invoice route. If a PDF fails to load or is truncated, the download stops before creating a partial ZIP. Reopen the report and retry.
 
 ## Verification
 

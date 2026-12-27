@@ -63,14 +63,26 @@ export async function accountantDownload({
     .waitFor();
   await picker.fill(current);
   await action.waitFor();
-  if (sk) {
+  {
     const files = "**/api/invoices/**";
-    await staff.route(files, (route) => route.fulfill({ status: 503 }));
+    await staff.route(files, (route) =>
+      route.fulfill(
+        sk
+          ? { status: 503 }
+          : {
+              status: 200,
+              contentType: "application/pdf",
+              body: bytes.subarray(0, 32),
+            },
+      ),
+    );
     let downloads = 0;
     const count = () => downloads++;
     staff.on("download", count);
     await action.click();
-    await staff.getByText(/Balík sa nepodarilo/).waitFor();
+    await staff
+      .getByText(/Balík sa nepodarilo|Could not prepare the full archive/)
+      .waitFor();
     assert.equal(downloads, 0);
     staff.off("download", count);
     await staff.unroute(files);
@@ -96,6 +108,28 @@ export async function accountantDownload({
     await db.prepare("SELECT COUNT(*) AS n FROM accountingReport").first("n"),
     1,
   );
+  if (sk) {
+    await db
+      .prepare(
+        "INSERT INTO bankMovement(id,source,booked,reference,cents,currency,reason) VALUES ('fio:88','fio',?,'9999999999',750,'EUR','unknown')",
+      )
+      .bind(new Date().toISOString())
+      .run();
+    await staff.reload();
+    await staff.getByText(/Prevody na kontrolu/).waitFor();
+    const newer = unzipSync(await download());
+    assert.match(new TextDecoder().decode(newer["na-kontrolu.csv"]), /fio:88/);
+    const previous = staff
+      .locator("details")
+      .filter({ hasText: "Uložené verzie" });
+    await previous.locator("summary").click();
+    const original = new TextDecoder()
+      .decode(files["suhrn.csv"])
+      .match(/[a-f0-9]{64}/)[0];
+    await previous.getByText(original.slice(0, 8), { exact: false }).click();
+    await staff.getByText(/Uložená verzia\./).waitFor();
+    assert.deepEqual(await download(), archive);
+  }
   if (shots)
     writeFileSync(shots + (sk ? "/sk-month.zip" : "/en-month.zip"), archive);
 }
