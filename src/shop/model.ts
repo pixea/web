@@ -1,3 +1,4 @@
+import type { Billing } from "./invoices/model";
 import type { OrderItemPayload } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 
@@ -17,8 +18,10 @@ export type Shipping = {
   points: Destination[];
   suggestions: Address[];
   transfer: boolean;
+  billing?: boolean;
 };
 export type Details = {
+  billing?: Billing;
   email: string;
   phone: string;
   delivery: Delivery;

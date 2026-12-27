@@ -4,6 +4,7 @@ import type { Snapshot } from "@/shop/model";
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   sqliteTable,
   text,
   integer,
@@ -513,3 +514,38 @@ export const retentionLog = sqliteTable("retentionLog", {
   state: text().notNull(),
   reason: text().notNull(),
 });
+
+export const invoices = sqliteTable(
+  "invoice",
+  {
+    id: id(),
+    orderId: text().notNull().references(() => orders.id),
+    kind: text({ enum: ["advance", "supply", "correction"] }).notNull(),
+    originalId: text().references((): AnySQLiteColumn => invoices.id),
+    sellerId: text().notNull(),
+    series: text().notNull(),
+    sequence: integer().notNull(),
+    number: text().notNull().unique(),
+    event: text().notNull().unique(),
+    issuedAt: text().notNull(),
+    issuedBy: text().notNull(),
+    issueDate: text().notNull(),
+    supplyDate: text().notNull(),
+    currency: text().notNull().default("EUR"),
+    netCents: integer().notNull(),
+    vatCents: integer().notNull(),
+    grossCents: integer().notNull(),
+    appliedCents: integer().notNull(),
+    balanceCents: integer().notNull(),
+    snapshot: json().notNull(),
+  },
+  (t) => [
+    uniqueIndex("invoice_series").on(t.sellerId, t.series, t.sequence),
+    uniqueIndex("invoice_supply").on(t.orderId).where(sql`${t.kind}='supply'`),
+    index("invoice_order").on(t.orderId, t.issuedAt),
+    index("invoice_link").on(t.originalId),
+    check("invoice_kind",sql`(${t.kind} IN ('advance','supply') AND ${t.originalId} IS NULL) OR (${t.kind}='correction' AND ${t.originalId} IS NOT NULL AND ${t.originalId}<>${t.id})`),
+    check("invoice_amounts",sql`${t.currency}='EUR' AND ${t.grossCents}=${t.netCents}+${t.vatCents} AND ${t.balanceCents}=${t.grossCents}-${t.appliedCents} AND ${t.appliedCents} BETWEEN 0 AND max(0,${t.grossCents}) AND (${t.kind}='correction' OR ${t.grossCents}>0)`),
+    check("invoice_number",sql`${t.sequence}>0 AND ${t.number}=${t.series}||'-'||printf('%06d',${t.sequence})`),
+  ],
+);

@@ -9,6 +9,7 @@ export async function startShop({
   pricingTests = false,
   preview = false,
   corrections = false,
+  invoices = false,
   rejectMail,
   interpret,
   google,
@@ -53,6 +54,7 @@ export async function startShop({
             ? "test"
             : "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(invoices && { PIXEA_INVOICES: "1", PIXEA_INVOICE_SAMPLE: "1" }),
         ...(sent && {
           PIXEA_SENT_WEBHOOK_SECRET: sent.secret,
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",

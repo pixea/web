@@ -1,3 +1,4 @@
+import { invoiceNotice } from "./invoices/notice";
 import { render } from "@react-email/render";
 import { OrderEmail } from "../../emails/_order";
 import getDb from "@/db";
@@ -55,6 +56,11 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   const to = staff ? process.env.PIXEA_STAFF_EMAIL : order.email;
   if (!origin || !to || !/^https:\/\/[a-z0-9.-]+$/i.test(origin))
     throw Error("Missing mail settings");
+  if (!staff && message.id.startsWith("invoice-")) {
+    if (order.email !== order.snapshot.checkout.email)
+      throw Error("Check buyer");
+    return invoiceNotice(origin, order, message);
+  }
   const { snapshot, reference } = order;
   const locale = staff ? "sk" : (message.locale ?? snapshot.locale);
   const t = copy[locale];

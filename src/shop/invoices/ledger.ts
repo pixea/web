@@ -1,0 +1,208 @@
+import {
+  instruction,
+  prepare,
+  type Instruction,
+  type Issued,
+  type Sale,
+} from "./model.ts";
+
+export function enabled(env: {
+  [key: string]: unknown;
+  PIXEA_INVOICES?: string;
+  PIXEA_ENVIRONMENT?: string;
+}) {
+  return env.PIXEA_ENVIRONMENT === "production" && env.PIXEA_INVOICES === "1";
+}
+
+type Row = Omit<Issued, "snapshot"> & { snapshot: string };
+function decode(row: Row): Issued {
+  return { ...row, snapshot: JSON.parse(row.snapshot) };
+}
+
+export async function documents(db: D1Database, orderId: string) {
+  const { results } = await db
+    .prepare("SELECT * FROM invoice WHERE orderId=? ORDER BY rowid")
+    .bind(orderId)
+    .all<Row>();
+  return results.map(decode);
+}
+
+export async function documentById(
+  db: D1Database,
+  orderId: string,
+  id: string,
+) {
+  const row = await db
+    .prepare("SELECT * FROM invoice WHERE orderId=? AND id=?")
+    .bind(orderId, id)
+    .first<Row>();
+  return row && decode(row);
+}
+
+function notify(
+  db: D1Database,
+  orderId: string,
+  id: string,
+  key: string,
+  issued: boolean,
+) {
+  return db
+    .prepare(
+      `INSERT INTO outbox(id,orderId,staff,status,revision,created,subject,locale)
+  SELECT ?,i.orderId,0,o.status,o.revision,datetime('now'),
+    CASE json_extract(i.snapshot,'$.locale')
+    WHEN 'sk' THEN CASE i.kind WHEN 'advance' THEN 'Faktúra k prijatej platbe' WHEN 'supply' THEN 'Faktúra' ELSE 'Opravná faktúra' END
+    ELSE CASE i.kind WHEN 'advance' THEN 'Advance payment invoice' WHEN 'supply' THEN 'Invoice' ELSE 'Corrective invoice' END END ||' '||i.number,
+    json_extract(i.snapshot,'$.locale')
+  FROM invoice i JOIN "order" o ON o.id=i.orderId
+  WHERE i.id=? AND i.orderId=? AND o.email=json_extract(o.snapshot,'$.checkout.email')
+    AND (?=0 OR changes()=1) ON CONFLICT(id) DO NOTHING`,
+    )
+    .bind("invoice-" + key, id, orderId, Number(issued));
+}
+
+export async function resendInvoice(
+  db: D1Database,
+  orderId: string,
+  id: string,
+  nonce: string,
+) {
+  const result = await notify(db, orderId, id, id + "-" + nonce, false).run();
+  return result.meta.changes === 1;
+}
+
+export async function issue(
+  db: D1Database,
+  orderId: string,
+  request: Instruction,
+  actor: string,
+  now = Date.now(),
+  expectedRevision?: number,
+) {
+  const command = instruction.parse(request);
+  if (!actor) throw Error("Missing issuer");
+  const order = await db
+    .prepare(
+      `SELECT id,reference,created,email,snapshot,total,paid,settledAt,settledBy,settledCents,status,revision,cancelledAt
+    FROM "order" WHERE id=? AND snapshot IS NOT NULL AND reference IS NOT NULL`,
+    )
+    .bind(orderId)
+    .first<Sale>();
+  if (
+    !order ||
+    (expectedRevision !== undefined && expectedRevision !== order.revision)
+  )
+    throw Error("Order unavailable");
+  const history = await documents(db, orderId);
+  const retry = history.findIndex((doc) =>
+    command.kind === "correction"
+      ? doc.event === "correction:" + orderId + ":" + command.previousId
+      : doc.kind === command.kind,
+  );
+  const item = prepare(
+    order,
+    command,
+    retry < 0 ? history : history.slice(0, retry),
+    now,
+  );
+  if (retry >= 0) {
+    const original = history[retry];
+    if (
+      item.event !== original.event ||
+      item.originalId !== original.originalId ||
+      item.grossCents !== original.grossCents ||
+      item.supplyDate !== original.supplyDate ||
+      item.snapshot.original?.reason !== original.snapshot.original?.reason ||
+      JSON.stringify(item.snapshot.buyer) !==
+        JSON.stringify(original.snapshot.buyer)
+    )
+      throw Error("Conflicting retry");
+    return original;
+  }
+  const id = crypto.randomUUID();
+  const seller = item.snapshot.seller.companyId;
+  const insert = db
+    .prepare(
+      `WITH next(n) AS (
+      SELECT coalesce(max(sequence),0)+1 FROM invoice WHERE sellerId=? AND series=?
+    )
+    INSERT INTO invoice(id,orderId,kind,originalId,sellerId,series,sequence,number,event,issuedAt,issuedBy,issueDate,supplyDate,
+      netCents,vatCents,grossCents,appliedCents,balanceCents,snapshot)
+    SELECT ?,o.id,?,?,?,?,n,?||'-'||printf('%06d',n),?,?,?,?,?,?,?,?,?,?,? FROM next,"order" o
+    WHERE o.id=? AND o.revision=? AND o.snapshot=? AND o.total=? AND o.paid=? AND o.settledAt IS ?
+      AND o.settledCents IS ? AND o.settledBy IS ? AND o.cancelledAt IS ?
+      AND (SELECT count(*) FROM invoice i WHERE i.orderId=o.id)=?
+    ON CONFLICT(event) DO NOTHING`,
+    )
+    .bind(
+      seller,
+      item.series,
+      id,
+      item.kind,
+      item.originalId,
+      seller,
+      item.series,
+      item.series,
+      item.event,
+      item.issuedAt,
+      actor,
+      item.issueDate,
+      item.supplyDate,
+      item.netCents,
+      item.vatCents,
+      item.grossCents,
+      item.appliedCents,
+      item.balanceCents,
+      JSON.stringify(item.snapshot),
+      order.id,
+      order.revision,
+      order.snapshot,
+      order.total,
+      order.paid,
+      order.settledAt,
+      order.settledCents,
+      order.settledBy,
+      order.cancelledAt,
+      history.length,
+    );
+  await db.batch([insert, notify(db, orderId, id, id, true)]);
+  const saved = await db
+    .prepare("SELECT * FROM invoice WHERE orderId=? AND event=?")
+    .bind(orderId, item.event)
+    .first<Row>();
+  if (
+    !saved ||
+    saved.supplyDate !== item.supplyDate ||
+    saved.snapshot !== JSON.stringify(item.snapshot)
+  )
+    throw Error("Order or document changed");
+  return decode(saved);
+}
+
+export async function reconcileAdvances(
+  db: D1Database,
+  { orderId, now = Date.now() }: { orderId?: string; now?: number } = {},
+) {
+  const { results } = await db
+    .prepare(
+      `SELECT o.id, o.settledBy FROM "order" o
+    WHERE (? IS NULL OR o.id=?) AND o.paid=1 AND o.cancelledAt IS NULL AND o.settledCents>0
+    AND json_extract(o.snapshot,'$.checkout.payment')='transfer'
+    AND json_extract(o.snapshot,'$.checkout.billing.country')='SK'
+    AND NOT EXISTS(SELECT 1 FROM invoice WHERE orderId=o.id)
+    ORDER BY o.settledAt,o.id LIMIT 15`,
+    )
+    .bind(orderId ?? null, orderId ?? null)
+    .all<{ id: string; settledBy: string }>();
+  let issued = 0;
+  let failed = 0;
+  for (const order of results) {
+    try {
+      await issue(db, order.id, { kind: "advance" }, order.settledBy, now);
+      issued++;
+    } catch {
+      failed++;
+    }
+  }
+  return { issued, failed };
+}

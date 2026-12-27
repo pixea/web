@@ -1,3 +1,4 @@
+import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
 import { readCart, startCart, editCart } from "@/db/cart";
@@ -371,6 +372,7 @@ export default async function Receipt({
           total={[t.total, amount]}
         />
       </div>
+      {verified && <Documents order={order} locale={locale} />}
       {expired && (
         <section className="panel flex flex-wrap items-center gap-4">
           <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">

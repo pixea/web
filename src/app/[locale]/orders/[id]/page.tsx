@@ -1,3 +1,4 @@
+import Documents from "@/components/invoices/documents";
 import { revalidatePath } from "next/cache";
 import getDb from "@/db";
 import { printCrop } from "@/utils/photo-fit";
@@ -446,6 +447,7 @@ export default async function OrderPage({
               </>
             )}
           </section>
+          <Documents order={order} locale={locale} staff />
           <Fulfilment order={order} />
           <form
             action={toggleHold}

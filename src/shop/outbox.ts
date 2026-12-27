@@ -14,7 +14,7 @@ const retryMs = 24 * 3_600_000 - leaseMs;
 const pending = `FROM outbox q JOIN "order" o ON o.id=q.orderId
   WHERE q.orderId=? AND q.sent IS NULL AND o.snapshot IS NOT NULL
     AND o.reference IS NOT NULL AND o.total IS NOT NULL
-    AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id)`;
+    AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id OR q.id LIKE 'invoice-%')`;
 const orderHead = `SELECT q.id ${pending} AND q.staff=? ORDER BY q.revision,q.rowid LIMIT 1`;
 
 export function queue(id: string) {
@@ -132,6 +132,7 @@ export async function deliver<T>(
     data: { id: string } | null;
     error: ErrorResponse | null;
   }>,
+  onlyId?: string,
 ) {
   const { table, head, columns } = queue(orderId);
   while (true) {
@@ -140,7 +141,7 @@ export async function deliver<T>(
     const row = await db
       .prepare(
         `UPDATE ${table} SET lease=?,tried=? WHERE id=(${head})
-          AND (${retryable}) AND (lease IS NULL OR tried<?)
+          AND (${retryable}) AND (lease IS NULL OR tried<?) AND id=coalesce(?,id)
           RETURNING id,${columns},note,subject,locale,payload,tag`,
       )
       .bind(
@@ -149,6 +150,7 @@ export async function deliver<T>(
         orderId,
         Number(staff),
         ...limits(now),
+        onlyId ?? null,
       )
       .first<Message & { payload: string | null; tag: string | null }>();
     if (!row) return;
@@ -195,6 +197,7 @@ export async function deliver<T>(
         )
         .bind(new Date().toISOString(), result.data.id, row.id, lease)
         .run();
+      if (onlyId) return;
     } catch {
       await db
         .prepare(`UPDATE ${table} SET lease=NULL WHERE id=? AND lease=?`)

@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
+import { enabled, reconcileAdvances } from "@/shop/invoices/ledger";
+import { flush } from "@/shop/mail";
 import type { Payment } from "@/shop/model";
 
 export async function settleOrder(id: string, method: Payment, cents: number) {
@@ -41,6 +43,14 @@ export async function settleOrder(id: string, method: Payment, cents: number) {
       ),
     )
     .run();
+  if (settled.meta.changes && method === "transfer" && enabled(process.env)) {
+    try {
+      const result = await reconcileAdvances(getDb().$client, { orderId: id });
+      if (result.issued) await flush(id);
+    } catch {
+      console.error("Advance invoice pending");
+    }
+  }
   revalidatePath("/[locale]/orders", "layout");
   revalidatePath("/[locale]/receipt/[id]", "page");
   return settled.meta.changes === 1;
