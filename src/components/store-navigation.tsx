@@ -66,13 +66,13 @@ export function LanguageMenu({ products }: Pick<NavigationProps, "products">) {
         <button
           type="button"
           aria-label={`${t("language")}: ${languages[current]}`}
-          className="group/language inline-flex min-h-11 items-center gap-1.5 rounded-xl px-1.5 text-[0.9375rem] font-medium hover:bg-[var(--surface)] max-[359px]:gap-1 max-[359px]:px-0"
+          className="group/language nav-item max-[399px]:!px-2 max-[359px]:!gap-1 max-[359px]:!px-1"
         >
           <GlobeAltIcon aria-hidden className="size-5 max-[399px]:hidden" />
           {current.toUpperCase()}
           <ChevronDownIcon
             aria-hidden
-            className="size-3.5 motion-safe:transition-transform group-data-[state=open]/language:rotate-180"
+            className="size-4 motion-safe:transition-transform group-data-[state=open]/language:rotate-180"
           />
         </button>
       </DropdownMenu.Trigger>

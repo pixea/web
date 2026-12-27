@@ -33,38 +33,29 @@ export default function DesktopNavigation(props: NavigationProps) {
           className="hidden dark:block"
         />
       </Link>
-      <nav className="flex items-center gap-6 font-medium lg:gap-8">
+      <nav className="flex items-center gap-0.5 lg:gap-2">
         {!!props.products.length && (
           <>
             <ProductsMenu products={props.products} />
-            <Link
-              className="flex min-h-11 items-center underline-offset-4 hover:underline"
-              href={{ pathname: "/", hash: "how" }}
-            >
+            <Link className="nav-item" href={{ pathname: "/", hash: "how" }}>
               {t("help.how")}
             </Link>
           </>
         )}
         {props.hasAbout && (
-          <Link
-            className="flex min-h-11 items-center hover:underline"
-            href="/about"
-          >
+          <Link className="nav-item" href="/about">
             {t("items.about")}
           </Link>
         )}
-        <Link
-          className="flex min-h-11 items-center hover:underline"
-          href="/contact"
-        >
+        <Link className="nav-item" href="/contact">
           {t("items.contact")}
         </Link>
       </nav>
-      <Flex align="center" gap="3">
+      <div className="flex items-center gap-0.5 lg:gap-2">
         <LanguageMenu products={props.products} />
         <Personalized session={props.session} />
         <OrderLink {...props} />
-      </Flex>
+      </div>
     </Flex>
   );
 }

@@ -36,7 +36,7 @@ export default function MobileMenu({
           variant="outline"
           color="gray"
           size="3"
-          className="p-2"
+          className="!w-[var(--control)] !p-0"
         >
           <Bars3Icon className="size-6" />
         </Button>

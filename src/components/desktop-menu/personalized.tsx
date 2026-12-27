@@ -19,21 +19,12 @@ const Personalized = ({ session }: { session?: Session | null }) => {
 
   const accountButton = (
     <Tooltip content={t("login")}>
-      <Button
-        variant="ghost"
-        color="gray"
-        size="3"
-        radius="full"
-        className="!m-0 !h-11 !gap-1.5 !px-2.5 font-medium text-[var(--ink)]"
-        asChild
-      >
-        <Link href={authUrl} aria-label={t("login")}>
-          <UserCircleIcon className="size-5" />
-          <span aria-hidden className="hidden lg:inline">
-            {t("accountItems.account")}
-          </span>
-        </Link>
-      </Button>
+      <Link href={authUrl} aria-label={t("login")} className="nav-item">
+        <UserCircleIcon className="size-5" />
+        <span aria-hidden className="hidden lg:inline">
+          {t("accountItems.account")}
+        </span>
+      </Link>
     </Tooltip>
   );
 
