@@ -1,13 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupAttention, stageLimits } from "../src/shop/attention.ts";
+import {
+  businessMinutes,
+  businessCutoff,
+  groupAttention,
+  stageLimits,
+} from "../src/shop/attention.ts";
 
 test("the original reason disappears without hiding another issue on the order", () => {
-  const now = Date.now();
+  const now = Date.parse("2026-03-19T13:00:00Z");
   function event(reason, hours, orderId, reference, href) {
     return {
       reason,
-      since: new Date(now - hours * 3600000).toISOString(),
+      since: new Date(businessCutoff(now, hours)).toISOString(),
       orderId,
       reference,
       href,
@@ -41,9 +46,10 @@ test("the original reason disappears without hiding another issue on the order",
   assert.equal(open[2][0].reason, "review");
 });
 
-test("inactivity checks require explicit positive limits for active stages", () => {
+test("review and production use elapsed hours unless the shop overrides the limits", () => {
+  assert.deepEqual(stageLimits(), { new: 6, processed: 24 });
+  assert.deepEqual(stageLimits('{"prepared":12}'), { prepared: 12 });
   for (const config of [
-    undefined,
     "",
     "{",
     "null",
@@ -58,4 +64,37 @@ test("inactivity checks require explicit positive limits for active stages", () 
     new: 1,
     processed: 48,
   });
+});
+
+test("Bratislava opening hours pause overnight, on weekends, and over both DST changes", () => {
+  for (const [from, to, hours] of [
+    ["2026-03-27T14:00:00+01:00", "2026-03-30T12:00:00+02:00", 6],
+    ["2026-10-23T12:30:00+02:00", "2026-10-28T12:30:00+01:00", 24],
+    ["2026-04-02T15:00:00+02:00", "2026-04-07T13:00:00+02:00", 6],
+    ["2026-12-23T15:30:00+01:00", "2026-12-28T13:30:00+01:00", 6],
+    ["2027-01-05T13:00:00+01:00", "2027-01-07T11:00:00+01:00", 6],
+    ["2027-03-25T13:00:00+01:00", "2027-03-30T11:00:00+02:00", 6],
+    ["2026-09-15T08:00:00+02:00", "2026-09-15T16:00:00+02:00", 8],
+    ["2027-09-14T15:00:00+02:00", "2027-09-16T13:00:00+02:00", 6],
+  ]) {
+    const start = Date.parse(from),
+      end = Date.parse(to);
+    assert.equal(businessMinutes(start, end), hours * 60, from);
+    assert.equal(businessCutoff(end, hours), start, from);
+    assert.equal(businessMinutes(start, end - 1), hours * 60 - 1, from);
+  }
+  assert.equal(
+    businessMinutes(
+      Date.parse("2026-04-03T08:30:00Z"),
+      Date.parse("2026-04-07T06:00:00Z"),
+    ),
+    0,
+  );
+  assert.equal(
+    businessMinutes(
+      Date.parse("2026-04-04T08:30:00Z"),
+      Date.parse("2026-04-07T06:35:00Z"),
+    ),
+    35,
+  );
 });

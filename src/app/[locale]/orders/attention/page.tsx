@@ -12,7 +12,8 @@ import getDb from "@/db";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
-import { groupAttention } from "@/shop/attention";
+import { copy } from "@/shop/copy";
+import { businessMinutes, groupAttention, type Stage } from "@/shop/attention";
 import { staff } from "../labels";
 import { checks } from "./checks";
 
@@ -28,15 +29,13 @@ async function resolveInbound(reference: string) {
     .run();
   revalidatePath("/[locale]/orders/attention", "page");
 }
-const periods = [0, 1, 6, 24, 72, 168];
+const periods = [0, 1, 6, 8, 24, 40];
 
 function elapsed(now: number, since: string) {
-  const minutes = Math.floor((now - Date.parse(since)) / 60000);
+  const minutes = businessMinutes(Date.parse(since), now);
   if (minutes < 1) return "< 1 min";
   if (minutes < 60) return minutes + " min";
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return hours + " h";
-  return Math.floor(hours / 24) + " d " + (hours % 24) + " h";
+  return Math.floor(minutes / 60) + " h";
 }
 
 export default async function AttentionPage({
@@ -49,7 +48,7 @@ export default async function AttentionPage({
   const sk = locale === "sk";
   const view = staff[locale];
   const query = await searchParams;
-  const { now, sources, configured } = await checks(locale);
+  const { now, sources, limits, configured } = await checks(locale);
   const review = sk ? "Otvoriť objednávku" : "Open order";
   const mail = sk ? "Skontrolovať e-maily" : "Check emails";
   const invoice = sk ? "Otvoriť faktúru" : "Open invoice";
@@ -138,6 +137,25 @@ export default async function AttentionPage({
         back={{ href: "/orders", label: view.title }}
         title={sk ? "Na riešenie" : "Needs attention"}
       />
+      <div className="mt-3 text-sm text-gray-11">
+        <p>
+          {sk
+            ? "Pracovný čas · Po – Pi 8:00 – 16:00 okrem dní pracovného pokoja"
+            : "Business hours · Mon–Fri 08:00–16:00 Bratislava time, excluding Slovak holidays"}
+        </p>
+        {limits && (
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+            {Object.entries(limits).map(([stage, hours]) => (
+              <span key={stage} className="flex items-center gap-1">
+                {copy[locale].status[stage as Stage]}
+                <strong className="font-semibold text-gray-12">
+                  {hours} h
+                </strong>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
       <form
         method="get"
         className="my-6 flex flex-wrap items-end gap-3 text-sm"
@@ -162,7 +180,7 @@ export default async function AttentionPage({
           </select>
         </label>
         <label className="grid min-w-0 grow gap-1.5 font-medium">
-          {sk ? "Čaká aspoň" : "Waiting at least"}
+          {sk ? "Pracovné hodiny" : "Business hours"}
           <select
             name="hours"
             defaultValue={hours}
@@ -174,9 +192,7 @@ export default async function AttentionPage({
                   ? sk
                     ? "Bez obmedzenia"
                     : "Any time"
-                  : h < 24
-                    ? h + " h"
-                    : h / 24 + " d"}
+                  : (sk ? "Aspoň " : "At least ") + h + " h"}
               </option>
             ))}
           </select>

@@ -7,6 +7,7 @@ import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
 import {
+  businessCutoff,
   stageLimits,
   stages,
   type Stage,
@@ -57,27 +58,34 @@ async function stalled(
   limits: Partial<Record<Stage, number>>,
 ): Promise<AttentionItem[]> {
   const active = Object.keys(limits) as Stage[];
+  const entered = sql<string>`coalesce((
+    select q.created from outbox q
+    where q.orderId="order".id and q.staff=0 and q.status="order".status
+    order by q.revision, q.rowid limit 1
+  ), ${orders.updated})`;
   const rows = await getDb()
     .select({
       orderId: orders.id,
       reference: orders.reference,
       status: orders.status,
-      since: sql<string>`case when ${orders.status}='new' then ${orders.created} else ${orders.updated} end`,
+      since: sql<string>`case when ${orders.status}='new' then ${orders.created} else ${entered} end`,
     })
     .from(orders)
     .where(
       and(
         sql`${orders.cancelledAt} IS NULL`,
         or(
-          ...active.map((stage) =>
-            and(
+          ...active.map((stage) => {
+            const cutoff = new Date(
+              businessCutoff(now, limits[stage]!),
+            ).toISOString();
+            return and(
               eq(orders.status, stage),
-              lte(
-                stage === "new" ? orders.created : orders.updated,
-                new Date(now - limits[stage]! * 3600000).toISOString(),
-              ),
-            ),
-          ),
+              stage === "new"
+                ? lte(orders.created, cutoff)
+                : sql`${entered} <= ${cutoff}`,
+            );
+          }),
         ),
         isNotNull(orders.snapshot),
         isNotNull(orders.reference),
@@ -194,5 +202,5 @@ export async function checks(locale: Locales) {
     corrections: edits,
     replies,
   };
-  return { now, sources, configured: !!setting };
+  return { now, sources, limits, configured: setting !== "" };
 }

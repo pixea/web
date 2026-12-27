@@ -1,12 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { businessCutoff } from "../src/shop/attention.ts";
 import { startShop } from "./local.mjs";
 
 test("staff action list separates missing checks and removes only resolved items", async (t) => {
-  const { db, origin, close, mail } = await startShop({
-    attentionHours: { new: 6, processed: 24 },
-  });
+  const { db, origin, close, mail } = await startShop();
   t.after(close);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -42,7 +41,7 @@ test("staff action list separates missing checks and removes only resolved items
   const admin = await visit("admin");
   const guest = await visit();
   const customer = await visit("customer");
-  const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const hoursAgo = (h) => new Date(businessCutoff(Date.now(), h)).toISOString();
   for (const [id, status, hours] of [
     ["A", "new", 75],
     ["B", "new", 0.5],
@@ -85,6 +84,17 @@ test("staff action list separates missing checks and removes only resolved items
       .bind(crypto.randomUUID(), id, staff, hoursAgo(tried), lease, sent)
       .run();
   }
+  await db
+    .prepare(
+      `INSERT INTO outbox(id,orderId,staff,status,revision,created,sent)
+    VALUES('print','C',0,'processed',1,?,?),('note','C',0,'processed',2,?,?)`,
+    )
+    .bind(hoursAgo(28), hoursAgo(28), hoursAgo(1), hoursAgo(1))
+    .run();
+  await db
+    .prepare(`UPDATE "order" SET paid=1, updated=? WHERE id IN ('C','A')`)
+    .bind(hoursAgo(0))
+    .run();
   async function shot(name) {
     await admin.evaluate(() => document.fonts.ready);
     assert.ok(
@@ -131,6 +141,13 @@ test("staff action list separates missing checks and removes only resolved items
     );
     const text = await admin.locator("main").innerText();
     assert.match(text, /Fio/);
+    assert.match(text, /8:00.*16:00/);
+    assert.match(text, /6 h/);
+    assert.match(text, /24 h/);
+    assert.match(
+      text,
+      width === 390 ? /dní pracovného pokoja/ : /Slovak holidays/,
+    );
     assert.match(text, /Verteco/);
     assert.ok(
       !text.includes("private@example.invalid") &&
@@ -167,6 +184,34 @@ test("staff action list separates missing checks and removes only resolved items
     1,
   );
   await db.prepare("UPDATE outbox SET sent=?").bind(hoursAgo(0)).run();
+  await db
+    .prepare(`UPDATE "order" SET created=? WHERE id='A'`)
+    .bind(hoursAgo(5.95))
+    .run();
+  await db
+    .prepare("UPDATE outbox SET created=? WHERE id='print'")
+    .bind(hoursAgo(23.95))
+    .run();
+  await admin.reload();
+  await admin.getByText("No issues found by active checks.").waitFor();
+  await db
+    .prepare(`UPDATE "order" SET created=? WHERE id='A'`)
+    .bind(hoursAgo(6))
+    .run();
+  await db
+    .prepare("UPDATE outbox SET created=? WHERE id='print'")
+    .bind(hoursAgo(24))
+    .run();
+  await admin.reload();
+  assert.equal(await admin.locator("main li").count(), 2);
+  await shot("elapsed-390");
+  await db
+    .prepare(`UPDATE "order" SET cancelledAt=? WHERE id='A'`)
+    .bind(Date.now())
+    .run();
+  await db.prepare(`UPDATE "order" SET status='prepared' WHERE id='C'`).run();
+  await admin.reload();
+  await admin.getByText("No issues found by active checks.").waitFor();
   await db
     .prepare(`UPDATE "order" SET status='delivered' WHERE status!='delivered'`)
     .run();
