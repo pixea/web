@@ -22,7 +22,7 @@ export default {
       await notify(
         env,
         now,
-        async (key, to, subject, text, headers) => {
+        async (key, to, subject, text, headers, html) => {
           const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -35,6 +35,7 @@ export default {
               to,
               subject,
               text,
+              html,
               headers,
             }),
           });

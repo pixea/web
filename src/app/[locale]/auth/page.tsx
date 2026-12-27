@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Badge } from "@radix-ui/themes";
 
 import { getLocale, getTranslations } from "next-intl/server";
@@ -6,6 +7,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { photographer } from "@/studios/server";
 import { Link } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/routing";
+import type { Locales } from "@/i18n/locales";
 import { googleClient } from "@/lib/google";
 import LogIn from "./login";
 import Profile from "./account";
@@ -21,9 +24,10 @@ const AuthPage = async ({
     tab?: string;
     order?: string;
     conversation?: string;
+    redirect?: string;
   }>;
 }) => {
-  const { tab, order, conversation } = await searchParams;
+  const { tab, order, conversation, redirect: target } = await searchParams;
   const t = await getTranslations("Auth");
 
   const cookieStore = await cookies();
@@ -38,6 +42,10 @@ const AuthPage = async ({
         conversation={conversation === "1"}
       />
     );
+
+  const locale = (await getLocale()) as Locales;
+  const cart = getPathname({ locale, href: "/order" });
+  if (session?.user.verified && target === cart) redirect(cart);
 
   if (!session)
     return (
@@ -67,7 +75,7 @@ const AuthPage = async ({
         </div>
         {(await photographer()) && (
           <Link href="/gallery/manage" className="text-link">
-            {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
+            {locale === "sk" ? "Moje galérie" : "My galleries"} →
           </Link>
         )}
       </header>

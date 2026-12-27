@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { day } from "./storage.mjs";
+import { reminder, stopReminders } from "./reminder.mjs";
 
 function signature(secret, id, email) {
   return createHmac("sha256", secret)
@@ -7,12 +8,12 @@ function signature(secret, id, email) {
     .digest("hex");
 }
 
-// Only an email client's one-click POST can change the preference.
-// Link previews and GET requests cannot unsubscribe a customer.
 export async function unsubscribe(request, env) {
+  const params = new URL(request.url).searchParams;
+  if (params.has("code") || params.has("lang"))
+    return stopReminders(request, env, params);
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
-  const params = new URL(request.url).searchParams;
   const id = params.get("id"),
     token = params.get("token");
   if (!id || !token || !/^[a-f0-9]{64}$/.test(token))
@@ -59,7 +60,7 @@ export async function notify(env, now, send, failures, daily = true) {
     env.PIXEA_ENVIRONMENT === "preview"
       ? "https://dev.pixea.sk"
       : "https://pixea.sk";
-  async function once(id, email, subject, text, eligible, headers) {
+  async function once(id, email, compose, eligible) {
     if (!email) return;
     const key =
       "mail:" + createHash("sha256").update(JSON.stringify(id)).digest("hex");
@@ -70,9 +71,10 @@ export async function notify(env, now, send, failures, daily = true) {
         .first()
     )
       return;
+    const { subject, text, html, headers } = await compose();
     if (!(await eligible(key))) return;
     try {
-      await send(key, email, subject, text, headers);
+      await send(key, email, subject, text, headers, html);
     } catch {
       console.error("Pixea notice delivery failed", key);
       return;
@@ -89,8 +91,10 @@ export async function notify(env, now, send, failures, daily = true) {
     await once(
       ["cleanup", Math.floor(now / day)],
       env.PIXEA_STAFF_EMAIL,
-      "Pixea · Photo cleanup failed",
-      failures + " objects need review.",
+      () => ({
+        subject: "Pixea · Photo cleanup failed",
+        text: failures + " objects need review.",
+      }),
       () => true,
     );
   if (!daily) return;
@@ -116,8 +120,10 @@ export async function notify(env, now, send, failures, daily = true) {
     await once(
       [kind, id, recipient, expiresAt, expired],
       email,
-      "Pixea · " + title,
-      title + " · " + new Date(expiresAt).toISOString() + "\n" + action,
+      () => ({
+        subject: "Pixea · " + title,
+        text: title + " · " + new Date(expiresAt).toISOString() + "\n" + action,
+      }),
       () =>
         db
           .prepare(
@@ -146,29 +152,25 @@ export async function notify(env, now, send, failures, daily = true) {
           ? "en"
           : "sk"
         : reminderLocale;
-    const stop =
-      origin +
-      "/api/unsubscribe-bag?" +
-      new URLSearchParams({ id, token: signature(env.AUTH_SECRET, id, email) });
-    const sk = locale === "sk";
-    const link =
-      origin +
-      "/" +
-      locale +
-      "/auth?redirect=" +
-      encodeURIComponent(sk ? "/sk/objednavka" : "/en/order");
     await once(
       ["bag", id, bag.id, bag.saved, stage],
       email,
-      sk ? "Vaše fotografie sú uložené" : "Your photos are saved",
-      (sk
-        ? "Po prihlásení môžete pokračovať v objednávke."
-        : "Sign in to continue your order.") +
-        "\n" +
-        link +
-        (sk
-          ? "\n\nAk si neželáte ďalšie pripomienky, napíšte na info@pixea.sk."
-          : "\n\nTo stop bag reminders, email info@pixea.sk."),
+      async () => {
+        const stop =
+          origin +
+          "/api/unsubscribe-bag?" +
+          new URLSearchParams({
+            id,
+            token: signature(env.AUTH_SECRET, id, email),
+          });
+        return {
+          ...(await reminder(origin, locale, env.AUTH_SECRET, id, email)),
+          headers: {
+            "List-Unsubscribe": "<" + stop + ">",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        };
+      },
       async (key) => {
         for (const f of files)
           if (
@@ -188,10 +190,6 @@ export async function notify(env, now, send, failures, daily = true) {
           )
           .bind(key, now, id, email, cart, reminderLocale)
           .first();
-      },
-      {
-        "List-Unsubscribe": "<" + stop + ">",
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     );
   }

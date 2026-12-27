@@ -34,7 +34,7 @@ export class PreviewRetention extends DurableObject {
         PIXEA_STAFF_EMAIL: "info@pixea.sk",
       },
       now,
-      async (key, to, subject, text, headers) => {
+      async (key, to, subject, text, headers, html) => {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
@@ -47,6 +47,7 @@ export class PreviewRetention extends DurableObject {
             to,
             subject: "[Preview] " + subject,
             text,
+            html,
             headers,
           }),
         });
