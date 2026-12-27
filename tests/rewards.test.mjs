@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { startShop } from "../browser/local.mjs";
 import {
   applyReward,
-  bestReward,
+  checkoutReward,
+  consentVersion,
   parsePolicy,
   saveResponse,
 } from "../src/shop/rewards.ts";
@@ -27,8 +28,8 @@ test("reject malformed percentages, modes and thresholds", () => {
 
 test("use eligible product revenue only, rounding once over the mixed order", () => {
   const award = { orderId: "eligible", percent: 10 };
-  const a = { item: { id: "a" }, cents: 105 };
-  const b = { item: { id: "b" }, cents: 105 };
+  const a = { perPhoto: true, item: { id: "a" }, cents: 105 };
+  const b = { perPhoto: true, item: { id: "b" }, cents: 105 };
   const c = { item: { id: "c" }, cents: 3000, galleryDiscountCents: 1000 };
   assert.deepEqual(applyReward([c], award), { lines: [c] });
   assert.deepEqual(applyReward([a], null), { lines: [a] });
@@ -74,7 +75,14 @@ test("feedback grants a single immutable outcome at the fee-inclusive threshold"
     order("race"),
   ]);
   const submit = (id, draw = 0.99, buyer = "buyer") =>
-    saveResponse(db, id, buyer, "Paper was damaged", draw);
+    saveResponse(
+      db,
+      id,
+      buyer,
+      "Paper was damaged",
+      { version: consentVersion(), locale: "en" },
+      draw,
+    );
   const outcome = (id) =>
     db
       .prepare("SELECT percent FROM feedback WHERE orderId=?")
@@ -117,7 +125,12 @@ test("D1 redeems once, rolls back failures and requires review if a higher award
   for (const key of ["name", "size", "configuration", "files", "pricing"])
     product[key] = JSON.parse(product[key]);
   const lines = [
-    { item: { id: "item", productId: "sample" }, cents: 1000, quantity: 1 },
+    {
+      perPhoto: true,
+      item: { id: "item", productId: "sample" },
+      cents: 1000,
+      quantity: 1,
+    },
   ];
   const cart = {
     source: "user",
@@ -149,14 +162,22 @@ test("D1 redeems once, rolls back failures and requires review if a higher award
       )
       .bind(id, user, percent)
       .run();
+    await db
+      .prepare(
+        "INSERT INTO feedbackPublication(orderId,locale,permissionVersion) VALUES(?, 'en', ?)",
+      )
+      .bind(id, consentVersion())
+      .run();
   }
   await grant("five", 5);
   await grant("twenty", 20, "other");
-  const lookup = () => db.prepare(bestReward).bind("buyer").first();
+  const lookup = () => db.prepare(checkoutReward()).bind("buyer").first();
   function commit(award, key = "key", items = lines) {
     const priced = applyReward(items, award);
     const snapshot = {
       checkout: address,
+      deliveryFee: 250,
+      paymentFee: 0,
       total: 1250 - (priced.reward?.cents ?? 0),
       ...priced,
     };

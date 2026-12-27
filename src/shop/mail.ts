@@ -31,7 +31,8 @@ const letters = {
     sets: (n: number) => (n === 1 ? "1 set" : n + " sets"),
     more: (n: number) => "+ " + n + " more",
     feedback: "Leave feedback",
-    privacy: "Your feedback is private and helps us improve our service.",
+    privacy:
+      "Your feedback is private and helps us improve our service. If you let us quote it anonymously, you’ll get 5% off your next prints, whatever you say.",
   },
   sk: {
     confirmed: "Ďakujeme za objednávku!",
@@ -48,7 +49,8 @@ const letters = {
     more: (n: number) =>
       "+ " + n + (n === 1 ? " položka" : n < 5 ? " položky" : " položiek"),
     feedback: "Ohodnotiť objednávku",
-    privacy: "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby.",
+    privacy:
+      "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby. Ak nám dovolíte anonymne ho citovať, získate 5 % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.",
   },
 };
 

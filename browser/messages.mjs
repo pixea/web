@@ -312,8 +312,8 @@ for (const locale of ["en", "sk"]) {
         assert.match(
           body,
           sk
-            ? /Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby\./
-            : /Your feedback is private and helps us improve our service\./,
+            ? /Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby\.[^]*anonymne[^]*5 %/
+            : /Your feedback is private and helps us improve our service\.[^]*anonymously[^]*5%/,
         );
       assert.equal(
         letters.filter((m) =>

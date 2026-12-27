@@ -1,3 +1,4 @@
+import { publicationVersion } from "../src/shop/rewards.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startShop } from "../browser/local.mjs";
@@ -144,9 +145,15 @@ test("each interval authorizes one real print saving and D1 rejects stale, chang
     .run();
   await db
     .prepare(
-      "INSERT INTO feedback(orderId,response,userId,percent) VALUES('earlier','ok',?,10)",
+      "INSERT INTO feedback(orderId,response,userId,percent) VALUES('earlier','ok',?,5)",
     )
     .bind(user)
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO feedbackPublication(orderId,locale,permissionVersion) VALUES('earlier', 'en', ?)",
+    )
+    .bind(publicationVersion)
     .run();
   assert.equal(await submit(current), null);
   await db
@@ -160,6 +167,7 @@ test("each interval authorizes one real print saving and D1 rejects stale, chang
     .prepare("UPDATE user SET cart=? WHERE id=?")
     .bind(JSON.stringify(content), user)
     .run();
+  await db.prepare("DELETE FROM feedbackPublication").run();
   await db.prepare("DELETE FROM feedback").run();
   const edited = {
     ...content,

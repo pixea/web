@@ -5,14 +5,12 @@ import { redirect as navigate } from "next/navigation";
 import { readCart, startCart, editCart } from "@/db/cart";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
-import { eq } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import Image from "next/image";
 import QRCode from "qrcode";
 import { auth } from "@/auth";
 import getDb from "@/db";
-import { feedback } from "@/db/schema";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
@@ -25,7 +23,12 @@ import { ColorStrip } from "@/components/shop/color-strip";
 import { OrderSummary, SummaryRow } from "@/components/shop/order-summary";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import RewardLine from "@/components/reward-line";
-import { rewardTestsEnabled, saveResponse } from "@/shop/rewards";
+import {
+  consentVersion,
+  rewardTestsEnabled,
+  saveResponse,
+} from "@/shop/rewards";
+import { feedbackStatus, withdraw } from "@/shop/feedback";
 import { SupportLinks } from "@/components/shop-info";
 import { OrderConversation } from "@/components/order-conversation";
 import { conversation } from "@/shop/conversation";
@@ -50,8 +53,28 @@ async function respond(id: string, form: FormData) {
   )
     return;
   const order = await personalOrder(id);
-  if (order?.status !== "delivered") return;
-  await saveResponse(getDb().$client, id, user.id, response);
+  if (order?.status !== "delivered" || order.cancelledAt) return;
+  const version = form.get("publish");
+  if (version !== null && version !== consentVersion()) return;
+  const locale = (await getLocale()) as Locales;
+  await saveResponse(
+    getDb().$client,
+    id,
+    user.id,
+    response,
+    typeof version === "string" ? { version, locale } : undefined,
+  );
+  revalidatePath("/[locale]/orders/feedback", "page");
+  revalidatePath("/[locale]/receipt/[id]", "page");
+}
+
+async function revoke(id: string) {
+  "use server";
+  const user = (await auth())?.user;
+  if (!user?.verified || !user.id || !(await personalOrder(id))) return;
+  await withdraw(getDb().$client, id, user.id);
+  revalidatePath("/[locale]/contact", "page");
+  revalidatePath("/[locale]/orders/feedback", "page");
   revalidatePath("/[locale]/receipt/[id]", "page");
 }
 
@@ -64,6 +87,7 @@ export default async function Receipt({
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const rewards = await getTranslations("Rewards");
+  const feedback = await getTranslations("Feedback");
   const labels = await getTranslations("Checkout");
   const itemText = await getTranslations("OrderItem");
   const order = await personalOrder(id);
@@ -149,10 +173,8 @@ export default async function Receipt({
   const answered =
     complete &&
     verified &&
-    (await getDb().query.feedback.findFirst({
-      columns: { userId: true, percent: true, redeemedBy: true },
-      where: eq(feedback.orderId, id),
-    }));
+    viewer.id &&
+    (await feedbackStatus(getDb().$client, id, viewer.id));
   return (
     <article className="my-4 w-full max-w-4xl space-y-7 sm:my-8">
       {pending ? (
@@ -185,16 +207,36 @@ export default async function Receipt({
       {complete &&
         (answered ? (
           <div role="status" className="space-y-2">
-            <p>{t.thanks}</p>
-            {rewardTestsEnabled() &&
-              answered.percent &&
-              answered.userId === viewer?.id && (
-                <p className="font-medium text-green-11">
-                  {rewards(answered.redeemedBy ? "redeemed" : "earned", {
-                    percent: answered.percent,
-                  })}
-                </p>
-              )}
+            <p className="font-semibold">{t.thanks}</p>
+            {answered.percent &&
+            answered.permissionVersion === consentVersion() ? (
+              <p>
+                {rewards(answered.redeemed ? "redeemed" : "earned", {
+                  percent: answered.percent,
+                })}
+              </p>
+            ) : null}
+            {answered.withdrawnAt ? (
+              <p>{feedback("withdrawn")}</p>
+            ) : answered.permissionVersion ? (
+              <>
+                {answered.excerpt && (
+                  <blockquote className="my-4 border-l-2 border-[var(--link)] pl-4 [overflow-wrap:anywhere]">
+                    {answered.excerpt}
+                  </blockquote>
+                )}
+                <form action={revoke.bind(null, id)}>
+                  <button
+                    className="text-link inline-flex min-h-11 items-center text-sm"
+                    type="submit"
+                  >
+                    {feedback("withdraw")}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <p>{feedback("private")}</p>
+            )}
           </div>
         ) : verified ? (
           <form className="grid gap-3" action={respond.bind(null, id)}>
@@ -207,6 +249,24 @@ export default async function Receipt({
                 required
                 maxLength={2000}
               />
+            </label>
+            <label className="flex items-start gap-3 py-1 text-[0.9375rem]">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-[var(--link)]"
+                name="publish"
+                value={consentVersion()}
+              />
+              <span>
+                {feedback("permission")}
+                <span className="mt-1 block text-sm text-[var(--muted)]">
+                  {!rewardTestsEnabled() && <>{feedback("offer")} </>}
+                  {feedback("optional")}{" "}
+                  <Link href="/terms" className="underline underline-offset-2">
+                    {feedback("terms")}
+                  </Link>
+                </span>
+              </span>
             </label>
             <button className="btn btn-main justify-self-start" type="submit">
               {t.feedback}

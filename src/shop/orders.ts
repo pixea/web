@@ -13,12 +13,7 @@ import {
 } from "./discounts";
 import { quoteItem } from "@/utils/pricing";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
-import {
-  applyReward,
-  bestReward,
-  rewardTestsEnabled,
-  type Reward,
-} from "./rewards";
+import { applyReward, checkoutReward, type Reward } from "./rewards";
 import type { Line, Snapshot } from "./model";
 
 export function digest(value: unknown) {
@@ -135,9 +130,9 @@ export async function quoteCart(cart: ActiveCart) {
     });
   }
   const award =
-    rewardTestsEnabled() && cart.source === "user" && !cart.access
+    cart.source === "user" && !cart.access
       ? await getDb()
-          .$client.prepare(bestReward)
+          .$client.prepare(checkoutReward())
           .bind(cart.userId)
           .first<Reward>()
       : null;
@@ -152,14 +147,14 @@ export async function quoteCart(cart: ActiveCart) {
         `
       SELECT l.since,l.reason,u.email FROM retentionLog l JOIN user u ON u.id=?
       WHERE l.key=? AND l.state='offered' AND l.since>? AND u.emailVerified IS NOT NULL
-      AND NOT EXISTS (${bestReward})
+      AND NOT EXISTS (${checkoutReward()})
     `,
       )
       .bind(
         cart.userId,
         offerKey(cart.userId, cart.content),
         Date.now() - reminderLifetime,
-        cart.userId,
+        cart.access?.resume ? null : cart.userId,
       )
       .first<{ since: number; reason: string; email: string }>();
     if (row?.email) {

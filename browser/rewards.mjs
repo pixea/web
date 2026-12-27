@@ -148,6 +148,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
     await shop
       .locator("textarea[name=response]")
       .fill("The print was darker than expected.");
+    await shop.locator("input[name=publish]").check();
     await shop.getByRole("button", { name: "Share feedback" }).click();
     await shop.getByText("Thank you for your feedback.").waitFor();
   };
@@ -185,6 +186,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   const other = await customer.context().newPage();
   await other.goto("/en/receipt/second");
   await other.locator("textarea[name=response]").fill("Thank you");
+  await other.locator("input[name=publish]").check();
   await other.getByRole("button", { name: "Share feedback" }).click();
   await other.getByText(/You earned 15%/).waitFor();
   await other.close();
@@ -268,7 +270,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   assert.deepEqual(errors, []);
 });
 
-test("the normal Worker cannot expose, grant or spend rewards, including with previously stored settings", async (t) => {
+test("private feedback and old settings never unlock a discount or expose experimental controls", async (t) => {
   const { db, origin, admin, customer } = await purchase(t);
   await admin.goto("/en/orders");
   assert.equal(await admin.locator('main a[href="/en/rewards"]').count(), 0);
@@ -355,4 +357,193 @@ test("the normal Worker cannot expose, grant or spend rewards, including with pr
   const text = await customer.locator("main").innerText();
   assert.doesNotMatch(text, /Feedback discount/);
   assert.match(text, /12\.50/);
+});
+
+test("optional permission earns one reward, only staff can publish and the customer can withdraw", async (t) => {
+  const { db, mf, customer, admin, shot, errors, origin } = await purchase(
+    t,
+    process.env.FEEDBACK_SHOTS,
+  );
+  const item = {
+    id: "prints",
+    productId: "sample",
+    size: { dimensions: [100, 150] },
+    configuration: [],
+    files: {
+      pieces: 1,
+      items: [
+        {
+          id: "file",
+          name: "Lake.jpg",
+          s3Key: "test/lake",
+          pieces: 5,
+          size: 4,
+          hasThumbnail: false,
+        },
+      ],
+    },
+  };
+  const snapshot = {
+    total: 1250,
+    deliveryFee: 250,
+    paymentFee: 0,
+    destination: "Z-BOX 01",
+    locale: "en",
+    checkout: {
+      payment: "transfer",
+      delivery: "zbox",
+      phone: "+421 900 000 000",
+    },
+    lines: [
+      {
+        item,
+        name: { en: "Photo prints", sk: "Fotografie" },
+        options: { en: [], sk: [] },
+        quantity: 5,
+        perPhoto: true,
+        cents: 1000,
+      },
+    ],
+  };
+  const add = async (id, reference, locale) =>
+    db
+      .prepare(
+        `
+    INSERT INTO "order" (id,reference,email,status,userId,total,snapshot,paid)
+    VALUES (?,?,'customer@example.invalid','delivered','customer',1250,?,1)`,
+      )
+      .bind(id, reference, JSON.stringify({ ...snapshot, locale }))
+      .run();
+  const main = customer.locator("main");
+  const staff = admin.locator("main");
+  const contact = await customer.context().newPage();
+  const token = "test-private@example.invalid";
+  const publication = main.locator("input[name=publish]");
+  const response = main.locator("textarea[name=response]");
+  await add("private", "2600000580", "en");
+  await customer.goto("/en/receipt/private");
+  assert.equal(await publication.isChecked(), false);
+  await response.fill("Please let the colours dry a little longer.");
+  await main.getByRole("button", { name: "Share feedback" }).click();
+  await main.getByText("Your feedback stays private.").waitFor();
+  assert.doesNotMatch(await main.innerText(), /5%|Withdraw/);
+  await shot(customer, "private", 390);
+  for (const lang of ["sk", "en"]) {
+    const sk = lang === "sk";
+    const text = sk
+      ? "Na matnom papieri krásne vynikli farby z nášho výletu."
+      : "The colours came out a little darker than I expected.";
+    const id = lang + "-quote";
+    const url = (sk ? "/sk/potvrdenie/" : "/en/receipt/") + id;
+    const queue = sk ? "/sk/objednavky/hodnotenia" : "/en/orders/feedback";
+    const path = sk ? "/sk/kontakt" : "/en/contact";
+    await add(id, sk ? "2600000581" : "2600000582", lang);
+    await customer.goto(url);
+    assert.equal(await publication.isChecked(), false);
+    await response.fill(text);
+    await shot(customer, lang + "-permission", sk ? 390 : 1280);
+    await response.fill(text + " " + token);
+    await publication.check();
+    await main
+      .getByRole("button", {
+        name: sk ? "Odoslať hodnotenie" : "Share feedback",
+      })
+      .click();
+    await main
+      .getByText(sk ? /Získali ste zľavu 5/ : /You earned 5%/)
+      .waitFor();
+    assert.equal(await main.locator("textarea[name=response]").count(), 0);
+    await shot(customer, lang + "-earned", sk ? 390 : 1280);
+    assert.equal(
+      (await customer.request.get(queue, { maxRedirects: 0 })).status(),
+      307,
+    );
+    await contact.goto(path);
+    assert.equal(await contact.locator("blockquote").count(), 0);
+    await admin.goto(queue);
+    const input = staff.locator("textarea[name=excerpt]");
+    const publish = staff.getByRole("button", {
+      name: sk ? "Zverejniť úryvok" : "Publish excerpt",
+    });
+    assert.equal(await input.count(), 1);
+    await publish.click();
+    await staff.getByRole("alert").waitFor();
+    await input.fill(text);
+    await admin.reload();
+    await input.fill(text);
+    await shot(admin, lang + "-review", sk ? 390 : 1280);
+    await publish.click();
+    await staff.locator("blockquote").getByText(text).waitFor();
+    await shot(admin, lang + "-published", sk ? 390 : 1280);
+    await contact.reload();
+    const publicText = contact.locator("blockquote");
+    assert.ok((await publicText.innerText()).includes(text));
+    assert.match(await contact.locator("figcaption").innerText(), /5\s*%/);
+    const html = await (await contact.request.get(path)).text();
+    assert.ok(
+      !html.includes(token) &&
+        !html.includes(id) &&
+        !html.includes("260000058"),
+    );
+    await shot(contact, lang + "-contact", 1280);
+    await shot(contact, lang + "-contact", 390);
+    await contact.emulateMedia({ colorScheme: "dark" });
+    await shot(contact, lang + "-contact-dark", 320);
+    await contact.emulateMedia({ colorScheme: "light" });
+    if (sk) {
+      await customer.reload();
+      assert.equal(await main.locator("blockquote").innerText(), text);
+      await main
+        .getByRole("button", { name: "Odvolať súhlas so zverejnením" })
+        .click();
+      await main.getByText(/Súhlas ste odvolali/).waitFor();
+      await shot(customer, "sk-withdrawn", 390);
+      await admin.reload();
+    } else
+      await staff.getByRole("button", { name: "Hide", exact: true }).click();
+    await staff
+      .getByText(sk ? /Na kontrolu nečakajú/ : /No feedback waiting/)
+      .waitFor();
+    await contact.reload();
+    assert.equal(await publicText.count(), 0);
+  }
+  await contact.close();
+  const bucket = await mf.getR2Bucket("PHOTOS");
+  await bucket.put("original/test/lake", "jpeg");
+  await db
+    .prepare("UPDATE user SET cart=? WHERE id='customer'")
+    .bind(
+      JSON.stringify({
+        id: crypto.randomUUID(),
+        saved: new Date().toISOString(),
+        items: [item],
+      }),
+    )
+    .run();
+  await customer.goto("/en/order?bag=1");
+  await main.getByText(/Feedback discount · 5% of €10.00/).waitFor();
+  await main.locator("select[name=point]").selectOption("Z001");
+  await shot(customer, "en-bag", 390);
+  await main.getByRole("button", { name: "Review order" }).click();
+  await main.getByRole("checkbox").check();
+  await shot(customer, "en-checkout", 1280);
+  await main
+    .getByRole("button", { name: "Order with obligation to pay" })
+    .click();
+  await customer.waitForURL(origin + "/en/receipt/*");
+  await main.getByText(/Feedback discount · 5% of €10.00/).waitFor();
+  await shot(customer, "en-receipt", 390);
+  const placed = await db
+    .prepare('SELECT * FROM "order" WHERE checkoutKey IS NOT NULL')
+    .first();
+  assert.equal(placed.total, 1200);
+  assert.equal(JSON.parse(placed.snapshot).deliveryFee, 250);
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) n FROM feedback WHERE redeemedBy=?")
+      .bind(placed.id)
+      .first("n"),
+    1,
+  );
+  assert.deepEqual(errors, []);
 });

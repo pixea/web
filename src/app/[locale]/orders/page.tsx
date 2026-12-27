@@ -3,6 +3,7 @@ import OrderSearch from "./search";
 import StaffHeading from "./heading";
 import {
   ChartBarIcon,
+  ChatBubbleBottomCenterTextIcon,
   ExclamationCircleIcon,
   GiftIcon,
   EnvelopeIcon,
@@ -65,6 +66,10 @@ export default async function OrdersPage({
           <Link prefetch={false} href="/orders/messages">
             <EnvelopeIcon className="size-5" />
             {locale === "sk" ? "Správy" : "Messages"}
+          </Link>
+          <Link prefetch={false} href="/orders/feedback">
+            <ChatBubbleBottomCenterTextIcon className="size-5" />
+            {locale === "sk" ? "Hodnotenia" : "Feedback"}
           </Link>
           <Link prefetch={false} href="/margin">
             <ChartBarIcon className="size-5" />
