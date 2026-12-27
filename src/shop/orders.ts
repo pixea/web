@@ -11,6 +11,7 @@ import {
   reminderDiscount,
   reminderLifetime,
 } from "./discounts";
+import { customerPrices } from "./customer-prices";
 import { quoteItem } from "@/utils/pricing";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { applyReward, checkoutReward, type Reward } from "./rewards";
@@ -129,15 +130,26 @@ export async function quoteCart(cart: ActiveCart) {
       },
     });
   }
-  const award =
+  const prices =
     cart.source === "user" && !cart.access
+      ? await customerPrices(getDb().$client, cart.userId, items)
+      : [];
+  const agreed = applyDiscount(
+    lines,
+    prices.length
+      ? { source: "customer", reason: "agreed-price", prices }
+      : null,
+  );
+  const award =
+    !agreed.reward && cart.source === "user" && !cart.access
       ? await getDb()
           .$client.prepare(checkoutReward())
           .bind(cart.userId)
           .first<Reward>()
       : null;
-  let priced = applyReward(lines, award);
+  let priced = agreed.reward ? agreed : applyReward(lines, award);
   if (
+    !agreed.reward &&
     !award &&
     cart.source === "user" &&
     (!cart.access || cart.access.resume)
@@ -176,10 +188,11 @@ export async function quoteCart(cart: ActiveCart) {
     cart.content.id,
     cart.content.saved,
     priced.lines,
+    ...(prices.length ? [prices] : []),
     ...(award ? [award] : []),
     ...(priced.reward?.expiresAt ? [priced.reward] : []),
   ]);
-  return { catalog, ...priced, award, subtotal, revision };
+  return { catalog, ...priced, award, prices, subtotal, revision };
 }
 
 export async function originalsPresent(cart: ActiveCart, lines: Line[]) {

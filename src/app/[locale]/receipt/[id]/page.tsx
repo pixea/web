@@ -23,6 +23,7 @@ import { ColorStrip } from "@/components/shop/color-strip";
 import { OrderSummary, SummaryRow } from "@/components/shop/order-summary";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import RewardLine from "@/components/reward-line";
+import { LinePrice } from "@/components/shop/line-price";
 import {
   consentVersion,
   rewardTestsEnabled,
@@ -366,6 +367,7 @@ export default async function Receipt({
                 perPhoto,
                 cents,
                 beforeReward,
+                customerPercent,
               }) => {
                 const files = item.files.items.map((file) => (
                   <li className="[overflow-wrap:anywhere]" key={file.id}>
@@ -384,7 +386,12 @@ export default async function Receipt({
                         {perPhoto ? t.pieces : t.sets}
                       </h2>
                       <strong className="shrink-0 text-lg tabular-nums">
-                        {money(beforeReward ?? cents, locale)}
+                        <LinePrice
+                          locale={locale}
+                          cents={cents}
+                          before={beforeReward}
+                          percent={customerPercent}
+                        />
                       </strong>
                     </div>
                     <p className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">

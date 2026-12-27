@@ -30,15 +30,17 @@ export type Details = {
   address: Address;
 };
 export type Saving = {
-  source?: "reminder" | "feedback";
   reason?: string;
   expiresAt?: number;
-  percent: number;
   eligible: number;
   cents: number;
-};
+} & (
+  | { source?: "reminder" | "feedback"; percent: number }
+  | { source: "customer"; percent?: number }
+);
 export type Line = {
   beforeReward?: number;
+  customerPercent?: number;
   galleryDiscountCents?: number;
   item: OrderItemPayload;
   name: Record<Locales, string>;

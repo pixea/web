@@ -3,7 +3,8 @@
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { editCart, readCart } from "@/db/cart";
-import { activeProducts, editorView } from "./editor";
+import { agreementLine } from "@/shop/customer-prices";
+import { activeProducts, editorView, accountRate } from "./editor";
 import { plan, prepare, type Plan } from "@/shop/instructions/plan";
 import { options, digest } from "@/shop/orders";
 import { quoteItem } from "@/utils/pricing";
@@ -27,11 +28,20 @@ export async function suggest(
   const result = prepare(product, item, choice.data);
   if (!result) return null;
   const { quote, soft } = result;
+  const percent = await accountRate(product.id);
   const info = {
     name: product.name[locale],
     size: quote.item.size.dimensions,
     options: options(product, quote.item, locale),
-    cents: quote.cents,
+    cents: percent
+      ? agreementLine(
+          product,
+          quote.item,
+          active.content.items ?? [],
+          quote.cents,
+          percent,
+        )
+      : quote.cents,
     quantity: quote.quantity,
     soft,
     perPhoto: quote.perPhoto,
@@ -80,14 +90,24 @@ export async function confirmSettings(
 ) {
   const locale = (await getLocale()) as Locales;
   const products = await activeProducts(locale);
+  const active = await readCart();
+  const productId = active?.content.items?.find(
+    (item) => item.id === id,
+  )?.productId;
+  const product = products.find((product) => product.id === productId);
+  if (!product) throw Error("Product unavailable");
+  const percent = await accountRate(product.id);
   await editCart((cart) => {
     const item = cart.items?.find((i) => i.id === id);
     if (!item || cart.saved !== saved) throw Error("Item changed");
-    const quote = quoteItem(
-      products.find((p) => p.id === item.productId),
-      item,
-    );
-    if (!quote.ok || quote.cents !== cents) throw Error("Price changed");
+    const quote = quoteItem(product, item);
+    if (
+      !quote.ok ||
+      (percent
+        ? agreementLine(product, item, cart.items ?? [], quote.cents, percent)
+        : quote.cents) !== cents
+    )
+      throw Error("Price changed");
     delete item.needsConfirmation;
   });
 }

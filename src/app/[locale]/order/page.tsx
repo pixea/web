@@ -77,7 +77,6 @@ export default async function OrderPage({
       authenticated={cart.source === "user"}
     />
   );
-  const list = <OrderItems lines={lines} />;
   return (
     <Container className="w-full" mt="4">
       {cart.access?.resume ? (
@@ -111,9 +110,7 @@ export default async function OrderPage({
         </div>
       )}
       {(!cart.access || cart.access.resume) && ready ? (
-        <Checkout header={header} liveCart={liveCart}>
-          {list}
-        </Checkout>
+        <Checkout header={header} liveCart={liveCart} lines={lines} />
       ) : (
         <>
           {liveCart}
@@ -135,7 +132,7 @@ export default async function OrderPage({
                 {t("contact")}
               </Link>
             )}
-            {list}
+            <OrderItems lines={lines} />
           </div>
         </>
       )}

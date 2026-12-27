@@ -108,6 +108,7 @@ export async function placeOrder(
       },
       quote.catalog,
       quote.award,
+      quote.prices,
     );
     if (id) {
       if (resume) (await cookies()).delete(shareCookie);
