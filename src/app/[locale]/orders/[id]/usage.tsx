@@ -83,8 +83,11 @@ export default function Usage({
           ))}
         </ul>
       )}
-      <fieldset disabled={pending} className="space-y-3">
+      <fieldset disabled={pending} className="min-w-0 space-y-3">
         <legend className="font-medium">{t("usage")}</legend>
+        {!estimate && !actual && (
+          <p className="text-sm text-gray-11">{t("free")}</p>
+        )}
         {drafts.map((draft, i) => (
           <MaterialFields
             key={i}
@@ -97,15 +100,20 @@ export default function Usage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             type="button"
+            size="3"
             variant="soft"
+            disabled={drafts.length >= 100}
             onClick={() => change([...drafts, blankMaterial])}
           >
             {t("add")}
           </Button>
-          <div className="flex items-center gap-3">
-            <strong>{preview && money(preview.cents, locale)}</strong>
+          <div className="flex flex-wrap items-center gap-3">
+            <strong aria-live="polite" className="tabular-nums">
+              {preview && money(preview.cents, locale)}
+            </strong>
             <Button
               type="submit"
+              size="3"
               disabled={saved || !drafts.length}
               loading={pending}
             >

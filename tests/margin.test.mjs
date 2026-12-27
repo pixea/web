@@ -97,4 +97,37 @@ test("the full period uses net product revenue, Bratislava dates and confirmed c
   assert.equal(panel.total.actual, 0);
   assert.equal(panel.total.estimated, null);
   assert.deepEqual(margin(panel.total), { cents: 0, ratio: null });
+
+  await db
+    .prepare('UPDATE "order" SET materialActuals=? WHERE id=?')
+    .bind(JSON.stringify([costs("a", 2000)]), "start")
+    .run();
+  const all = await marginReport(db, "en", filter);
+  const missing = await marginReport(db, "en", { ...filter, missing: "1" });
+  assert.deepEqual(missing.total, all.total);
+  assert.deepEqual(missing.products, all.products);
+  assert.deepEqual(
+    missing.orders.map((row) => row.id),
+    ["start"],
+  );
+  assert.equal(missing.orders[0].recorded, 1);
+  assert.equal(margin(missing.total), null);
+  const complete = await marginReport(db, "en", {
+    ...filter,
+    missing: "1",
+    product: "print",
+  });
+  assert.deepEqual(complete.orders, []);
+  assert.deepEqual(margin(complete.total), margin(report.total));
+  const unfinished = await marginReport(db, "en", {
+    ...filter,
+    missing: "1",
+    product: "panel",
+  });
+  assert.deepEqual(
+    unfinished.orders.map((row) => row.id),
+    ["start"],
+  );
+  assert.equal(unfinished.total.actual, null);
+  assert.equal(margin(unfinished.total), null);
 });

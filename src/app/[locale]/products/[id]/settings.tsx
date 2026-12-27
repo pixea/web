@@ -86,7 +86,7 @@ function RowActions<T>({
         title={t("up")}
         color="gray"
         variant="ghost"
-        className="!m-0"
+        className="!m-0 !box-border !size-10"
         disabled={index === 0}
         onClick={() => move(-1)}
       >
@@ -99,7 +99,7 @@ function RowActions<T>({
         title={t("down")}
         color="gray"
         variant="ghost"
-        className="!m-0"
+        className="!m-0 !box-border !size-10"
         disabled={index === items.length - 1}
         onClick={() => move(1)}
       >
@@ -113,7 +113,7 @@ function RowActions<T>({
         color="red"
         highContrast
         variant="ghost"
-        className="!m-0"
+        className="!m-0 !box-border !size-10"
         disabled={keepOne && items.length === 1}
         onClick={() => onChange(items.filter((_, i) => i !== index))}
       >
@@ -153,7 +153,7 @@ function Choices({
             }
           />
           <div className="flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm font-medium">
+            <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
                 checked={option.id === field.default}
@@ -177,6 +177,7 @@ function Choices({
       ))}
       <Button
         type="button"
+        size="3"
         variant="soft"
         onClick={() => setOptions([...field.options, newChoice()])}
       >
@@ -238,7 +239,7 @@ export default function Settings({
   }
 
   return (
-    <div className="max-w-3xl space-y-9 [&_input[type=checkbox]]:size-[18px] [&_input[type=checkbox]]:accent-blue-9 [&_input]:scroll-mt-52">
+    <div className="max-w-3xl space-y-9 [&_input[type=checkbox]]:size-[18px] [&_input[type=checkbox]]:accent-blue-9 [&_input]:scroll-mt-32">
       {creating && (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">{products(product.status)}</h2>
@@ -260,7 +261,7 @@ export default function Settings({
             value={product.slug}
             onChange={(slug) => change({ slug })}
           />
-          <label className="flex items-center gap-2 text-sm font-medium">
+          <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={product.files.piecePerFile}
@@ -297,6 +298,7 @@ export default function Settings({
                   <TextField.Root
                     size="3"
                     type="number"
+                    inputMode="decimal"
                     step="any"
                     min="0.01"
                     value={size.dimensions[i] || ""}
@@ -317,7 +319,7 @@ export default function Settings({
               ))}
             </div>
             <div className="flex items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm font-medium">
+              <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
                 <input
                   type="checkbox"
                   checked={!!size.common}
@@ -343,6 +345,7 @@ export default function Settings({
         ))}
         <Button
           type="button"
+          size="3"
           variant="soft"
           onClick={() => setSizes([...sizes, { dimensions: [0, 0] }])}
         >
@@ -368,8 +371,8 @@ export default function Settings({
                 <h3 className="font-semibold">
                   {t("question")} {index + 1}
                 </h3>
-                <div className="flex flex-1 items-center justify-between gap-1 sm:justify-end sm:gap-5">
-                  <label className="flex items-center gap-2 text-sm font-medium">
+                <div className="flex flex-1 basis-full sm:basis-auto items-center justify-between gap-1 sm:justify-end sm:gap-5">
+                  <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
                     <input
                       type="checkbox"
                       checked={!!field.required}
@@ -419,6 +422,7 @@ export default function Settings({
         <div className="flex flex-wrap gap-3">
           <Button
             type="button"
+            size="3"
             variant="soft"
             onClick={() => addQuestion("radio-card")}
           >
@@ -426,6 +430,7 @@ export default function Settings({
           </Button>
           <Button
             type="button"
+            size="3"
             variant="soft"
             onClick={() => addQuestion("textarea")}
           >

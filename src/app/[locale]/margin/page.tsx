@@ -20,6 +20,7 @@ export default async function MarginPage({
     from?: string;
     to?: string;
     product?: string;
+    missing?: string;
     page?: string;
   }>;
 }) {
@@ -46,9 +47,9 @@ export default async function MarginPage({
     dateStyle: "medium",
     timeZone: "Europe/Bratislava",
   });
-  const link = (page: number) => ({
+  const link = (page: number, missing = report?.missing) => ({
     pathname: "/margin" as const,
-    query: { ...filter, page },
+    query: { ...filter, page, ...(missing && { missing: "1" }) },
   });
   function row(r: MarginRow) {
     const value = margin(r);
@@ -73,13 +74,17 @@ export default async function MarginPage({
       >
         {r.kind === "order" ? (
           <div>
-            <Link
-              prefetch={false}
-              href={{ pathname: "/orders/[id]", params: { id: r.id } }}
-              className="font-medium text-blue-11 hover:underline"
+            <a
+              href={
+                getPathname({
+                  locale,
+                  href: { pathname: "/orders/[id]", params: { id: r.id } },
+                }) + "#materials"
+              }
+              className="inline-flex min-h-10 items-center font-medium text-blue-11 hover:underline"
             >
               #{r.label}
-            </Link>
+            </a>
             <time
               dateTime={r.created}
               className="ml-3 text-sm text-gray-11 sm:ml-0 sm:block"
@@ -147,6 +152,7 @@ export default async function MarginPage({
       />
       <p className="mt-2 text-sm text-gray-11">{t("scope")}</p>
       <form className="my-6 grid grid-cols-2 items-end gap-3 text-sm font-medium sm:grid-cols-[1fr_1fr_1.5fr_auto]">
+        {report?.missing && <input type="hidden" name="missing" value="1" />}
         {(["from", "to"] as const).map((key) => (
           <label key={key} className="grid min-w-0 gap-1.5">
             {t(key)}
@@ -196,10 +202,19 @@ export default async function MarginPage({
             </p>
           )}
           {!filter?.product && report.products.map(row)}
-          <Heading as="h2" size="5" mt="6" mb="3">
-            {s.title}
-          </Heading>
-          {columns}
+          <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <Heading as="h2" size="5">
+              {report.missing ? t("incompleteOrders") : s.title}
+            </Heading>
+            {(report.missing || report.total.items > report.total.recorded) && (
+              <Button asChild size="3" variant="soft">
+                <Link prefetch={false} href={link(1, !report.missing)}>
+                  {t(report.missing ? "allOrders" : "incompleteOrders")}
+                </Link>
+              </Button>
+            )}
+          </div>
+          {report.orders.length ? columns : <p>{t("empty")}</p>}
           {report.orders.slice(0, pageSize).map(row)}
           <nav className="my-4 flex justify-between text-blue-11">
             {page > 1 && (

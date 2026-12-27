@@ -1,0 +1,67 @@
+{
+  "period": "2026-02",
+  "currency": "EUR",
+  "unit": "cent",
+  "totals": {
+    "opening": 1800,
+    "supply": 0,
+    "correction": -400,
+    "bank": 1800,
+    "collection": 0,
+    "refund": 400,
+    "closing": 0
+  },
+  "orders": [
+    {
+      "order": "ORDER-101",
+      "documents": [
+        "TEST-000001",
+        "TEST-000002",
+        "TEST-000003"
+      ],
+      "opening": 1800,
+      "change": -1800,
+      "closing": 0
+    }
+  ],
+  "entries": [
+    {
+      "order": "ORDER-101",
+      "kind": "bank",
+      "date": "2026-02-01",
+      "eventDate": "2026-02-01",
+      "recordedAt": "2026-02-01T09:00:00.000Z",
+      "reference": "BANK-8",
+      "document": "TEST-000002",
+      "cents": 1800,
+      "change": -1800
+    },
+    {
+      "order": "ORDER-101",
+      "kind": "correction",
+      "date": "2026-02-01",
+      "eventDate": "2026-02-01",
+      "recordedAt": "2026-02-01T10:00:00.000Z",
+      "reference": "TEST-000003",
+      "original": "TEST-000002",
+      "applied": [],
+      "net": -333,
+      "vat": -67,
+      "cents": -400,
+      "change": -400
+    },
+    {
+      "order": "ORDER-101",
+      "kind": "refund",
+      "date": "2026-02-04",
+      "eventDate": "2026-02-04",
+      "recordedAt": "2026-02-04T09:00:00.000Z",
+      "reference": "RETURN-9",
+      "document": "TEST-000003",
+      "reverses": "BANK-8",
+      "cents": 400,
+      "change": 400
+    }
+  ],
+  "unmatched": []
+}

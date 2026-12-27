@@ -3,6 +3,7 @@
 import {
   startTransition,
   useActionState,
+  useMemo,
   useState,
   useTransition,
 } from "react";
@@ -20,7 +21,7 @@ import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
 import { draftMaterial, readMaterial } from "@/components/material-fields";
 import type { MaterialRule } from "@/shop/materials";
-import Materials from "./materials";
+import Materials, { materialPreview } from "./materials";
 import Settings from "./settings";
 import { productSchema } from "@/db/validation";
 
@@ -51,6 +52,7 @@ const ProductForm = ({
   const materials = useTranslations("Materials");
   const [tab, setTab] = useState("settings");
   const advanced = tab === "json";
+  const [review, setReview] = useState(false);
   const [monaco, setMonaco] = useState(false);
   const [drafts, setDrafts] = useState(() => rules.map(draftMaterial));
   const [editedJson, setEditedJson] = useState(false);
@@ -60,6 +62,24 @@ const ProductForm = ({
   const [aiState, setAiState] = useState({} as GenerateProductDraftState);
   const [isGenerating, startGenerating] = useTransition();
   const mode = id === "new" ? "create" : "update";
+
+  const preview = useMemo(
+    () =>
+      mode === "update" && !advanced
+        ? materialPreview(editorValue, drafts)
+        : undefined,
+    [mode, advanced, editorValue, drafts],
+  );
+  function materialNotice() {
+    if (!preview?.ok || tab !== "settings") return;
+    if (!preview.variants) return materials("checkRows");
+    if (!/(^|[^.\w])materialCost\b/.test(preview.product.pricing.formula ?? ""))
+      return;
+    const { missing } = preview.variants;
+    if (!missing) return materials("paged");
+    if (missing.length) return materials("unpriced", { count: missing.length });
+  }
+  const notice = materialNotice();
 
   const [actionState, action, actionPending] = useActionState(
     saveProductAction,
@@ -81,7 +101,10 @@ const ProductForm = ({
           <SegmentedControl.Root
             className="min-w-0 !max-w-full flex-1 max-[375px]:basis-full xs:flex-none max-xs:[&_.rt-SegmentedControlItemLabel]:!px-1"
             value={tab}
-            onValueChange={setTab}
+            onValueChange={(next) => {
+              setReview(false);
+              setTab(next);
+            }}
           >
             <SegmentedControl.Item value="settings">
               {labels("settings")}
@@ -242,11 +265,27 @@ const ProductForm = ({
             )}
           </div>
         ) : (
-          <fieldset disabled={actionPending}>
+          <fieldset disabled={actionPending} className="min-w-0">
             <input type="hidden" name="values" value={editorValue} />
-            {tab === "materials" ? (
+            {notice && (
+              <button
+                type="button"
+                className="mb-5 flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-3 bg-yellow-3 px-3 py-2 text-left text-sm text-yellow-12"
+                onClick={() => {
+                  setReview(!!(preview?.ok && preview.variants));
+                  setTab("materials");
+                }}
+              >
+                <span>{notice}</span>
+                <span className="font-medium underline underline-offset-4">
+                  {materials("review")}
+                </span>
+              </button>
+            )}
+            {tab === "materials" && preview ? (
               <Materials
-                value={editorValue}
+                preview={preview}
+                review={review}
                 drafts={drafts}
                 change={(next) => {
                   setDrafts(next);
