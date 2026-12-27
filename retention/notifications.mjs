@@ -70,7 +70,7 @@ export async function notify(env, now, send, failures, daily = true) {
         .first()
     )
       return;
-    if (!(await eligible())) return;
+    if (!(await eligible(key))) return;
     try {
       await send(key, email, subject, text, headers);
     } catch {
@@ -78,7 +78,10 @@ export async function notify(env, now, send, failures, daily = true) {
       return;
     }
     await db
-      .prepare("INSERT OR IGNORE INTO retentionLog VALUES(?,?,'sent','notice')")
+      .prepare(
+        `INSERT INTO retentionLog VALUES(?,?,'sent','notice')
+         ON CONFLICT(key) DO UPDATE SET state='sent' WHERE state='attempted'`,
+      )
       .bind(key, now)
       .run();
   }
@@ -135,7 +138,7 @@ export async function notify(env, now, send, failures, daily = true) {
     const bag = JSON.parse(cart);
     const stage = bagStage(bag.saved, now);
     const files = bag.items?.flatMap((i) => i.files?.items ?? []);
-    if (!stage || !files?.length) continue;
+    if (!stage || !bag.id || !files?.length) continue;
     if (!email) continue;
     const locale =
       reminderLocale === "auto"
@@ -166,15 +169,24 @@ export async function notify(env, now, send, failures, daily = true) {
         (sk
           ? "\n\nAk si neželáte ďalšie pripomienky, napíšte na info@pixea.sk."
           : "\n\nTo stop bag reminders, email info@pixea.sk."),
-      async () => {
+      async (key) => {
         for (const f of files)
-          if ((await env.PHOTOS.head("original/" + f.s3Key))?.size !== f.size)
+          if (
+            !f.s3Key ||
+            !Number.isSafeInteger(f.size) ||
+            f.size < 1 ||
+            (await env.PHOTOS.head("original/" + f.s3Key))?.size !== f.size
+          )
             return false;
+        // A lost response must not trigger the same optional reminder a day later.
         return db
           .prepare(
-            "SELECT 1 FROM user WHERE id=? AND email=? AND cart=? AND reminderLocale=? AND emailVerified IS NOT NULL",
+            `INSERT OR IGNORE INTO retentionLog
+             SELECT ?,?,'attempted','bag' FROM user
+             WHERE id=? AND email=? AND cart=? AND reminderLocale=? AND emailVerified IS NOT NULL
+             RETURNING key`,
           )
-          .bind(id, email, cart, reminderLocale)
+          .bind(key, now, id, email, cart, reminderLocale)
           .first();
       },
       {

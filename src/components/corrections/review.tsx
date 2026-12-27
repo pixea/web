@@ -75,6 +75,7 @@ export default function Review({
   paid,
 }: Props) {
   const t = useTranslations("Correction");
+  const instructions = useTranslations("Instructions");
   const locale = useLocale() as Locales;
   const labels = copy[locale];
   const delta = revised && changes(original, revised, locale);
@@ -117,7 +118,9 @@ export default function Review({
                 field === "phone" ||
                 field === "email"
                   ? labels[field]
-                  : t(field);
+                  : field === "comment"
+                    ? instructions("note")
+                    : t(field);
               function value(input: string | number) {
                 if (input === "") return "—";
                 if (field === "payment" || field === "delivery")
@@ -150,12 +153,16 @@ export default function Review({
                   <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                     <div className="text-gray-11 flex flex-wrap items-center justify-end text-right gap-2">
                       {isPhoto && a && <Thumbnail file={a} orderId={orderId} />}
-                      <span className="min-w-0">{value(change.before)}</span>
+                      <span className="min-w-0 whitespace-pre-wrap">
+                        {value(change.before)}
+                      </span>
                     </div>
                     <span className="text-gray-11">→</span>
                     <div className="font-semibold flex flex-wrap items-center gap-2">
                       {isPhoto && b && <Thumbnail file={b} orderId={orderId} />}
-                      <span className="min-w-0">{value(change.after)}</span>
+                      <span className="min-w-0 whitespace-pre-wrap">
+                        {value(change.after)}
+                      </span>
                     </div>
                   </div>
                 </li>

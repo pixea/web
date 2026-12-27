@@ -38,6 +38,7 @@ export default async function AttentionPage({
   const query = await searchParams;
   const { now, sources, configured } = await checks(locale);
   const review = sk ? "Otvoriť objednávku" : "Open order";
+  const mail = sk ? "Skontrolovať e-maily" : "Check emails";
   const invoice = sk ? "Otvoriť faktúru" : "Open invoice";
   const labels = {
     bank: [
@@ -52,16 +53,22 @@ export default async function AttentionPage({
       sk ? "Odoslanie do Verteco zlyhalo" : "Verteco delivery failed",
       invoice,
     ],
-    customer: [sk ? "Čaká na zákazníka" : "Waiting for customer", review],
-    review: [sk ? "Pripravené na kontrolu" : "Ready for staff review", review],
+    customer: [
+      sk ? "Čaká na zákazníka" : "Waiting for customer",
+      sk ? "Zobraziť požiadavku" : "View request",
+    ],
+    review: [
+      sk ? "Pripravené na kontrolu" : "Ready for staff review",
+      sk ? "Porovnať úpravy" : "Compare edits",
+    ],
     stage: [sk ? "Bez zmeny stavu" : "Past waiting limit", review],
     staffMail: [
-      sk ? "Neodoslané upozornenie pre predajňu" : "Staff alert unsent",
-      review,
+      sk ? "Čakajúce upozornenie pre predajňu" : "Staff alert pending",
+      mail,
     ],
     customerMail: [
-      sk ? "Neodoslaný e-mail zákazníkovi" : "Customer email unsent",
-      review,
+      sk ? "Čakajúci e-mail zákazníkovi" : "Customer email pending",
+      mail,
     ],
   };
   const names = {
@@ -169,48 +176,47 @@ export default async function AttentionPage({
             .slice((page - 1) * pageSize, page * pageSize)
             .map((items, i) => {
               const first = items[0];
-              const links = [
-                ...new Map(
-                  items.map((item) => [item.href, labels[item.reason][1]]),
-                ).entries(),
-              ];
               return (
                 <li
                   key={first.orderId ?? i}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-5 sm:grid-cols-[10rem_1fr_auto]"
+                  className="grid items-start gap-x-3 gap-y-2 py-5 sm:grid-cols-[10rem_minmax(0,1fr)]"
                 >
                   <Heading as="h2" size="3" className="break-all tabular-nums">
                     {first.orderId ? "#" : ""}
                     {first.reference}
                   </Heading>
-                  <div className="order-last col-span-2 grid min-w-0 gap-4 sm:order-none sm:col-span-1">
+                  <div className="grid min-w-0 gap-4">
                     {items.map((item, k) => (
-                      <div key={k}>
-                        <p className="font-medium">{labels[item.reason][0]}</p>
-                        <p className="mt-0.5 break-words text-sm text-gray-11">
-                          {item.reference !== first.reference &&
-                            item.reference + " · "}
-                          {item.detail && item.detail + " · "}
-                          <ClockIcon className="mr-1 inline size-4 align-text-bottom" />
-                          <time
-                            dateTime={item.since}
-                            title={format.format(new Date(item.since))}
-                          >
-                            {elapsed(now, item.since)}
-                          </time>
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid gap-3 text-right">
-                    {links.map(([href, label]) => (
-                      <a
-                        className="inline-flex items-center justify-end gap-1 text-sm font-medium text-blue-11 hover:underline"
-                        key={href}
-                        href={href}
+                      <div
+                        key={k}
+                        className="flex flex-col items-start gap-x-4 sm:flex-row sm:items-center sm:justify-between"
                       >
-                        {label} <ArrowRightIcon className="size-4" />
-                      </a>
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {labels[item.reason][0]}
+                          </p>
+                          <p className="mt-0.5 break-words text-sm text-gray-11">
+                            {item.reference !== first.reference &&
+                              item.reference + " · "}
+                            {item.detail && item.detail + " · "}
+                            <ClockIcon className="mr-1 inline size-4 align-text-bottom" />
+                            <time
+                              dateTime={item.since}
+                              title={format.format(new Date(item.since))}
+                            >
+                              {elapsed(now, item.since)}
+                            </time>
+                          </p>
+                        </div>
+                        <a
+                          className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-medium text-blue-11 hover:underline"
+                          href={item.href}
+                        >
+                          {labels[item.reason][1]}
+                          <span className="sr-only"> · {item.reference}</span>
+                          <ArrowRightIcon className="size-4" />
+                        </a>
+                      </div>
                     ))}
                   </div>
                 </li>

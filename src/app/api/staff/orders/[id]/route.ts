@@ -3,7 +3,15 @@ import { getPhotos } from "@/utils/s3";
 import { findOrder } from "@/shop/orders";
 import { fitsZip, streamArchive } from "@/shop/archive";
 import { staff } from "@/app/[locale]/orders/labels";
-import { missingPhotos, printJob } from "@/app/[locale]/orders/photos";
+import {
+  archivePath,
+  missingPhotos,
+  printJob,
+} from "@/app/[locale]/orders/photos";
+
+function index(value: string | null) {
+  return value && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : -1;
+}
 
 export async function GET(
   request: Request,
@@ -22,7 +30,6 @@ export async function GET(
 
   const query = new URL(request.url).searchParams;
   const locale = query.get("locale") === "sk" ? "sk" : "en";
-  const { entries, originals } = printJob(order, locale);
   const photos = getPhotos();
   const headers = {
     "Cache-Control": "private, no-store",
@@ -31,6 +38,7 @@ export async function GET(
   };
 
   if (query.get("archive") === "1") {
+    const { entries, originals } = printJob(order, locale);
     if (!fitsZip(entries))
       return new Response(staff[locale].large, { status: 413, headers });
     if (!originals.length || (await missingPhotos(originals)).size) {
@@ -48,15 +56,13 @@ export async function GET(
       },
     });
   }
-  const file = originals.find(
-    (f) =>
-      String(f.line) === query.get("line") &&
-      String(f.photo) === query.get("photo"),
-  );
+  const line = index(query.get("line"));
+  const photo = index(query.get("photo"));
+  const file = order.snapshot.lines[line]?.item.files.items[photo];
   if (!file) return deny();
   const preview = query.get("preview") === "1";
   const object = await photos.get(
-    (preview ? "thumbnail/" : "original/") + file.key,
+    (preview ? "thumbnail/" : "original/") + file.s3Key,
   );
   if (!object || (!preview && object.size !== file.size)) return deny();
   return new Response(object.body, {
@@ -67,7 +73,9 @@ export async function GET(
       "Content-Disposition": preview
         ? "inline"
         : "attachment; filename*=UTF-8''" +
-          encodeURIComponent(file.name.replace("/", "-")),
+          encodeURIComponent(
+            archivePath(line, photo, file.name).replace("/", "-"),
+          ),
     },
   });
 }

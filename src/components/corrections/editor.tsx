@@ -43,6 +43,7 @@ export default function Editor({
   const locale = useLocale() as Locales;
   const t = useTranslations("Correction");
   const order = useTranslations("OrderItem");
+  const instructions = useTranslations("Instructions");
   const [current, setCurrent] = useState(original);
   const [answers, setAnswers] = useState(() => flags.map(() => ""));
   const [review, setReview] = useState(false);
@@ -207,7 +208,7 @@ export default function Editor({
           {perPhoto && (
             <Copies
               label={order("copies", { name: file.name })}
-              value={file.pieces ?? 1}
+              value={file.pieces ?? item.files.pieces ?? 1}
               onChange={(pieces) =>
                 line(
                   item.id,
@@ -308,9 +309,11 @@ export default function Editor({
       {!review && (
         <>
           {flags.map((flag, index) => {
-            const item = current.lines.find(
+            const lineIndex = current.lines.findIndex(
               (row) => row.item.id === flag.line,
-            )?.item;
+            );
+            const target = current.lines[lineIndex];
+            const item = target?.item;
             const file = source(current, flag);
             return (
               <section
@@ -326,14 +329,21 @@ export default function Editor({
                 </div>
                 {file && item ? (
                   photo(item, file, () => answer(index, "", true))
+                ) : flag.photo || (flag.line && !item) ? (
+                  <strong>{t("removed")}</strong>
                 ) : (
-                  <strong>
-                    {flag.photo
-                      ? t("removed")
-                      : flag.line
-                        ? t("options")
-                        : t("details")}
-                  </strong>
+                  <a
+                    className="w-fit py-1 font-medium text-blue-11 underline underline-offset-2"
+                    href={
+                      target
+                        ? "#correction-item-" + lineIndex
+                        : "#correction-contact"
+                    }
+                  >
+                    {target
+                      ? `${lineIndex + 1}. ${target.name[locale]} · ${t("options")}`
+                      : t("details")}
+                  </a>
                 )}
                 <TextArea
                   rows={1}
@@ -370,7 +380,9 @@ export default function Editor({
                 return (
                   <section
                     key={item.id}
-                    className="grid min-w-0 gap-3 border-y border-gray-6 py-3"
+                    tabIndex={-1}
+                    id={"correction-item-" + index}
+                    className="grid min-w-0 scroll-mt-24 gap-3 border-y border-gray-6 py-3"
                   >
                     <label>
                       {index + 1}. {t("product")}
@@ -436,6 +448,33 @@ export default function Editor({
                         }
                       />
                     )}
+                    <label className="grid gap-1.5">
+                      <span>
+                        {instructions("note")}
+                        {delta.some(
+                          (change) =>
+                            change.field === "comment" &&
+                            change.line === item.id,
+                        ) && (
+                          <span className="text-sm text-blue-11">
+                            {" "}
+                            · {t("edited")}
+                          </span>
+                        )}
+                      </span>
+                      <TextArea
+                        size="3"
+                        rows={2}
+                        maxLength={3000}
+                        value={item.comment ?? ""}
+                        onChange={(event) =>
+                          update((row) => (row.comment = event.target.value))
+                        }
+                      />
+                      <span className="text-sm text-gray-11">
+                        {instructions("explain")}
+                      </span>
+                    </label>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {item.files.items
                         .filter((file) =>
