@@ -238,3 +238,19 @@ test("connector plan is self contained and free of operator credentials", async 
   });
   assert.equal((await run()).ok, true);
 });
+
+test("six-photo measurements use only the disposable cart and clean both file prefixes", async () => {
+  const { api, calls } = harness();
+  const result = await runPreview(api, () => {}, { ...args, suite: "batch" });
+  assert.ok(result.ok);
+  const prefixes = calls
+    .filter((op) => op.query?.prefix)
+    .map((op) => op.query.prefix);
+  assert.equal(prefixes.length, 2);
+  assert.deepEqual(
+    prefixes.map((path) => path.split("/")[0]),
+    ["original", "thumbnail"],
+  );
+  assert.match(prefixes[0], /^original\/[a-f0-9]{64}\/$/);
+  assert.equal(prefixes[0].split("/")[1], prefixes[1].split("/")[1]);
+});

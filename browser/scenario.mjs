@@ -5,16 +5,59 @@ export async function scenario({ page, context, browser }, options) {
   const passed = [],
     network = [],
     warnings = [];
+  const batch = suite === "batch";
+  const measurements = batch
+    ? {
+        visits: [],
+        requests: 0,
+        failed: 0,
+        cancelledAfterResponse: 0,
+        uploads: 0,
+        thumbnails: 0,
+        accessRetries: 0,
+      }
+    : undefined;
   let step = "start",
     status = 0,
     errors = 0,
+    uploadStart,
     image;
   try {
     page.setDefaultTimeout(9000);
     page.on("pageerror", () => errors++);
+    if (batch) {
+      const received = new WeakSet();
+      page.on("response", (response) => {
+        if (response.ok()) received.add(response.request());
+      });
+      page.on("request", () => measurements.requests++);
+      page.on("requestfailed", (r) => {
+        const storage = new URL(r.url()).pathname.startsWith("/api/s3/");
+        if (!storage && r.method() === "GET" && !r.isNavigationRequest())
+          return;
+        if (
+          !storage &&
+          r.failure()?.errorText === "net::ERR_ABORTED" &&
+          received.has(r)
+        )
+          measurements.cancelledAfterResponse++;
+        else measurements.failed++;
+      });
+    }
     page.on("response", (r) => {
       if (r.request().isNavigationRequest()) status = r.status();
       const path = new URL(r.url()).pathname;
+      if (batch && path.startsWith("/api/s3/") && r.ok()) {
+        if (r.request().method() === "PUT") {
+          measurements.uploads++;
+          measurements.lastUploadMs = Date.now() - uploadStart;
+        }
+        if (
+          path.startsWith("/api/s3/thumbnail/") &&
+          r.request().method() === "GET"
+        )
+          measurements.thumbnails++;
+      }
       if (
         path.startsWith("/api/s3/") ||
         r.request().method() === "POST" ||
@@ -53,16 +96,25 @@ export async function scenario({ page, context, browser }, options) {
     };
     const visit = async (path) => {
       let result;
+      let start = Date.now();
       for (let attempt = 0; attempt < 5; attempt++) {
         result = await page.goto(origin + path, {
           waitUntil: "domcontentloaded",
         });
         if (![401, 403].includes(result?.status()) || passed.length) break;
+        if (batch) measurements.accessRetries++;
         // Allow a new Access policy to propagate to the browser's edge.
         await page.waitForTimeout(1000 * (attempt + 1));
+        start = Date.now();
       }
       check(result?.ok() && new URL(page.url()).origin === origin);
       await page.locator("main").waitFor();
+      if (batch)
+        measurements.visits.push({
+          step,
+          ms: Date.now() - start,
+          status: result.status(),
+        });
     };
     const cookie = (name, value) =>
       context.addCookies([
@@ -109,9 +161,40 @@ export async function scenario({ page, context, browser }, options) {
         ["sk", "/sk/objednavka", "Objednávka", 390],
         ["en", "/en/order", "Order", 1280],
       ]) {
-        step = locale + " cart at " + width + "px";
         await page.setViewportSize({ width, height: 844 });
-        await visit(path);
+        if (batch) {
+          const prefix = locale === "sk" ? "/sk/produkt/" : "/en/product/";
+          step = locale + " catalog";
+          await visit("/" + locale);
+          const product = await page
+            .locator('a[href^="' + prefix + '"]')
+            .first()
+            .getAttribute("href");
+          check(product?.startsWith(prefix));
+          for (const [label, target] of [
+            ["product", product],
+            ["order", path],
+          ]) {
+            await client.send("Network.clearBrowserCache");
+            for (const cache of ["fresh", "warm"]) {
+              step = locale + " " + label + " " + cache;
+              await visit(target);
+              await page.waitForLoadState("load");
+              if (label === "product")
+                await page
+                  .locator('main a[href*="?productId="]')
+                  .first()
+                  .waitFor();
+              else
+                await page
+                  .locator('main input[type="file"]')
+                  .first()
+                  .waitFor({ state: "attached" });
+            }
+          }
+        }
+        step = locale + " cart at " + width + "px";
+        if (!batch) await visit(path);
         await page.getByRole("heading", { name: title, exact: true }).waitFor();
         check((await page.locator("html").getAttribute("lang")) === locale);
         await page
@@ -147,9 +230,13 @@ export async function scenario({ page, context, browser }, options) {
           })
         ).data;
       }
-      if (suite === "upload" || suite === "order") {
-        step = "synthetic photo and thumbnail";
-        await input.evaluate((el) => {
+      if (suite === "upload" || batch || suite === "order") {
+        step = batch
+          ? "six photos and thumbnails"
+          : "synthetic photo and thumbnail";
+        const count = batch ? 6 : 1;
+        uploadStart = Date.now();
+        await input.evaluate((el, count) => {
           const canvas = document.createElement("canvas");
           canvas.width = 320;
           canvas.height = 240;
@@ -158,31 +245,41 @@ export async function scenario({ page, context, browser }, options) {
           draw.fillRect(0, 0, 320, 240);
           draw.fillStyle = "#fdbd33";
           draw.fillRect(24, 56, 96, 96);
-          const data = atob(canvas.toDataURL("image/jpeg").split(",")[1]);
           const files = new DataTransfer();
-          files.items.add(
-            new File(
-              [Uint8Array.from(data, (c) => c.charCodeAt(0))],
-              "pixea-synthetic.jpg",
-              { type: "image/jpeg" },
-            ),
-          );
+          for (let index = 0; index < count; index++) {
+            if (count > 1) draw.fillRect(144 + index * 20, 60, 8, 90);
+            const data = atob(canvas.toDataURL("image/jpeg").split(",")[1]);
+            files.items.add(
+              new File(
+                [Uint8Array.from(data, (c) => c.charCodeAt(0))],
+                count === 1
+                  ? "pixea-synthetic.jpg"
+                  : "pixea-synthetic-" + index + ".jpg",
+                { type: "image/jpeg" },
+              ),
+            );
+          }
           el.files = files.files;
           el.dispatchEvent(new Event("change", { bubbles: true }));
-        });
+        }, count);
         const loaded = async () =>
           page.waitForFunction(
-            () =>
-              Array.from(document.querySelectorAll("main img")).some(
-                (img) =>
-                  img.src.includes("/api/s3/thumbnail/") &&
-                  img.complete &&
-                  img.naturalWidth > 0,
-              ),
-            undefined,
+            (count) =>
+              new Set(
+                Array.from(document.querySelectorAll("main img"))
+                  .filter(
+                    (img) =>
+                      img.src.includes("/api/s3/thumbnail/") &&
+                      img.complete &&
+                      img.naturalWidth > 0,
+                  )
+                  .map((img) => img.src),
+              ).size === count,
+            count,
             { timeout: 20000 },
           );
         await loaded();
+        if (batch) measurements.readyMs = Date.now() - uploadStart;
         passed.push(step);
         if (suite === "order") {
           step = "order request available";
@@ -231,15 +328,33 @@ export async function scenario({ page, context, browser }, options) {
               await page.screenshot({ type: "jpeg", quality: 85 })
             ).toString("base64");
         }
-        step = "photo persists after reload";
-        await page.reload({ waitUntil: "domcontentloaded" });
+        step = batch
+          ? "six originals after reload"
+          : "photo persists after reload";
+        const reloadStart = Date.now();
+        const refreshed = await page.reload({ waitUntil: "domcontentloaded" });
+        check(refreshed?.ok());
         await loaded();
+        if (batch) measurements.reloadMs = Date.now() - reloadStart;
         passed.push(step);
       }
     }
+    if (batch) {
+      step = "six original uploads without HTTP failures";
+      check(
+        measurements.uploads === 6 &&
+          !measurements.failed &&
+          !network.some((row) => row[2] >= 400 && ![401, 403].includes(row[2])),
+      );
+      check(
+        network.filter((row) => [401, 403].includes(row[2])).length ===
+          measurements.accessRetries,
+      );
+      passed.push(step);
+    }
     step = "browser exceptions";
     check(errors === 0);
-    return { ok: true, passed, warnings, image };
+    return { ok: true, passed, warnings, image, measurements };
   } catch (error) {
     if (!headers) console.error(error.message);
     if (screenshot && suite === "upload")
@@ -255,6 +370,7 @@ export async function scenario({ page, context, browser }, options) {
       warnings,
       image,
       network,
+      measurements,
     };
   } finally {
     if (headers) await browser.close();

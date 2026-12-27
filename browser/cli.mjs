@@ -5,11 +5,14 @@ import { trustedPreviewName } from "../scripts/preview.mjs";
 import { scenario } from "./scenario.mjs";
 import { runPreview } from "./cloudflare.mjs";
 const [mode, suite = "smoke", branch, commit, ...extra] = process.argv.slice(2);
-if (!["smoke", "upload", "order", "roles"].includes(suite) || extra.length)
-  throw Error("Expected smoke, upload, order or roles");
+if (
+  !["smoke", "upload", "batch", "order", "roles"].includes(suite) ||
+  extra.length
+)
+  throw Error("Expected smoke, upload, batch, order or roles");
 if (mode === "local") {
   if (branch || commit || suite === "roles" || suite === "order")
-    throw Error("Use local smoke or upload");
+    throw Error("Use local smoke, upload or batch");
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,

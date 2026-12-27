@@ -39,7 +39,7 @@ export async function runPreview(
   if (
     (name !== "dev" && !/^[a-z0-9-]+-[a-f0-9]{10}$/.test(name)) ||
     !/^[a-f0-9]{40}$/.test(sha) ||
-    !["smoke", "upload", "order", "roles"].includes(suite)
+    !["smoke", "upload", "batch", "order", "roles"].includes(suite)
   )
     throw Error("Invalid preview request");
   const [apps, parent, previews] = await Promise.all([
@@ -156,7 +156,7 @@ export async function runPreview(
         JSON.stringify({ id: contentId, saved: new Date().toISOString() }),
       );
       cleanup.push(() => sql('DELETE FROM "guest-cart" WHERE id=?', cart));
-      if (suite === "upload" || suite === "order") {
+      if (suite === "upload" || suite === "batch" || suite === "order") {
         // Only this run's random cart namespace. Never accept deletion
         // targets from a browser response or from application code.
         const digest = await fingerprint("guest/" + contentId);
