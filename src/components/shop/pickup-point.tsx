@@ -21,11 +21,14 @@ export default function PickupPoint({
   onSelect: (id: string) => void;
 }) {
   const t = useTranslations("Checkout");
+  const order = useTranslations("Order");
   const label = copy[locale].point;
+  const [editing, setEditing] = useState(false);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(20);
   const [invalid, setInvalid] = useState(false);
-  const control = useRef<HTMLDivElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const hint = useId();
   const indexed = useMemo(() => indexPoints(points), [points]);
   if (points.length <= 8)
@@ -49,33 +52,52 @@ export default function PickupPoint({
       </label>
     );
   const results = matchPoints(indexed, query);
+  function close() {
+    setEditing(false);
+    setQuery("");
+    setLimit(20);
+    setInvalid(false);
+    requestAnimationFrame(() => edit.current?.focus());
+  }
   function select(id: string) {
     onSelect(id);
-    setInvalid(false);
-    requestAnimationFrame(() =>
-      control.current?.querySelector<HTMLElement>("input,button")?.focus(),
-    );
+    close();
   }
   return (
-    <div ref={control} className="mt-4">
-      {selected ? (
+    <div
+      className="mt-4"
+      onKeyDown={(event) => {
+        if (
+          editing &&
+          event.key === "Escape" &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      {selected && (
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 [overflow-wrap:anywhere]">{selected.label}</p>
           <button
             type="button"
             className="text-link -mt-2.5 shrink-0"
-            aria-label={t("changePoint")}
-            onClick={() => select("")}
+            ref={edit}
+            aria-label={editing ? undefined : t("changePoint")}
+            onClick={editing ? close : () => setEditing(true)}
           >
-            {t("edit")}
+            {editing ? order("cancel") : t("edit")}
           </button>
         </div>
-      ) : (
+      )}
+      {(!selected || editing) && (
         <>
           <label className="grid gap-1.5 text-sm font-semibold">
-            {label}
+            <span className={selected ? "sr-only" : undefined}>{label}</span>
             <input
               type="search"
+              autoFocus={editing}
               autoComplete="off"
               className="input min-w-0 font-normal"
               placeholder={t("findPoint")}
@@ -106,7 +128,7 @@ export default function PickupPoint({
                   return;
                 event.preventDefault();
                 if (results.length === 1) select(results[0].id);
-                else control.current?.querySelector("button")?.focus();
+                else list.current?.querySelector("button")?.focus();
               }}
             />
           </label>
@@ -121,7 +143,10 @@ export default function PickupPoint({
               <span className="text-[var(--danger)]">{t("point")}</span>
             ) : null}
           </div>
-          <div className="grid max-h-56 divide-y divide-[var(--edge)] overflow-y-auto">
+          <div
+            ref={list}
+            className="grid max-h-56 divide-y divide-[var(--edge)] overflow-y-auto"
+          >
             {results.slice(0, limit).map((point) => (
               <button
                 type="button"
