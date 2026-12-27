@@ -2,6 +2,7 @@ import { sweep } from "../retention/storage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { unzipSync } from "fflate";
 import sharp from "sharp";
 import jsQR from "jsqr";
 import { decode } from "bysquare/pay";
@@ -590,6 +591,27 @@ for (const locale of ["en", "sk"]) {
       await eventually(() => mail.length === 2);
       assert.ok(JSON.stringify(mail[1].to).includes("staff@"));
       assert.equal(mail[1].attachments, undefined);
+      const archive = "/api/staff/orders/" + accepted.id + "?archive=1";
+      assert.equal((await viaMail.request.get(archive)).status(), 404);
+      const job = await staff.request.get(archive);
+      assert.equal(job.status(), 200);
+      const entries = unzipSync(await job.body());
+      const files = snapshot.lines[0].item.files.items;
+      assert.deepEqual(
+        files.map((file) => file.pieces),
+        [4, 3],
+      );
+      const printManifest = new TextDecoder().decode(entries["Pixea.txt"]);
+      assert.ok(printManifest.startsWith("Pixea #" + accepted.reference));
+      assert.equal(Object.keys(entries).length, 3);
+      for (const [i, source] of [
+        "public/family.jpg",
+        "public/products/custom.jpg",
+      ].entries()) {
+        const name = "1/" + (i + 1) + "-" + files[i].name;
+        assert.ok(printManifest.includes(name + " × " + files[i].pieces));
+        assert.deepEqual(Buffer.from(entries[name]), readFileSync(source));
+      }
       if (guest) {
         const secondReceipt = await page.context().newPage();
         await secondReceipt.setViewportSize({ width: 390, height: 844 });
@@ -695,6 +717,11 @@ for (const locale of ["en", "sk"]) {
         .click();
       await eventually(() => mail.length === 4);
       assert.match(mail[3].text, /Thank you\./);
+      assert.equal(
+        mail.filter((m) => /Leave feedback|Ohodnotiť objednávku/.test(m.text))
+          .length,
+        1,
+      );
       await viaMail.reload();
       await viaMail.locator("textarea[name=response]").fill("Good print");
       await viaMail
@@ -733,12 +760,36 @@ for (const locale of ["en", "sk"]) {
       await staff.getByText("Photo access expired").waitFor();
       assert.equal((await staff.request.get(url)).status(), 404);
       assert.ok(await photos.head("original/" + original.s3Key));
+      if (!guest) {
+        assert.equal((await sweep(env, Date.now() + 8 * day, true)).removed, 0);
+        assert.ok(await photos.head("original/" + original.s3Key));
+        await staff
+          .locator("summary")
+          .filter({ hasText: "Record payment" })
+          .click();
+        await staff
+          .getByRole("button", { name: /Confirm carrier collection/ })
+          .click();
+        await staff.getByText(/Payment received/).waitFor();
+      }
+      assert.deepEqual(
+        await db
+          .prepare(
+            'SELECT paid, settledCents, settledBy, status FROM "order" WHERE id=?',
+          )
+          .bind(accepted.id)
+          .first(),
+        {
+          paid: 1,
+          settledCents: accepted.total,
+          settledBy: "admin",
+          status: "delivered",
+        },
+      );
       const result = await sweep(env, Date.now() + 8 * day, true);
-      if (guest) {
-        assert.ok(result.removed > 0);
-        assert.equal(await photos.head("original/" + original.s3Key), null);
-        assert.equal(await photos.head("thumbnail/" + original.s3Key), null);
-      } else assert.equal(result.removed, 0);
+      assert.equal(result.removed, 4);
+      assert.equal(await photos.head("original/" + original.s3Key), null);
+      assert.equal(await photos.head("thumbnail/" + original.s3Key), null);
       assert.equal(
         await db.prepare('SELECT snapshot FROM "order"').first("snapshot"),
         accepted.snapshot,
