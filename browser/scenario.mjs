@@ -262,7 +262,7 @@ export async function scenario({ page, context, browser }, options) {
           el.files = files.files;
           el.dispatchEvent(new Event("change", { bubbles: true }));
         }, count);
-        const loaded = async () =>
+        const loaded = async (expected = count) =>
           page.waitForFunction(
             (count) =>
               new Set(
@@ -275,9 +275,27 @@ export async function scenario({ page, context, browser }, options) {
                   )
                   .map((img) => img.src),
               ).size === count,
-            count,
+            expected,
             { timeout: 20000 },
           );
+        if (batch) {
+          const main = page.locator("main");
+          const manual = main.getByRole("button", { name: "Choose manually" });
+          await manual.or(main.locator("#settings")).first().waitFor();
+          measurements.guided = await manual.isVisible();
+          if (measurements.guided) {
+            step = "six photos in the order prompt";
+            await main.getByText("6 photos", { exact: true }).first().waitFor();
+            await main
+              .getByRole("progressbar")
+              .waitFor({ state: "hidden", timeout: 20000 });
+            await loaded(4);
+            measurements.promptMs = Date.now() - uploadStart;
+            passed.push(step);
+            step = "six originals in the editor";
+            await manual.click();
+          }
+        }
         await loaded();
         if (batch) measurements.readyMs = Date.now() - uploadStart;
         passed.push(step);
