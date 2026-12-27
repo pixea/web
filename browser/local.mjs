@@ -14,6 +14,7 @@ export async function startShop({
   google,
   loseMailResponse,
   attentionHours,
+  points,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
   const mail = [];
@@ -61,7 +62,7 @@ export async function startShop({
           PIXEA_SHIPPING: JSON.stringify({
             courier: { fee: 350, collection: 120 },
             zbox: { fee: 250 },
-            points: [
+            points: points ?? [
               { id: "Z001", label: "Z-BOX 01, Testovacia 1, Bratislava" },
             ],
             suggestions: [

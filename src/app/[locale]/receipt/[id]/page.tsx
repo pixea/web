@@ -15,7 +15,7 @@ import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
-import { personalOrder } from "@/shop/orders";
+import { personalOrder, personalPayment } from "@/shop/orders";
 import Transfer, { BankValue } from "./transfer";
 import { CheckCircleIcon, PhotoIcon } from "@heroicons/react/24/outline";
 import { payCode } from "@/shop/payment";
@@ -28,8 +28,7 @@ import { SupportLinks } from "@/components/shop-info";
 
 async function checkPayment(id: string) {
   "use server";
-  const order = await personalOrder(id);
-  return order?.paid ?? null;
+  return personalPayment(id);
 }
 
 async function respond(id: string, form: FormData) {
@@ -79,7 +78,7 @@ export default async function Receipt({
   const { lines, bank, checkout } = snapshot;
   const amount = money(order.total, locale);
   const qr =
-    !paid && bank && checkout.payment === "transfer"
+    !order.cancelledAt && !paid && bank && checkout.payment === "transfer"
       ? await QRCode.toDataURL(payCode(bank, order.total, reference), {
           margin: 4,
           width: 320,
@@ -118,9 +117,13 @@ export default async function Receipt({
     }, bag.content.id);
     navigate(getPathname({ locale, href: "/order" }));
   }
-  const complete = status === "delivered";
+  const complete = !order.cancelledAt && status === "delivered";
   const corrections = enabled() ? await requests(id) : [];
-  const pending = !complete && corrections[0] && !corrections[0].response;
+  const pending =
+    !order.cancelledAt &&
+    !complete &&
+    corrections[0] &&
+    !corrections[0].response;
   const viewer = complete ? (await auth())?.user : undefined;
   const verified = viewer?.verified;
   const answered =
@@ -195,9 +198,34 @@ export default async function Receipt({
         ))}
       {order.cancelledAt ? null : qr && bank ? (
         <section className="panel !bg-[var(--tint)]">
-          <h2>{t.transfer}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h2>{t.transfer}</h2>
+            <div className="text-xl">
+              <BankValue
+                label={t.amount}
+                value={amount}
+                copyValue={(order.total / 100)
+                  .toFixed(2)
+                  .replace(".", locale === "sk" ? "," : ".")}
+              />
+            </div>
+          </div>
           <p className="mt-1">{t.instructions}</p>
           <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
+            <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
+              <dt className="text-sm">{t.payee}</dt>
+              <dd>
+                <BankValue label={t.payee} value={bank.name} />
+              </dd>
+              <dt className="text-sm">IBAN</dt>
+              <dd>
+                <BankValue label="IBAN" value={bank.iban} iban />
+              </dd>
+              <dt className="text-sm">{t.reference}</dt>
+              <dd>
+                <BankValue label={t.reference} value={reference} />
+              </dd>
+            </dl>
             <div className="grid justify-items-center gap-1 md:col-start-2 md:row-start-1">
               <Image
                 unoptimized
@@ -215,24 +243,6 @@ export default async function Receipt({
                 {t.saveCode}
               </a>
             </div>
-            <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
-              <dt className="text-sm">{t.payee}</dt>
-              <dd className="mb-2 select-all font-medium [overflow-wrap:anywhere] sm:mb-0">
-                {bank.name}
-              </dd>
-              <dt className="text-sm">IBAN</dt>
-              <dd>
-                <BankValue label="IBAN" value={bank.iban} iban />
-              </dd>
-              <dt className="text-sm">{t.reference}</dt>
-              <dd>
-                <BankValue label={t.reference} value={reference} />
-              </dd>
-              <dt className="text-sm">{t.amount}</dt>
-              <dd className="select-all text-xl font-semibold tabular-nums">
-                {amount}
-              </dd>
-            </dl>
           </div>
           <Transfer locale={locale} check={checkPayment.bind(null, id)} />
         </section>

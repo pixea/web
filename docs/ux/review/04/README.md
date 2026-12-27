@@ -18,3 +18,11 @@ These screenshots use the local Worker with synthetic customers and prices. Afte
 After a lost response, Pixea checks the current customer's receipt for the reviewed bag. A connection failure leaves a status check and retries the lookup on reconnect. Only the customer can resubmit. If the order went through, the receipt opens immediately.
 
 The browser tests disconnect a guest and an account holder before and after acceptance. They check the number of submissions and receipt lookups, order ownership, totals, messages and the original payment instructions. Run `node --test browser/checkout.mjs browser/rewards.mjs` to include single-use discount recovery.
+
+## Z-BOX · #51
+
+[Search by town](sk-pickup-search.png) · [Dark mode at 320 px](en-pickup-search.png) · [Selected locker](sk-pickup-selected.png)
+
+Small lists use the native picker. With more than eight locations the customer can search by town, street or postcode. Typing a street name never counts as picking a locker. The server checks its identifier and the current delivery fee at submission. A missing location prompts a new choice.
+
+The 23 test locations come from the local Worker fixture. No live carrier service is connected. Run `node --test browser/delivery.mjs browser/checkout.mjs` after the Worker build.

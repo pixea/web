@@ -87,10 +87,12 @@ export default function Transfer({
 export function BankValue({
   label,
   value,
+  copyValue = value,
   iban = false,
 }: {
   label: string;
   value: string;
+  copyValue?: string;
   iban?: boolean;
 }) {
   const t = useTranslations("Checkout");
@@ -104,7 +106,7 @@ export function BankValue({
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(copyValue);
       setNotice("copied");
     } catch {
       if (field.current)
