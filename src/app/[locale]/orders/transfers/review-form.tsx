@@ -18,7 +18,7 @@ export default function ReviewForm({
   const [failed, setFailed] = useState(false);
   return (
     <form
-      className="mt-5 grid gap-3"
+      className="mt-5 grid gap-3 peer-open:hidden"
       onSubmit={(event) => {
         event.preventDefault();
         const close = closing;

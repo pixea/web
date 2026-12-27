@@ -321,3 +321,114 @@ test("two private receipts reconcile one booked transfer after reconnect and sup
   assert.equal(mail.length, 0);
   assert.deepEqual(errors, []);
 });
+
+test("staff confirm a missing payment reference and check the matching order before settlement", async (t) => {
+  const { db, origin, close, mail } = await startShop({ matchedBank: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext({
+    baseURL: origin,
+    viewport: { width: 390, height: 844 },
+    colorScheme: "light",
+  });
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  await db
+    .prepare(
+      `INSERT INTO "order" (id,reference,snapshot,total,email,created) VALUES ('A','2600000035',?,1390,'julka@example.invalid','2026-01-03T11:00:00Z')`,
+    )
+    .bind(
+      JSON.stringify({
+        total: 1390,
+        bank: { iban: "SK5983300000000000000001" },
+        checkout: { payment: "transfer" },
+      }),
+    )
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO bankMovement(id,source,booked,cents,currency,reason) VALUES('fio:1740','fio','2026-01-05T11:00:00Z',1390,'EUR','unknown')",
+    )
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO user(id,email,emailVerified,role) VALUES('staff','staff@example.invalid',?,'admin')",
+    )
+    .bind(Date.now())
+    .run();
+  const token = crypto.randomUUID();
+  await db
+    .prepare(
+      "INSERT INTO session(sessionToken,userId,expires) VALUES(?,'staff',?)",
+    )
+    .bind(token, Date.now() + 300000)
+    .run();
+  await context.addCookies([
+    { name: "authjs.session-token", value: token, url: origin },
+  ]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const shot = async (name) => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.BANK_SHOTS)
+      await page.screenshot({
+        path: process.env.BANK_SHOTS + "/" + name + ".png",
+        animations: "disabled",
+        fullPage: true,
+      });
+  };
+  for (const sk of [true, false]) {
+    await page.goto(
+      (sk ? "/sk/objednavky/prevody" : "/en/orders/transfers") + "?id=fio:1740",
+    );
+    await page.locator("main summary").click();
+    const field = page.locator("input[name=reference]");
+    await field.fill("2600000034");
+    await page.locator("main [role=alert]").waitFor();
+    await field.fill("2600000035");
+    const form = page.locator("main details");
+    await form.getByText("julka@example.invalid").waitFor();
+    assert.equal(await form.getByRole("checkbox").count(), 0);
+    assert.equal(await form.locator("textarea").count(), 0);
+    const submit = form.getByRole("button", {
+      name: sk ? "Priradiť a označiť ako uhradenú" : "Link and mark as paid",
+    });
+    const optional = form.getByRole("textbox", {
+      name: sk ? "Poznámka (nepovinné)" : "Note (optional)",
+    });
+    assert.equal(await optional.isEditable(), true);
+    assert.equal(await optional.evaluate((el) => el.required), false);
+    await optional.fill("Confirmed by phone");
+    await optional.press("Enter");
+    if (sk) {
+      await field.fill("260000003");
+      await field.fill("2600000035");
+      assert.equal(await optional.inputValue(), "");
+    }
+    await field.press("Enter");
+    assert.equal(await db.prepare('SELECT paid FROM "order"').first("paid"), 0);
+    await shot(sk ? "sk-link" : "en-link");
+    if (sk) {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.setViewportSize({ width: 1280, height: 940 });
+    } else {
+      await submit.click();
+      await page.locator("main [role=status]").waitFor();
+      await page.getByText("Confirmed by phone", { exact: true }).waitFor();
+      await shot("en-linked");
+    }
+  }
+  assert.equal(await db.prepare('SELECT paid FROM "order"').first("paid"), 1);
+  assert.equal(mail.length, 0);
+});
