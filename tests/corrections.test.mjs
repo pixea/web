@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changes, adjustment } from "../src/shop/corrections/compare.ts";
+import { changes, adjustment, draft } from "../src/shop/corrections/compare.ts";
 
 const original = {
   checkout: {
@@ -106,4 +106,36 @@ test("photo additions, deletions, options and automatic consequences stay visibl
       "copies",
     ],
   );
+});
+
+test("compare the effective copies, preserve print comments, and clear reverted edits", () => {
+  const accepted = structuredClone(original);
+  const item = accepted.lines[0].item;
+  item.comment = "Pack separately.";
+  item.files.pieces = 3;
+  delete item.files.items[0].pieces;
+  const edited = structuredClone(accepted);
+  const current = edited.lines[0].item;
+  current.files.items[0].pieces = 3;
+  assert.deepEqual(changes(accepted, edited, "en"), []);
+  assert.equal(draft(edited).items[0].comment, item.comment);
+  current.comment = "Pack together.";
+  current.files.items[0].pieces = 5;
+  assert.deepEqual(
+    changes(accepted, edited, "sk").map(({ field, before, after }) => [
+      field,
+      before,
+      after,
+    ]),
+    [
+      ["comment", "Pack separately.", "Pack together."],
+      ["copies", 3, 5],
+    ],
+  );
+  delete current.comment;
+  assert.equal(draft(edited).items[0].comment, "");
+  assert.equal(changes(accepted, edited, "en")[0].after, "");
+  current.comment = item.comment;
+  delete current.files.items[0].pieces;
+  assert.deepEqual(changes(accepted, edited, "en"), []);
 });

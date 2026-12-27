@@ -13,7 +13,8 @@ import {
   TruckIcon,
 } from "@heroicons/react/24/outline";
 import { Badge, Button, Callout, Heading, TextArea } from "@radix-ui/themes";
-import Image from "next/image";
+import { PrintPreview } from "@/components/corrections/preview";
+import { enabled, requests } from "@/shop/corrections/records";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -72,9 +73,10 @@ export default async function OrderPage({
         .bind(sourceKeys, sourceKeys)
         .first<{ failed: number; removed: number; last: number }>()
     : null;
-  const missing = expired
-    ? new Set(originals.map((x) => x.key))
-    : await missingPhotos(originals);
+  const [missing, corrections] = await Promise.all([
+    expired ? new Set(originals.map((x) => x.key)) : missingPhotos(originals),
+    !order.cancelledAt && !expired && enabled() ? requests(id) : [],
+  ]);
   async function recordCancellation(form: FormData) {
     "use server";
     if (
@@ -116,21 +118,25 @@ export default async function OrderPage({
     revalidatePath("/[locale]/orders/[id]", "page");
   }
   const download = "/api/staff/orders/" + id;
-  const canDownload = !missing.size && fitsZip(entries);
+  const unavailable = expired
+    ? []
+    : originals.filter((file) => missing.has(file.key));
+  const canDownload = !expired && !missing.size && fitsZip(entries);
+  const archive = canDownload && (
+    <Button size="3" asChild>
+      <a href={download + "?archive=1&locale=" + locale}>
+        <ArrowDownTrayIcon className="size-5" />
+        {t.download}
+      </a>
+    </Button>
+  );
   return (
     <div className="my-5 w-full max-w-5xl">
       <StaffHeading
         back={{ href: "/orders", label: t.title }}
         title={labels.order + " #" + order.reference}
       >
-        {canDownload && (
-          <Button size="3" asChild>
-            <a href={download + "?archive=1&locale=" + locale}>
-              <ArrowDownTrayIcon className="size-5" />
-              {t.download}
-            </a>
-          </Button>
-        )}
+        {!corrections.length && archive}
       </StaffHeading>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-11">
         <time dateTime={order.created}>
@@ -166,11 +172,35 @@ export default async function OrderPage({
       ) : null}
       {!expired && !canDownload && (
         <Callout.Root role="alert" color="red" highContrast mt="4">
-          <Callout.Text>{missing.size ? t.partial : t.large}</Callout.Text>
+          <Callout.Text>
+            {missing.size ? t.partial : t.large}
+            {unavailable.length > 0 && (
+              <span className="mt-1 grid max-h-40 overflow-auto">
+                {unavailable.map(({ line, photo }) => (
+                  <a
+                    key={line + "." + photo}
+                    href={`#photo-${line}-${photo}`}
+                    className="w-fit break-all py-2 font-medium underline underline-offset-2"
+                  >
+                    {line + 1}.{photo + 1} ·{" "}
+                    {lines[line].item.files.items[photo].name}
+                  </a>
+                ))}
+              </span>
+            )}
+          </Callout.Text>
         </Callout.Root>
       )}
       {!order.cancelledAt && !expired && (
-        <CorrectionPanel order={order} staff />
+        <CorrectionPanel order={order} staff records={corrections} />
+      )}
+      {corrections.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-6 pt-5">
+          <Heading as="h2" size="6">
+            {sk ? "Pôvodná objednávka" : "Accepted order"}
+          </Heading>
+          {archive}
+        </div>
       )}
       <div className="my-6 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
         <div className="min-w-0 border-t border-gray-6">
@@ -208,11 +238,7 @@ export default async function OrderPage({
               </p>
               {line.item.comment && (
                 <div className="mb-4 break-words">
-                  <strong>
-                    {locale === "sk"
-                      ? "Poznámka k objednávke"
-                      : "Order comment"}
-                  </strong>
+                  <strong>{t.comment}</strong>
                   <p className="whitespace-pre-wrap">{line.item.comment}</p>
                 </div>
               )}
@@ -230,16 +256,23 @@ export default async function OrderPage({
                     return (
                       <li
                         key={photo}
-                        className="flex min-w-0 items-center gap-3"
+                        id={`photo-${i}-${photo}`}
+                        tabIndex={-1}
+                        className="flex min-w-0 scroll-mt-24 items-center gap-3 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
                       >
                         {source.hasThumbnail && !missing.has(key) && (
-                          <Image
-                            unoptimized
-                            src={url + "&preview=1"}
-                            width={120}
-                            height={96}
-                            alt=""
-                            className="h-24 w-28 max-w-[42%] rounded-2 bg-gray-2 object-contain"
+                          <PrintPreview
+                            src={url}
+                            position={`${i + 1}.${photo + 1}`}
+                            file={{
+                              name: source.name,
+                              crop: source.crop,
+                              metadata: {
+                                width: source.metadata?.width,
+                                height: source.metadata?.height,
+                              },
+                            }}
+                            size={line.item.size.dimensions}
                           />
                         )}
                         <div className="min-w-0">
@@ -347,7 +380,9 @@ export default async function OrderPage({
           <section className="border-t border-gray-6 pt-5">
             <Heading as="h2" size="4" className="flex items-center gap-2">
               <CreditCardIcon className="size-5" /> {labels[checkout.payment]}{" "}
-              <span className="ml-auto">{money(order.total, locale)}</span>
+              <span className="ml-auto whitespace-nowrap">
+                {money(order.total, locale)}
+              </span>
             </Heading>
             {checkout.payment === "transfer" && (
               <p className="mt-2 text-sm text-gray-11">

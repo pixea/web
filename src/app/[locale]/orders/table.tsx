@@ -5,23 +5,21 @@ import {
   ClockIcon,
   TruckIcon,
 } from "@heroicons/react/24/outline";
-import type { Order } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { copy, money } from "@/shop/copy";
-import type { Payment } from "@/shop/model";
+import type { QueueRow } from "@/shop/staff-orders";
 import { staff } from "./labels";
 
-type Row = Pick<
-  Order,
-  "id" | "reference" | "total" | "status" | "cancelledAt" | "created" | "paid"
-> & { payment: Payment; correction: "waiting" | "submitted" | null };
+function group(row?: QueueRow) {
+  return row?.cancelledAt ? "cancelled" : row?.status;
+}
 
 export default function OrdersTable({
   rows,
   locale,
 }: {
-  rows: Row[];
+  rows: QueueRow[];
   locale: Locales;
 }) {
   const t = staff[locale];
@@ -50,7 +48,7 @@ export default function OrdersTable({
           index,
         ) => (
           <li key={id}>
-            {rows[index - 1]?.status !== status && (
+            {group(rows[index - 1]) !== group(rows[index]) && (
               <h2 className="mb-1 mt-6 text-lg font-semibold">
                 {cancelledAt
                   ? locale === "sk"
@@ -97,7 +95,7 @@ export default function OrdersTable({
                 )}
               </span>
               <span className="text-right font-semibold tabular-nums">
-                {money(total!, locale)}
+                {money(total, locale)}
               </span>
               <ChevronRightIcon className="col-start-3 row-span-2 row-start-1 size-4 text-gray-10 group-hover:text-blue-11 sm:col-auto sm:row-auto" />
             </Link>

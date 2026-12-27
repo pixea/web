@@ -98,6 +98,7 @@ const itemSchema = orderItemSchema
     productId: true,
     size: true,
     configuration: true,
+    comment: true,
     files: true,
   })
   .extend({
@@ -169,13 +170,18 @@ export async function reviewCorrection(
         crop: previous?.crop,
       });
     }
-    const candidate = { ...input, files: { ...input.files, items: files } };
     const accepted = original.lines.find((line) => line.item.id === input.id);
+    const comment = (input.comment ?? accepted?.item.comment) || undefined;
+    const candidate = {
+      ...input,
+      comment,
+      files: { ...input.files, items: files },
+    };
     if (
       accepted &&
       digest(draftItem(accepted.item)) === digest(draftItem(candidate))
     ) {
-      lines.push(accepted);
+      lines.push({ ...accepted, item: { ...accepted.item, comment } });
       continue;
     }
     const quote = quoteItem(product, candidate);

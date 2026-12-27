@@ -10,7 +10,7 @@ async function landscape(page, sunset) {
     await page.evaluate((warm) => {
       const canvas = document.createElement("canvas");
       canvas.width = 300;
-      canvas.height = 200;
+      canvas.height = warm ? 160 : 200;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
       ctx.fillRect(0, 0, 300, 200);
@@ -95,6 +95,8 @@ test("private print queue, original downloads and independent payment records", 
       size: data.length,
       hasThumbnail: true,
       pieces: index + 2,
+      metadata: { width: 300, height: index ? 160 : 200, type: "jpeg" },
+      ...(index && { crop: { x: 25, y: 50 } }),
     });
   }
   const item = {
@@ -182,6 +184,7 @@ test("private print queue, original downloads and independent payment records", 
       assert.equal((await context.request.get(url + query)).status(), 404);
   }
   const capture = async (name) => {
+    await page.mouse.move(2, 2);
     await page.evaluate(async () => {
       window.scrollTo(0, 0);
       await document.fonts.ready;
@@ -232,6 +235,23 @@ test("private print queue, original downloads and independent payment records", 
       });
     assert.match(await page.locator("main").innerText(), /Matte|Matný papier/);
     assert.match(await page.locator("main").innerText(), /18[.,]00/);
+    await page.getByRole("button", { name: /1\.2 · Landscape/ }).press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.locator("img").evaluate((image) => image.decode());
+    assert.equal(
+      await dialog.locator("img").evaluate((image) => image.src),
+      origin + url + "?line=0&photo=1",
+    );
+    assert.match(await dialog.innerText(), /15 px.*240 × 160 px/);
+    assert.equal(await dialog.getByRole("button").count(), 1);
+    if (process.env.STAFF_SHOTS) {
+      await page.screenshot({
+        path: process.env.STAFF_SHOTS + "/framing-" + width + ".png",
+        animations: "disabled",
+      });
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
     await page.locator("main details summary").first().click();
     await capture("review-" + width);
     if (width === 390) {
@@ -243,15 +263,70 @@ test("private print queue, original downloads and independent payment records", 
       await page.emulateMedia({ colorScheme: "light" });
     }
   }
+  await db
+    .prepare(
+      `
+    WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<41)
+    INSERT INTO "order" (id,reference,status,email,total,snapshot,created)
+    SELECT printf('print-%02d',n),printf('2610%06d',n),'processed','studio@example.invalid',
+      1800,'{"checkout":{"payment":"transfer"}}','2026-01-03T11:00:00Z' FROM seq
+  `,
+    )
+    .run();
+  for (const [route, width] of [
+    ["/en/orders", 1280],
+    ["/sk/objednavky", 390],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(route);
+    const jobs = page.locator("main ol a");
+    assert.equal(await jobs.count(), 40);
+    await page.locator('main nav a[href$="?stage=processed"]').click();
+    await page.waitForURL(
+      (url) => url.searchParams.get("stage") === "processed",
+    );
+    assert.equal(await jobs.first().getAttribute("href"), route + "/D");
+    assert.equal(await jobs.last().getAttribute("href"), route + "/print-39");
+    await page
+      .getByRole("link", {
+        name: width === 390 ? "Ďalšie" : "Next",
+        exact: true,
+      })
+      .click();
+    await page.waitForURL(
+      (url) =>
+        url.searchParams.get("page") === "2" &&
+        url.searchParams.get("stage") === "processed",
+    );
+    assert.deepEqual(
+      await jobs.evaluateAll((links) => links.map((a) => a.pathname)),
+      [route + "/print-40", route + "/print-41"],
+    );
+    await capture("stage-" + width);
+    await page.locator('main nav a[href$="?stage=prepared"]').click();
+    await page.waitForURL(
+      (url) =>
+        url.searchParams.get("stage") === "prepared" &&
+        !url.searchParams.has("page"),
+    );
+    assert.equal(await jobs.count(), 1);
+    assert.equal(await jobs.first().getAttribute("href"), route + "/E");
+  }
   await page.goto("/en/orders?history=1");
   assert.equal(await page.locator("main ol a").count(), 40);
   await page.getByRole("link", { name: "Next", exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get("page") === "2");
   assert.equal(await page.locator("main ol a").count(), 40);
-  assert.equal(
-    (await admin.request.get(url + "?line=0&photo=9")).status(),
-    404,
-  );
+  for (const invalid of [
+    "line=0&photo=9",
+    "line=0&photo=",
+    "line=-1&photo=0",
+    "line=00&photo=0",
+    "photo=0",
+    "line=1&photo=1",
+  ]) {
+    assert.equal((await admin.request.get(url + "?" + invalid)).status(), 404);
+  }
   const original = await admin.request.get(url + "?line=0&photo=0");
   assert.deepEqual(await original.body(), bytes[0]);
   assert.equal(original.headers()["cache-control"], "private, no-store");
@@ -266,7 +341,19 @@ test("private print queue, original downloads and independent payment records", 
   assert.match(manifest, /1\/1-Landscape.jpg × 2/);
   assert.match(manifest, /1\/2-Landscape.jpg × 3/);
   assert.match(manifest, /Sets: 2/);
+  assert.match(
+    manifest,
+    /Crop from left 15 px, top 0 px · print area 240 × 160 px/,
+  );
   assert.match(manifest, /Matte/);
+  assert.match(manifest, /Order comment\n> Please pack prints separately\./);
+  const skEntries = unzipSync(
+    await (await admin.request.get(url + "?archive=1&locale=sk")).body(),
+  );
+  assert.match(
+    new TextDecoder().decode(skEntries["Pixea.txt"]),
+    /Poznámka k objednávke\n> Please pack prints separately\./,
+  );
   for (const [name, index] of [
     ["1/1", 0],
     ["1/2", 1],
@@ -372,4 +459,56 @@ test("private print queue, original downloads and independent payment records", 
   await page.goto("/en/orders/A");
   await page.getByText("Original unavailable").waitFor();
   await capture("missing-390");
+  for (const [route, width] of [
+    ["/en/orders", 390],
+    ["/sk/objednavky", 320],
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(route + "/A");
+    const unavailable = page.getByRole("alert").locator('a[href="#photo-0-1"]');
+    assert.match(await unavailable.innerText(), /1\.2 · Landscape\.jpg/);
+    await unavailable.press("Enter");
+    await page.waitForURL(/#photo-0-1$/);
+    const target = page.locator("li:target");
+    assert.match(
+      await target.innerText(),
+      /Original unavailable|Originál nie je dostupný/,
+    );
+    assert.equal(await target.locator("a,img").count(), 0);
+    assert.equal(await page.locator('main a[href*="archive=1"]').count(), 0);
+    await capture("target-" + width);
+  }
+
+  const expired = Date.now() - 8 * 86400000;
+  await db
+    .prepare(
+      `UPDATE "order" SET status='delivered',photoExpires=? WHERE id='A'`,
+    )
+    .bind(expired)
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO retentionLog(key,since,state,reason) VALUES (?,?,'deleted','expired')`,
+    )
+    .bind("original/" + files[1].s3Key, Date.now())
+    .run();
+  await page.goto("/en/orders/A");
+  await page.getByText("Photo access expired").waitFor();
+  await page.getByText(/Files deleted · 1/).waitFor();
+  assert.match(
+    await page.locator("main").innerText(),
+    /Crop from left 15 px, top 0 px · print area 240 × 160 px/,
+  );
+  assert.equal(
+    await page.locator('main img, main a[href^="/api/staff/"]').count(),
+    0,
+  );
+  for (const path of [
+    "?archive=1",
+    "?line=0&photo=0",
+    "?line=0&photo=0&preview=1",
+  ]) {
+    assert.equal((await admin.request.get(url + path)).status(), 404);
+  }
+  await capture("expired-320");
 });

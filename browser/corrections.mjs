@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { unzipSync } from "fflate";
 import { startShop } from "./local.mjs";
 
 async function acceptedOrder(db, mf, locale) {
@@ -29,6 +30,8 @@ async function acceptedOrder(db, mf, locale) {
   const email = "guest@example.invalid";
   const item = {
     id: "photos",
+    comment:
+      locale === "en" ? "Pack the prints together." : "Fotky zabaľte spolu.",
     productId: "sample",
     size: { dimensions: [100, 150] },
     configuration: [],
@@ -219,6 +222,12 @@ for (const locale of ["en", "sk"]) {
         .first()
         .waitFor();
       await capture(staff, "desktop-02-attention");
+      await main.locator('a[href$="#corrections"]').click();
+      await staff.waitForURL(origin + queue + "/" + id + "#corrections");
+      await main
+        .locator("#corrections")
+        .getByText(waiting, { exact: true })
+        .waitFor();
       const link = new URL(
         mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
       );
@@ -276,6 +285,11 @@ for (const locale of ["en", "sk"]) {
         name: en ? "Confirm framing" : "Potvrdiť orez",
       });
       await approve.waitFor();
+      assert.match(
+        await dialog.innerText(),
+        en ? /cm will be cut off/ : /približne .* cm/,
+      );
+      assert.doesNotMatch(await dialog.innerText(), /PhotoCheck\./);
       await capture(customer, "mobile-02-crop");
       await approve.click();
       const all = edit.getByText(
@@ -375,6 +389,10 @@ for (const locale of ["en", "sk"]) {
       assert.equal(response.snapshot.total, 3110);
       assert.equal(response.snapshot.lines[0].quantity, 104);
       assert.equal(
+        response.snapshot.lines[0].item.comment,
+        snapshot.lines[0].item.comment,
+      );
+      assert.equal(
         response.snapshot.lines[0].item.files.items[1].name,
         "garden.jpg",
       );
@@ -419,12 +437,8 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(waiting, { exact: true }).waitFor();
       assert.equal(mail.length, 3);
       await customer.reload();
-      await edit
-        .locator("summary")
-        .filter({
-          hasText: en ? "Contact and delivery" : "Kontakt a doručenie",
-        })
-        .click();
+      await edit.locator('a[href="#correction-contact"]').click();
+      await edit.locator("#correction-contact").waitFor();
       const contact = edit.locator("details").last();
       assert.equal(
         await contact.locator("input[type=email]").inputValue(),
@@ -476,6 +490,114 @@ for (const locale of ["en", "sk"]) {
       assert.equal(revised.total, 3100);
       assert.equal(mail.length, 4);
       assert.deepEqual(await db.prepare('SELECT * FROM "order"').first(), row);
+
+      // Changing only the comment keeps the accepted price even if the catalog changes.
+      await db
+        .prepare(
+          `UPDATE product SET pricing='{"formula":"files.totalPieces * 99"}'`,
+        )
+        .run();
+      await main
+        .getByText(en ? "Request corrections" : "Požiadať o úpravy", {
+          exact: true,
+        })
+        .click();
+      await flags.getByRole("combobox").selectOption("0");
+      await flags
+        .getByRole("textbox")
+        .fill(
+          en ? "How should we pack these prints?" : "Ako máme fotky zabaliť?",
+        );
+      await flags
+        .getByRole("button", {
+          name: en ? "Send request" : "Odoslať požiadavku",
+        })
+        .click();
+      await main.getByText(waiting, { exact: true }).waitFor();
+      await customer.goto(receipt);
+      await edit.locator('a[href="#correction-item-0"]').click();
+      const comment = edit.getByRole("textbox", {
+        name: en ? /Order comment/ : /Poznámka k objednávke/,
+      });
+      const old = snapshot.lines[0].item.comment;
+      const updated = en
+        ? "Pack the first two separately."
+        : "Prvé dve fotky zabaľte zvlášť.";
+      assert.equal(await comment.inputValue(), old);
+      await comment.fill(updated);
+      await edit.getByText(updated, { exact: true }).waitFor();
+      await comment.fill(old);
+      await edit
+        .getByText(updated, { exact: true })
+        .waitFor({ state: "hidden" });
+      await comment.fill(updated);
+      await edit.getByText(updated, { exact: true }).waitFor();
+      await all.click();
+      await review.click();
+      await send.waitFor();
+      await edit.getByText(old, { exact: true }).waitFor();
+      await edit.getByText(updated, { exact: true }).waitFor();
+      await customer.evaluate(() =>
+        document.querySelector("#correction").scrollIntoView(),
+      );
+      await capture(customer, "mobile-08-comment");
+      await send.click();
+      await customer
+        .locator("main summary")
+        .filter({ hasText: submitted })
+        .nth(2)
+        .waitFor();
+      await staff.goto(attention);
+      await main.locator('a[href$="#corrections"]').click();
+      await staff.waitForURL(origin + queue + "/" + id + "#corrections");
+      await main
+        .locator("#corrections")
+        .getByText(updated, { exact: true })
+        .waitFor();
+      const accepted = main.getByRole("heading", {
+        name: en ? "Accepted order" : "Pôvodná objednávka",
+        exact: true,
+      });
+      await accepted.waitFor();
+      await staff.evaluate(() => window.scrollTo(0, 0));
+      await capture(staff, "desktop-05-comment");
+      if (en) {
+        const archive = accepted.locator("..").getByRole("link");
+        const response = await staff.request.get(
+          await archive.getAttribute("href"),
+        );
+        assert.equal(response.status(), 200);
+        const entries = unzipSync(await response.body());
+        assert.equal(Object.keys(entries).length, 101);
+        const instructions = new TextDecoder().decode(entries["Pixea.txt"]);
+        assert.ok(instructions.includes(old));
+        assert.ok(!instructions.includes(updated));
+        assert.ok(!instructions.includes("garden.jpg"));
+        assert.match(instructions, /1\/50-photo-50\.jpg × 1\n/);
+        for (const [
+          index,
+          file,
+        ] of snapshot.lines[0].item.files.items.entries()) {
+          assert.equal(
+            entries[`1/${index + 1}-${file.name}`].length,
+            file.size,
+          );
+        }
+        assert.deepEqual(
+          Buffer.from(entries["1/2-photo-2.jpg"]),
+          readFileSync("public/family.jpg"),
+        );
+        await response.dispose();
+      }
+      const proposal = JSON.parse(
+        await db
+          .prepare("SELECT response FROM orderCorrection WHERE version=3")
+          .first("response"),
+      ).snapshot;
+      assert.equal(proposal.total, 3000);
+      assert.equal(proposal.lines[0].item.comment, updated);
+      assert.deepEqual(await db.prepare('SELECT * FROM "order"').first(), row);
+      assert.equal(mail.length, 6);
     },
   );
 }

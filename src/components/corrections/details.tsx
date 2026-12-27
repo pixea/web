@@ -29,7 +29,11 @@ export default function Contact({
         {t("details")}
         {mark(JSON.stringify(original) !== JSON.stringify(details))}
       </summary>
-      <div className="grid gap-4 sm:grid-cols-2 mt-3 [&_input]:mt-1 [&_select]:mt-1">
+      <div
+        id="correction-contact"
+        tabIndex={-1}
+        className="grid scroll-mt-24 gap-4 sm:grid-cols-2 mt-3 [&_input]:mt-1 [&_select]:mt-1"
+      >
         {(["email", "phone"] as const).map((field) => (
           <label key={field}>
             {labels[field]}
