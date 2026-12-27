@@ -9,7 +9,7 @@ import type { OrderItemFilePayload } from "@/db/validation";
 import { MAX_UNAUTHENTICATED_FILE_SIZE } from "@/utils/file";
 import { getPhotos } from "@/utils/s3";
 import { uploadBody } from "@/utils/upload-body";
-import { createThumbnail } from "@/utils/thumbnail";
+import { uploadDetails } from "@/utils/thumbnail";
 import { digest } from "@/shop/orders";
 
 type Context = { params: Promise<{ id: string }> };
@@ -106,17 +106,17 @@ export async function PUT(request: Request, { params }: Context) {
     onlyIf: { etagDoesNotMatch: "*" },
     httpMetadata: { contentType: type },
   });
-  if (!stored && (await photos.head(path))?.size !== size) return deny();
+  const photo = stored ?? (await photos.head(path));
+  if (photo?.size !== size || photo.httpMetadata?.contentType !== type)
+    return deny();
   const file: OrderItemFilePayload = {
     id: upload,
     s3Key,
     name,
     size,
     pieces: 1,
-    hasThumbnail: false,
+    ...(await uploadDetails(photo, true)),
   };
-  file.metadata = await createThumbnail(file, true).catch(() => undefined);
-  file.hasThumbnail = !!file.metadata;
   const result = await getDb()
     .$client.prepare(
       `UPDATE orderCorrection SET uploads=json_insert(uploads,'$[#]',json(?))

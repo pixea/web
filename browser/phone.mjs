@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import QRCode from "qrcode";
+import { cameraJpeg, checkRecord } from "../tests/photo-metadata.mjs";
 import { startShop } from "./local.mjs";
 
 async function pair(page, origin, locale) {
@@ -406,7 +407,7 @@ test("a guest can start with an empty bag and expired invitations cannot be rede
 });
 
 test("email and QR open every item, with live edits and owner-only checkout", async (t) => {
-  const { origin, close, mail } = await startShop({ checkout: true });
+  const { db, origin, close, mail } = await startShop({ checkout: true });
   t.after(close);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -421,11 +422,14 @@ test("email and QR open every item, with live edits and owner-only checkout", as
   const first = await device();
   const second = await device();
   const third = await device();
+  const tagged = await cameraJpeg("public/products/custom.jpg");
   for (const entry of desktopPhotos) {
     await first.goto(
       "/en/order/item/" + crypto.randomUUID() + "?productId=sample",
     );
-    await first.locator("main input[type=file]").setInputFiles(photos([entry]));
+    const [file] = photos([entry]);
+    if (entry === desktopPhotos[1]) file.buffer = tagged;
+    await first.locator("main input[type=file]").setInputFiles(file);
     await first
       .getByRole("button", { name: "Continue", disabled: false })
       .click();
@@ -494,8 +498,35 @@ test("email and QR open every item, with live edits and owner-only checkout", as
   assert.equal(await edits(third).count(), 2);
   assert.equal(await third.locator("input[name=phone]").count(), 0);
   await edits(third).last().click();
+  await third.getByRole("textbox", { name: /bicykel/ }).waitFor();
+  const source = await (await third.reload()).text();
+  assert.match(source, /bicykel\.jpg/);
+  assert.doesNotMatch(
+    source,
+    /Fixture Camera|Private Author|ExposureTime|checksum/,
+  );
   await third.getByRole("textbox", { name: /bicykel/ }).fill("5");
   await first.getByText(/· 5 prints/).waitFor();
+  const cart = JSON.parse(
+    await db
+      .prepare("SELECT cart FROM user WHERE email='multiple@example.invalid'")
+      .first("cart"),
+  );
+  assert.equal(cart.items.length, 2);
+  const saved = cart.items[1].files.items[0];
+  assert.equal(saved.pieces, 5);
+  await checkRecord(saved, tagged);
+  assert.ok(!source.includes(saved.metadata.checksum));
+  const live = await third.request.get("/api/phone", {
+    params: { item: cart.items[1].id },
+  });
+  assert.equal(live.status(), 200);
+  const view = await live.json();
+  assert.equal(view.cents, Math.round(cart.items[1].price * 100));
+  assert.deepEqual(view.item.files.items[0].metadata, {
+    width: saved.metadata.width,
+    height: saved.metadata.height,
+  });
   await third.getByRole("button", { name: "See it framed" }).click();
   const canvas = third.getByRole("dialog").locator("canvas");
   await canvas.waitFor();

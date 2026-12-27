@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { unzipSync } from "fflate";
+import { cameraJpeg, checkRecord } from "../tests/photo-metadata.mjs";
 import { startShop } from "./local.mjs";
 
 async function pictures(page) {
@@ -171,6 +172,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   const id = path.split("/").pop();
   const fileInput = owner.locator("main input[type=file]");
   const files = await pictures(owner);
+  files[2].buffer = await cameraJpeg(files[2].buffer);
   const actions = JSON.parse(
     readFileSync(".next/server/server-reference-manifest.json", "utf8"),
   );
@@ -496,7 +498,15 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     [rows[1].id, rows[3].id],
   );
   assert.equal((await photos.list()).objects.length, 12);
-  const sourceKey = cart.items[1].files.items[0].s3Key;
+  const imported = cart.items[1].files.items[0];
+  await checkRecord(imported, files[2].buffer, {
+    gallery: "High Tatras",
+    studio: null,
+  });
+  const html = await (await guest.request.get(guest.url())).text();
+  assert.doesNotMatch(html, /Fixture Camera|Private Author|ExposureTime/);
+  assert.ok(!html.includes(imported.metadata.checksum));
+  const sourceKey = imported.s3Key;
   const preserved = "/api/s3/download?key=" + encodeURIComponent(sourceKey);
   assert.equal((await guest.request.get(preserved)).status(), 200);
   assert.equal((await second.request.get(preserved)).status(), 404);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { unzipSync } from "fflate";
+import { cameraJpeg, checkRecord } from "../tests/photo-metadata.mjs";
 import { startShop } from "./local.mjs";
 
 async function acceptedOrder(db, mf, locale) {
@@ -263,15 +264,29 @@ for (const locale of ["en", "sk"]) {
       assert.ok(
         !(await other.locator("main").innerText()).includes("photo-2.jpg"),
       );
-      await edit
-        .locator('input[type="file"]')
-        .first()
-        .setInputFiles({
-          name: "garden.jpg",
-          mimeType: "image/jpeg",
-          buffer: readFileSync("public/products/panel.jpg"),
-        });
+      const garden = await cameraJpeg("public/products/panel.jpg");
+      const upload = customer.waitForResponse(
+        (r) =>
+          r.url().includes("/api/corrections/") &&
+          r.request().method() === "PUT",
+      );
+      await edit.locator('input[type="file"]').first().setInputFiles({
+        name: "garden.jpg",
+        mimeType: "image/jpeg",
+        buffer: garden,
+      });
       await edit.getByRole("button", { name: /^garden\.jpg/ }).waitFor();
+      const [saved] = JSON.parse(
+        await db
+          .prepare("SELECT uploads FROM orderCorrection")
+          .first("uploads"),
+      );
+      await checkRecord(saved, garden);
+      const visible = await (await upload).json();
+      assert.deepEqual(visible.metadata, {
+        width: saved.metadata.width,
+        height: saved.metadata.height,
+      });
       const replacement = await edit.locator("img").first().getAttribute("src");
       assert.notEqual(replacement, url);
       assert.equal((await staff.request.get(replacement)).status(), 404);
@@ -424,6 +439,7 @@ for (const locale of ["en", "sk"]) {
         .bind(id)
         .first("response");
       const response = JSON.parse(record);
+      await checkRecord(response.snapshot.lines[0].item.files.items[1], garden);
       assert.equal(response.snapshot.total, 3110);
       assert.equal(response.snapshot.lines[0].quantity, 104);
       assert.equal(

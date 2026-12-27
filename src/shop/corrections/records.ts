@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
+import { editorPhoto } from "@/utils/photo-fit";
 import getDb from "@/db";
 import { orderCorrections } from "@/db/schema";
 import type { OrderItemFilePayload } from "@/db/validation";
@@ -24,7 +25,7 @@ export async function requests(id: string) {
 }
 
 export function previewFile(file: OrderItemFilePayload) {
-  return { ...file, s3Key: digest(file.s3Key) };
+  return { ...editorPhoto(file), s3Key: digest(file.s3Key) };
 }
 
 export function previewSnapshot(snapshot: Snapshot): Snapshot {

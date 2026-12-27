@@ -29,4 +29,10 @@ Production runs with both switches enabled. These deployment instructions also d
 
 With cleanup and notices enabled, a failed scan or deletion queues one staff alert per UTC day in `retentionLog`. A `cleanup:YYYY-MM-DD` row stays pending until the mail provider accepts it. The next scan retries the oldest pending alert with the same idempotency key even after cleanup succeeds. During a D1 outage the Worker can only attempt direct delivery. Check scheduled Worker failures separately if the database or mail provider is unavailable.
 
-Order snapshots retain original filenames, print choices, dimensions and available technical metadata for complaint handling. The JPEG parser selects only camera make, model, ISO, aperture, focal length and exposure. A multipart ETag is a storage identifier, not a whole-file digest. Keep these details in the order snapshot for the lifetime of the order. Photo deletion leaves the snapshot intact. When the order is removed, its complaint metadata goes with it. Do not copy filenames or EXIF data into the cleanup log.
+## Complaint records
+
+Keep the original filename, bytes, format, dimensions, print choices, crop and copy count in the order snapshot for the lifetime of the order. Staff can open **Technical details** after the files expire. Replacements belong to the correction record. The original accepted order stays intact.
+
+For new direct uploads, correction uploads and gallery imports, keep only the JPEG camera make, model, ISO, aperture, focal length and exposure when available. Skip GPS, author data and device identifiers. Reading an image header can provide dimensions even when the file exceeds the preview limit. No historical photo backfill is required.
+
+Use the whole-file checksum reported by R2 when available. New gallery originals have a server-computed SHA-256 checksum. A multipart ETag identifies a particular multipart upload and is not a whole-file digest. Editor and correction previews only need the dimensions. Do not copy filenames or EXIF data into the cleanup log.
