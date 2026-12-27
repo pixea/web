@@ -13,7 +13,10 @@ import {
   TruckIcon,
 } from "@heroicons/react/24/outline";
 import { Badge, Button, Callout, Heading, TextArea } from "@radix-ui/themes";
-import { PrintPreview } from "@/components/corrections/preview";
+import {
+  PrintPreview,
+  PrintReview,
+} from "@/components/corrections/print-preview";
 import { enabled, requests } from "@/shop/corrections/records";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
@@ -124,6 +127,32 @@ export default async function OrderPage({
     revalidatePath("/[locale]/orders/[id]", "page");
   }
   const download = "/api/staff/orders/" + id;
+  const byLine = Object.groupBy(
+    originals.map((file, index) => ({ ...file, index })),
+    (file) => file.line,
+  );
+  const prints = expired
+    ? []
+    : originals.map(({ line, photo, key, copies }) => {
+        const { item, name, perPhoto } = lines[line];
+        const file = item.files.items[photo];
+        return {
+          src: missing.has(key)
+            ? undefined
+            : download + "?line=" + line + "&photo=" + photo,
+          size: item.size.dimensions,
+          product: name[locale],
+          quantity: (perPhoto ? t.copies : t.units) + ": " + copies,
+          file: {
+            name: file.name,
+            crop: file.crop,
+            metadata: {
+              width: file.metadata?.width,
+              height: file.metadata?.height,
+            },
+          },
+        };
+      });
   const unavailable = expired
     ? []
     : originals.filter((file) => missing.has(file.key));
@@ -220,7 +249,7 @@ export default async function OrderPage({
         </div>
       )}
       <div className="my-6 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
-        <div className="min-w-0 border-t border-gray-6">
+        <PrintReview prints={prints} missing={t.missing}>
           {lines.map((line, i) => (
             <section key={line.item.id} className="border-b border-gray-6 py-6">
               <div className="flex items-start justify-between gap-2">
@@ -260,95 +289,85 @@ export default async function OrderPage({
                 </div>
               )}
               <ul className="grid gap-4 xs:grid-cols-2">
-                {originals
-                  .filter((file) => file.line === i)
-                  .map(({ key, copies, photo }) => {
-                    const source = line.item.files.items[photo];
-                    const crop = printCrop(
-                      source,
-                      line.item.size.dimensions,
-                      locale,
-                    );
-                    const url = download + "?line=" + i + "&photo=" + photo;
-                    return (
-                      <li
-                        key={photo}
-                        id={`photo-${i}-${photo}`}
-                        tabIndex={-1}
-                        className="flex min-w-0 scroll-mt-24 items-center gap-3 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
-                      >
-                        {source.hasThumbnail && !missing.has(key) && (
-                          <PrintPreview
-                            src={url}
-                            position={`${i + 1}.${photo + 1}`}
-                            file={{
-                              name: source.name,
-                              crop: source.crop,
-                              metadata: {
-                                width: source.metadata?.width,
-                                height: source.metadata?.height,
-                              },
-                            }}
-                            size={line.item.size.dimensions}
-                          />
+                {byLine[i]?.map(({ copies, photo, index }) => {
+                  const source = line.item.files.items[photo];
+                  const crop = printCrop(
+                    source,
+                    line.item.size.dimensions,
+                    locale,
+                  );
+                  const url = prints[index]?.src;
+                  return (
+                    <li
+                      key={photo}
+                      id={`photo-${i}-${photo}`}
+                      tabIndex={-1}
+                      className="flex min-w-0 scroll-mt-24 items-center gap-3 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
+                    >
+                      {url && (
+                        <PrintPreview
+                          src={source.hasThumbnail ? url : undefined}
+                          index={index}
+                          label={`${i + 1}.${photo + 1} · ${source.name}`}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="break-all text-sm font-medium">
+                          {photo + 1}. {source.name}
+                        </p>
+                        {source.metadata && (
+                          <small className="break-all">
+                            {[
+                              "width",
+                              "height",
+                              "format",
+                              "type",
+                              "checksum",
+                              "Make",
+                              "Model",
+                              "ISO",
+                              "FNumber",
+                              "ExposureTime",
+                              "FocalLength",
+                            ]
+                              .map((k) => source.metadata?.[k])
+                              .filter(Boolean)
+                              .join(" · ")}{" "}
+                            · {source.size} B
+                          </small>
                         )}
-                        <div className="min-w-0">
-                          <p className="break-all text-sm font-medium">
-                            {photo + 1}. {source.name}
-                          </p>
-                          {source.metadata && (
-                            <small className="break-all">
-                              {[
-                                "width",
-                                "height",
-                                "format",
-                                "type",
-                                "checksum",
-                                "Make",
-                                "Model",
-                                "ISO",
-                                "FNumber",
-                                "ExposureTime",
-                                "FocalLength",
-                              ]
-                                .map((k) => source.metadata?.[k])
-                                .filter(Boolean)
-                                .join(" · ")}{" "}
-                              · {source.size} B
-                            </small>
+                        {crop && (
+                          <p className="mt-1 text-sm font-semibold">{crop}</p>
+                        )}
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+                          {line.perPhoto && (
+                            <strong>
+                              {t.copies}: {copies}
+                            </strong>
                           )}
-                          {crop && (
-                            <p className="mt-1 text-sm font-semibold">{crop}</p>
+                          {expired ? null : !url ? (
+                            <span className="text-red-12">{t.missing}</span>
+                          ) : (
+                            <a
+                              className="inline-flex items-center gap-1 py-1 text-blue-11 hover:underline"
+                              href={url}
+                              aria-label={
+                                t.source +
+                                " " +
+                                (photo + 1) +
+                                " · " +
+                                source.name
+                              }
+                            >
+                              <ArrowDownTrayIcon className="size-4" />
+                              {t.source}
+                            </a>
                           )}
-                          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
-                            {line.perPhoto && (
-                              <strong>
-                                {t.copies}: {copies}
-                              </strong>
-                            )}
-                            {expired ? null : missing.has(key) ? (
-                              <span className="text-red-12">{t.missing}</span>
-                            ) : (
-                              <a
-                                className="inline-flex items-center gap-1 py-1 text-blue-11 hover:underline"
-                                href={url}
-                                aria-label={
-                                  t.source +
-                                  " " +
-                                  (photo + 1) +
-                                  " · " +
-                                  source.name
-                                }
-                              >
-                                <ArrowDownTrayIcon className="size-4" />
-                                {t.source}
-                              </a>
-                            )}
-                          </div>
                         </div>
-                      </li>
-                    );
-                  })}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
@@ -371,7 +390,7 @@ export default async function OrderPage({
               {money(order.total, locale)}
             </dd>
           </dl>
-        </div>
+        </PrintReview>
         <aside
           id="delivery"
           className="min-w-0 scroll-mt-24 space-y-5 rounded-4 bg-gray-2 p-5"

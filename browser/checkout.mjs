@@ -639,8 +639,8 @@ for (const locale of ["en", "sk"]) {
         "public/family.jpg",
         "public/products/custom.jpg",
       ].entries()) {
-        const name = "1/" + (i + 1) + "-" + files[i].name;
-        assert.ok(printManifest.includes(name + " × " + files[i].pieces));
+        const name = `1/${i + 1}-${files[i].pieces}x-${files[i].name}`;
+        assert.ok(printManifest.split("\n").includes(name));
         assert.deepEqual(Buffer.from(entries[name]), readFileSync(source));
       }
       if (guest) {

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  adjustment,
+  priceChange,
   changes,
   type RequestItem,
 } from "@/shop/corrections/compare";
@@ -79,7 +79,6 @@ export default function Review({
   const locale = useLocale() as Locales;
   const labels = copy[locale];
   const delta = revised && changes(original, revised, locale);
-  const payment = revised && adjustment(original.total, revised.total, paid);
   return (
     <div className="grid gap-3">
       {flags.map((flag, index) => {
@@ -171,23 +170,29 @@ export default function Review({
           </ul>
         </section>
       )}
-      {revised && payment && (
-        <dl className="grid grid-cols-[1fr_auto] gap-y-0.5 sm:gap-y-1 bg-blue-2 rounded-3 border border-blue-5 p-3 sm:p-4 text-sm tabular-nums [&_dd]:text-right">
-          <dt>{t("before")}</dt>
-          <dd>{money(original.total, locale)}</dd>
-          <dt>{t("after")}</dt>
-          <dd className="font-bold">{money(revised.total, locale)}</dd>
-          <dt>{t("difference")}</dt>
-          <dd>{money(payment.difference, locale)}</dd>
-          <dt>{t("paid")}</dt>
-          <dd>{money(paid, locale)}</dd>
-          <dt className="font-semibold border-t border-blue-5 mt-1 pt-2">
-            {t(payment.balance < 0 ? "credit" : "balance")}
-          </dt>
-          <dd className="font-semibold border-t border-blue-5 mt-1 pt-2">
-            {money(Math.abs(payment.balance), locale)}
-          </dd>
-        </dl>
+      {revised && (
+        <div className="text-sm tabular-nums [&_dd]:text-right">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1 bg-blue-2 rounded-3 border border-blue-5 p-3 sm:p-4">
+            <dt>{t("before")}</dt>
+            <dd>{money(original.total, locale)}</dd>
+            <dt>{t("after")}</dt>
+            <dd>{money(revised.total, locale)}</dd>
+            <dt className="font-semibold border-t border-blue-5 mt-1 pt-2">
+              {t("difference")}
+            </dt>
+            <dd className="font-semibold border-t border-blue-5 mt-1 pt-2">
+              {original.total === revised.total
+                ? t("unchanged")
+                : priceChange(original.total, revised.total, locale)}
+            </dd>
+          </dl>
+          {paid > 0 && (
+            <dl className="flex justify-between gap-2 text-gray-11 px-3 sm:px-4 mt-2">
+              <dt>{t("paid")}</dt>
+              <dd>{money(paid, locale)}</dd>
+            </dl>
+          )}
+        </div>
       )}
     </div>
   );
