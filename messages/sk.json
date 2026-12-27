@@ -966,5 +966,28 @@
     "invalid": "Vyberte súvislý úryvok do 300 znakov bez osobných údajov a odkazov.",
     "changed": "Hodnotenie sa zmenilo. Obnovte stránku.",
     "empty": "Na kontrolu nečakajú žiadne hodnotenia."
+  },
+  "CustomerPrice": {
+    "verification": "Zľavu môžete nastaviť po overení e-mailovej adresy zákazníka.",
+    "title": "Individuálne ceny",
+    "product": "Produkt",
+    "discount": "Zľava z predajnej ceny",
+    "scope": "Platí pre všetky varianty tohto produktu. Nevzťahuje sa na dopravu ani poplatky a nekombinuje sa s inými zľavami.",
+    "example": "Prepočet ceny",
+    "size": "Rozmer",
+    "prints": "Počet výtlačkov",
+    "sets": "Počet súprav",
+    "none": "Bez výberu",
+    "gross": "Predajná cena",
+    "cost": "Odhad materiálu",
+    "net": "Cena pre zákazníka",
+    "unknown": "Neznámy",
+    "low": "Cena je nižšia ako odhadované náklady na materiál.",
+    "only": "Prepočet platí len pre zvolený variant a množstvo.",
+    "save": "Uložiť zľavu",
+    "saved": "Uložené",
+    "remove": "Odstrániť zľavu",
+    "stale": "Skontrolujte overenie zákazníka a aktuálne nastavenia. Potom obnovte stránku.",
+    "invalid": "Zadajte celé percento od 1 do 99."
   }
 }

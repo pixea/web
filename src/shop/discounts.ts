@@ -3,14 +3,17 @@ import type { Product } from "@/db/schema";
 import type { ShoppingCart } from "@/db/validation";
 import { quoteItem } from "../utils/pricing.ts";
 import type { Line, Saving } from "./model.ts";
+import { reduction, type CustomerPrice } from "./customer-prices.ts";
 
-export type Discount = {
-  source: "reminder" | "feedback";
-  reason: string;
-  percent: number;
-  printsOnly: boolean;
-  expiresAt?: number;
-};
+export type Discount =
+  | {
+      source: "reminder" | "feedback";
+      reason: string;
+      percent: number;
+      printsOnly: boolean;
+      expiresAt?: number;
+    }
+  | { source: "customer"; reason: "agreed-price"; prices: CustomerPrice[] };
 
 export const reminderLifetime = 48 * 60 * 60 * 1000;
 
@@ -31,9 +34,6 @@ export function applyDiscount(
 ): { lines: Line[]; reward?: Saving } {
   if (
     !offer ||
-    !Number.isInteger(offer.percent) ||
-    offer.percent < 1 ||
-    offer.percent > 99 ||
     lines.some(
       (line) =>
         hasSaving(line) ||
@@ -43,32 +43,61 @@ export function applyDiscount(
     )
   )
     return { lines };
+  const agreements =
+    offer.source === "customer"
+      ? new Map(offer.prices.map((p) => [p.productId, p.percent]))
+      : null;
+  const totals = new Map<string, number>();
+  const percentages = new Set<number>();
   let eligible = 0;
   let cents = 0;
   const discounted = lines.map((line) => {
-    if (offer.printsOnly && !line.perPhoto) return line;
+    const key = agreements ? line.item.productId : "";
+    const percent =
+      offer.source === "customer"
+        ? agreements?.get(key)
+        : offer.printsOnly && !line.perPhoto
+          ? undefined
+          : offer.percent;
+    if (!percent || !Number.isInteger(percent) || percent < 1 || percent > 99)
+      return line;
+    const previous = totals.get(key) ?? 0;
+    const amount = reduction(line.cents, percent, previous);
+    totals.set(key, previous + line.cents);
     eligible += line.cents;
-    const total = Math.round((eligible * offer.percent) / 100);
-    const net = line.cents - (total - cents);
-    cents = total;
+    cents += amount;
+    percentages.add(percent);
+    const net = line.cents - amount;
     return {
       ...line,
+      ...(agreements && { customerPercent: percent }),
       beforeReward: line.cents,
       cents: net,
       item: { ...line.item, price: net / 100 },
     };
   });
   if (!cents || eligible > 2147483647) return { lines };
-  const { percent, source, reason, expiresAt } = offer;
+  const { reason } = offer;
+  if (offer.source === "customer")
+    return {
+      lines: discounted,
+      reward: {
+        source: "customer",
+        reason,
+        eligible,
+        cents,
+        ...(percentages.size === 1 && { percent: [...percentages][0] }),
+      },
+    };
   return {
     lines: discounted,
     reward: {
-      percent,
+      source: offer.source,
+      reason,
       eligible,
       cents,
-      source,
-      reason,
-      ...(expiresAt && { expiresAt }),
+      percent: offer.percent,
+      ...(offer.expiresAt && { expiresAt: offer.expiresAt }),
     },
   };
 }

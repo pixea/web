@@ -22,5 +22,5 @@ export async function GET(request: Request) {
   });
   if (product?.status !== "active")
     return new Response(null, { status: 409, headers });
-  return Response.json(editorView(cart, product, item), { headers });
+  return Response.json(await editorView(cart, product, item), { headers });
 }

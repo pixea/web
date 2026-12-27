@@ -71,7 +71,7 @@ export async function inviteAction(
   }, active.content.id);
   return {
     token,
-    view: editorView(
+    view: await editorView(
       content,
       product,
       content.items!.find((line) => line.id === id)!,

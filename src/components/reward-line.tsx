@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { deadline, money } from "@/shop/copy";
+import { deadline, money, percentage } from "@/shop/copy";
 import type { Saving } from "@/shop/model";
 import type { Locales } from "@/i18n/locales";
 
@@ -13,20 +13,24 @@ export default function RewardLine({
   accepted?: boolean;
 }) {
   const t = useTranslations("Rewards");
-  const reminder = reward.source === "reminder";
   const until =
     reward.expiresAt && !accepted ? deadline(reward.expiresAt, locale) : null;
+  const label =
+    reward.source === "customer"
+      ? (locale === "sk" ? "Vaša zľava" : "Your discount") +
+        (reward.percent ? " · " + percentage(reward.percent, locale) : "")
+      : reward.source === "reminder"
+        ? locale === "sk"
+          ? "Zľava " + reward.percent + " % na tlač"
+          : reward.percent + "% off prints"
+        : t("saving", {
+            percent: reward.percent,
+            eligible: money(reward.eligible, locale),
+          });
   return (
     <p className="flex justify-between gap-3 text-[var(--ok)]">
       <span>
-        {reminder
-          ? locale === "sk"
-            ? "Zľava " + reward.percent + " % na tlač"
-            : reward.percent + "% off prints"
-          : t("saving", {
-              percent: reward.percent,
-              eligible: money(reward.eligible, locale),
-            })}
+        {label}
         {until && (
           <span className="block text-sm text-[var(--muted)]">
             {locale === "sk" ? "Platí do " : "Valid until "}

@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { matchingPrices, productIds } from "../src/shop/customer-prices.ts";
 import { bestReward } from "../src/shop/rewards.ts";
 import {
   reminderDiscount,
@@ -229,7 +230,14 @@ export async function notify(env, now, send) {
           summary.catalog,
           now,
         );
-        if (candidate && !(await db.prepare(bestReward).bind(id).first())) {
+        if (
+          candidate &&
+          !(await db.prepare(bestReward).bind(id).first()) &&
+          !(await db
+            .prepare(matchingPrices)
+            .bind(id, productIds(bag.items))
+            .first())
+        ) {
           offer = candidate;
           catalog = catalogSnapshot(summary.catalog);
         }
@@ -266,7 +274,7 @@ export async function notify(env, now, send) {
             `INSERT OR IGNORE INTO retentionLog
              SELECT ?,?,'attempted','bag' FROM user
              WHERE id=? AND email=? AND cart=? AND reminderLocale=? AND emailVerified IS NOT NULL
-             ${offer ? `AND NOT EXISTS (${bestReward}) AND ${catalogMatches}` : ""}
+             ${offer ? `AND NOT EXISTS (${bestReward}) AND NOT EXISTS (${matchingPrices}) AND ${catalogMatches}` : ""}
              RETURNING key`,
           )
           .bind(
@@ -276,7 +284,7 @@ export async function notify(env, now, send) {
             email,
             cart,
             reminderLocale,
-            ...(offer ? [id, catalog] : []),
+            ...(offer ? [id, id, productIds(bag.items), catalog] : []),
           );
         if (!offer) return reserve.first();
         const [, issued] = await db.batch([

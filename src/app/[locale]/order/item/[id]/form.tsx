@@ -23,6 +23,7 @@ import {
 import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
+import { percentage } from "@/shop/copy";
 import { getPathname } from "@/i18n/routing";
 import { leaveTo } from "@/lib/loading";
 import {
@@ -676,7 +677,10 @@ export default function Form({
                 </section>
               )
         }
-        count={t(perPhoto ? "printCount" : "setCount", { count })}
+        count={
+          t(perPhoto ? "printCount" : "setCount", { count }) +
+          (view.percent ? " · −" + percentage(view.percent, locale) : "")
+        }
         price={cents === null ? undefined : money(cents)}
         priceError={
           !error || !files.items.length

@@ -1,4 +1,6 @@
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { LinePrice } from "@/components/shop/line-price";
+import type { Line } from "@/shop/model";
 import { OrderLine } from "@/components/shop/order-line";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { Product } from "@/db/schema";
@@ -10,21 +12,29 @@ import { Link } from "@/i18n/navigation";
 import { options } from "@/shop/orders";
 import Remove from "./remove";
 
-type Line = {
+export type OrderItem = {
   item: ShoppingCartItem;
   product?: Product;
   quote: Quote;
 };
 
-export default async function OrderItems({ lines }: { lines: Line[] }) {
+export default async function OrderItems({
+  lines,
+  priced,
+}: {
+  lines: OrderItem[];
+  priced?: Line[];
+}) {
   const t = await getTranslations("OrderItem");
   const instructions = await getTranslations("Instructions");
   const locale = (await getLocale()) as Locales;
   const check = await getTranslations("PhotoCheck");
-  const format = await getFormatter();
 
   return lines.map(({ item, product, quote }) => {
     const photos = item.files?.items ?? [];
+    const agreement = priced?.find(
+      (line) => line.item.id === item.id && line.customerPercent,
+    );
     const perPhoto = product?.files.piecePerFile !== false;
     const dimensions = quote.ok
       ? quote.item.size.dimensions
@@ -80,12 +90,14 @@ export default async function OrderItems({ lines }: { lines: Line[] }) {
           };
         })}
         price={
-          quote.ok
-            ? format.number(quote.cents / 100, {
-                style: "currency",
-                currency: "EUR",
-              })
-            : undefined
+          quote.ok ? (
+            <LinePrice
+              locale={locale}
+              cents={agreement?.cents ?? quote.cents}
+              before={quote.cents}
+              percent={agreement?.customerPercent}
+            />
+          ) : undefined
         }
         actions={
           <>

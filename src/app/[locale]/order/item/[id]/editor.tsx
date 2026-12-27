@@ -58,7 +58,7 @@ export default async function OrderEditor({
         assisted={!!service()}
         authenticated={cart.source === "user" && !cart.access}
         shared={!!cart.access}
-        initial={editorView(cart.content, product, item)}
+        initial={await editorView(cart.content, product, item)}
         products={products.map(printOptions)}
       />
     </Container>

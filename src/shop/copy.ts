@@ -5,6 +5,9 @@ export const money = (cents: number, locale: Locales) =>
     cents / 100,
   );
 
+export const percentage = (percent: number, locale: Locales) =>
+  new Intl.NumberFormat(locale, { style: "percent" }).format(percent / 100);
+
 export function deadline(timestamp: number, locale: Locales) {
   const timeZone = "Europe/Bratislava";
   const date = new Date(timestamp);

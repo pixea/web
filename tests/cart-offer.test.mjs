@@ -169,6 +169,21 @@ test("each interval authorizes one real print saving and D1 rejects stale, chang
     .run();
   await db.prepare("DELETE FROM feedbackPublication").run();
   await db.prepare("DELETE FROM feedback").run();
+  await db
+    .prepare(
+      "INSERT INTO customerPrice(userId,productId,percent,revision,changedBy) VALUES(?, 'sample',10,'price','admin')",
+    )
+    .bind(user)
+    .run();
+  assert.equal(await submit(current), null);
+  await db
+    .prepare("UPDATE user SET cart=? WHERE id=?")
+    .bind(JSON.stringify({ ...content, id: "agreed" }), user)
+    .run();
+  await send(now);
+  assert.equal(sent.length, 4);
+  assert.doesNotMatch(sent[3].text, /% off|Save €/);
+  await db.prepare("DELETE FROM customerPrice").run();
   const edited = {
     ...content,
     saved: new Date(now).toISOString(),

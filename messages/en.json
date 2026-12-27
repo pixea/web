@@ -966,5 +966,28 @@
     "invalid": "Use one exact excerpt of up to 300 characters without personal details or links.",
     "changed": "This feedback changed. Reload the page.",
     "empty": "No feedback waiting for review."
+  },
+  "CustomerPrice": {
+    "verification": "You can set a discount once the customer verifies their email.",
+    "title": "Customer prices",
+    "product": "Product",
+    "discount": "Discount on selling price",
+    "scope": "Applies to all variants of this product. Excludes delivery and fees. Other discounts won’t apply.",
+    "example": "Price preview",
+    "size": "Size",
+    "prints": "Prints",
+    "sets": "Sets",
+    "none": "No selection",
+    "gross": "Selling price",
+    "cost": "Estimated materials",
+    "net": "Customer price",
+    "unknown": "Unknown",
+    "low": "This price is below the estimated material cost.",
+    "only": "This preview covers only the selected variant and quantity.",
+    "save": "Save discount",
+    "saved": "Saved",
+    "remove": "Remove discount",
+    "stale": "Check the customer’s verified status and current settings, then reload.",
+    "invalid": "Enter a whole percentage from 1 to 99."
   }
 }
