@@ -1,12 +1,18 @@
 import {
   ArrowDownTrayIcon,
   DocumentTextIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { documents, enabled } from "@/shop/invoices/ledger";
-import { day, supported, terms } from "@/shop/invoices/model";
+import {
+  day,
+  supported,
+  structuredRequired,
+  terms,
+} from "@/shop/invoices/model";
 import type { AcceptedOrder } from "@/shop/orders";
 import { Issue, Resend } from "./actions";
 import { BillingSummary } from "./billing";
@@ -36,6 +42,7 @@ export default async function Documents({
     dateStyle: "medium",
     timeZone: "UTC",
   });
+  const today = day(new Date().getTime());
   const advance = payment === "transfer" && order.paid && !deposit && !issued;
   return (
     <section
@@ -51,6 +58,16 @@ export default async function Documents({
         {sk ? "Doklady" : "Documents"}
       </h2>
       {active && billing && <BillingSummary buy={billing} locale={locale} />}
+      {staff &&
+        !order.cancelledAt &&
+        ["new", "processed", "prepared"].includes(order.status) &&
+        billing && (
+          <p className="text-sm text-gray-11">
+            {sk
+              ? "K zásielke priložte vytlačenú faktúru."
+              : "Include the printed invoice with the shipment."}
+          </p>
+        )}
       {current.length > 0 && (
         <ul className="divide-y divide-gray-6">
           {current.map((doc) => (
@@ -86,8 +103,29 @@ export default async function Documents({
                   {doc.snapshot.original.number}
                 </p>
               )}
-              {active && (
-                <Resend orderId={order.id} locale={locale} id={doc.id} />
+              {staff && (
+                <div className="flex flex-wrap items-center gap-x-4">
+                  {doc.kind === "supply" && (
+                    <a
+                      href={
+                        "/api/invoices/" +
+                        encodeURIComponent(order.id) +
+                        "/" +
+                        doc.id +
+                        "?print=1"
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-blue-11 hover:underline"
+                    >
+                      <PrinterIcon aria-hidden className="size-4" />
+                      {sk ? "Otvoriť na tlač" : "Open to print"}
+                    </a>
+                  )}
+                  {active && (
+                    <Resend orderId={order.id} locale={locale} id={doc.id} />
+                  )}
+                </div>
               )}
             </li>
           ))}
@@ -96,14 +134,21 @@ export default async function Documents({
       {active &&
         (billing ? (
           <>
-            {billing.type === "business" && (
-              <p className="text-sm text-gray-11">
+            {billing.type === "business" &&
+              !structuredRequired(billing, today) && (
+                <p className="text-sm text-gray-11">
+                  {sk
+                    ? "Overte povinnosť odoslať eFaktúru."
+                    : "Check whether structured delivery is required."}
+                </p>
+              )}
+            {structuredRequired(billing, today) ? (
+              <p role="status" className="text-sm text-gray-11">
                 {sk
-                  ? "Overte povinnosť odoslať eFaktúru."
-                  : "Check whether structured delivery is required."}
+                  ? "Vyžaduje sa eFaktúra. Pred vystavením overte spôsob doručenia."
+                  : "A structured invoice is required. Review delivery before issuing."}
               </p>
-            )}
-            {!supported(order.snapshot) ? (
+            ) : !supported(order.snapshot) ? (
               <p role="status" className="text-sm text-gray-11">
                 {sk
                   ? "Doklady si vyžadujú individuálnu kontrolu."
@@ -120,7 +165,7 @@ export default async function Documents({
                   total={advance ? (order.settledCents ?? total) : total}
                   advance={advance}
                   min={deposit?.supplyDate ?? day(order.created)}
-                  max={day(new Date().getTime())}
+                  max={today}
                   credit={
                     issued && last
                       ? {

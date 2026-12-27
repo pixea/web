@@ -1,3 +1,4 @@
+import { seller } from "../../lib/seller.ts";
 import { z } from "zod";
 import type { Snapshot } from "../model";
 import type { Locales } from "@/i18n/locales";
@@ -40,17 +41,6 @@ export const billing = z.discriminatedUnion("type", [
 ]);
 
 export type Billing = z.infer<typeof billing>;
-
-const seller = {
-  name: "D.MEDIA, s.r.o.",
-  street: "Nemcovce 27",
-  zip: "082 12",
-  city: "Nemcovce",
-  country: "SK",
-  companyId: "36487708",
-  taxId: "2020015547",
-  vatId: "SK2020015547",
-} as const;
 
 export const terms = {
   sk: {
@@ -109,10 +99,12 @@ export type Position = {
 };
 
 export type Details = {
-  version: 1;
+  version: 1 | 2;
+  archiveThrough?: string;
+  agreement?: Snapshot["terms"];
   locale: Locales;
   reference: string;
-  seller: typeof seller;
+  seller: Omit<typeof seller, "register"> & { register?: string };
   buyer: Billing;
   email: string;
   structuredDelivery: "outside" | "review";
@@ -126,6 +118,9 @@ export type Details = {
     number: string;
     grossCents: number;
     revisedCents: number;
+    issueDate?: string;
+    vatBefore?: number;
+    vatAfter?: number;
     reason: string;
   };
 };
@@ -208,8 +203,18 @@ function positions(snapshot: Snapshot, locale: Locales): Position[] {
 const printable =
   /^[\x20-\x7e\u00a0-\u024f\u0300-\u034f\u038e-\u03a1\u03a3-\u0525\u1e00-\u1efb\u2000-\u2027\u202f-\u205f€№™−]+$/u;
 
+export function structuredRequired(buyer: Billing, issueDate: string) {
+  return buyer.type === "business" && issueDate >= "2027-01-01";
+}
+
 export function supported(snapshot: Snapshot) {
-  if (snapshot.invoicePolicy !== "PX-SK-1") return false;
+  if (
+    snapshot.invoicePolicy !== "PX-SK-1" ||
+    snapshot.terms?.invoiceDelivery !== "pdf-and-paper-v1" ||
+    !/^[0-9a-f]{64}$/.test(snapshot.terms.version) ||
+    !z.iso.datetime().safeParse(snapshot.terms.accepted).success
+  )
+    return false;
 
   try {
     const buyer = billing.parse(snapshot.checkout.billing);
@@ -241,6 +246,7 @@ export function prepare(
   const buyer = billing.parse(checkout.billing);
   const issueDate = day(now);
   if (
+    structuredRequired(buyer, issueDate) ||
     !supported(snapshot) ||
     !["sk", "en"].includes(locale) ||
     !["transfer", "collection"].includes(checkout.payment) ||
@@ -251,7 +257,13 @@ export function prepare(
     history.some(
       (doc) =>
         doc.orderId !== sale.id ||
-        JSON.stringify(doc.snapshot.seller) !== JSON.stringify(seller) ||
+        JSON.stringify({
+          ...doc.snapshot.seller,
+          register:
+            doc.snapshot.version === 1
+              ? seller.register
+              : doc.snapshot.seller.register,
+        }) !== JSON.stringify(seller) ||
         doc.snapshot.email !== sale.email ||
         doc.snapshot.reference !== sale.reference ||
         doc.snapshot.locale !== locale ||
@@ -288,7 +300,9 @@ export function prepare(
     throw Error("Check recorded payment");
   const items = positions(snapshot, locale);
   const data: Details = {
-    version: 1,
+    version: 2,
+    agreement: snapshot.terms,
+    archiveThrough: String(Number(issueDate.slice(0, 4)) + 10) + "-12-31",
     locale,
     reference: sale.reference,
     seller,
@@ -374,6 +388,9 @@ export function prepare(
       number: original.number,
       grossCents: before,
       revisedCents: command.total,
+      issueDate: original.issueDate,
+      vatBefore: vat(before),
+      vatAfter: vat(command.total),
       reason: command.reason,
     };
     data.lines = [

@@ -1,4 +1,5 @@
 import {
+  day,
   instruction,
   prepare,
   type Instruction,
@@ -193,12 +194,14 @@ export async function reconcileAdvances(
       `SELECT o.id, o.settledBy FROM "order" o
     WHERE (? IS NULL OR o.id=?) AND o.paid=1 AND o.cancelledAt IS NULL AND o.settledCents>0
     AND json_extract(o.snapshot,'$.invoicePolicy')='PX-SK-1'
+    AND json_extract(o.snapshot,'$.terms.invoiceDelivery')='pdf-and-paper-v1'
     AND json_extract(o.snapshot,'$.checkout.payment')='transfer'
     AND json_extract(o.snapshot,'$.checkout.billing.country')='SK'
+    AND (?<'2027-01-01' OR json_extract(o.snapshot,'$.checkout.billing.type')='private')
     AND NOT EXISTS(SELECT 1 FROM invoice WHERE orderId=o.id)
     ORDER BY random() LIMIT 15`,
     )
-    .bind(orderId ?? null, orderId ?? null)
+    .bind(orderId ?? null, orderId ?? null, day(now))
     .all<{ id: string; settledBy: string }>();
   let issued = 0;
   let failed = 0;

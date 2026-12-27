@@ -725,7 +725,7 @@ function Fields({
                   }}
                 />
                 <span>
-                  {labels.rich("agree", {
+                  {labels.rich(config.billing ? "agreeInvoice" : "agree", {
                     terms: (text) => (
                       <Link href="/terms" target="_blank" className={policy}>
                         {text}
@@ -739,6 +739,11 @@ function Fields({
                   })}
                 </span>
               </label>
+              {config.billing && (
+                <p className="ml-8 text-[var(--muted)]">
+                  {labels("printedInvoice")}
+                </p>
+              )}
               {wrong.includes("terms") && (
                 <p
                   id="terms-note"

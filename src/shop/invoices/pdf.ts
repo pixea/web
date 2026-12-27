@@ -4,6 +4,11 @@ import { terms, type Issued } from "./model.ts";
 
 const labels = {
   sk: {
+    transfer: "Bankový prevod",
+    covered: "Preddavok na položky objednávky",
+    reason: "Dôvod opravy",
+    previousDate: "Dátum pôvodnej faktúry",
+    difference: "Rozdiel",
     issued: "Dátum vystavenia",
     prepaid: "Platba prijatá",
     supplied: "Dátum dodania",
@@ -31,6 +36,11 @@ const labels = {
     taxable: "Po odpočítaní preddavku",
   },
   en: {
+    transfer: "Bank transfer",
+    covered: "Items covered by the advance",
+    reason: "Reason for correction",
+    previousDate: "Original issue date",
+    difference: "Change",
     issued: "Issue date",
     prepaid: "Payment received",
     supplied: "Supply date",
@@ -68,8 +78,18 @@ type Asset = (path: string) => Promise<Uint8Array>;
 
 export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
   const d = doc.snapshot;
+  const current = d.version === 2;
   if (
-    d.version !== 1 ||
+    (!current && d.version !== 1) ||
+    (current &&
+      (!d.seller.register ||
+        !d.archiveThrough ||
+        (doc.kind === "advance" && !d.orderLines?.length) ||
+        (doc.kind === "correction" &&
+          (!d.original?.issueDate ||
+            d.original.vatBefore === undefined ||
+            d.original.vatAfter === undefined ||
+            d.original.vatAfter - d.original.vatBefore !== doc.vatCents)))) ||
     d.lines.reduce((sum, row) => sum + row.grossCents, 0) !== doc.grossCents ||
     doc.netCents + doc.vatCents !== doc.grossCents ||
     doc.grossCents - doc.appliedCents !== doc.balanceCents
@@ -168,17 +188,23 @@ export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
   }
   function start() {
     page = pdf.addPage([width, height]);
-    [rgb(0.2, 0.37, 1), rgb(0.94, 0.15, 0.44), rgb(1, 0.75, 0.19)].forEach(
-      (color, index) => {
-        page.drawRectangle({
-          x: (index * width) / 3,
-          y: height - 4,
-          width: width / 3,
-          height: 4,
-          color,
-        });
-      },
-    );
+    const colors = current
+      ? [
+          rgb(50 / 255, 105 / 255, 1),
+          rgb(244 / 255, 48 / 255, 114 / 255),
+          rgb(1, 198 / 255, 64 / 255),
+          rgb(20 / 255, 22 / 255, 28 / 255),
+        ]
+      : [rgb(0.2, 0.37, 1), rgb(0.94, 0.15, 0.44), rgb(1, 0.75, 0.19)];
+    colors.forEach((color, index) => {
+      page.drawRectangle({
+        x: (index * width) / colors.length,
+        y: height - 4,
+        width: width / colors.length,
+        height: 4,
+        color,
+      });
+    });
     page.drawImage(logo, {
       x: left,
       y: height - 64,
@@ -215,6 +241,19 @@ export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
     muted,
   );
   text(date(doc.supplyDate), right, y + 15, 9, bold, ink, true);
+  if (current) {
+    text(
+      d.payment === "collection" ? t.cod : t.transfer + " · VS " + d.reference,
+      left,
+      y + 15,
+      9,
+    );
+    if (d.original?.issueDate) {
+      text(t.previousDate, right - 236, y + 30, 9, normal, muted);
+      text(date(d.original.issueDate), right, y + 30, 9, bold, ink, true);
+      y += 15;
+    }
+  }
   if (d.original)
     text(t.prior + " " + d.original.number, left, y + 15, 9, bold);
   y += 44;
@@ -240,6 +279,8 @@ export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
       rows.push("IČO " + p.companyId + "   DIČ " + p.taxId);
       if (p.vatId) rows.push("IČ DPH " + p.vatId);
     }
+    if (current && "register" in p && p.register)
+      rows.push(...p.register.replace(", oddiel ", ",\noddiel ").split("\n"));
     for (const row of rows.flatMap((r) => wrap(r, 228, 9))) {
       text(row, x, at + 3, 9);
       at += 13;
@@ -251,85 +292,160 @@ export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
       party(t.seller, d.seller, left),
       party(t.buyer, d.buyer, right - 236),
     ) + 31;
-  header();
-  for (const entry of d.lines) {
-    const words = wrap(entry.label, 195, 9.5);
-    const h = Math.max(35, words.length * 14 + 18);
-    if (y + h > 761) {
-      start();
-      header();
+  if (current && d.original) {
+    text(t.reason, left, y, 9, bold, muted);
+    y += 18;
+    for (const word of wrap(d.original.reason, right - left, 10)) {
+      text(word, left, y);
+      y += 15;
     }
-    if (y + h > 761) throw Error("Item too long");
-    words.forEach((word, index) => text(word, left, y + 10 + index * 14, 9.5));
-    const per = (entry.grossCents + entry.discountCents) / 123 / entry.quantity;
-    text(String(entry.quantity), 278, y + 10, 9, normal, ink, true);
-    text(unit.format(per), 368, y + 10, 9, normal, ink, true);
-    text(
-      entry.discountCents ? cash(-entry.discountCents) : "–",
-      461,
-      y + 10,
-      9,
-      normal,
-      muted,
-      true,
-    );
-    text(cash(entry.grossCents), right, y + 10, 9, bold, ink, true);
-    y += h;
+    y += 8;
+    rule(y);
+  } else {
+    header();
+    for (const entry of d.lines) {
+      const words = wrap(entry.label, 195, 9.5);
+      const h = Math.max(35, words.length * 14 + 18);
+      if (y + h > 761) {
+        start();
+        header();
+      }
+      if (y + h > 761) throw Error("Item too long");
+      words.forEach((word, index) =>
+        text(word, left, y + 10 + index * 14, 9.5),
+      );
+      const per =
+        (entry.grossCents + entry.discountCents) / 123 / entry.quantity;
+      text(String(entry.quantity), 278, y + 10, 9, normal, ink, true);
+      text(unit.format(per), 368, y + 10, 9, normal, ink, true);
+      text(
+        entry.discountCents ? cash(-entry.discountCents) : "–",
+        461,
+        y + 10,
+        9,
+        normal,
+        muted,
+        true,
+      );
+      text(cash(entry.grossCents), right, y + 10, 9, bold, ink, true);
+      y += h;
+      rule(y);
+    }
+  }
+  if (current && doc.kind === "advance" && d.orderLines) {
+    const covered = () => {
+      y += 15;
+      text(t.covered, left, y, 9, bold, muted);
+      y += 20;
+    };
+    if (y + 88 > 761) start();
+    covered();
+    for (const entry of d.orderLines) {
+      const wrapped = wrap(entry.label, right - left - 64, 9);
+      if (y + wrapped.length * 14 + 5 > 761) {
+        start();
+        covered();
+      }
+      text(entry.quantity + " ×", left, y, 9, bold);
+      for (const row of wrapped) {
+        text(row, left + 64, y, 9);
+        y += 14;
+      }
+      y += 5;
+    }
+    y += 6;
     rule(y);
   }
   if (y + 202 > 769) start();
   y += 18;
-  const amount = (name: string, value: number) => {
-    text(name, 310, y, 9, normal, muted);
-    text(cash(value), right, y, 10, normal, ink, true);
-    y += 18;
-  };
-  if (d.original) {
-    text(t.before, left, y, 9, normal, muted);
-    text(cash(d.original.grossCents), left, y + 15, 11, bold);
-    text(t.after, left, y + 42, 9, normal, muted);
-    text(cash(d.original.revisedCents), left, y + 57, 11, bold);
+  if (current && d.original) {
+    const { grossCents, revisedCents, vatBefore, vatAfter } = d.original;
+    if (vatBefore === undefined || vatAfter === undefined)
+      throw Error("Missing original VAT");
+    for (const [label, x] of [
+      [t.net, 310],
+      [t.tax, 430],
+      [t.total, right],
+    ] as const)
+      text(label, x, y, 9, bold, muted, true);
+    y += 25;
+    for (const [name, gross, tax, change] of [
+      [t.before, grossCents, vatBefore, false],
+      [t.after, revisedCents, vatAfter, false],
+      [t.difference, doc.grossCents, doc.vatCents, true],
+    ] as const) {
+      const color = change ? blue : ink;
+      const font = change ? bold : normal;
+      if (change)
+        page!.drawRectangle({
+          x: left - 10,
+          y: height - y - 28,
+          width: right - left + 20,
+          height: 38,
+          color: paper,
+        });
+      text(name, left, y, 10, font, color);
+      for (const [n, x] of [
+        [gross - tax, 310],
+        [tax, 430],
+        [gross, right],
+      ] as const)
+        text(cash(n), x, y, 10, font, color, true);
+      y += 32;
+    }
+  } else {
+    const amount = (name: string, value: number) => {
+      text(name, 310, y, 9, normal, muted);
+      text(cash(value), right, y, 10, normal, ink, true);
+      y += 18;
+    };
+    if (d.original) {
+      text(t.before, left, y, 9, normal, muted);
+      text(cash(d.original.grossCents), left, y + 15, 11, bold);
+      text(t.after, left, y + 42, 9, normal, muted);
+      text(cash(d.original.revisedCents), left, y + 57, 11, bold);
+    }
+    amount(t.net, doc.netCents);
+    amount(t.tax, doc.vatCents);
+    if (!d.original) {
+      amount(t.total, doc.grossCents);
+      if (d.advance) {
+        text(t.advance, left, y - 54, 9, normal, muted);
+        text(d.advance.number, left, y - 39, 10, bold);
+        amount(t.advance, -d.advance.cents);
+        text(t.taxable, left, y - 25, 9, normal, muted);
+        text(
+          t.net +
+            "   " +
+            cash(doc.netCents - d.advance.cents + d.advance.vatCents),
+          left,
+          y - 10,
+          9,
+        );
+        text(
+          t.tax + "   " + cash(doc.vatCents - d.advance.vatCents),
+          left,
+          y + 4,
+          9,
+        );
+      } else if (doc.appliedCents) amount(t.received, -doc.appliedCents);
+    }
+    y += 9;
+    page!.drawRectangle({
+      x: 296,
+      y: height - y - 45,
+      width: right - 296 + 12,
+      height: 45,
+      color: paper,
+    });
+    const due = d.original
+      ? t.adjustment
+      : d.payment === "collection" && doc.balanceCents > 0
+        ? t.cod
+        : t.balance;
+    text(due, 308, y + 15, 9, bold, blue);
+    text(cash(doc.balanceCents), right, y + 12, 13, bold, blue, true);
   }
-  amount(t.net, doc.netCents);
-  amount(t.tax, doc.vatCents);
-  if (!d.original) {
-    amount(t.total, doc.grossCents);
-    if (d.advance) {
-      text(t.advance, left, y - 54, 9, normal, muted);
-      text(d.advance.number, left, y - 39, 10, bold);
-      amount(t.advance, -d.advance.cents);
-      text(t.taxable, left, y - 25, 9, normal, muted);
-      text(
-        t.net +
-          "   " +
-          cash(doc.netCents - d.advance.cents + d.advance.vatCents),
-        left,
-        y - 10,
-        9,
-      );
-      text(
-        t.tax + "   " + cash(doc.vatCents - d.advance.vatCents),
-        left,
-        y + 4,
-        9,
-      );
-    } else if (doc.appliedCents) amount(t.received, -doc.appliedCents);
-  }
-  y += 9;
-  page!.drawRectangle({
-    x: 296,
-    y: height - y - 45,
-    width: right - 296 + 12,
-    height: 45,
-    color: paper,
-  });
-  const due = d.original
-    ? t.adjustment
-    : d.payment === "collection" && doc.balanceCents > 0
-      ? t.cod
-      : t.balance;
-  text(due, 308, y + 15, 9, bold, blue);
-  text(cash(doc.balanceCents), right, y + 12, 13, bold, blue, true);
   const pages = pdf.getPages();
   for (const [index, sheet] of pages.entries()) {
     page = sheet;

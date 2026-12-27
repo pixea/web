@@ -60,5 +60,9 @@ export type Snapshot = {
   total: number;
   bank?: Bank;
   /** Which terms and privacy texts the customer agreed to, and when. */
-  terms?: { version: string; accepted: string };
+  terms?: {
+    version: string;
+    accepted: string;
+    invoiceDelivery?: "pdf-and-paper-v1";
+  };
 };

@@ -130,9 +130,9 @@ for (const locale of ["sk", "en"])
       await field("taxId").fill("0000000000");
       await field("vatId").fill("SK0000000000");
       await capture(customer, locale + "-company", section);
+      await business.uncheck();
+      await field("buyer").fill("Júlia Testová");
       if (sk) {
-        await business.uncheck();
-        await field("buyer").fill("Júlia Testová");
         await main.locator("input[value=zbox]").check();
         await main.locator("select[name=point]").selectOption("Z001");
       } else {
@@ -144,9 +144,23 @@ for (const locale of ["sk", "en"])
         sk ? "Skontrolovať objednávku" : "Review order",
       ).click();
       await field("terms").check();
+      await main.getByText("Júlia Testová").waitFor();
+      assert.equal(await field("terms").count(), 1);
       await main
-        .getByText(sk ? "Júlia Testová" : "Ukážková spoločnosť, s. r. o.")
+        .getByText(
+          sk ? /Vytlačenú faktúru priložíme/ : /include a printed invoice/,
+        )
         .waitFor();
+      await capture(
+        customer,
+        locale + "-agreement",
+        main.locator("section:has(input[name=terms])").last(),
+      );
+      const footer = customer.locator("footer").last();
+      await footer.locator("summary").click();
+      await footer.getByText(/14342\/P/).waitFor();
+      await capture(customer, locale + "-seller", footer);
+      await footer.locator("summary").click();
       await button(
         main,
         sk ? "Objednať s povinnosťou platby" : "Order with obligation to pay",
@@ -158,8 +172,11 @@ for (const locale of ["sk", "en"])
       const { id, total } = accepted;
       const { billing } = JSON.parse(accepted.snapshot).checkout;
       assert.equal(billing.city, sk ? "Prešov" : "Bratislava");
-      assert.equal(billing.type, sk ? "private" : "business");
-      assert.equal(billing.taxId, sk ? undefined : "0000000000");
+      assert.equal(billing.type, "private");
+      assert.equal(billing.taxId, undefined);
+      const snapshot = JSON.parse(accepted.snapshot);
+      assert.equal(snapshot.terms.invoiceDelivery, "pdf-and-paper-v1");
+      assert.equal(snapshot.invoicePolicy, "PX-SK-1");
       const issued = () => documents(db, id);
       assert.deepEqual(await issued(), []);
       await staff.goto((sk ? "/sk/objednavky/" : "/en/orders/") + id);
@@ -180,6 +197,19 @@ for (const locale of ["sk", "en"])
       assert.equal(before.length, sk ? 2 : 1);
       const final = before.at(-1);
       assert.equal(final.balanceCents, sk ? 0 : total);
+      const printLink = review.getByRole("link", {
+        name: sk ? "Otvoriť na tlač" : "Open to print",
+      });
+      await printLink.waitFor();
+      await review
+        .getByText(sk ? /priložte vytlačenú/ : /Include the printed invoice/)
+        .waitFor();
+      await capture(staff, locale + "-print", review);
+      const printURL = await printLink.getAttribute("href");
+      assert.equal((await customer.request.get(printURL)).status(), 404);
+      const printable = await staff.request.get(printURL);
+      assert.equal(printable.status(), 200);
+      assert.match(printable.headers()["content-disposition"], /^inline;/);
       await review
         .getByText(sk ? "Znížiť sumu faktúry" : "Reduce invoice total")
         .click();
@@ -258,6 +288,7 @@ for (const locale of ["sk", "en"])
       );
       const bytes = await download.body();
       assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+      assert.deepEqual(await printable.body(), bytes);
       assert.deepEqual(await (await staff.request.get(href)).body(), bytes);
       assert.deepEqual(await issued(), all);
       if (shots) writeFileSync(shots + "/" + locale + "-download.pdf", bytes);

@@ -28,6 +28,11 @@ const buyer = {
 };
 const purchase = {
   invoicePolicy: "PX-SK-1",
+  terms: {
+    version: "b".repeat(64),
+    accepted: "2026-01-01T10:00:00Z",
+    invoiceDelivery: "pdf-and-paper-v1",
+  },
   locale: "sk",
   checkout: { email, delivery: "zbox", payment: "transfer", billing: buyer },
   total: 3000,
@@ -471,4 +476,126 @@ test("only production processes eligible advances, and a changed recipient canno
   });
   assert.equal(notices, 0);
   assert.deepEqual(await documents(db, "9"), [advance]);
+});
+
+test("the v1 reference still produces the original bytes with the original assets", async () => {
+  const prior = JSON.parse(
+    await readFile("tests/accounting/invoice-v1.json", "utf8"),
+  );
+  const bytes = await renderInvoice(
+    prior,
+    (file) => readFile("public" + file),
+    true,
+  );
+  assert.deepEqual(
+    Buffer.from(bytes),
+    await readFile("tests/accounting/invoice-v1.pdf"),
+  );
+});
+
+test("brief and multi-page invoices keep price, order details, agreed delivery and retention data intact", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  const { PDFDocument } = await import("pdf-lib");
+  const count = 82;
+  const snapshot = {
+    ...purchase,
+    lines: Array.from({ length: count }, (_, index) => ({
+      ...purchase.lines[0],
+      name: { sk: "Fotografie " + (index + 1), en: "Photos " + (index + 1) },
+    })),
+    total: count * 2850 + 150,
+  };
+  await insert(db, "1", snapshot);
+  await db
+    .prepare(
+      `UPDATE "order" SET paid=1,settledBy='local',settledAt='2026-01-02T11:00:00Z',settledCents=1200`,
+    )
+    .run();
+  const advance = await issue(db, "1", { kind: "advance" }, staff, now);
+  const final = await issue(db, "1", supply, staff, now);
+  assert.equal(advance.snapshot.orderLines.length, count + 1);
+  assert.equal(advance.snapshot.orderLines[81].quantity, 100);
+  assert.match(advance.snapshot.orderLines[81].label, /100 × 150 mm/);
+  for (const doc of [advance, final]) {
+    assert.equal(doc.snapshot.version, 2);
+    assert.equal(doc.snapshot.archiveThrough, "2036-12-31");
+    assert.deepEqual(doc.snapshot.agreement, purchase.terms);
+    assert.match(
+      doc.snapshot.seller.register,
+      /oddiel Sro, vložka č. 14342\/P/,
+    );
+    const bytes = await renderInvoice(
+      doc,
+      (file) => readFile("public" + file),
+      true,
+    );
+    const pdf = await PDFDocument.load(bytes);
+    assert.ok(pdf.getPageCount() >= 3);
+    if (process.env.INVOICE_SHOTS) {
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(
+        process.env.INVOICE_SHOTS + "/long-" + doc.kind + ".pdf",
+        bytes,
+      );
+    }
+  }
+});
+
+test("the 2027 Bratislava cutoff holds business advances, supply and credits for structured delivery", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  const business = {
+    ...purchase,
+    checkout: {
+      ...purchase.checkout,
+      billing: {
+        ...buyer,
+        type: "business",
+        companyId: "00000000",
+        taxId: "0000000000",
+      },
+    },
+  };
+  for (const id of ["1", "2", "3"]) await insert(db, id, business);
+  await insert(db, "4", {
+    ...purchase,
+    terms: { ...purchase.terms, invoiceDelivery: undefined },
+  });
+  const before = Date.parse("2026-12-31T22:59:59Z");
+  const after = before + 1000;
+  const issued = await issue(db, "1", supply, staff, before);
+  assert.equal(issued.number, "PX-F-2026-000001");
+  await db
+    .prepare(
+      `UPDATE "order" SET paid=1,settledBy='local',settledAt='2026-12-31T22:10:00Z',settledCents=3000 WHERE id IN ('2','4')`,
+    )
+    .run();
+  await assert.rejects(issue(db, "4", { kind: "advance" }, staff, before));
+  await assert.rejects(issue(db, "2", { kind: "advance" }, staff, after));
+  await assert.rejects(issue(db, "3", supply, staff, after));
+  await assert.rejects(
+    issue(
+      db,
+      "1",
+      {
+        kind: "correction",
+        originalId: issued.id,
+        previousId: issued.id,
+        total: 2800,
+        reason: "Oprava ceny",
+      },
+      staff,
+      after,
+    ),
+  );
+  assert.deepEqual(await reconcileAdvances(db, { now: after }), {
+    issued: 0,
+    failed: 0,
+  });
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM invoice").first("n"),
+    1,
+  );
+  assert.deepEqual(await documents(db, "1"), [issued]);
 });

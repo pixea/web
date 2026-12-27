@@ -13,7 +13,7 @@ const headers = {
 };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ order: string; id: string }> },
 ) {
   const { order, id } = await params;
@@ -25,7 +25,9 @@ export async function GET(
   )
     return missing();
   const doc = await documentById(getDb().$client, order, id);
-  if (!doc) return missing();
+  const print = new URL(request.url).searchParams.get("print") === "1";
+  if (!doc || (print && (user.role !== "admin" || doc.kind !== "supply")))
+    return missing();
   const { env } = getCloudflareContext();
   try {
     const bytes = await renderInvoice(
@@ -41,7 +43,11 @@ export async function GET(
       headers: {
         ...headers,
         "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="' + doc.number + '.pdf"',
+        "Content-Disposition":
+          (print ? "inline" : "attachment") +
+          '; filename="' +
+          doc.number +
+          '.pdf"',
       },
     });
   } catch {

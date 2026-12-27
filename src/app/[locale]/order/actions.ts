@@ -98,7 +98,13 @@ export async function placeOrder(
         reward: quote.reward,
         locale,
         total,
-        terms: { version, accepted: new Date().toISOString() },
+        terms: {
+          version,
+          accepted: new Date().toISOString(),
+          ...(config.billing && {
+            invoiceDelivery: "pdf-and-paper-v1" as const,
+          }),
+        },
       },
       quote.catalog,
       quote.award,

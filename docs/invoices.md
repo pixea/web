@@ -24,3 +24,19 @@ Business records carry a structured-delivery review flag. Check the applicable e
 Apply migration `0012_private_invoices` after `0011_support_inbox`. Before activation verify seller details, delivery fees, production mail origin and the transaction alerts. Pause new issuance by removing the production switch. Issued documents remain downloadable. Review pending payments before resuming because reconciliation will catch up eligible advances. Check any failed sends through the order outbox. Invoice logs contain counts and no buyer details.
 
 [Illustrated review](ux/review/09/issued/README.md)
+
+## Delivery and archive controls
+
+The standard checkout agreement records the time, the hash of the terms and privacy notice, and `pdf-and-paper-v1`. The invoice snapshot copies that agreement. Send the private order link by email. At packing, use **Open to print** on the supply invoice and include the paper copy with the shipment. Use the actual supply date. Where packing precedes the legal supply event, confirm timing with accounting before issuing.
+
+For a domestic business purchase with an issue date from 1 January 2027 in Bratislava, route advances, supplies and corrections to staff for structured delivery. The PDF workflow cannot complete those cases. Keep earlier documents available. Confirm applicability, exceptions and any transitional cases with accounting before connecting the structured provider.
+
+Version 2 records a minimum retention date of 31 December ten years after the issue year. No expiry job deletes invoices. Preserve original data and renderers across release changes. The v1 example in `tests/accounting` must continue rendering byte for byte. The linked invoice, acceptance, price breakdown, issuer, dates, number, order reference and payment evidence are part of the audit trail.
+
+The company still needs an independent archive with access controls, protected backups, periodic restore and readability tests and documented responsibility for closing periods. D1 alone does not provide an independent archive. Database write safeguards and exact-file storage need a separate rollout. Never remove originals if a correction, dispute or applicable statutory duty requires longer retention.
+
+## Sources reviewed
+
+- [Official company register entry](https://www.orsr.sk/vypis.asp?ID=11006&SID=8&P=0) and [Commercial Code §3a](https://static.slov-lex.sk/static/SK/ZZ/1991/513/20261217.html#paragraf-3a) for seller and registration details.
+- [VAT Act §§71–76](https://static.slov-lex.sk/static/SK/ZZ/2004/222/20261219.html#paragraf-71) for invoice form, recipient consent, particulars and retention.
+- [VAT Act §85o from January 2027](https://static.slov-lex.sk/static/SK/ZZ/2004/222/20270101.html#paragraf-85o) for transitional structured delivery.

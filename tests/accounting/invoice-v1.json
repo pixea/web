@@ -1,0 +1,71 @@
+{
+  "orderId": "test",
+  "kind": "supply",
+  "event": "supply:test",
+  "originalId": null,
+  "series": "PX-F-2026",
+  "issuedAt": "2026-03-16T11:00:00.000Z",
+  "issueDate": "2026-03-16",
+  "supplyDate": "2026-03-16",
+  "grossCents": 3000,
+  "netCents": 2439,
+  "vatCents": 561,
+  "appliedCents": 1200,
+  "balanceCents": 1800,
+  "snapshot": {
+    "version": 1,
+    "locale": "sk",
+    "reference": "2600000154",
+    "seller": {
+      "name": "D.MEDIA, s.r.o.",
+      "street": "Nemcovce 27",
+      "zip": "082 12",
+      "city": "Nemcovce",
+      "country": "SK",
+      "companyId": "36487708",
+      "taxId": "2020015547",
+      "vatId": "SK2020015547"
+    },
+    "buyer": {
+      "name": "Ukážková spoločnosť, s. r. o.",
+      "street": "Skúšobná 3",
+      "city": "Prešov",
+      "zip": "080 01",
+      "country": "SK",
+      "type": "business",
+      "companyId": "00000000",
+      "taxId": "0000000000",
+      "vatId": "SK0000000000"
+    },
+    "email": "sample@example.invalid",
+    "vatRate": 23,
+    "lines": [
+      {
+        "label": "Fotografie · 100 × 150 mm · Matné",
+        "quantity": 100,
+        "grossCents": 2850,
+        "discountCents": 150
+      },
+      {
+        "label": "Doprava",
+        "quantity": 1,
+        "grossCents": 150,
+        "discountCents": 0
+      }
+    ],
+    "structuredDelivery": "review",
+    "payment": "transfer",
+    "receipt": {
+      "event": "payment:example",
+      "date": "2026-03-10",
+      "cents": 1200
+    },
+    "advance": {
+      "number": "PX-Z-2026-000001",
+      "cents": 1200,
+      "vatCents": 224
+    }
+  },
+  "id": "4b68a9e5-3d98-493a-8347-c081ef392047",
+  "number": "PX-F-2026-000001"
+}
