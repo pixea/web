@@ -171,7 +171,7 @@ export default async function MarginPage({
     </div>
   );
   return (
-    <Container className="w-full" size="3" mt="5">
+    <Container className="w-full" mt="5">
       <StaffHeading
         back={{ href: "/orders", label: s.title }}
         title={t("title")}

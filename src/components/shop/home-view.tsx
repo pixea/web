@@ -11,7 +11,9 @@ import { HowItWorks } from "./how-it-works";
 import { ProductRange } from "./product-range";
 import { ProductStories } from "./product-stories";
 import type { Tile } from "./product-tiles";
+import { Question } from "./question";
 import { SizeTry } from "./size-try";
+import { shopAddress } from "@/lib/seller";
 import { supportLinks } from "@/lib/support";
 
 const carriers = [
@@ -77,9 +79,11 @@ export function HomeView({
 
       {open && (
         <>
-          <ProductRange products={products} sizes={pickSizes(sizes)} />
+          <div id="sizes">
+            <ProductRange products={products} sizes={pickSizes(sizes)} />
+          </div>
 
-          <section className="reveal">
+          <section id="how" className="reveal">
             <header className="home-head">
               <h2>{t("how")}</h2>
             </header>
@@ -141,7 +145,7 @@ export function HomeView({
         <address className="panel flex flex-col items-start gap-1 not-italic md:p-8">
           <h3 className="text-lg font-bold">{t("visit.title")}</h3>
           <p className="text-pretty text-[var(--muted)]">{t("visit.text")}</p>
-          <p className="mt-3 font-semibold">Dukelská 57/64, Giraltovce</p>
+          <p className="mt-3 font-semibold">{shopAddress}</p>
           <div className="flex flex-wrap gap-x-5">
             {supportLinks(locale).map(({ label, href }) => (
               <a key={href} href={href} className="text-link">
@@ -171,17 +175,19 @@ export function HomeView({
         <>
           <section className="reveal grid gap-x-16 md:grid-cols-[1fr_1.6fr]">
             <header className="home-head">
+              <p className="!mb-1.5 !mt-0 !text-[0.9375rem] font-semibold !text-[var(--link)]">
+                {t("questions.label")}
+              </p>
               <h2>{t("questions.title")}</h2>
             </header>
             <div className="border-t border-[var(--line)]">
               {questions.map((id) => (
-                <details key={id} className="question">
-                  <summary>{t(`questions.${id}.q`)}</summary>
+                <Question key={id} title={t(`questions.${id}.q`)}>
                   <p>{t(`questions.${id}.a`)}</p>
                   {id === "returns" && (
                     <GuaranteeNotice className="text-link -mt-3 mb-3" />
                   )}
-                </details>
+                </Question>
               ))}
             </div>
           </section>

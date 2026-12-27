@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
-import { startShop } from "./local.mjs";
+import { language, startShop } from "./local.mjs";
 
 async function open(t, options) {
   const { origin, close, mail } = await startShop(options);
@@ -71,7 +71,7 @@ test("a guest can switch languages, correct a message and retry a lost response 
   await main.locator("#email").fill("guest@example.invalid");
   await main.locator("#message").fill(text);
   await main.locator("#order").fill("0123456789");
-  await page.getByRole("link", { name: /English/ }).click();
+  await language(page, /English/);
   await page.waitForURL("**/en/contact");
   await page.waitForFunction(
     () => document.querySelector("#order")?.value === "0123456789",
@@ -94,7 +94,7 @@ test("a guest can switch languages, correct a message and retry a lost response 
   assert.equal(mail.length, 1);
   assert.equal(await main.locator("form").count(), 0);
   await capture(page, "en-sent");
-  await page.getByRole("link", { name: /Slovenčina/ }).click();
+  await language(page, /Slovenčina/);
   await page.waitForURL("**/sk/kontakt");
   assert.equal(await main.locator("#message").inputValue(), "");
   assert.equal(
@@ -114,7 +114,7 @@ test("customer messages need no order and repeated requests are limited", async 
     await main.locator("#message").fill("Ktorý papier odporúčate? " + i);
     await submit.click();
     if (i < 5) await main.getByRole("status").waitFor();
-    else await main.getByText("Skúste to znova o minútu.").waitFor();
+    else await main.getByText(/Skúste to znova o minútu/).waitFor();
   }
   assert.equal(mail.length, 5);
   assert.equal(mail[0].subject, "Pixea · Kontakt");

@@ -154,11 +154,12 @@ for (const locale of ["sk", "en"]) {
       await request.getAttribute("aria-describedby"),
       "order-privacy",
     );
+    // A full sentence, in two lines at most on a phone.
     assert.ok(
       await note.evaluate(
         (el) =>
           el.offsetHeight <=
-          Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+          Math.ceil(2 * parseFloat(getComputedStyle(el).lineHeight)),
       ),
     );
     assert.ok((await privacy.boundingBox()).height >= 44);
@@ -668,10 +669,14 @@ test("an example submitted before the first byte applies to the whole selection 
   assert.equal(await request.inputValue(), "Two of each");
   await send();
   await main.getByText("Planned prints · 4").waitFor();
+  const status = main.getByRole("status");
+  await status.getByText("Waiting for your photos to upload").waitFor();
+  assert.equal(await main.locator('.orb[data-state="working"]').count(), 1);
   assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
   assert.equal((await read()).pendingUploads.length, 2);
   assert.equal(await button("Use these settings").count(), 0);
   release();
+  await main.locator('.orb[data-state="done"]').waitFor();
   await button("Use these settings").click();
   await main.locator("input[name=phone]:enabled").waitFor();
   assert.equal(calls.length, 1);

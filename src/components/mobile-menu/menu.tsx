@@ -12,6 +12,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/sheet";
+import { MaterialIcon } from "@/components/shop/material-icon";
+import { Photo } from "@/components/shop/photo";
+import { materialOf } from "@/components/shop/print-3d";
 import { Link } from "@/i18n/navigation";
 import useAuthUrl from "@/hooks/useAuthUrl";
 import MobileAccountMenu from "./account";
@@ -46,16 +49,51 @@ export default function MobileMenu({
         <SheetTitle className="text-2xl font-semibold">{t("menu")}</SheetTitle>
         <Theme {...themeConfig} hasBackground={false}>
           <nav className="mt-6 flex flex-col text-lg font-medium break-words [&>a]:py-3 [&>a:hover]:text-blue-11">
-            {products.map(({ name, slug }) => (
+            {products.map(({ name, slug, image, price }) => (
               <Link
                 key={slug}
                 prefetch={false}
                 onClick={close}
                 href={{ pathname: "/product/[slug]", params: { slug } }}
+                className="flex items-center gap-4"
               >
-                {name}
+                {image ? (
+                  <Photo
+                    src={image}
+                    alt=""
+                    sizes="72px"
+                    className="h-12 w-[4.5rem] shrink-0 rounded-xl"
+                  />
+                ) : (
+                  <span className="flex h-12 w-[4.5rem] shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--link)]">
+                    <MaterialIcon
+                      material={materialOf(image)}
+                      className="size-6"
+                    />
+                  </span>
+                )}
+                <span className="min-w-0">
+                  <span className="block">{name}</span>
+                  {price && (
+                    <span className="block text-[0.9375rem] font-normal text-[var(--muted)]">
+                      {price}
+                    </span>
+                  )}
+                </span>
               </Link>
             ))}
+            {products.length > 0 && (
+              <>
+                <hr className="my-3 border-gray-6" />
+                <Link
+                  href={{ pathname: "/", hash: "how" }}
+                  onClick={close}
+                  className="py-3 hover:text-blue-11"
+                >
+                  {t("help.how")}
+                </Link>
+              </>
+            )}
             {hasAbout && (
               <Link href="/about" onClick={close}>
                 {t("items.about")}

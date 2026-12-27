@@ -56,7 +56,7 @@ const ProductEditPage = async ({
   );
 
   return (
-    <Container className="w-full max-w-3xl" mt="5">
+    <Container className="w-full" mt="5">
       <StaffHeading
         title={product?.name?.[locale as Locales] || t("new")}
         back={{ href: "/products", label: t("title") }}

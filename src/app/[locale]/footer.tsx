@@ -1,4 +1,3 @@
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { seller } from "@/lib/seller";
 import Image from "next/image";
 import { Container } from "@radix-ui/themes";
@@ -78,16 +77,18 @@ export default async function Footer() {
             <SupportLinks />
           </div>
         </div>
-        <div className="mt-8 flex items-start justify-between gap-4 border-t border-[var(--line)] pt-4">
+        <div className="mt-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-t border-[var(--line)] pt-4">
           <details className="group min-w-0 text-sm">
-            <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 hover:underline">
+            <summary className="group/summary flex min-h-11 w-fit cursor-pointer list-none flex-wrap items-center gap-x-3 py-2 [&::-webkit-details-marker]:hidden">
               <span>
                 © 2025–{new Date().getFullYear()} {seller.name}
               </span>
-              <ChevronDownIcon
-                aria-hidden
-                className="size-4 shrink-0 group-open:rotate-180"
-              />
+              <span className="text-[0.8125rem] underline underline-offset-4 group-hover/summary:text-gray-12">
+                <span className="group-open:hidden">{t("companyMore")}</span>
+                <span className="hidden group-open:inline">
+                  {t("companyLess")}
+                </span>
+              </span>
             </summary>
             <div className="mt-2 grid gap-1 pb-2 [overflow-wrap:anywhere]">
               <strong className="text-gray-12">
@@ -109,7 +110,9 @@ export default async function Footer() {
               </a>
             </div>
           </details>
-          <ThemeSwitch />
+          <div className="ml-auto flex min-h-11 items-center">
+            <ThemeSwitch />
+          </div>
         </div>
       </Container>
     </footer>

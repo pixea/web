@@ -141,7 +141,7 @@ export default async function AttentionPage({
     timeZone: "Europe/Bratislava",
   });
   return (
-    <Container size="3" mt="5" className="w-full">
+    <Container mt="5" className="w-full">
       <StaffHeading
         back={{ href: "/orders", label: view.title }}
         title={sk ? "Na riešenie" : "Needs attention"}

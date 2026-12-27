@@ -43,7 +43,7 @@ export default async function Manager({
   const pending = rows.filter((row) => !row.ready);
   const change = manage.bind(null, id, gallery.revision);
   return (
-    <Container size="3" className="w-full mt-5">
+    <Container className="w-full mt-5">
       <Link
         href="/gallery/manage"
         className="text-sm text-blue-11 hover:underline"

@@ -8,6 +8,7 @@ import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
 import { activeProducts, shareView } from "@/hooks/useCart/editor";
 import { quoteItem } from "@/utils/pricing";
+import { PrintPair } from "@/components/print-pair";
 import { Steps } from "@/components/shop/steps";
 import OrderEditor from "./item/[id]/editor";
 import OrderItems from "./items";
@@ -116,10 +117,13 @@ export default async function OrderPage({
           {liveCart}
           <Steps current={0} />
           {header}
-          <div className="grid max-w-3xl gap-7">
+          <div className="grid gap-7">
             {!lines.length && (
-              <div className="grid justify-items-start gap-5">
-                <p>{t("empty")}</p>
+              <div className="panel flex flex-col items-center gap-6 !px-6 !py-12 text-center md:!py-16">
+                <span className="w-52 max-w-full sm:w-64">
+                  <PrintPair />
+                </span>
+                <p className="text-lg">{t("empty")}</p>
                 {products.length > 0 && (
                   <Link href="/order" className="btn btn-main">
                     {t("choose")}

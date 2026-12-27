@@ -8,35 +8,53 @@ import DesktopNavigation from "@/components/desktop-menu/nav";
 import { getCurrentCartItemCountAction } from "@/hooks/useCart/actions";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, hasListing } from "@/lib/catalog";
+import { getTiles } from "@/lib/tiles";
 
 export type NavigationProps = {
-  products: { name: string; slug: string; translatedSlug?: string }[];
+  products: {
+    name: string;
+    slug: string;
+    translatedSlug?: string;
+    description?: string;
+    image: string | null;
+    price?: string;
+  }[];
   hasAbout: boolean;
   session: Session | null;
   cartItemCount: number;
 };
 
 export default async function Header() {
-  const [session, cartItemCount, catalog, about, locale] = await Promise.all([
-    auth(),
-    getCurrentCartItemCountAction(),
-    getCatalog(),
-    readPage("about"),
-    getLocale() as Promise<Locales>,
-  ]);
+  const [session, cartItemCount, catalog, tiles, about, locale] =
+    await Promise.all([
+      auth(),
+      getCurrentCartItemCountAction(),
+      getCatalog(),
+      // A broken product must not take the header down with it.
+      getTiles().catch(() => []),
+      readPage("about"),
+      getLocale() as Promise<Locales>,
+    ]);
   const other = locale === "en" ? "sk" : "en";
   const navigation: NavigationProps = {
-    products: catalog.map(({ name, slug }) => ({
+    products: catalog.map(({ name, slug }, index) => ({
       name: name[locale],
       slug: slug[locale],
       translatedSlug: hasListing({ name, slug }, other)
         ? slug[other]
         : undefined,
+      description: tiles[index]?.description,
+      image: tiles[index]?.image ?? null,
+      price: tiles[index]?.price,
     })),
     hasAbout: !!about,
     session: session && {
       expires: session.expires,
-      user: { name: session.user.name, role: session.user.role, verified: session.user.verified },
+      user: {
+        name: session.user.name,
+        role: session.user.role,
+        verified: session.user.verified,
+      },
     },
     cartItemCount,
   };

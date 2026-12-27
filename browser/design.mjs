@@ -248,7 +248,9 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   await page.waitForLoadState("networkidle");
   // Let the shop handle the click before suppressing the external mail app.
   await page.evaluate(() => {
-    window.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    window.addEventListener("click", (event) => event.preventDefault(), {
+      once: true,
+    });
   });
   await page.locator('a[href^="mailto:"]').first().dispatchEvent("click");
   await page.waitForTimeout(300);
@@ -274,7 +276,14 @@ test("the home page shows a visitor's own photo without sending it", async (t) =
     await page.goto(origin + path + "/design/home");
     await page.waitForLoadState("networkidle");
     const part = page.locator(".size-try");
-    await part.locator("button[aria-pressed]").first().click();
+    await part.locator("[role=group] button").first().click();
+    const sheet = part.locator(".room-a4");
+    const compare = part.getByRole("button", { name: /A4/, pressed: false });
+    assert.equal(await sheet.isVisible(), false);
+    await compare.click();
+    await sheet.waitFor();
+    await part.getByRole("button", { name: /A4/, pressed: true }).click();
+    await sheet.waitFor({ state: "hidden" });
     await part
       .locator("input[type=file]")
       .setInputFiles("public/design/butterfly.jpg");

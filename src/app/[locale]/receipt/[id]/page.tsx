@@ -1,3 +1,4 @@
+import { Container } from "@radix-ui/themes";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
@@ -214,365 +215,375 @@ export default async function Receipt({
     viewer.id &&
     (await feedbackStatus(getDb().$client, id, viewer.id));
   return (
-    <article className="my-4 w-full max-w-4xl space-y-7 sm:my-8">
-      {pending ? (
-        <h1>
-          {t.order} {reference}
-        </h1>
-      ) : (
-        <header className="overflow-hidden rounded-[1.25rem] bg-[var(--surface)]">
-          <ColorStrip />
-          <div className="p-5 sm:p-7">
-            <p className="text-sm tabular-nums text-[var(--muted)]">
-              {t.order} {reference}
-            </p>
-            <h1 className="mt-1">
-              {order.cancelledAt
-                ? locale === "sk"
-                  ? "Zrušená"
-                  : "Cancelled"
-                : t.status[status]}
-            </h1>
-            {!order.cancelledAt && !complete && (
-              <p className="mt-2">{t.progress[status]}</p>
-            )}
-          </div>
-        </header>
-      )}
-      {!expired && !order.cancelledAt && (
-        <CorrectionPanel order={order} records={corrections} />
-      )}
-      {complete &&
-        (answered ? (
-          <div role="status" className="space-y-2">
-            <p className="font-semibold">{t.thanks}</p>
-            {answered.percent &&
-            answered.permissionVersion === consentVersion() ? (
-              <p>
-                {rewards(answered.redeemed ? "redeemed" : "earned", {
-                  percent: answered.percent,
-                })}
-              </p>
-            ) : null}
-            {answered.withdrawnAt ? (
-              <p>{feedback("withdrawn")}</p>
-            ) : answered.permissionVersion ? (
-              <>
-                {answered.excerpt && (
-                  <blockquote className="my-4 border-l-2 border-[var(--link)] pl-4 [overflow-wrap:anywhere]">
-                    {answered.excerpt}
-                  </blockquote>
-                )}
-                <form action={revoke.bind(null, id)}>
-                  <button
-                    className="text-link inline-flex min-h-11 items-center text-sm"
-                    type="submit"
-                  >
-                    {feedback("withdraw")}
-                  </button>
-                </form>
-              </>
-            ) : (
-              <p>{feedback("private")}</p>
-            )}
-          </div>
-        ) : verified ? (
-          <form className="grid gap-3" action={respond.bind(null, id)}>
-            <label className="grid gap-2 font-semibold">
-              {t.progress.delivered}
-              <textarea
-                className="input font-normal"
-                name="response"
-                rows={3}
-                required
-                maxLength={2000}
-              />
-            </label>
-            <label className="flex items-start gap-3 py-1 text-[0.9375rem]">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-5 shrink-0 accent-[var(--link)]"
-                name="publish"
-                value={consentVersion()}
-              />
-              <span>
-                {feedback("permission")}
-                <span className="mt-1 block text-sm text-[var(--muted)]">
-                  {!rewardTestsEnabled() && <>{feedback("offer")} </>}
-                  {feedback("optional")}{" "}
-                  <Link href="/terms" className="underline underline-offset-2">
-                    {feedback("terms")}
-                  </Link>
-                </span>
-              </span>
-            </label>
-            <button className="btn btn-main justify-self-start" type="submit">
-              {t.feedback}
-            </button>
-          </form>
+    <Container className="w-full">
+      <article className="my-4 space-y-7 sm:my-8">
+        {pending ? (
+          <h1>
+            {t.order} {reference}
+          </h1>
         ) : (
-          <Link className="text-link" href={login}>
-            {t.signIn}
-          </Link>
-        ))}
-      {order.cancelledAt ? null : adjusted ? (
-        <section className="panel">
-          <h2>{sk ? "Sumu sme upravili" : "We updated the total"}</h2>
-          <p className="mt-2">
-            {sk
-              ? "Pred úhradou sa nám ozvite."
-              : "Please contact us before paying."}
-          </p>
-          <SupportLinks orderId={reference} />
-        </section>
-      ) : qr && bank ? (
-        <section className="panel !bg-[var(--tint)]">
-          <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <h2>{t.transfer}</h2>
-            <div className="text-xl">
-              <BankValue
-                label={t.amount}
-                value={amount}
-                copyValue={(order.total / 100)
-                  .toFixed(2)
-                  .replace(".", locale === "sk" ? "," : ".")}
-              />
-            </div>
-          </div>
-          <p className="mt-1">{t.instructions}</p>
-          <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
-            <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
-              <dt className="text-sm">{t.payee}</dt>
-              <dd>
-                <BankValue label={t.payee} value={bank.name} />
-              </dd>
-              <dt className="text-sm">IBAN</dt>
-              <dd>
-                <BankValue label="IBAN" value={bank.iban} iban />
-              </dd>
-              <dt className="text-sm">{t.reference}</dt>
-              <dd>
-                <BankValue label={t.reference} value={reference} />
-              </dd>
-            </dl>
-            <div className="grid justify-items-center gap-1 md:col-start-2 md:row-start-1">
-              <Image
-                unoptimized
-                width={192}
-                height={192}
-                src={qr}
-                alt="PAY by square"
-                className="rounded-lg"
-              />
-              <a
-                href={qr}
-                download={`pixea-${reference}.png`}
-                className="text-link"
-              >
-                {t.saveCode}
-              </a>
-            </div>
-          </div>
-          <Transfer locale={locale} check={checkPayment.bind(null, id)} />
-        </section>
-      ) : (
-        <h2 role="status" className="panel flex items-center gap-2">
-          {paid && (
-            <CheckCircleIcon className="size-6 shrink-0 text-green-11" />
-          )}
-          {paid
-            ? t.received
-            : !complete && checkout.payment === "collection"
-              ? t.due
-              : method}
-          <span className="ml-auto whitespace-nowrap tabular-nums">
-            {paid && order.settledCents
-              ? money(order.settledCents, locale)
-              : amount}
-          </span>
-        </h2>
-      )}
-      <div className="grid items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-7">
-          <section>
-            {lines.map(
-              ({
-                item,
-                name,
-                options,
-                quantity,
-                perPhoto,
-                cents,
-                beforeReward,
-                customerPercent,
-              }) => {
-                const files = item.files.items.map((file) => (
-                  <li className="[overflow-wrap:anywhere]" key={file.id}>
-                    {file.name}
-                    {perPhoto && " × " + file.pieces}
-                  </li>
-                ));
-                return (
-                  <div
-                    key={item.id}
-                    className="border-b border-[var(--line)] py-4 first:pt-0"
-                  >
-                    <div className="flex justify-between gap-4">
-                      <h2 className="[overflow-wrap:anywhere]">
-                        {name[locale]} · {quantity}{" "}
-                        {perPhoto ? t.pieces : t.sets}
-                      </h2>
-                      <strong className="shrink-0 text-lg tabular-nums">
-                        <LinePrice
-                          locale={locale}
-                          cents={cents}
-                          before={beforeReward}
-                          percent={customerPercent}
-                        />
-                      </strong>
-                    </div>
-                    <p className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
-                      {[
-                        sizeLabel(toSize(item.size.dimensions), locale) + " cm",
-                        ...options[locale],
-                      ].join(" · ")}
-                    </p>
-                    <ul className="mt-1.5 text-sm">{files.slice(0, 4)}</ul>
-                    {files.length > 4 && (
-                      <details>
-                        <summary className="text-link !list-item cursor-pointer py-2.5 text-sm">
-                          {itemText("showMore", { count: files.length - 4 })}
-                        </summary>
-                        <ul className="text-sm">{files.slice(4)}</ul>
-                      </details>
-                    )}
-                  </div>
-                );
-              },
-            )}
-          </section>
-          <section>
-            <h2>{t.delivery}</h2>
-            <p>{t[checkout.delivery]}</p>
-            <p className="text-[var(--muted)] [overflow-wrap:anywhere]">
-              {snapshot.destination}
-            </p>
-          </section>
-        </div>
-        <OrderSummary
-          title={labels("summary")}
-          rows={
-            <>
-              <SummaryRow
-                label={t.products}
-                price={money(
-                  lines.reduce(
-                    (sum, line) => sum + (line.beforeReward ?? line.cents),
-                    0,
-                  ),
-                  locale,
-                )}
-              />
-              {snapshot.reward && (
-                <RewardLine reward={snapshot.reward} locale={locale} accepted />
+          <header className="overflow-hidden rounded-[1.25rem] bg-[var(--surface)]">
+            <ColorStrip />
+            <div className="p-5 sm:p-7">
+              <p className="text-sm tabular-nums text-[var(--muted)]">
+                {t.order} {reference}
+              </p>
+              <h1 className="mt-1">
+                {order.cancelledAt
+                  ? locale === "sk"
+                    ? "Zrušená"
+                    : "Cancelled"
+                  : t.status[status]}
+              </h1>
+              {!order.cancelledAt && !complete && (
+                <p className="mt-2">{t.progress[status]}</p>
               )}
-              <SummaryRow
-                label={t.delivery}
-                price={money(snapshot.deliveryFee, locale)}
-              />
-              <SummaryRow
-                label={
-                  !snapshot.paymentFee || checkout.payment === "transfer"
-                    ? method
-                    : locale === "sk"
-                      ? "Poplatok za dobierku"
-                      : "Cash on delivery fee"
-                }
-                price={money(snapshot.paymentFee, locale)}
-              />
-            </>
-          }
-          total={[t.total, amount]}
-        />
-      </div>
-      {verified ? (
-        <Documents order={order} locale={locale} />
-      ) : (
-        checkout.billing && (
+            </div>
+          </header>
+        )}
+        {!expired && !order.cancelledAt && (
+          <CorrectionPanel order={order} records={corrections} />
+        )}
+        {complete &&
+          (answered ? (
+            <div role="status" className="space-y-2">
+              <p className="font-semibold">{t.thanks}</p>
+              {answered.percent &&
+              answered.permissionVersion === consentVersion() ? (
+                <p>
+                  {rewards(answered.redeemed ? "redeemed" : "earned", {
+                    percent: answered.percent,
+                  })}
+                </p>
+              ) : null}
+              {answered.withdrawnAt ? (
+                <p>{feedback("withdrawn")}</p>
+              ) : answered.permissionVersion ? (
+                <>
+                  {answered.excerpt && (
+                    <blockquote className="my-4 border-l-2 border-[var(--link)] pl-4 [overflow-wrap:anywhere]">
+                      {answered.excerpt}
+                    </blockquote>
+                  )}
+                  <form action={revoke.bind(null, id)}>
+                    <button
+                      className="text-link inline-flex min-h-11 items-center text-sm"
+                      type="submit"
+                    >
+                      {feedback("withdraw")}
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <p>{feedback("private")}</p>
+              )}
+            </div>
+          ) : verified ? (
+            <form className="grid gap-3" action={respond.bind(null, id)}>
+              <label className="grid gap-2 font-semibold">
+                {t.progress.delivered}
+                <textarea
+                  className="input font-normal"
+                  name="response"
+                  rows={3}
+                  required
+                  maxLength={2000}
+                />
+              </label>
+              <label className="flex items-start gap-3 py-1 text-[0.9375rem]">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-5 shrink-0 accent-[var(--link)]"
+                  name="publish"
+                  value={consentVersion()}
+                />
+                <span>
+                  {feedback("permission")}
+                  <span className="mt-1 block text-sm text-[var(--muted)]">
+                    {!rewardTestsEnabled() && <>{feedback("offer")} </>}
+                    {feedback("optional")}{" "}
+                    <Link
+                      href="/terms"
+                      className="underline underline-offset-2"
+                    >
+                      {feedback("terms")}
+                    </Link>
+                  </span>
+                </span>
+              </label>
+              <button className="btn btn-main justify-self-start" type="submit">
+                {t.feedback}
+              </button>
+            </form>
+          ) : (
+            <Link className="text-link" href={login}>
+              {t.signIn}
+            </Link>
+          ))}
+        {order.cancelledAt ? null : adjusted ? (
+          <section className="panel">
+            <h2>{sk ? "Sumu sme upravili" : "We updated the total"}</h2>
+            <p className="mt-2">
+              {sk
+                ? "Pred úhradou sa nám ozvite."
+                : "Please contact us before paying."}
+            </p>
+            <SupportLinks orderId={reference} />
+          </section>
+        ) : qr && bank ? (
+          <section className="panel !bg-[var(--tint)]">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <h2>{t.transfer}</h2>
+              <div className="text-xl">
+                <BankValue
+                  label={t.amount}
+                  value={amount}
+                  copyValue={(order.total / 100)
+                    .toFixed(2)
+                    .replace(".", locale === "sk" ? "," : ".")}
+                />
+              </div>
+            </div>
+            <p className="mt-1">{t.instructions}</p>
+            <div className="mt-4 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_12rem] md:gap-6">
+              <dl className="grid min-w-0 items-center gap-x-3 gap-y-1 text-base sm:grid-cols-[auto_minmax(0,1fr)]">
+                <dt className="text-sm">{t.payee}</dt>
+                <dd>
+                  <BankValue label={t.payee} value={bank.name} />
+                </dd>
+                <dt className="text-sm">IBAN</dt>
+                <dd>
+                  <BankValue label="IBAN" value={bank.iban} iban />
+                </dd>
+                <dt className="text-sm">{t.reference}</dt>
+                <dd>
+                  <BankValue label={t.reference} value={reference} />
+                </dd>
+              </dl>
+              <div className="grid justify-items-center gap-1 md:col-start-2 md:row-start-1">
+                <Image
+                  unoptimized
+                  width={192}
+                  height={192}
+                  src={qr}
+                  alt="PAY by square"
+                  className="rounded-lg"
+                />
+                <a
+                  href={qr}
+                  download={`pixea-${reference}.png`}
+                  className="text-link"
+                >
+                  {t.saveCode}
+                </a>
+              </div>
+            </div>
+            <Transfer locale={locale} check={checkPayment.bind(null, id)} />
+          </section>
+        ) : (
+          <h2 role="status" className="panel flex items-center gap-2">
+            {paid && (
+              <CheckCircleIcon className="size-6 shrink-0 text-green-11" />
+            )}
+            {paid
+              ? t.received
+              : !complete && checkout.payment === "collection"
+                ? t.due
+                : method}
+            <span className="ml-auto whitespace-nowrap tabular-nums">
+              {paid && order.settledCents
+                ? money(order.settledCents, locale)
+                : amount}
+            </span>
+          </h2>
+        )}
+        <div className="grid items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-7">
+            <section>
+              {lines.map(
+                ({
+                  item,
+                  name,
+                  options,
+                  quantity,
+                  perPhoto,
+                  cents,
+                  beforeReward,
+                  customerPercent,
+                }) => {
+                  const files = item.files.items.map((file) => (
+                    <li className="[overflow-wrap:anywhere]" key={file.id}>
+                      {file.name}
+                      {perPhoto && " × " + file.pieces}
+                    </li>
+                  ));
+                  return (
+                    <div
+                      key={item.id}
+                      className="border-b border-[var(--line)] py-4 first:pt-0"
+                    >
+                      <div className="flex justify-between gap-4">
+                        <h2 className="[overflow-wrap:anywhere]">
+                          {name[locale]} · {quantity}{" "}
+                          {perPhoto ? t.pieces : t.sets}
+                        </h2>
+                        <strong className="shrink-0 text-lg tabular-nums">
+                          <LinePrice
+                            locale={locale}
+                            cents={cents}
+                            before={beforeReward}
+                            percent={customerPercent}
+                          />
+                        </strong>
+                      </div>
+                      <p className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
+                        {[
+                          sizeLabel(toSize(item.size.dimensions), locale) +
+                            " cm",
+                          ...options[locale],
+                        ].join(" · ")}
+                      </p>
+                      <ul className="mt-1.5 text-sm">{files.slice(0, 4)}</ul>
+                      {files.length > 4 && (
+                        <details>
+                          <summary className="text-link !list-item cursor-pointer py-2.5 text-sm">
+                            {itemText("showMore", { count: files.length - 4 })}
+                          </summary>
+                          <ul className="text-sm">{files.slice(4)}</ul>
+                        </details>
+                      )}
+                    </div>
+                  );
+                },
+              )}
+            </section>
+            <section>
+              <h2>{t.delivery}</h2>
+              <p>{t[checkout.delivery]}</p>
+              <p className="text-[var(--muted)] [overflow-wrap:anywhere]">
+                {snapshot.destination}
+              </p>
+            </section>
+          </div>
+          <OrderSummary
+            title={labels("summary")}
+            rows={
+              <>
+                <SummaryRow
+                  label={t.products}
+                  price={money(
+                    lines.reduce(
+                      (sum, line) => sum + (line.beforeReward ?? line.cents),
+                      0,
+                    ),
+                    locale,
+                  )}
+                />
+                {snapshot.reward && (
+                  <RewardLine
+                    reward={snapshot.reward}
+                    locale={locale}
+                    accepted
+                  />
+                )}
+                <SummaryRow
+                  label={t.delivery}
+                  price={money(snapshot.deliveryFee, locale)}
+                />
+                <SummaryRow
+                  label={
+                    !snapshot.paymentFee || checkout.payment === "transfer"
+                      ? method
+                      : locale === "sk"
+                        ? "Poplatok za dobierku"
+                        : "Cash on delivery fee"
+                  }
+                  price={money(snapshot.paymentFee, locale)}
+                />
+              </>
+            }
+            total={[t.total, amount]}
+          />
+        </div>
+        {verified ? (
+          <Documents order={order} locale={locale} />
+        ) : (
+          checkout.billing && (
+            <Link
+              id="documents"
+              className="text-link"
+              href={{
+                pathname: "/auth",
+                query: { redirect: redirect + "#documents" },
+              }}
+            >
+              {sk
+                ? "Overiť e-mail a zobraziť doklady"
+                : "Verify your email to view documents"}
+            </Link>
+          )
+        )}
+        {expired && (
+          <section
+            id="reorder"
+            className="panel scroll-mt-24 flex flex-wrap items-center gap-4"
+          >
+            <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">
+              <PhotoIcon aria-hidden className="size-7" />
+            </span>
+            <div className="min-w-0 flex-[1_1_16rem]">
+              <h2>{photos("goneTitle")}</h2>
+              <p className="mt-1">{photos(access?.mode ?? "gone")}</p>
+            </div>
+            <form action={reorder}>
+              <button type="submit" className="btn btn-main">
+                {photos(
+                  access?.mode === "joined" ? "own" : access ? "stop" : "again",
+                )}
+              </button>
+            </form>
+          </section>
+        )}
+        {!verified && !order.cancelledAt ? (
           <Link
-            id="documents"
             className="text-link"
             href={{
               pathname: "/auth",
-              query: { redirect: redirect + "#documents" },
+              query: { redirect: redirect + "#conversation" },
             }}
           >
             {sk
-              ? "Overiť e-mail a zobraziť doklady"
-              : "Verify your email to view documents"}
+              ? "Overiť e-mail a napísať do predajne"
+              : "Verify your email to message the shop"}
           </Link>
-        )
-      )}
-      {expired && (
-        <section
-          id="reorder"
-          className="panel scroll-mt-24 flex flex-wrap items-center gap-4"
-        >
-          <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">
-            <PhotoIcon aria-hidden className="size-7" />
+        ) : entries.length || composer ? (
+          <section
+            id="conversation"
+            className="scroll-mt-24 space-y-4 border-t border-[var(--line)] pt-5"
+          >
+            {entries.length ? (
+              <>
+                <OrderConversation entries={entries} locale={locale} />
+                {composer}
+              </>
+            ) : (
+              <details>
+                <summary className="text-link cursor-pointer">
+                  {sk ? "Napísať do predajne" : "Message the shop"}
+                </summary>
+                <div className="mt-4">{composer}</div>
+              </details>
+            )}
+          </section>
+        ) : null}
+        <MadeForYou className="max-w-[40rem]" />
+        <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
+          <span>{t.help}</span>
+          <span className="inline-flex flex-wrap gap-x-4">
+            <SupportLinks orderId={reference} />
           </span>
-          <div className="min-w-0 flex-[1_1_16rem]">
-            <h2>{photos("goneTitle")}</h2>
-            <p className="mt-1">{photos(access?.mode ?? "gone")}</p>
-          </div>
-          <form action={reorder}>
-            <button type="submit" className="btn btn-main">
-              {photos(
-                access?.mode === "joined" ? "own" : access ? "stop" : "again",
-              )}
-            </button>
-          </form>
-        </section>
-      )}
-      {!verified && !order.cancelledAt ? (
-        <Link
-          className="text-link"
-          href={{
-            pathname: "/auth",
-            query: { redirect: redirect + "#conversation" },
-          }}
-        >
-          {sk
-            ? "Overiť e-mail a napísať do predajne"
-            : "Verify your email to message the shop"}
-        </Link>
-      ) : entries.length || composer ? (
-        <section
-          id="conversation"
-          className="scroll-mt-24 space-y-4 border-t border-[var(--line)] pt-5"
-        >
-          {entries.length ? (
-            <>
-              <OrderConversation entries={entries} locale={locale} />
-              {composer}
-            </>
-          ) : (
-            <details>
-              <summary className="text-link cursor-pointer">
-                {sk ? "Napísať do predajne" : "Message the shop"}
-              </summary>
-              <div className="mt-4">{composer}</div>
-            </details>
-          )}
-        </section>
-      ) : null}
-      <MadeForYou className="max-w-[40rem]" />
-      <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
-        <span>{t.help}</span>
-        <span className="inline-flex flex-wrap gap-x-4">
-          <SupportLinks orderId={reference} />
-        </span>
-      </p>
-    </article>
+        </p>
+      </article>
+    </Container>
   );
 }

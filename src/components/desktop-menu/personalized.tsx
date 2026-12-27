@@ -24,11 +24,14 @@ const Personalized = ({ session }: { session?: Session | null }) => {
         color="gray"
         size="3"
         radius="full"
-        className="p-2.5"
+        className="!m-0 !h-11 !gap-1.5 !px-2.5 font-medium text-[var(--ink)]"
         asChild
       >
         <Link href={authUrl} aria-label={t("login")}>
           <UserCircleIcon className="size-5" />
+          <span aria-hidden className="hidden lg:inline">
+            {t("accountItems.account")}
+          </span>
         </Link>
       </Button>
     </Tooltip>
@@ -37,7 +40,7 @@ const Personalized = ({ session }: { session?: Session | null }) => {
   const accountDropdown = (
     <DropdownMenu.Root>
       <Tooltip content={t("manageAccount")}>
-        <DropdownMenu.Trigger className="w-10">
+        <DropdownMenu.Trigger className="!size-11 !p-0">
           <Button
             aria-label={t("manageAccount")}
             variant="solid"
@@ -45,7 +48,11 @@ const Personalized = ({ session }: { session?: Session | null }) => {
             size="3"
             radius="full"
           >
-            {firstLetter ? firstLetter : <UserCircleIcon className="size-5 shrink-0" />}
+            {firstLetter ? (
+              firstLetter
+            ) : (
+              <UserCircleIcon className="size-5 shrink-0" />
+            )}
           </Button>
         </DropdownMenu.Trigger>
       </Tooltip>

@@ -67,7 +67,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
         ref={sent}
         tabIndex={-1}
         role="status"
-        className="flex flex-col items-start gap-4 py-6 min-[861px]:justify-center min-[861px]:h-full"
+        className="flex flex-col items-start gap-4"
       >
         <CheckCircleIcon className="size-10 text-[var(--ok)]" aria-hidden />
         <h2>{t("sent")}</h2>
@@ -92,12 +92,12 @@ export default function ContactForm({ preview }: { preview: boolean }) {
 
   return (
     <>
-      <h2>{t("write")}</h2>
+      <h2 className="mb-6">{t("write")}</h2>
       <form
         ref={form}
         method="post"
         noValidate
-        className="flex flex-col gap-4"
+        className="grid gap-5 sm:grid-cols-2"
         onInput={(event) => {
           const name = (event.target as HTMLInputElement).name;
           requestId.current = null;
@@ -135,8 +135,11 @@ export default function ContactForm({ preview }: { preview: boolean }) {
         }}
       >
         {fields.map((name) => (
-          <div key={name}>
-            <label htmlFor={name}>
+          <div
+            key={name}
+            className={name === "message" ? "sm:col-span-2" : undefined}
+          >
+            <label htmlFor={name} className="mb-1.5 block font-semibold">
               {t(name)}
               {name === "order" && (
                 <span className="font-normal text-sm text-gray-11">
@@ -146,7 +149,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
               )}
             </label>
             {name === "message" ? (
-              <textarea {...input(name)} maxLength={3000} rows={4} />
+              <textarea {...input(name)} maxLength={3000} rows={7} />
             ) : name === "order" ? (
               <input
                 {...input(name)}
@@ -176,13 +179,16 @@ export default function ContactForm({ preview }: { preview: boolean }) {
         {result && (
           <p
             role="alert"
-            className={result === "preview" ? "text-gray-11" : "text-[var(--danger)]"}
+            className={
+              "sm:col-span-2 " +
+              (result === "preview" ? "text-gray-11" : "text-[var(--danger)]")
+            }
           >
             {t(result)}
           </p>
         )}
         <button
-          className="btn btn-main self-start"
+          className="btn btn-main sm:justify-self-start"
           type="submit"
           disabled={pending}
         >
@@ -194,7 +200,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
           <ArrowRightIcon className="size-5" aria-hidden />
         </button>
         {preview && !result && (
-          <p className="text-sm text-gray-11">{t("preview")}</p>
+          <p className="text-sm text-gray-11 sm:col-span-2">{t("preview")}</p>
         )}
       </form>
     </>

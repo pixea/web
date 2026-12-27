@@ -2,14 +2,18 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { NavigationProps } from "@/app/[locale]/header";
 import { Link } from "@/i18n/navigation";
-import { LanguageLink, OrderLink } from "../store-navigation";
+import { LanguageMenu, OrderLink } from "../store-navigation";
 import MobileMenu from "./menu";
 
 export default function MobileNavigation(props: NavigationProps) {
   const t = useTranslations("Header");
   return (
     <div className="flex items-center justify-between gap-2 md:hidden">
-      <Link href="/" aria-label={t("home")} className="flex min-h-11 shrink-0 items-center">
+      <Link
+        href="/"
+        aria-label={t("home")}
+        className="flex min-h-11 shrink-0 items-center"
+      >
         <Image
           src="/brand/icon-light.svg"
           alt="Pixea"
@@ -26,7 +30,7 @@ export default function MobileNavigation(props: NavigationProps) {
         />
       </Link>
       <div className="flex items-center gap-2">
-        <LanguageLink products={props.products} />
+        <LanguageMenu products={props.products} />
         <OrderLink {...props} />
         <MobileMenu {...props} />
       </div>

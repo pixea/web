@@ -355,7 +355,7 @@ textarea.input {
 }
 .room-view {
   position: absolute;
-  inset: 0;
+  inset: 0 0 3.25rem;
   --cm: calc(100cqw / (var(--span) * var(--zoom, 1)));
   transition:
     --span 0.9s cubic-bezier(0.22, 0.8, 0.24, 1),
@@ -378,7 +378,6 @@ textarea.input {
   top: var(--y, 50%);
   display: flex;
   align-items: center;
-  gap: calc(var(--cm) * 5);
   transform: translate(-50%, -50%);
 }
 .room-print {
@@ -415,14 +414,28 @@ textarea.input {
   justify-content: center;
   width: calc(var(--cm) * 21);
   height: calc(var(--cm) * 29.7);
+  margin-left: calc(var(--cm) * 5);
   border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   background: color-mix(in srgb, var(--page) 62%, transparent);
+  transition:
+    width 0.6s cubic-bezier(0.22, 0.8, 0.24, 1),
+    margin 0.6s cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 0.4s,
+    visibility 0.6s;
   color: var(--ink);
   font-size: clamp(0.8125rem, var(--cm) * 2.2, 1rem);
   line-height: 1.1;
   text-align: center;
 }
+.room-a4[data-shown="false"] {
+  width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+}
 .room-a4 span {
+  display: block;
   font-size: clamp(1.25rem, var(--cm) * 7, 3.25rem);
   font-weight: 650;
   letter-spacing: -0.03em;
@@ -444,4 +457,205 @@ textarea.input {
     translate: 0 -1.75rem;
     rotate: 8deg;
   }
+}
+
+.room-compare {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 50%;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--page);
+  padding: 0 1rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.room-compare:hover {
+  border-color: var(--link);
+}
+.room-compare[aria-pressed="true"] {
+  border-color: var(--link);
+  background: var(--tint);
+  color: var(--link);
+}
+
+/* The AI at work: ink in the logo's colours, always gently moving. While it
+   works the ink stirs faster and four drops circle it. */
+.orb {
+  --s: 1.75rem;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  transition:
+    width 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
+    height 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
+    transform 0.4s;
+}
+.orb-ink {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #0a0a0a;
+  box-shadow:
+    inset 0 0 calc(var(--s) * 0.16) #ffffff80,
+    0 calc(var(--s) * 0.08) calc(var(--s) * 0.3) #3269ff4d;
+}
+.orb-ink i {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at var(--at),
+    var(--c) 0 16%,
+    transparent 52%
+  );
+  animation: turn var(--t) linear infinite;
+}
+.orb-ink i:nth-child(2) {
+  animation-direction: reverse;
+}
+.orb-fast {
+  position: absolute;
+  inset: 0;
+}
+.orb-drops {
+  position: absolute;
+  inset: -34%;
+  opacity: 0;
+  transform: scale(0.55);
+  transition:
+    opacity 0.4s,
+    transform 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.orb-drops b {
+  position: absolute;
+  inset: 0;
+  rotate: var(--a);
+}
+.orb-drops b::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 13%;
+  aspect-ratio: 1;
+  margin-left: -6.5%;
+  border-radius: 50%;
+  background: var(--c);
+}
+.orb[data-state="ready"] {
+  transform: scale(1.1);
+}
+.orb[data-state="working"] {
+  --s: 3rem;
+}
+.orb[data-state="working"] .orb-drops {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orb[data-state="working"] .orb-fast {
+    animation: turn 1.6s linear infinite;
+  }
+  .orb[data-state="working"] .orb-ink {
+    animation: breathe 1.4s ease-in-out infinite alternate;
+  }
+  .orb[data-state="working"] .orb-drops b {
+    animation: orbit 2.4s calc(var(--n) * -0.18s)
+      cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+  }
+  .orb[data-state="done"] {
+    animation: settle 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .orb-drops,
+  .room-a4 {
+    transition: none;
+  }
+  .orb-ink i {
+    animation: none;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes breathe {
+  to {
+    transform: scale(0.88);
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+/* The products panel under the header, as wide as the page. It hangs on the
+   sticky header, not on the button that opens it. */
+[data-radix-popper-content-wrapper]:has(> .products-menu) {
+  position: absolute !important;
+  inset: 100% 0 auto !important;
+  min-width: 0 !important;
+  transform: none !important;
+}
+.products-menu {
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+  box-shadow: 0 1.5rem 2.5rem -1.25rem rgb(0 0 0 / 0.28);
+}
+.products-menu:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .products-menu[data-state="open"] {
+    animation: products-menu 0.22s ease-out;
+  }
+}
+@keyframes products-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+/* A count in a circle. Always as wide as it is tall. */
+.count {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--on-action);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.count[data-long] {
+  width: 2rem;
+  height: 2rem;
 }
