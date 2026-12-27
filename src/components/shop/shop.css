@@ -471,7 +471,8 @@ textarea.input {
 }
 
 /* The AI at work: ink in the logo's colours, always gently moving. While it
-   works the ink stirs faster and four drops circle it. */
+   works the ink stirs faster and the drop pulses. Every layer is a circle of
+   the same size: some browsers cut moving, blended layers to a square. */
 .orb {
   --s: 1.75rem;
   position: relative;
@@ -487,7 +488,7 @@ textarea.input {
 .orb-ink {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  isolation: isolate;
   border-radius: 50%;
   background: var(--brand-ink);
   box-shadow:
@@ -496,7 +497,7 @@ textarea.input {
 }
 .orb-ink i {
   position: absolute;
-  inset: -12%;
+  inset: 0;
   border-radius: 50%;
   background: radial-gradient(
     circle at var(--at),

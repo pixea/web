@@ -779,6 +779,19 @@ test("photos can be added after choosing and every step leads back", async (t) =
     );
   await upload();
   await request.waitFor();
+  // Every layer is round by itself, so the dot never depends on clipping.
+  assert.deepEqual(
+    await main.locator(".orb-ink").evaluate((ball) => {
+      const width = ball.offsetWidth;
+      return [ball, ...ball.querySelectorAll("i")].map(
+        (layer) =>
+          layer.offsetWidth === width &&
+          layer.offsetHeight === width &&
+          getComputedStyle(layer).borderRadius === "50%",
+      );
+    }),
+    [true, true, true, true],
+  );
   await main.getByLabel("Add photos").setInputFiles(["public/family.jpg"]);
   await main.getByText("3 photos", { exact: true }).waitFor();
   await button("Two of each").click();
