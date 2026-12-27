@@ -1,5 +1,7 @@
 # Pixea
 
+Pixea is pronounced **PIK-seh-ah**. The ending *-ea* sounds like the last two vowels in the Slovak word *orchidea*.
+
 Pixea is a photo printing storefront with English and Slovak routes. Next.js 16 runs on Cloudflare Workers through OpenNext. A fresh installation starts with an empty database and a private photo bucket. Production and branch previews run under one Cloudflare Worker, `pixea-production`. They use separate databases, photo buckets and credentials. See [production setup and rollback](infra/README.md).
 
 ## Run locally
