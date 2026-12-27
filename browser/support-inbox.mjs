@@ -17,8 +17,8 @@ for (const locale of ["sk", "en"]) {
       const messages = new Map();
       const { db, mail, origin, close } = await startShop({
         checkout: true,
+        resendSecret: secret,
         inbound: {
-          secret,
           route: true,
           inbox: support,
           get: (id) => messages.get(id),
@@ -69,7 +69,7 @@ for (const locale of ["sk", "en"]) {
         });
         const event = "msg_" + crypto.randomUUID(),
           date = new Date();
-        const result = await fetch(origin + "/api/order-replies", {
+        const result = await fetch(origin + "/api/webhooks/resend", {
           method: "POST",
           body: payload,
           headers: {
@@ -79,7 +79,7 @@ for (const locale of ["sk", "en"]) {
             "svix-signature": new Webhook(secret).sign(event, date, payload),
           },
         });
-        assert.equal(result.status, 204);
+        assert.equal(result.status, 200);
         return id;
       }
       await receive("https://example.invalid/private-link");

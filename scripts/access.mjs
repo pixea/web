@@ -94,18 +94,21 @@ async function verifyAccess(request, workerName, emails, apply, storefront) {
   const path = "/access/apps/" + app.id;
   const live = await get(path);
   const dest = live.destinations?.[0];
+  const overrides = dest?.overrides ?? [];
+  const hooks = ["/api/webhooks/resend", "/api/order-replies"];
   const policies = await get(path + "/policies");
   const rule = policies[0];
   if (
     live.type !== "self_hosted" ||
     live.name !== appName ||
     live.destinations?.length !== 1 ||
-    (dest.overrides?.length && (
+    !Array.isArray(overrides) ||
+    (overrides.length && (
       !storefront ||
-      dest.overrides.length !== 2 ||
-      !["/api/order-replies", "/api/order-mail"].every((path) =>
-        dest.overrides.some((rule) =>
-          rule.path_pattern === path && rule.behavior === "public",
+      overrides.length > hooks.length ||
+      !hooks.slice(0, overrides.length).every((path) =>
+        overrides.some((rule) =>
+          rule?.path_pattern === path && rule.behavior === "public",
         ),
       )
     )) ||

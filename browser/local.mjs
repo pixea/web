@@ -9,6 +9,7 @@ export async function startShop({
   pricingTests = false,
   preview = false,
   corrections = false,
+  matchedBank = false,
   invoices = false,
   fio,
   rejectMail,
@@ -16,6 +17,7 @@ export async function startShop({
   google,
   loseMailResponse,
   attentionHours,
+  resendSecret,
   inbound,
   sent,
   points,
@@ -47,6 +49,10 @@ export async function startShop({
       bindings: {
         AUTH_TRUST_HOST: "true",
         ...(google && { PIXEA_GOOGLE_CLIENT_ID: google.client }),
+        ...(matchedBank && {
+          PIXEA_IBAN: "SK5983300000000000000001",
+          PIXEA_FIO_MODE: "match",
+        }),
         ...(corrections && { PIXEA_CORRECTIONS: "1" }),
         AUTH_SECRET: randomBytes(32).toString("hex"),
         PIXEA_ENVIRONMENT: preview
@@ -56,13 +62,14 @@ export async function startShop({
             : "production",
         AUTH_RESEND_KEY: "local-test",
         ...(invoices && { PIXEA_INVOICES: "1", PIXEA_INVOICE_SAMPLE: "1" }),
+        ...(resendSecret && { PIXEA_RESEND_WEBHOOK_SECRET: resendSecret }),
         ...(sent && {
           PIXEA_SENT_WEBHOOK_SECRET: sent.secret,
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",
         }),
         ...(inbound && {
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",
-          PIXEA_INBOUND_WEBHOOK_SECRET: inbound.secret,
+          ...(inbound.secret && { PIXEA_INBOUND_WEBHOOK_SECRET: inbound.secret }),
           ...(inbound.inbox && { PIXEA_SUPPORT_INBOXES: inbound.inbox }),
           ...(inbound.route && { PIXEA_REPLY_DOMAIN: "pixea.sk" }),
         }),

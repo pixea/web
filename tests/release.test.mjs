@@ -157,29 +157,44 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   assert.equal(domains[0].previews_enabled, false);
   domains[0].previews_enabled = true;
   await run();
-  const hooks = ["/api/order-replies", "/api/order-mail"].map((path_pattern) => ({path_pattern,behavior:"public"}));
-  apps[1].destinations[0].overrides = hooks;
-  version.resources.bindings.push({ name: "PIXEA_INVOICES", type: "secret_text" });
+  const hook = { path_pattern: "/api/webhooks/resend", behavior: "public" };
+  const legacy = { path_pattern: "/api/order-replies", behavior: "public" };
+  const apex = apps[1].destinations[0];
+  apex.overrides = [legacy, hook];
   await run();
-  version.resources.bindings.at(-1).type = "plain_text";
-  await assert.rejects(run(), /bindings/);
-  version.resources.bindings.pop();
+  apex.overrides = [hook];
+  for (const name of [
+    "PIXEA_INVOICES",
+    "PIXEA_FIO_TOKEN",
+    "PIXEA_RESEND_WEBHOOK_SECRET",
+    "PIXEA_MAIL_ORIGIN",
+  ]) {
+    version.resources.bindings.push({ name, type: "secret_text" });
+    await run();
+    version.resources.bindings.at(-1).type = "plain_text";
+    await assert.rejects(run(), /bindings/);
+    version.resources.bindings.pop();
+  }
   version.resources.bindings.push({ name: "PIXEA_INVOICE_SAMPLE", type: "secret_text" });
   await assert.rejects(run(), /bindings/);
   version.resources.bindings.pop();
-  version.resources.bindings.push({name:"PIXEA_FIO_TOKEN",type:"secret_text"});
-  await run();
-  version.resources.bindings.at(-1).type="plain_text";
-  await assert.rejects(run(), /bindings/);
-  version.resources.bindings.pop();
-  apps[0].destinations[0].overrides = hooks;
+  apps[0].destinations[0].overrides = [hook];
   await assert.rejects(run(), /allowlist/);
   delete apps[0].destinations[0].overrides;
-  for (const extra of ["/api/*", "/api/order-mail/", "/api/order-replies"]) {
-    apps[1].destinations[0].overrides = [hooks[0],{path_pattern:extra,behavior:"public"}];
+  for (const overrides of [
+    [legacy],
+    [hook, hook],
+    [hook, legacy, legacy],
+    [{ ...hook, behavior: "bypass" }],
+    [legacy, { ...hook, path_pattern: "/api/order-mail" }],
+    ...["/api/*", "/api/webhooks/*", "/api/order-mail", "/api/webhooks/resend/"].map(
+      (path_pattern) => [hook, { path_pattern, behavior: "public" }],
+    ),
+  ]) {
+    apex.overrides = overrides;
     await assert.rejects(run(), /allowlist/);
   }
-  apps[1].destinations[0].overrides = hooks;
+  apex.overrides = [hook];
   apps[1].policies[0].decision = "bypass";
   await assert.rejects(run(), /allowlist/);
 });

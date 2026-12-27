@@ -1,5 +1,7 @@
 import { Resend } from "resend";
 import { z } from "zod";
+import getDb from "@/db";
+import { flush } from "./mail";
 import { queue } from "./outbox";
 
 const receipt = z.object({
@@ -23,7 +25,22 @@ type Envelope = {
 const envelope = `id,tag,json_extract(payload,'$.from') sender,
   json_extract(payload,'$.to') recipient,json_extract(payload,'$.subject') subject`;
 
-export async function acceptMail(db: D1Database, evidence: unknown) {
+export const acceptedEvents = new Set([
+  "email.sent",
+  "email.delivered",
+  "email.opened",
+  "email.clicked",
+  "email.complained",
+  "email.bounced",
+  "email.delivery_delayed",
+]);
+
+export async function confirmSent(evidence: unknown) {
+  const id = await acceptMail(getDb().$client, evidence);
+  if (id) await flush(id);
+}
+
+async function acceptMail(db: D1Database, evidence: unknown) {
   const parsed = receipt.safeParse(evidence);
   if (!parsed.success) return;
   const { email_id, tags, from, to, subject } = parsed.data;
@@ -90,18 +107,7 @@ export async function recoverMail(
     if (!mail || mail.id !== candidate.id) return;
     const tags = mail.tags?.filter((t) => t.name === "pixea");
     if (tags?.length !== 1 || tags[0].value !== row.tag) continue;
-    if (
-      ![
-        "sent",
-        "delivered",
-        "opened",
-        "clicked",
-        "complained",
-        "bounced",
-        "delivery_delayed",
-      ].includes(mail.last_event)
-    )
-      return;
+    if (!acceptedEvents.has("email." + mail.last_event)) return;
     matches.push({
       email_id: mail.id,
       tags: { pixea: row.tag },
