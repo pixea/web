@@ -16,7 +16,7 @@ export default {
     if (env.PIXEA_ENVIRONMENT !== "production") return;
     if (event.cron === fioCron) {
       const result = await syncFio(env);
-      if(result==="synced") await runInvoices(env);
+      if (result === "synced") await runInvoices(env);
       if (["mismatch", "unavailable", "needs-review"].includes(result))
         console.warn("Fio", result);
       return;

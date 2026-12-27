@@ -129,7 +129,7 @@ export async function issue(
     INSERT INTO invoice(id,orderId,kind,originalId,sellerId,series,sequence,number,event,issuedAt,issuedBy,issueDate,supplyDate,
       netCents,vatCents,grossCents,appliedCents,balanceCents,snapshot)
     SELECT ?,o.id,?,?,?,?,n,?||'-'||printf('%06d',n),?,?,?,?,?,?,?,?,?,?,? FROM next,"order" o
-    WHERE o.id=? AND o.revision=? AND o.snapshot=? AND o.total=? AND o.paid=? AND o.settledAt IS ?
+    WHERE o.id=? AND o.email=? AND o.reference=? AND o.revision=? AND o.snapshot=? AND o.total=? AND o.paid=? AND o.settledAt IS ?
       AND o.settledCents IS ? AND o.settledBy IS ? AND o.cancelledAt IS ?
       AND (SELECT count(*) FROM invoice i WHERE i.orderId=o.id)=?
       AND (?=0 OR NOT EXISTS (SELECT 1 FROM outbox q WHERE q.orderId=o.id AND q.staff=0 AND q.sent IS NULL
@@ -157,6 +157,8 @@ export async function issue(
       item.balanceCents,
       JSON.stringify(item.snapshot),
       order.id,
+      order.email,
+      order.reference,
       order.revision,
       order.snapshot,
       order.total,

@@ -159,6 +159,14 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   await run();
   const hooks = ["/api/order-replies", "/api/order-mail"].map((path_pattern) => ({path_pattern,behavior:"public"}));
   apps[1].destinations[0].overrides = hooks;
+  version.resources.bindings.push({ name: "PIXEA_INVOICES", type: "secret_text" });
+  await run();
+  version.resources.bindings.at(-1).type = "plain_text";
+  await assert.rejects(run(), /bindings/);
+  version.resources.bindings.pop();
+  version.resources.bindings.push({ name: "PIXEA_INVOICE_SAMPLE", type: "secret_text" });
+  await assert.rejects(run(), /bindings/);
+  version.resources.bindings.pop();
   version.resources.bindings.push({name:"PIXEA_FIO_TOKEN",type:"secret_text"});
   await run();
   version.resources.bindings.at(-1).type="plain_text";

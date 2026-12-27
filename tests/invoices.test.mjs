@@ -433,3 +433,42 @@ test("an unpaid correction blocks stale bank instructions and sends incoming mon
   assert.equal(await db.prepare('SELECT paid FROM "order"').first("paid"), 0);
   assert.deepEqual(await documents(db, "4"), [original, credit]);
 });
+
+test("only production processes eligible advances, and a changed recipient cannot receive an old invoice", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  await insert(db, "9");
+  await db
+    .prepare(
+      `UPDATE "order" SET paid=1,settledBy='local',settledAt='2026-01-02T11:00:00Z',settledCents=3000`,
+    )
+    .run();
+  const { runInvoices } = await import("../src/shop/invoices/run.ts");
+  await runInvoices({
+    DB: db,
+    PIXEA_ENVIRONMENT: "preview",
+    PIXEA_INVOICES: "1",
+  });
+  await runInvoices({ DB: db, PIXEA_ENVIRONMENT: "production" });
+  assert.deepEqual(await documents(db, "9"), []);
+  await runInvoices({
+    DB: db,
+    PIXEA_ENVIRONMENT: "production",
+    PIXEA_INVOICES: "1",
+  });
+  const [advance] = await documents(db, "9");
+  assert.equal(advance.kind, "advance");
+  await db
+    .prepare(
+      `UPDATE "order" SET email='other@example.invalid',snapshot=json_set(snapshot,'$.checkout.email','other@example.invalid')`,
+    )
+    .run();
+  assert.equal(await resendInvoice(db, "9", advance.id, "new"), false);
+  let notices = 0;
+  await notifyInvoices(db, "https://shop.example.invalid", async () => {
+    notices++;
+    return { data: { id: "local" }, error: null };
+  });
+  assert.equal(notices, 0);
+  assert.deepEqual(await documents(db, "9"), [advance]);
+});

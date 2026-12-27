@@ -60,8 +60,9 @@ export async function notifyInvoices(
     .prepare(
       `SELECT o.id, o.email, o.reference, q.id notice FROM outbox q
     JOIN "order" o ON o.id=q.orderId
+    JOIN invoice i ON i.id=substr(q.id,9,36) AND i.orderId=q.orderId
     WHERE q.id LIKE 'invoice-%' AND q.sent IS NULL AND q.staff=0
-      AND o.email=json_extract(o.snapshot,'$.checkout.email')
+      AND o.email=json_extract(o.snapshot,'$.checkout.email') AND o.email=json_extract(i.snapshot,'$.email')
       AND NOT EXISTS(SELECT 1 FROM outbox other WHERE other.orderId=o.id AND other.sent IS NULL
         AND other.staff=0 AND (o.cancelledAt IS NULL OR other.id='cancelled-'||o.id OR other.id LIKE 'invoice-%')
         AND (other.revision,other.rowid)<(q.revision,q.rowid))

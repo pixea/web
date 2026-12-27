@@ -59,7 +59,7 @@ export const terms = {
     correction: "Opravná faktúra",
     delivery: "Doprava",
     collection: "Dobierka",
-    received: "Prijatý preddavok",
+    received: "Preddavok za tlač fotografií",
   },
   en: {
     supply: "Invoice",
@@ -67,7 +67,7 @@ export const terms = {
     correction: "Corrective invoice",
     delivery: "Delivery",
     collection: "Cash on delivery",
-    received: "Advance received",
+    received: "Advance for photo prints",
   },
 };
 

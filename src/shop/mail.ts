@@ -1,4 +1,4 @@
-import { credited } from "./invoices/ledger";
+import { documentById, credited } from "./invoices/ledger";
 import { invoiceNotice } from "./invoices/notice";
 import { render } from "@react-email/render";
 import { OrderEmail } from "../../emails/_order";
@@ -58,7 +58,15 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   if (!origin || !to || !/^https:\/\/[a-z0-9.-]+$/i.test(origin))
     throw Error("Missing mail settings");
   if (!staff && message.id.startsWith("invoice-")) {
-    if (order.email !== order.snapshot.checkout.email)
+    const invoice = await documentById(
+      getDb().$client,
+      order.id,
+      message.id.slice(8, 44),
+    );
+    if (
+      invoice?.snapshot.email !== order.email ||
+      order.email !== order.snapshot.checkout.email
+    )
       throw Error("Check buyer");
     return invoiceNotice(origin, order, message);
   }
