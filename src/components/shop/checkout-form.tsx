@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useTransition,
@@ -90,6 +91,9 @@ type Props = {
     id?: string;
     error?: "changed" | "invalid" | "missing" | "retry";
   }>;
+  recover?: (
+    revision: string,
+  ) => Promise<{ id: string } | { error: "changed" | "retry" }>;
   /** The design preview keeps its own draft and shows its own ending. */
   storageKey?: string;
   onPlaced?: () => void;
@@ -121,6 +125,7 @@ function Fields({
   liveCart,
   header,
   place,
+  recover,
   storageKey = "pixea.checkout",
   onPlaced,
 }: Props) {
@@ -148,8 +153,9 @@ function Fields({
   const [review, setReview] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<
-    "changed" | "invalid" | "missing" | "retry"
+    "changed" | "invalid" | "missing" | "retry" | "offline"
   >();
+  const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
   const moveFocus = useRef(false);
@@ -264,8 +270,40 @@ function Fields({
       return;
     }
   }
+  function openReceipt(id: string) {
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {}
+    if (onPlaced) return onPlaced();
+    router.replace({ pathname: "/receipt/[id]", params: { id } });
+  }
+  async function checkReceipt() {
+    if (!recover) return setError("retry");
+    setChecking(true);
+    setError(undefined);
+    try {
+      const result = await recover(revision);
+      if ("id" in result) return openReceipt(result.id);
+      setError(result.error);
+      if (result.error === "changed") router.refresh();
+    } catch {
+      setError("offline");
+    } finally {
+      setChecking(false);
+    }
+  }
+  const reconnect = useEffectEvent(() => {
+    if (!pending && error === "offline") start(checkReceipt);
+  });
+  useEffect(() => {
+    const online = () => reconnect();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (pending) return;
+    if (error === "offline") return start(checkReceipt);
     if (!review) {
       setChanged(false);
       moveFocus.current = true;
@@ -278,18 +316,9 @@ function Fields({
     start(async () => {
       try {
         const result = await place(values, revision, bankRevision, terms);
-        if ("id" in result && result.id) {
-          try {
-            sessionStorage.removeItem(storageKey);
-          } catch {}
-          if (onPlaced) return onPlaced();
-          router.replace({
-            pathname: "/receipt/[id]",
-            params: { id: result.id },
-          });
-          return;
-        }
+        if (result.id) return openReceipt(result.id);
         const reason = result.error ?? "retry";
+        if (reason === "retry") return checkReceipt();
         setError(reason);
         if (reason === "invalid") {
           moveFocus.current = true;
@@ -297,7 +326,7 @@ function Fields({
         }
         if (reason === "changed") router.refresh();
       } catch {
-        setError("retry");
+        return checkReceipt();
       }
     });
   }
@@ -412,7 +441,7 @@ function Fields({
       className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
       <div className="-mb-7 md:col-span-2">
-        {!pending && error !== "retry" && liveCart}
+        {!pending && error !== "retry" && error !== "offline" && liveCart}
         <Steps current={review ? 2 : 1} />
         {header}
         {!place && (
@@ -676,6 +705,7 @@ function Fields({
         <button
           type="submit"
           className="btn btn-main mt-1"
+          formNoValidate={error === "offline"}
           aria-busy={pending}
           disabled={
             !ready ||
@@ -685,7 +715,15 @@ function Fields({
             error === "missing"
           }
         >
-          {review ? t.place : t.confirm}
+          <span aria-live="polite">
+            {checking
+              ? t.checking
+              : error === "offline"
+                ? t.checkAgain
+                : review
+                  ? t.place
+                  : t.confirm}
+          </span>
         </button>
       </OrderSummary>
     </form>
