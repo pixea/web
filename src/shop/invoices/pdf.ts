@@ -78,9 +78,11 @@ type Asset = (path: string) => Promise<Uint8Array>;
 
 export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
   const d = doc.snapshot;
-  const current = d.version === 2;
+  const current = d.version === 2 || d.version === 3;
   if (
     (!current && d.version !== 1) ||
+    (d.version === 3 &&
+      (!d.allocation || !d.original || doc.kind !== "correction")) ||
     (current &&
       (!d.seller.register ||
         !d.archiveThrough ||
@@ -301,6 +303,30 @@ export async function renderInvoice(doc: Issued, asset: Asset, sample = false) {
     }
     y += 8;
     rule(y);
+    if (d.version === 3) {
+      function creditHeader() {
+        y += 14;
+        text(t.item, left, y, 9, bold, muted);
+        text(t.adjustment, right, y, 9, bold, muted, true);
+        y += 22;
+      }
+      if (y + 90 > 761) start();
+      creditHeader();
+      for (const entry of d.lines) {
+        const words = wrap(entry.label, right - left - 118, 9.5);
+        if (y + words.length * 14 + 10 > 761) {
+          start();
+          creditHeader();
+        }
+        text(cash(entry.grossCents), right, y, 10, bold, ink, true);
+        for (const word of words) {
+          text(word, left, y, 9.5);
+          y += 14;
+        }
+        y += 9;
+      }
+      rule(y);
+    }
   } else {
     header();
     for (const entry of d.lines) {

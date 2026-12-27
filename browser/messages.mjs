@@ -106,7 +106,8 @@ for (const locale of ["en", "sk"]) {
         fail && /Delivered|Doručená/.test(msg.subject);
       const { db, origin, mail, close } = await startShop({
         checkout: true,
-        inbound: sk && { secret, route: true, get: (id) => incoming.get(id) },
+        resendSecret: sk && secret,
+        inbound: sk && { route: true, get: (id) => incoming.get(id) },
         loseMailResponse: (msg) => !sk && completion(msg),
         rejectMail: (msg) => sk && completion(msg),
       });
@@ -498,7 +499,7 @@ for (const locale of ["en", "sk"]) {
         });
         const payload = JSON.stringify({ type: "email.received", data });
         const now = new Date();
-        const response = await fetch(origin + "/api/order-replies", {
+        const response = await fetch(origin + "/api/webhooks/resend", {
           method: "POST",
           body: payload,
           headers: {

@@ -58,10 +58,10 @@ History shows recorded subjects and staff notes where available. Older entries m
 
 Use one production endpoint for all [Resend email events](https://resend.com/docs/webhooks/event-types). Keep signing secrets, API keys and the mail origin out of builds and previews. Order and invoice links use the production Worker secret `PIXEA_MAIL_ORIGIN` set to `https://pixea.sk`.
 
-1. Deploy the receiver. While the storefront is private, allow the exact path `/api/webhooks/resend` on `pixea.sk`. During cutover also keep `/api/order-replies` reachable.
-2. Keep the existing signing secret in the production Worker. The new URL uses `PIXEA_INBOUND_WEBHOOK_SECRET` only while `PIXEA_RESEND_WEBHOOK_SECRET` is absent. For a new or rotated secret, set `PIXEA_RESEND_WEBHOOK_SECRET`. Once set, only that value works on the new URL. Verify that an unsigned POST returns 401.
-3. In [Resend Webhooks](https://resend.com/webhooks), [edit the existing webhook](https://resend.com/docs/api-reference/webhooks/update-webhook). Change its URL to `https://pixea.sk/api/webhooks/resend`, keep `email.received` selected, add the other email events below and save. Leave separate tracking preferences unchanged.
-4. Verify a successful signed delivery in Resend before removing the old public path. A [replay](https://resend.com/docs/webhooks/retries-and-replays) of a previously handled event should return 200 without repeating the action. Keep only the exact new path public. The old inbound handler accepts only incoming mail with its original secret. The legacy `/api/order-mail` route stays private and requires its own distinct `PIXEA_SENT_WEBHOOK_SECRET`.
+1. While the storefront is private, allow only the exact webhook path `/api/webhooks/resend` on `pixea.sk`. Keep previews protected.
+2. In [Resend Webhooks](https://resend.com/webhooks), use `https://pixea.sk/api/webhooks/resend` and select all eleven email events below. Leave tracking preferences unchanged.
+3. Store the signing secret in `PIXEA_RESEND_WEBHOOK_SECRET` on the production Worker. Verify that an unsigned POST returns 401.
+4. Verify a signed delivery in Resend. A [replay](https://resend.com/docs/webhooks/retries-and-replays) of a previously handled event should return 200 without repeating the action.
 
 | Events | Pixea behavior |
 | --- | --- |

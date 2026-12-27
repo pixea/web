@@ -2,15 +2,14 @@ import { Resend } from "resend";
 import { getResend } from "@/emails";
 import { acceptedEvents, confirmSent } from "@/shop/accepted-mail";
 import { receiveMail } from "@/shop/received-mail";
-import { verifyEvent, webhookSecret } from "@/shop/resend-event";
+import { verifyEvent } from "@/shop/resend-event";
 
 export async function POST(request: Request) {
-  const secret = webhookSecret();
+  const secret = process.env.PIXEA_RESEND_WEBHOOK_SECRET;
   if (
     process.env.PIXEA_ENVIRONMENT !== "production" ||
     !secret ||
-    !process.env.AUTH_RESEND_KEY ||
-    secret === process.env.PIXEA_SENT_WEBHOOK_SECRET
+    !process.env.AUTH_RESEND_KEY
   )
     return new Response(null, { status: 404 });
   const event = await verifyEvent(request, getResend(), secret);

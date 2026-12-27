@@ -6,6 +6,8 @@ import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { confirmIssue, resend } from "@/shop/invoices/actions";
+import { useCredit } from "./credit";
+import type { Target } from "@/shop/invoices/allocation";
 import type { Instruction } from "@/shop/invoices/model";
 
 type Context = { orderId: string; locale: Locales };
@@ -46,12 +48,6 @@ export function Resend({ orderId, id, locale }: Context & { id: string }) {
   );
 }
 
-function amount(raw: string) {
-  if (!/^\d{1,8}([.,]\d{1,2})?$/.test(raw)) return;
-  const [major, minor = ""] = raw.split(/[.,]/);
-  return Number(major) * 100 + Number(minor.padEnd(2, "0"));
-}
-
 export function Issue({
   orderId,
   locale,
@@ -67,14 +63,21 @@ export function Issue({
   min: string;
   max: string;
   advance: boolean;
-  credit?: { originalId: string; number: string; previousId: string };
+  credit?: {
+    originalId: string;
+    number: string;
+    previousId: string;
+    targets: Target[];
+  };
 }) {
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
-  const [revised, setRevised] = useState("");
   const sk = locale === "sk";
-  const updated = amount(revised.trim());
-  const valid = updated !== undefined && updated < total;
+  const { fields, updated, allocation } = useCredit(
+    credit?.targets ?? [],
+    total,
+    locale,
+  );
   const title = credit
     ? sk
       ? "Znížiť sumu faktúry"
@@ -100,12 +103,13 @@ export function Issue({
           const data = new FormData(event.currentTarget);
           let request: Instruction;
           if (credit) {
-            if (!valid) return;
+            if (updated === undefined || !allocation) return;
             request = {
               kind: "correction",
               originalId: credit.originalId,
               previousId: credit.previousId,
               total: updated,
+              allocation,
               reason: String(data.get("reason")),
             };
           } else
@@ -126,33 +130,7 @@ export function Issue({
             <p className="text-sm">
               {credit.number} · {money(total, locale)}
             </p>
-            <label className="grid gap-1 text-sm font-medium">
-              {sk ? "Nová suma s DPH (€)" : "New total incl. VAT (€)"}
-              <TextField.Root
-                required
-                size="3"
-                inputMode="decimal"
-                maxLength={11}
-                value={revised}
-                onChange={(event) => setRevised(event.target.value)}
-              />
-            </label>
-            {revised && (
-              <p
-                role="status"
-                className={
-                  valid ? "font-semibold tabular-nums" : "text-sm text-red-11"
-                }
-              >
-                {valid
-                  ? (sk ? "Rozdiel" : "Difference") +
-                    " · " +
-                    money(updated - total, locale)
-                  : sk
-                    ? "Zadajte nižšiu sumu."
-                    : "Enter a lower total."}
-              </p>
-            )}
+            {fields}
             <label className="grid gap-1 text-sm font-medium">
               {sk ? "Dôvod opravy na doklade" : "Reason shown on the invoice"}
               <TextField.Root
@@ -189,7 +167,7 @@ export function Issue({
           type="submit"
           className="!h-auto !whitespace-normal py-2"
           loading={pending}
-          disabled={!!credit && !valid}
+          disabled={!!credit && !allocation}
         >
           {credit
             ? sk

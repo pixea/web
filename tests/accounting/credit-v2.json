@@ -1,0 +1,85 @@
+{
+  "orderId": "test",
+  "kind": "correction",
+  "event": "correction:test:dfbb5050-653b-4589-bc0f-8476ea25ab5c",
+  "originalId": "dfbb5050-653b-4589-bc0f-8476ea25ab5c",
+  "series": "PX-D-2026",
+  "issuedAt": "2026-03-16T11:00:00.000Z",
+  "issueDate": "2026-03-16",
+  "supplyDate": "2026-03-16",
+  "grossCents": -400,
+  "netCents": -325,
+  "vatCents": -75,
+  "appliedCents": 0,
+  "balanceCents": -400,
+  "snapshot": {
+    "version": 2,
+    "agreement": {
+      "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "accepted": "2026-03-05T16:00:00Z",
+      "invoiceDelivery": "pdf-and-paper-v1"
+    },
+    "archiveThrough": "2036-12-31",
+    "locale": "sk",
+    "reference": "2600000154",
+    "seller": {
+      "name": "D.MEDIA, s.r.o.",
+      "street": "Nemcovce 27",
+      "zip": "082 12",
+      "city": "Nemcovce",
+      "country": "SK",
+      "companyId": "36487708",
+      "taxId": "2020015547",
+      "vatId": "SK2020015547",
+      "register": "Obchodný register Okresného súdu Prešov, oddiel Sro, vložka č. 14342/P"
+    },
+    "buyer": {
+      "name": "Ukážková spoločnosť, s. r. o.",
+      "street": "Skúšobná 3",
+      "city": "Prešov",
+      "zip": "080 01",
+      "country": "SK",
+      "type": "business",
+      "companyId": "00000000",
+      "taxId": "0000000000",
+      "vatId": "SK0000000000"
+    },
+    "email": "sample@example.invalid",
+    "vatRate": 23,
+    "lines": [
+      {
+        "label": "Úprava ceny fotografií",
+        "quantity": 1,
+        "grossCents": -400,
+        "discountCents": 0
+      }
+    ],
+    "orderLines": [
+      {
+        "label": "Fotografie · 100 × 150 mm · Matné",
+        "quantity": 100,
+        "grossCents": 2850,
+        "discountCents": 150
+      },
+      {
+        "label": "Doprava",
+        "quantity": 1,
+        "grossCents": 150,
+        "discountCents": 0
+      }
+    ],
+    "structuredDelivery": "review",
+    "payment": "transfer",
+    "original": {
+      "number": "PX-F-2026-000001",
+      "grossCents": 3000,
+      "revisedCents": 2600,
+      "issueDate": "2026-03-16",
+      "vatBefore": 561,
+      "vatAfter": 486,
+      "reason": "Úprava ceny fotografií"
+    }
+  },
+  "id": "1a16b45f-d20a-40ca-89ac-0cd09bbb9b07",
+  "number": "PX-D-2026-000001"
+}

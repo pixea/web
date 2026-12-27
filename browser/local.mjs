@@ -63,13 +63,10 @@ export async function startShop({
         AUTH_RESEND_KEY: "local-test",
         ...(invoices && { PIXEA_INVOICES: "1", PIXEA_INVOICE_SAMPLE: "1" }),
         ...(resendSecret && { PIXEA_RESEND_WEBHOOK_SECRET: resendSecret }),
-        ...(sent && {
-          PIXEA_SENT_WEBHOOK_SECRET: sent.secret,
+        ...((sent || inbound) && {
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",
         }),
         ...(inbound && {
-          PIXEA_INBOUND_RESEND_KEY: "local-inbound",
-          ...(inbound.secret && { PIXEA_INBOUND_WEBHOOK_SECRET: inbound.secret }),
           ...(inbound.inbox && { PIXEA_SUPPORT_INBOXES: inbound.inbox }),
           ...(inbound.route && { PIXEA_REPLY_DOMAIN: "pixea.sk" }),
         }),

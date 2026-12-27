@@ -1,5 +1,11 @@
 import { seller } from "../../lib/seller.ts";
 import { z } from "zod";
+import {
+  allocation,
+  distribute,
+  remaining,
+  type Allocation,
+} from "./allocation.ts";
 import type { Snapshot } from "../model";
 import type { Locales } from "@/i18n/locales";
 
@@ -86,6 +92,7 @@ export const instruction = z.discriminatedUnion("kind", [
     originalId: z.string().uuid(),
     previousId: z.string().uuid(),
     total: amount,
+    allocation,
     reason: text,
   }),
 ]);
@@ -99,7 +106,8 @@ export type Position = {
 };
 
 export type Details = {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
+  allocation?: Allocation;
   archiveThrough?: string;
   agreement?: Snapshot["terms"];
   locale: Locales;
@@ -393,9 +401,13 @@ export function prepare(
       vatAfter: vat(command.total),
       reason: command.reason,
     };
-    data.lines = [
-      { label: command.reason, quantity: 1, grossCents, discountCents: 0 },
-    ];
+    data.version = 3;
+    data.allocation = command.allocation;
+    data.lines = distribute(
+      remaining(snapshot, original, history),
+      command.allocation,
+      -grossCents,
+    );
   }
   return {
     orderId: sale.id,
