@@ -505,7 +505,7 @@ for (const locale of ["en", "sk"]) {
             "svix-signature": new Webhook(secret).sign(key, now, payload),
           },
         });
-        assert.equal(response.status, 204);
+        assert.equal(response.status, 200);
       }
       await staffThread.locator("textarea[name=note]").fill(answer);
       const count = mail.length;

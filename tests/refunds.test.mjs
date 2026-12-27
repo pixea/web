@@ -14,7 +14,6 @@ import { reserveFio } from "../src/shop/fio.ts";
 const bank = { iban: "SK5983300000000000000001", token: "t".repeat(64) };
 const now = Date.parse("2026-03-30T22:15:00Z");
 const payee = {
-  verified: true,
   iban: "AT61 1904 3002 3457 3201",
   beneficiary: "Júlia & Peter",
 };
@@ -98,7 +97,6 @@ test("A signed-off payment and issued reduction set the refund ceiling even on r
   const { db, first, supply, correction, reduce, prep, state, fresh } =
     await credit(t);
   for (const input of [
-    { verified: false },
     { iban: "AT611904300234573202" },
     { beneficiary: "<new>" },
     { beneficiary: " " },

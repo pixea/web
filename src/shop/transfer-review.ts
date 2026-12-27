@@ -4,7 +4,7 @@ const entry = z.object({
   text: z.string().trim().min(1).max(500),
   actor: z.string().min(1),
   at: z.iso.datetime(),
-  kind: z.enum(["note", "close"]),
+  kind: z.enum(["note", "close", "link"]),
 });
 export type Entry = z.infer<typeof entry>;
 
@@ -39,7 +39,7 @@ export async function reviewTransfer(
   id: string,
   actor: string,
   version: number,
-  kind: Entry["kind"],
+  kind: "note" | "close",
   text: string,
 ) {
   const next = entry.safeParse({
@@ -48,7 +48,12 @@ export async function reviewTransfer(
     actor,
     at: new Date().toISOString(),
   });
-  if (!next.success || typeof id !== "string") return false;
+  if (
+    (kind !== "close" && kind !== "note") ||
+    !next.success ||
+    typeof id !== "string"
+  )
+    return false;
   const row = await db
     .prepare(
       "SELECT reviewed,reviewer,decision FROM bankMovement WHERE id=? AND reviewed IS NULL AND reason<>'matched'",

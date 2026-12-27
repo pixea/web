@@ -4,13 +4,20 @@ import assert from "node:assert/strict";
 import { Webhook } from "standardwebhooks";
 import { startShop } from "../browser/local.mjs";
 
-async function startInbox(t, { preview = false, route = false, support } = {}) {
+const unified = "/api/webhooks/resend";
+const legacy = "/api/order-replies";
+
+async function startInbox(
+  t,
+  { preview = false, route = false, support, resendSecret } = {},
+) {
   const secret = "whsec_" + randomBytes(32).toString("base64");
   const inbox = new Map(),
     retrieved = [];
   const { db, origin, mail, close } = await startShop({
     checkout: true,
     preview,
+    resendSecret,
     inbound: {
       secret,
       route,
@@ -69,16 +76,19 @@ async function startInbox(t, { preview = false, route = false, support } = {}) {
       },
     };
   }
-  async function send(event, { at = new Date(), tamper = "" } = {}) {
+  async function send(
+    event,
+    { at = new Date(), tamper = "", path = unified, sign = secret } = {},
+  ) {
     const body = JSON.stringify(event),
       id = "msg_" + crypto.randomUUID();
     const headers = {
       "content-type": "application/json",
       "svix-id": id,
       "svix-timestamp": String(Math.floor(at.getTime() / 1000)),
-      "svix-signature": new Webhook(secret).sign(id, at, body),
+      "svix-signature": new Webhook(sign).sign(id, at, body),
     };
-    const res = await fetch(origin + "/api/order-replies", {
+    const res = await fetch(origin + path, {
       method: "POST",
       headers,
       body: body + tamper,
@@ -93,11 +103,12 @@ test("a signed reply is stored once and alerts only staff, including when outgoi
   const reply = receive();
   assert.equal(await send(reply, { tamper: " " }), 401);
   assert.equal(await send(reply, { at: new Date(Date.now() - 600000) }), 401);
-  assert.equal(await send(receive({ to: ["info@example.invalid"] })), 204);
-  assert.equal(await send(receive({ to: ["unknown@pixea.sk"] })), 204);
+  assert.equal(await send(receive({ to: ["info@example.invalid"] })), 200);
+  assert.equal(await send(receive({ to: ["unknown@pixea.sk"] })), 200);
   assert.equal(retrieved.length, 0);
-  assert.deepEqual(await Promise.all([send(reply), send(reply)]), [204, 204]);
-  assert.equal(await send(reply), 204);
+  assert.deepEqual(await Promise.all([send(reply), send(reply)]), [200, 200]);
+  assert.equal(await send(reply, { path: legacy }), 200);
+  assert.equal(await send(reply), 200);
   assert.equal(mail.length, 1);
   assert.equal(mail[0].to, "staff@example.invalid");
   assert.match(mail[0].text, /2601234567[^]*target#conversation/);
@@ -112,6 +123,30 @@ test("a signed reply is stored once and alerts only staff, including when outgoi
   );
 });
 
+test("the configured secret replaces the fallback and legacy deliveries deduplicate across paths", async (t) => {
+  const sign = "whsec_" + randomBytes(32).toString("base64");
+  const { db, mail, receive, send, retrieved } = await startInbox(t, {
+    resendSecret: sign,
+  });
+  const event = receive();
+  assert.equal(await send(event), 401);
+  assert.equal(await send(event, { sign, path: legacy }), 401);
+  assert.equal(await send(event, { sign, tamper: " " }), 401);
+  assert.equal(
+    await send(event, { sign, at: new Date(Date.now() - 600000) }),
+    401,
+  );
+  assert.equal(retrieved.length, 0);
+  assert.equal(await send(event, { path: legacy }), 200);
+  assert.equal(await send(event, { sign }), 200);
+  assert.equal(mail.length, 1);
+  assert.equal(retrieved.length, 1);
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM orderReply").first("n"),
+    1,
+  );
+});
+
 test("ambiguous inbound mail is held by provider ID only and loops are ignored", async (t) => {
   const { db, mail, receive, send, inbox, auth } = await startInbox(t, {
     route: true,
@@ -123,7 +158,7 @@ test("ambiguous inbound mail is held by provider ID only and loops are ignored",
     await send(
       receive({ headers: { ...auth, "Auto-Submitted": "auto-replied" } }),
     ),
-    204,
+    200,
   );
   const ambiguous = [
     { from: "other@example.invalid" },
@@ -144,8 +179,8 @@ test("ambiguous inbound mail is held by provider ID only and loops are ignored",
   ];
   for (const change of ambiguous) {
     const item = receive(change);
-    assert.equal(await send(item), 204);
-    assert.equal(await send(item), 204);
+    assert.equal(await send(item), 200);
+    assert.equal(await send(item), 200);
   }
   assert.equal(mail.length, 0);
   const rows = (await db.prepare("SELECT body,orderId FROM orderReply").all())
@@ -168,14 +203,14 @@ test("single named mailboxes match the provider copy and issued order", async (t
   const event = receive({ to: [`Pixea <${address}>`] });
   event.data.to = [address];
   event.data.from = "Ľubo Šimek <Customer@example.invalid>";
-  assert.equal(await send(event), 204);
+  assert.equal(await send(event), 200);
   assert.equal(
     await db.prepare("SELECT orderId FROM orderReply").first("orderId"),
     "target",
   );
   const forged = receive();
   forged.data.from = "Customer <other@example.invalid>";
-  assert.equal(await send(forged), 204);
+  assert.equal(await send(forged), 200);
   assert.deepEqual(
     await db
       .prepare("SELECT body,orderId FROM orderReply WHERE id=?")
@@ -187,7 +222,7 @@ test("single named mailboxes match the provider copy and issued order", async (t
 
 test("the public support inbox is opt-in and does not ingest staff, mixed or unknown root recipients", async (t) => {
   const { db, receive, send, retrieved } = await startInbox(t, { route: true });
-  assert.equal(await send(receive({ to: ["info@pixea.sk"] })), 204);
+  assert.equal(await send(receive({ to: ["info@pixea.sk"] })), 200);
   assert.equal(retrieved.length, 0);
   assert.equal(
     (await db.prepare("SELECT count(*) n FROM supportMessage").first()).n,
@@ -210,12 +245,12 @@ test("only the approved root inbox and exact issued routes can receive support r
     ["s-" + "a".repeat(48) + "@pixea.sk"],
     ["a".repeat(48) + "@pixea.sk"],
   ]) {
-    assert.equal(await send(receive({ to })), 204);
+    assert.equal(await send(receive({ to })), 200);
   }
   const to = ["info@pixea.sk"];
   const cc = receive({ to });
   cc.data.cc = ["staff@pixea.sk"];
-  assert.equal(await send(cc), 204);
+  assert.equal(await send(cc), 200);
   assert.equal(retrieved.length, 0);
   const original = receive({
     to,
@@ -225,9 +260,9 @@ test("only the approved root inbox and exact issued routes can receive support r
   });
   assert.deepEqual(
     await Promise.all([send(original), send(original)]),
-    [204, 204],
+    [200, 200],
   );
-  assert.equal(await send(original), 204);
+  assert.equal(await send(original), 200);
   const thread = await db.prepare("SELECT * FROM supportThread").first();
   assert.equal(thread.contact, "customer@example.invalid");
   assert.match(thread.address, /^s-[a-f0-9]{48}@pixea\.sk$/);
@@ -236,7 +271,7 @@ test("only the approved root inbox and exact issued routes can receive support r
     to: [thread.address],
     text: "Ešte prosím jednu sadu.",
   });
-  assert.equal(await send(followup), 204);
+  assert.equal(await send(followup), 200);
   assert.deepEqual(
     (
       await db
@@ -249,7 +284,7 @@ test("only the approved root inbox and exact issued routes can receive support r
     [{ body: "Pozdravujem vás!" }, { body: "Ešte prosím jednu sadu." }],
   );
   const other = receive({ to, subject: "Re: Objednávka #2601234567" });
-  assert.equal(await send(other), 204);
+  assert.equal(await send(other), 200);
   assert.equal(
     (await db.prepare("SELECT count(*) n FROM supportThread").first()).n,
     2,
@@ -265,7 +300,7 @@ test("only the approved root inbox and exact issued routes can receive support r
     { text: "Your verification code is 000000." },
   ]) {
     const event = receive({ to, ...change });
-    assert.equal(await send(event), 204);
+    assert.equal(await send(event), 200);
     assert.deepEqual(
       await db
         .prepare(
@@ -281,7 +316,7 @@ test("only the approved root inbox and exact issued routes can receive support r
     headers: { ...auth, "Auto-Submitted": "auto-generated" },
   });
   const robot = receive({ to, from: "Alerts <no-reply@example.invalid>" });
-  assert.equal(await send(robot), 204);
+  assert.equal(await send(robot), 200);
   assert.equal(
     await db
       .prepare("SELECT 1 FROM supportMessage WHERE id=?")
@@ -289,7 +324,7 @@ test("only the approved root inbox and exact issued routes can receive support r
       .first(),
     null,
   );
-  assert.equal(await send(loop), 204);
+  assert.equal(await send(loop), 200);
   assert.equal(
     await db
       .prepare("SELECT 1 FROM supportMessage WHERE id=?")

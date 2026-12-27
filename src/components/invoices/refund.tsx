@@ -156,7 +156,6 @@ export default function RefundForm({
             recipient: {
               iban: String(data.get("iban")),
               beneficiary: String(data.get("beneficiary")),
-              verified: data.has("verified"),
             },
           });
         }}
@@ -183,17 +182,11 @@ export default function RefundForm({
             spellCheck={false}
           />
         </label>
-        <label className="flex min-h-11 items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-5 shrink-0 accent-blue-9"
-            required
-            name="verified"
-          />
+        <p className="text-sm text-gray-11">
           {sk
-            ? "Meno a IBAN som nezávisle overil priamo so zákazníkom."
-            : "I independently verified the name and IBAN with the customer."}
-        </label>
+            ? "Meno a IBAN overte priamo so zákazníkom."
+            : "Verify the name and IBAN directly with the customer."}
+        </p>
         {alert}
         <Button
           size="3"

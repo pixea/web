@@ -4,6 +4,7 @@ import { history } from "@/shop/transfer-review";
 import { notFound } from "next/navigation";
 import StaffHeading from "../heading";
 import { ArrowRightIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
+import LinkPayment from "./link-payment";
 import ReviewForm from "./review-form";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -22,7 +23,7 @@ export default async function TransferReview({
   const record = await getDb().query.bankMovements.findFirst({
     where: eq(bankMovements.id, id),
   });
-  if (!record || record.reason === "matched") notFound();
+  if (!record || (record.reason === "matched" && !record.reviewer)) notFound();
   const sk = (await getLocale()) === "sk";
   const { cents, currency, booked, orderId, reference, reviewed } = record;
   const entries = history(record);
@@ -46,7 +47,13 @@ export default async function TransferReview({
           href: "/orders/attention",
           label: sk ? "Na riešenie" : "Needs attention",
         }}
-        title={reason(record.reason, sk)}
+        title={
+          record.reason === "matched"
+            ? sk
+              ? "Priradený prevod"
+              : "Linked transfer"
+            : reason(record.reason, sk)
+        }
       />
       <dl className="mt-6 mb-3 divide-y divide-gray-6 border-y border-gray-6 tabular-nums">
         {[
@@ -77,17 +84,27 @@ export default async function TransferReview({
         <ol className="mt-4 grid gap-4" aria-live="polite">
           {entries.map((note, index) => (
             <li key={index} className="border-s-2 border-gray-6 ps-3">
-              {note.kind === "close" && (
+              {note.kind !== "note" && (
                 <strong
                   role="status"
                   className="flex items-center gap-1.5 text-green-11"
                 >
                   <CheckCircleIcon className="size-5" aria-hidden />
-                  {sk ? "Kontrola uzavretá" : "Review closed"}
+                  {note.kind === "link"
+                    ? sk
+                      ? "Platba priradená"
+                      : "Payment linked"
+                    : sk
+                      ? "Kontrola uzavretá"
+                      : "Review closed"}
                 </strong>
               )}
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {note.text}
+                {note.kind === "link"
+                  ? sk
+                    ? "Ručné priradenie podľa čísla objednávky " + note.text
+                    : "Manually matched by order number " + note.text
+                  : note.text}
               </p>
               {note.at && (
                 <time dateTime={note.at} className="text-sm text-gray-11">
@@ -98,6 +115,20 @@ export default async function TransferReview({
           ))}
         </ol>
       )}
+      {!reviewed &&
+        record.source === "fio" &&
+        record.reason === "unknown" &&
+        record.currency === "EUR" &&
+        record.cents > 0 &&
+        process.env.PIXEA_ENVIRONMENT === "production" &&
+        process.env.PIXEA_FIO_MODE === "match" && (
+          <LinkPayment
+            key={entries.length}
+            id={id}
+            sk={sk}
+            version={entries.length}
+          />
+        )}
       {!reviewed && <ReviewForm id={id} version={entries.length} sk={sk} />}
     </section>
   );

@@ -11,7 +11,7 @@ type Request =
   | {
       action: "prepare";
       creditId: string;
-      recipient: { iban: string; beneficiary: string; verified: boolean };
+      recipient: { iban: string; beneficiary: string };
     }
   | { action: "discard" | "submit"; id: string };
 

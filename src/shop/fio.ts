@@ -37,8 +37,8 @@ const movement = z.object({
   column5: value(
     z.union([z.string(), z.int().nonnegative()]).transform(String),
   ).nullish(),
-  column2: z.unknown(),
-  column25: z.unknown(),
+  column2: z.unknown().optional(),
+  column25: z.unknown().optional(),
   column16: optionalText,
   column27: optionalText,
 });
