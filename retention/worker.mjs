@@ -1,3 +1,4 @@
+import { fioCron, syncFio } from "../src/shop/fio.ts";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
 import { sweep } from "./storage.mjs";
@@ -12,6 +13,12 @@ export default {
   },
   async scheduled(event, env) {
     if (env.PIXEA_ENVIRONMENT !== "production") return;
+    if (event.cron === fioCron) {
+      const result = await syncFio(env);
+      if (["mismatch", "unavailable", "needs-review"].includes(result))
+        console.warn("Fio", result);
+      return;
+    }
     const now = event.scheduledTime;
     const summary = await sweep(env, now, env.PIXEA_RETENTION === "apply");
     console.log("Photo retention", summary);

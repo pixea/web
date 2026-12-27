@@ -63,7 +63,10 @@ test("production and branch builds use distinct DB, R2, hosts and secret policy"
   assert.equal(prod.r2_buckets[0].jurisdiction, "eu");
   assert.deepEqual(prod.secrets.required, ["AUTH_SECRET", "AUTH_RESEND_KEY"]);
   assert.equal(prod.vars.AUTH_URL, "https://pixea.sk");
-  assert.match(prod.vars.PIXEA_GOOGLE_CLIENT_ID, /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
+  assert.match(
+    prod.vars.PIXEA_GOOGLE_CLIENT_ID,
+    /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/,
+  );
   assert.equal(preview.previews.vars.PIXEA_GOOGLE_CLIENT_ID, undefined);
   assert.equal(preview.name, prod.name);
   assert.equal(preview.d1_databases, undefined);
@@ -151,6 +154,8 @@ test("reject crossed CI contexts and app secrets during the build", () => {
     { PIXEA_SENT_WEBHOOK_SECRET: "example" },
     { PIXEA_SUPPORT_INBOXES: "info@pixea.sk" },
     { PIXEA_REPLY_DOMAIN: "pixea.sk" },
+    { PIXEA_FIO_TOKEN: "test" },
+    { PIXEA_FIO_MODE: "match" },
     { OPENAI_API_KEY: "example" },
     { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PREVIEW_D1_ID: ids.preview },
@@ -166,6 +171,8 @@ test("reject crossed CI contexts and app secrets during the build", () => {
     { PIXEA_SENT_WEBHOOK_SECRET: "example" },
     { PIXEA_SUPPORT_INBOXES: "info@pixea.sk" },
     { PIXEA_REPLY_DOMAIN: "pixea.sk" },
+    { PIXEA_FIO_TOKEN: "test" },
+    { PIXEA_FIO_MODE: "match" },
     { OPENAI_API_KEY: "example" },
     { PIXEA_PREVIEW_RESEND_KEY: "example" },
     { PIXEA_PRODUCTION_D1_ID: ids.production },
