@@ -104,6 +104,24 @@ test("the public catalog follows availability, language and product identity", a
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 840 });
       await page.goto(locale.home);
+      if (width === 360) {
+        await page.setViewportSize({ width: 320, height: 1180 });
+        const range = main.locator(".range");
+        await range.scrollIntoViewIfNeeded();
+        await range.evaluate(async (el) => {
+          await document.fonts.ready;
+          await Promise.all(
+            el.getAnimations({ subtree: true }).map((a) => a.finished),
+          );
+        });
+        await checkWidth();
+        if (process.env.RANGE_SHOTS)
+          await range.screenshot({
+            path: process.env.RANGE_SHOTS + locale.home + "-320.png",
+            animations: "disabled",
+          });
+        await page.setViewportSize({ width, height: 840 });
+      }
       await checkWidth();
       assert.equal(
         await main
