@@ -14,6 +14,25 @@ import { commitOrder } from "@/shop/submit";
 import { flush } from "@/shop/mail";
 import type { Details } from "@/shop/model";
 
+async function acceptedOrder(owner: string, checkoutKey: string) {
+  const order = await getDb().query.orders.findFirst({
+    columns: { id: true },
+    where: and(eq(orders.checkoutKey, checkoutKey), eq(orders.owner, owner)),
+  });
+  return order?.id;
+}
+
+export async function recoverOrder(revision: string) {
+  if (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision))
+    return { error: "changed" } as const;
+  const customer = await buyer();
+  if (!customer || (customer.user && !customer.user.verified))
+    return { error: "changed" } as const;
+  const { owner } = customer;
+  const id = await acceptedOrder(owner, digest([owner, revision]));
+  return id ? { id } : ({ error: "retry" } as const);
+}
+
 export async function placeOrder(
   details: Details,
   revision: string,
@@ -27,16 +46,7 @@ export async function placeOrder(
   const { account, owner, user } = customer;
   const checkoutKey = digest([owner, revision]);
   const db = getDb();
-  const previous = async () =>
-    (
-      await db.query.orders.findFirst({
-        columns: { id: true },
-        where: and(
-          eq(orders.checkoutKey, checkoutKey),
-          eq(orders.owner, owner),
-        ),
-      })
-    )?.id;
+  const previous = () => acceptedOrder(owner, checkoutKey);
 
   try {
     const existing = await previous();

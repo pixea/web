@@ -325,25 +325,74 @@ for (const locale of ["en", "sk"]) {
         ),
       );
       await capture("review");
-      let dropped = false;
+      const manifest = JSON.parse(
+        readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+      );
+      const actionId = (name) =>
+        Object.entries(manifest.node).find(
+          ([, v]) => v.exportedName === name,
+        )[0];
+      const submit = actionId("placeOrder");
+      const lookup = actionId("recoverOrder");
+      let attempts = 0,
+        checks = 0;
+      let lookupBody;
       await page.route("**/*", async (route) => {
         const request = route.request();
-        if (
-          !dropped &&
-          request.method() === "POST" &&
-          request.headers()["next-action"]
-        ) {
-          dropped = true;
-          const response = await route.fetch();
-          assert.equal(response.status(), 200);
+        const action = request.headers()["next-action"];
+        if (action === submit) {
+          attempts++;
+          if (attempts === 2) {
+            const response = await route.fetch();
+            assert.equal(response.status(), 200);
+          }
           return route.abort("connectionreset");
+        }
+        if (action === lookup) {
+          checks++;
+          lookupBody = request.postData();
+          if (checks === 1) return route.abort("connectionreset");
         }
         return route.fallback();
       });
       await place.click();
-      await main.getByRole("alert").waitFor();
+      const status = main.getByRole("button", {
+        name: guest ? "Check order status" : "Overiť stav objednávky",
+      });
+      await status.waitFor();
+      assert.equal(await place.count(), 0);
+      assert.equal(attempts, 1);
+      const summaryHeading = main.getByRole("heading", {
+        name: guest ? "Order summary" : "Prehľad objednávky",
+      });
+      if (!guest) await viewport("offline", summaryHeading);
+      if (guest) await status.click();
+      else await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await main
+        .getByText(
+          guest ? /haven’t found your order/ : /Objednávku sme zatiaľ nenašli/,
+        )
+        .waitFor();
+      assert.equal(attempts, 1);
+      assert.equal(checks, 2);
+      assert.equal(
+        await db.prepare('SELECT count(*) n FROM "order"').first("n"),
+        0,
+      );
+      assert.equal(
+        await db.prepare("SELECT count(*) n FROM outbox").first("n"),
+        0,
+      );
+      assert.ok(await agree.isChecked());
+      await capture("retry");
+      if (!guest) await viewport("unsent", summaryHeading);
+      await place.click();
+      await page.waitForURL(guest ? "**/en/receipt/*" : "**/sk/potvrdenie/*");
+      assert.equal(attempts, 2);
+      assert.equal(checks, 3);
+      assert.match(lookupBody, /^\["[a-f0-9]{64}"\]$/);
       const accepted = await db.prepare('SELECT * FROM "order"').first();
-      assert.ok(dropped && accepted);
+      assert.ok(accepted);
       assert.equal(accepted.total, guest ? 2350 : 1870);
       assert.equal(accepted.paid, 0);
       const snapshot = JSON.parse(accepted.snapshot);
@@ -366,13 +415,7 @@ for (const locale of ["en", "sk"]) {
             .first("phone"),
           "+421 900 000 000",
         );
-        await page.waitForTimeout(2500);
-        assert.equal(new URL(page.url()).searchParams.get("bag"), "1");
-        assert.ok(await place.isEnabled());
       }
-      await capture("retry");
-      if (!guest) await viewport("lost-response", main.getByRole("alert"));
-      await place.click();
       const receipt =
         (guest ? "/en/receipt/" : "/sk/potvrdenie/") + accepted.id;
       await page.waitForURL(origin + receipt);
@@ -431,6 +474,19 @@ for (const locale of ["en", "sk"]) {
       );
       const other = await client();
       await other.goto(receipt);
+      const denied = await other.request.post(path + "?bag=1", {
+        headers: {
+          "next-action": lookup,
+          "content-type": "text/plain;charset=UTF-8",
+          accept: "text/x-component",
+          origin,
+        },
+        data: lookupBody,
+      });
+      assert.equal(denied.status(), 200);
+      const body = await denied.text();
+      assert.ok(!body.includes(accepted.id));
+      assert.match(body, /"error":"(changed|retry)"/);
       assert.ok(
         !(await other.locator("main").innerText()).includes(accepted.reference),
       );

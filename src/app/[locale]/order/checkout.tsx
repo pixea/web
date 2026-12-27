@@ -10,7 +10,7 @@ import type { Locales } from "@/i18n/locales";
 import CheckoutForm from "@/components/shop/checkout-form";
 import { Steps } from "@/components/shop/steps";
 import { delivery as sampleDelivery } from "../design/sample";
-import { placeOrder } from "./actions";
+import { placeOrder, recoverOrder } from "./actions";
 
 export default async function Checkout({
   header,
@@ -60,6 +60,7 @@ export default async function Checkout({
       header={header}
       liveCart={liveCart}
       place={sample ? undefined : placeOrder}
+      recover={sample ? undefined : recoverOrder}
       items={children}
       locale={locale}
       config={config}
