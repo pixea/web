@@ -237,11 +237,16 @@ test("linked credits reduce exactly the selected print lines and never deduct fe
         id,
       )
       .run();
-  const first = await credit(db, invoice, 6250);
-  await allocation(first.id, { deliveryCents: 300, paymentCents: 100 });
+  const first = await credit(db, invoice, 6250, invoice, {
+    version: 1,
+    products: [],
+    deliveryCents: 300,
+    paymentCents: 100,
+  });
   assert.equal((await read()).total.revenue, 6000);
-  const second = await credit(db, invoice, 5350, first);
   const parts = {
+    version: 1,
+    paymentCents: 0,
     products: [
       { itemId: "a", productId: "print", cents: 100 },
       { itemId: "b", productId: "print", cents: 400 },
@@ -249,7 +254,7 @@ test("linked credits reduce exactly the selected print lines and never deduct fe
     ],
     deliveryCents: 200,
   };
-  await allocation(second.id, parts);
+  const second = await credit(db, invoice, 5350, first, parts);
   const report = await read();
   assert.equal(report.total.revenue, 5300);
   assert.equal(report.total.correction, -700);

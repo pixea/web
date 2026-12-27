@@ -125,10 +125,25 @@ export async function credit(db, supply, total, previous = supply, allocation) {
   const issued = new Date(
     Date.parse(supply.supplyDate + "T16:00:00Z") + 32 * 86400000,
   ).toISOString();
+  const reason = "Zníženie ceny";
+  if (allocation)
+    return issue(
+      db,
+      supply.orderId,
+      {
+        kind: "correction",
+        originalId: supply.id,
+        previousId: previous.id,
+        total,
+        reason,
+        allocation,
+      },
+      "staff",
+      Date.parse(issued),
+    );
   const before = previous.snapshot.original?.revisedCents ?? supply.grossCents;
   const gross = total - before;
   const tax = vat(total) - vat(before);
-  const reason = "Zníženie ceny";
   const snapshot = {
     ...supply.snapshot,
     lines: [
@@ -143,7 +158,6 @@ export async function credit(db, supply, total, previous = supply, allocation) {
       vatAfter: vat(total),
       reason,
     },
-    allocation,
   };
   await db
     .prepare(
