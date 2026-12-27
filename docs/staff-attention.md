@@ -4,11 +4,15 @@ Open **Orders → Needs attention** with an administrator account. The page grou
 
 The page never sends mail, restarts a job or changes a balance. Use the linked order to review the item and, when appropriate, retry delivery.
 
+[Slovak phone](ux/review/06/attention-390.png) · [Narrow phone in dark mode](ux/review/06/attention-dark-320.png) · [English desktop](ux/review/06/attention-1280.png)
+
 ## Active checks
 
 - **Mail** shows failed delivery attempts and expired two-minute delivery leases. Waiting time starts at the last attempt on the oldest outstanding message for that order and recipient type. A queued message that has never been tried is excluded.
-- **Waiting limits** are off until configured. Set `PIXEA_ATTENTION_HOURS` in the Worker environment to a JSON object of positive hours. For example, the synthetic test uses `{"new":6,"processed":24}`. Other supported keys are `prepared` and `delivery`. Omit a stage to leave it off. Confirm actual limits with staff.
-- New orders use submission time. Later stages use the last recorded order update. A payment or note may reset this clock. Exact stage entry times would require a transition history.
+- **Waiting limits** flag new orders after six business hours and orders in production after 24 business hours. Prepared and dispatched orders have no deadline.
+- The dashboard counts Monday to Friday, 08:00–16:00 in Bratislava. The same schedule applies to cutoffs, elapsed times and age filters. Nights, weekends and [Slovak days of rest](https://static.slov-lex.sk/static/SK/ZZ/1993/241/20261029.html) do not count. In 2026 only, 8 May and 15 September count as working days when they fall on a weekday. A new job at 14:00 on a normal Friday reaches six hours on Monday at noon. Customer messages and delivery failures appear as soon as the underlying check reports them.
+- The review clock starts at submission. The production clock starts when staff move the order into production. Later notes and payments leave that time intact. For older jobs missing a timestamp on their first status message, Pixea uses the last recorded update.
+- To override these limits, set `PIXEA_ATTENTION_HOURS` to a JSON object of positive business hours. The keys are `new`, `processed`, `prepared` and `delivery`. An override replaces the full schedule. Omit a stage to leave it off or use an empty string to disable all waiting limits.
 
 A check that cannot return an answer is listed as unavailable. Only available checks contribute to the empty state. A source adapter returns a list of unresolved entries, an empty list when clear, or `undefined` when unavailable. The UI accepts local links to the corresponding order, invoice or transfer. The unconnected sources in the synthetic tests do not generate live incidents.
 
