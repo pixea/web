@@ -8,24 +8,31 @@ export function OrderEmail({
   locale,
   title,
   reference,
+  summary,
+  note,
+  intro,
   href,
+  action,
   details,
-  payment,
+  amount,
 }: {
   locale: Locales;
   title: string;
   reference: string;
+  summary: string;
+  note: string | null;
+  intro: string;
   href: string;
+  action: string;
   details: string[];
-  payment?: string;
+  amount?: string;
 }) {
   const t = copy[locale];
-  const order = t.order + " " + reference;
   return (
     <Email
       locale={locale}
-      preview={title + " " + reference}
-      title={title === t.order ? order : title}
+      preview={summary}
+      title={title}
       footer={
         <>
           {t.help}{" "}
@@ -34,7 +41,7 @@ export function OrderEmail({
               key={href}
               className="support"
               style={{
-                color: "#2859df",
+                color: "#173ba8",
                 textDecoration: "underline",
                 whiteSpace: "nowrap",
                 marginRight: 10,
@@ -47,45 +54,59 @@ export function OrderEmail({
         </>
       }
     >
-      {title !== t.order && (
+      <Text
+        className="muted"
+        style={{ color: "#454a55", margin: "8px 0 20px" }}
+      >
+        {summary}
+      </Text>
+      {note && (
         <Text
-          className="muted"
-          style={{ color: "#60646c", margin: "8px 0 20px" }}
+          style={{
+            ...paragraph,
+            borderLeft: "3px solid #3269ff",
+            paddingLeft: 14,
+            whiteSpace: "pre-line",
+            overflowWrap: "anywhere",
+          }}
         >
-          {order}
+          {note}
         </Text>
       )}
+      {intro && <Text style={paragraph}>{intro}</Text>}
+      {amount && (
+        <Text style={{ ...paragraph, marginTop: 18, fontWeight: 700 }}>
+          {amount}
+        </Text>
+      )}
+      <Button
+        href={href}
+        style={{
+          padding: "14px 22px",
+          marginTop: 10,
+          borderRadius: 12,
+          background: "#1c47c7",
+          color: "#fff",
+          fontSize: 16,
+          fontWeight: 600,
+        }}
+      >
+        {action}
+      </Button>
       {details.map((line, i) => (
         <Text
           key={i}
+          className="muted"
           style={{
-            ...paragraph,
-            whiteSpace: "pre-line",
+            color: "#454a55",
+            lineHeight: "21px",
+            margin: i ? "8px 0" : "26px 0 8px",
             overflowWrap: "anywhere",
           }}
         >
           {line}
         </Text>
       ))}
-      {payment && (
-        <Text style={{ ...paragraph, marginTop: 22, fontWeight: 700 }}>
-          {payment}
-        </Text>
-      )}
-      <Button
-        href={href}
-        style={{
-          padding: "13px 22px",
-          marginTop: 10,
-          borderRadius: 9,
-          background: "#2859df",
-          color: "#fff",
-          fontSize: 16,
-          fontWeight: 600,
-        }}
-      >
-        {t.view}
-      </Button>
     </Email>
   );
 }

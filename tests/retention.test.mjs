@@ -187,3 +187,97 @@ test("correction-only photos remain protected while a correction is pending", as
   sql.exec("UPDATE orderCorrection SET submittedAt=datetime('now')");
   assert.equal(await inspect(env.DB, key, now), "expired");
 });
+
+test("a bag reminder reserves its interval once even if the provider response is lost", async (t) => {
+  const { env, sql } = fixture(t);
+  sql.exec("UPDATE gallery SET share=NULL");
+  const save = (when) =>
+    sql
+      .prepare("UPDATE user SET reminderLocale='auto',cart=? WHERE id='a'")
+      .run(
+        JSON.stringify({
+          id: "bag",
+          locale: "sk",
+          saved: new Date(when).toISOString(),
+          items: [
+            {
+              files: { items: [{ s3Key: key, name: "private.jpg", size: 5 }] },
+            },
+          ],
+        }),
+      );
+  save(now);
+  const sent = [];
+  const run = (days) =>
+    notify(env, now + days * day, (...args) => {
+      sent.push(args);
+      if (sent.length === 1) throw Error("Lost response after acceptance");
+    });
+  await Promise.all([run(1), run(1)]);
+  await run(2);
+  assert.equal(sent.length, 1);
+  const state = () =>
+    sql
+      .prepare(
+        "SELECT state FROM retentionLog WHERE reason='bag' ORDER BY since",
+      )
+      .all()
+      .map((row) => row.state);
+  assert.deepEqual(state(), ["attempted"]);
+  const [, email, subject, text, headers] = sent[0];
+  assert.equal(email, "a@example.invalid");
+  assert.match(subject, /fotografie/);
+  assert.match(text, /sk\/auth/);
+  assert.doesNotMatch(text, /private|gallery\//);
+  assert.equal(headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+  await run(7);
+  await run(8);
+  assert.deepEqual(state(), ["attempted", "sent"]);
+  assert.equal(sent.length, 2);
+  save(now + 9 * day);
+  await run(9);
+  assert.equal(sent.length, 2);
+  await run(10);
+  assert.equal(sent.length, 3);
+  assert.equal(new Set(sent.map(([key]) => key)).size, 3);
+});
+
+test("opt-out, checkout, edits and missing originals veto reminders during the last check", async (t) => {
+  const { env, sql } = fixture(t);
+  sql.exec("UPDATE gallery SET share=NULL");
+  const cart = {
+    id: "saved",
+    saved: new Date(now).toISOString(),
+    items: [{ files: { items: [{ s3Key: key, size: 5 }] } }],
+  };
+  const head = env.PHOTOS.head;
+  const sent = [];
+  for (const change of [
+    "reminderLocale=NULL",
+    "cart=NULL",
+    "cart='{}'",
+    "emailVerified=NULL",
+    null,
+  ]) {
+    sql
+      .prepare(
+        "UPDATE user SET reminderLocale='en',emailVerified=1,cart=? WHERE id='a'",
+      )
+      .run(JSON.stringify(cart));
+    env.PHOTOS.head = (k) => {
+      if (!change) return null;
+      sql.exec("UPDATE user SET " + change + " WHERE id='a'");
+      return head(k);
+    };
+    await notify(env, now + day, (...args) => sent.push(args));
+  }
+  assert.equal(sent.length, 0);
+  assert.equal(sql.prepare("SELECT count(*) n FROM retentionLog").get().n, 0);
+  env.PHOTOS.head = head;
+  await notify(env, now + day, (...args) => sent.push(args));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][3], /en\/auth/);
+  sql.exec("UPDATE user SET cart=NULL");
+  await notify(env, now + 7 * day, (...args) => sent.push(args));
+  assert.equal(sent.length, 1);
+});

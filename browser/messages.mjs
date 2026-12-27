@@ -1,0 +1,389 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+const day = 86_400_000;
+
+async function seed(db, locale) {
+  const id = crypto.randomUUID();
+  const email = "buyer@example.invalid";
+  const reference = "2601001234";
+  const account = locale === "sk";
+  const snapshot = {
+    locale,
+    lines: [
+      {
+        name: { en: "Photo prints", sk: "Fotografie" },
+        quantity: 6,
+        perPhoto: true,
+        cents: 1200,
+        options: { en: [], sk: [] },
+        item: {
+          id: "prints",
+          productId: "sample",
+          size: { dimensions: [100, 150] },
+          configuration: [],
+          files: {
+            pieces: 1,
+            items: [
+              {
+                id: "one",
+                name: "private-family.jpg",
+                s3Key: "private-key",
+                pieces: 6,
+                size: 100,
+              },
+            ],
+          },
+        },
+      },
+    ],
+    checkout: {
+      email,
+      phone: "+421 900 000 000",
+      payment: account ? "collection" : "transfer",
+      delivery: "courier",
+    },
+    destination: "Testovacia 1, 811 01 Bratislava",
+    deliveryFee: 350,
+    paymentFee: account ? 120 : 0,
+    total: account ? 1670 : 1550,
+  };
+  if (account)
+    await db
+      .prepare("INSERT INTO user(id,email,emailVerified) VALUES('buyer',?,1)")
+      .bind(email)
+      .run();
+  await db
+    .prepare(
+      `INSERT INTO "order"(id,reference,email,total,snapshot,userId)
+    VALUES(?,?,?,?,?,?)`,
+    )
+    .bind(
+      id,
+      reference,
+      email,
+      snapshot.total,
+      JSON.stringify(snapshot),
+      account ? "buyer" : null,
+    )
+    .run();
+  const question = account
+    ? "Prajete si na všetkých fotografiách matný papier?"
+    : "Would you like matte paper for all six prints?";
+  for (const staff of [0, 1]) {
+    await db
+      .prepare(
+        "INSERT INTO outbox(id,orderId,staff,status,revision) VALUES(?,?,?,'new',0)",
+      )
+      .bind(crypto.randomUUID(), id, staff)
+      .run();
+  }
+  return { id, email, reference, question };
+}
+
+async function shot(element, name) {
+  if (process.env.MESSAGE_SHOTS)
+    await element.screenshot({
+      path: process.env.MESSAGE_SHOTS + "/" + name + ".png",
+      animations: "disabled",
+    });
+}
+
+for (const locale of ["en", "sk"]) {
+  const sk = locale === "sk";
+  test(
+    locale +
+      " order mail in sequence, verified provider decision and private feedback",
+    async (t) => {
+      let fail = true;
+      const completion = (msg) =>
+        fail && /Delivered|Doručená/.test(msg.subject);
+      const { db, origin, mail, close } = await startShop({
+        checkout: true,
+        loseMailResponse: (msg) => !sk && completion(msg),
+        rejectMail: (msg) => sk && completion(msg),
+      });
+      t.after(close);
+      const { id, email, reference, question } = await seed(db, locale);
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH,
+      });
+      t.after(() => browser.close());
+      async function client() {
+        const context = await browser.newContext({
+          baseURL: origin,
+          viewport: { width: sk ? 390 : 980, height: 850 },
+        });
+        context.setDefaultTimeout(30000);
+        await context.route("**/*", (route) =>
+          new URL(route.request().url()).origin === origin
+            ? route.continue()
+            : route.abort(),
+        );
+        return context;
+      }
+      const admin = await client();
+      const buyer = await client();
+      const token = crypto.randomUUID();
+      await db
+        .prepare(
+          "INSERT INTO user(id,email,emailVerified,role) VALUES('admin','admin@example.invalid',1,'admin')",
+        )
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO session(sessionToken,userId,expires) VALUES(?,'admin',?)",
+        )
+        .bind(token, Date.now() + 300000)
+        .run();
+      await admin.addCookies([
+        { name: "authjs.session-token", value: token, url: origin },
+      ]);
+      const staff = await admin.newPage();
+      const url = (sk ? "/sk/objednavky/" : "/en/orders/") + id;
+      assert.equal(
+        (await buyer.request.get(url, { maxRedirects: 0 })).status(),
+        307,
+      );
+      await staff.goto(url);
+      const panel = staff.locator("#messages");
+      const retry = panel.getByRole("button", {
+        name: sk ? "Skúsiť znova" : "Retry delivery",
+      });
+      await retry.click();
+      await panel.waitFor({ state: "detached" });
+      assert.equal(mail.length, 2);
+
+      async function submit(page, button) {
+        const saved = page.waitForResponse(
+          (r) =>
+            r.request().method() === "POST" &&
+            new URL(r.url()).pathname === url,
+        );
+        await button.click();
+        assert.equal((await saved).status(), 200);
+      }
+      async function update(page, status, note = "") {
+        await page.locator("select[name=status]").selectOption(status);
+        await page.locator("textarea[name=note]").fill(note);
+        await submit(
+          page,
+          page.getByRole("button", {
+            name: sk ? "Uložiť a poslať e-mail" : "Save and email customer",
+          }),
+        );
+      }
+      const state = () =>
+        db
+          .prepare('SELECT revision,status FROM "order" WHERE id=?')
+          .bind(id)
+          .first();
+      await update(staff, "new", "   ");
+      assert.deepEqual(await state(), { revision: 0, status: "new" });
+      const stale = await admin.newPage();
+      await stale.goto(url);
+      await Promise.all([
+        update(staff, "new", question),
+        update(stale, "new", question),
+      ]);
+      assert.deepEqual(await state(), { revision: 1, status: "new" });
+      assert.equal(mail.length, 3);
+      await staff.reload();
+      await stale.reload();
+      await update(staff, "delivery");
+      await update(stale, "processed", "Outdated note");
+      assert.deepEqual(await state(), { revision: 2, status: "delivery" });
+      assert.equal(mail.length, 4);
+      await staff.reload();
+      await stale.reload();
+      await update(
+        staff,
+        "delivered",
+        sk ? "Ďakujeme za dôveru." : "Thank you for printing with us.",
+      );
+      await update(stale, "delivered", "Duplicate invitation");
+      assert.deepEqual(await state(), { revision: 3, status: "delivered" });
+      await panel.getByRole("status").filter({ hasText: /· 1$/ }).waitFor();
+      assert.equal(mail.length, sk ? 4 : 5);
+      const alert = mail.find((m) => m.to === "staff@example.invalid");
+      assert.ok(alert.text.includes("/sk/objednavky/" + id));
+      assert.ok(alert.subject.includes(reference));
+      assert.doesNotMatch(alert.text, /auth\?|private-|buyer@/);
+
+      fail = false;
+      const ago = Date.now() - day - 60000;
+      await db
+        .prepare(
+          "UPDATE outbox SET tried=?,payload=json_set(payload,'$.firstAttemptAt',?) WHERE sent IS NULL",
+        )
+        .bind(new Date(ago).toISOString(), ago)
+        .run();
+      await staff.reload();
+      await panel.locator("select").waitFor();
+      assert.equal(await retry.count(), 0);
+      assert.ok(
+        await staff.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (!sk) await staff.setViewportSize({ width: 584, height: 850 });
+      await shot(panel, locale + "-paused");
+
+      const revoked = await client();
+      await revoked.addCookies(await admin.cookies());
+      const signedOut = await revoked.newPage();
+      await signedOut.goto(url);
+      await signedOut.locator("#messages select").selectOption("rejected");
+      await revoked.clearCookies();
+      await submit(signedOut, signedOut.locator("#messages button"));
+      assert.equal(
+        await db
+          .prepare(
+            "SELECT count(*) n FROM outbox WHERE sent IS NULL AND payload IS NOT NULL",
+          )
+          .first("n"),
+        1,
+      );
+      await revoked.close();
+
+      await stale.reload();
+      for (const page of [staff, stale]) {
+        const group = page.locator("#messages");
+        await group
+          .locator("select")
+          .selectOption((page === staff) !== sk ? "accepted" : "rejected");
+        await group.getByRole("button").click();
+        await group.waitFor({ state: "detached" });
+      }
+      assert.equal(mail.length, 5);
+      assert.equal(
+        await db
+          .prepare(
+            "SELECT count(*) n FROM outbox WHERE sent IS NULL OR payload IS NOT NULL",
+          )
+          .first("n"),
+        0,
+      );
+      const letters = mail.filter((m) => m.to === email);
+      assert.equal(letters.length, 4);
+      assert.match(
+        letters[0].text,
+        sk
+          ? /Pri prevzatí zaplatíte.*16,70/
+          : /QR code and bank details.*don’t pay again/,
+      );
+      assert.ok(letters[1].text.includes(question));
+      assert.match(
+        letters[1].text,
+        sk
+          ? /Čaká na kontrolu.*[^]*Odpovedať/
+          : /Awaiting review[^]*reply to this email/,
+      );
+      assert.match(letters[2].subject, sk ? /sú na ceste!/ : /on their way!/);
+      assert.match(
+        letters[3].text,
+        sk ? /Ďakujeme za dôveru\./ : /Thank you for printing/,
+      );
+      assert.equal(
+        letters.filter((m) =>
+          /Leave feedback|Ohodnotiť objednávku/.test(m.text),
+        ).length,
+        1,
+      );
+      const letter = await buyer.newPage();
+      for (const [i, msg] of letters.entries()) {
+        assert.equal(msg.reply_to, "info@pixea.sk");
+        assert.ok(msg.subject.includes(reference));
+        assert.doesNotMatch(
+          JSON.stringify(msg),
+          /staff@|private-|firstAttemptAt|\/objednavky\/|discount|zľav/,
+        );
+        const dark = i % 2 === (sk ? 1 : 0);
+        await letter.emulateMedia({ colorScheme: dark ? "dark" : "light" });
+        await letter.setContent(msg.html);
+        assert.equal(await letter.locator("a[href^='mailto:']").count(), 1);
+        assert.equal(await letter.locator("a[href^='tel:']").count(), 1);
+        assert.equal(await letter.locator("script,img").count(), 0);
+        const href = await letter
+          .locator("a[href^='https:']")
+          .getAttribute("href");
+        assert.ok(msg.text.includes(href));
+        assert.equal(new URL(href).searchParams.get("order"), id);
+        for (const width of [320, sk ? 390 : 760]) {
+          await letter.setViewportSize({ width, height: 820 });
+          assert.ok(
+            await letter.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+        }
+        await shot(
+          letter.locator("body"),
+          locale +
+            "-" +
+            ["confirmation", "question", "dispatch", "feedback"][i],
+        );
+      }
+
+      const link = new URL(
+        await letter.locator("a[href^='https:']").getAttribute("href"),
+      );
+      const receipt = origin + (sk ? "/sk/potvrdenie/" : "/en/receipt/") + id;
+      if (sk)
+        await db
+          .prepare("UPDATE verificationToken SET expires=0 WHERE identifier=?")
+          .bind(email)
+          .run();
+      const customer = await buyer.newPage();
+      await customer.goto(link.pathname + link.search + link.hash);
+      if (sk) {
+        const submit = customer.locator(
+          "main form:has(input:not([type=hidden])) button[type=submit]",
+        );
+        await customer.locator("main input[type=email]").fill(email);
+        await submit.click();
+        const code = customer.locator("input[name=token]");
+        await code.waitFor();
+        await code.fill(
+          mail
+            .at(-1)
+            .text.match(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/)[0]
+            .replace("-", ""),
+        );
+        await submit.click();
+      }
+      await customer.waitForURL(receipt);
+      const second = await buyer.newPage();
+      await second.goto(receipt);
+      await Promise.all(
+        [customer, second].map(async (page, i) => {
+          await page
+            .locator("textarea[name=response]")
+            .fill("Private answer " + i);
+          await page
+            .getByRole("button", {
+              name: sk ? "Odoslať hodnotenie" : "Share feedback",
+            })
+            .click();
+          await page
+            .getByText(
+              sk ? "Ďakujeme za hodnotenie." : "Thank you for your feedback.",
+            )
+            .waitFor();
+        }),
+      );
+      assert.equal(
+        await db
+          .prepare(
+            "SELECT count(*) n FROM feedback WHERE orderId=? AND percent IS NULL",
+          )
+          .bind(id)
+          .first("n"),
+        1,
+      );
+      assert.equal(mail.length, sk ? 6 : 5);
+    },
+  );
+}
