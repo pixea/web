@@ -111,7 +111,13 @@ async function bankReview(
   locale: Locales,
 ): Promise<AttentionItem[] | undefined> {
   const db = getDb().$client;
-  if (!(await db.prepare("SELECT lastSync FROM bankSync LIMIT 1").first()))
+  if (
+    !(await db
+      .prepare(
+        "SELECT lastSync FROM bankSync WHERE source NOT IN ('fio:verified','fio:request','fio') LIMIT 1",
+      )
+      .first())
+  )
     return;
   const { results } = await db
     .prepare(

@@ -165,6 +165,10 @@ export function checkBuild(env, vars, trusted = false) {
     (!production && vars.WORKERS_CI && !trusted) ||
     vars.CLOUDFLARE_ENV ||
     vars.OPENAI_API_KEY ||
+    vars.PIXEA_FIO_TOKEN ||
+    vars.PIXEA_FIO_MODE ||
+    vars.PIXEA_IBAN ||
+    vars.PIXEA_BENEFICIARY ||
     vars.AUTH_SECRET ||
     vars.AUTH_RESEND_KEY ||
     vars.PIXEA_PREVIEW_RESEND_KEY ||

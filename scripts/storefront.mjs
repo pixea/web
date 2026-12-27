@@ -36,7 +36,12 @@ export function checkMainVersion(version, sha, productionId) {
     (binding) =>
       !(
         binding.type === "secret_text" &&
-        ["OPENAI_API_KEY", "OPENAI_ORDER_MODEL"].includes(binding.name)
+        [
+          "OPENAI_API_KEY", "OPENAI_ORDER_MODEL", "PIXEA_IBAN", "PIXEA_BENEFICIARY",
+          "PIXEA_FIO_TOKEN", "PIXEA_FIO_MODE", "PIXEA_NOTICES", "PIXEA_RETENTION",
+          "PIXEA_STAFF_EMAIL", "PIXEA_INBOUND_RESEND_KEY", "PIXEA_INBOUND_WEBHOOK_SECRET",
+          "PIXEA_SENT_WEBHOOK_SECRET", "PIXEA_SUPPORT_INBOXES", "PIXEA_REPLY_DOMAIN",
+        ].includes(binding.name)
       ),
   );
   if (

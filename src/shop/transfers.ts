@@ -4,6 +4,10 @@ const key = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const statement = z
   .object({
     source: key,
+    iban: z
+      .string()
+      .regex(/^SK\d{22}$/)
+      .optional(),
     after: key.or(z.literal("")),
     cursor: key,
     movements: z
@@ -14,6 +18,8 @@ const statement = z
           currency: z.string().regex(/^[A-Z]{3}$/),
           reference: z.string().trim().max(40).nullable(),
           booked: z.iso.datetime(),
+          dayEnd: z.iso.datetime().optional(),
+          ambiguous: z.boolean().optional(),
         }),
       )
       .max(30),
@@ -33,13 +39,14 @@ export async function importBooked(db: D1Database, input: unknown) {
       WHEN m.currency!='EUR' THEN 'currency'
       WHEN o.paid=1 OR o.settledBy IS NOT NULL OR o.settledAt IS NOT NULL OR o.settledCents IS NOT NULL THEN 'settled'
       WHEN json_extract(o.snapshot,'$.checkout.payment') IS NOT 'transfer' THEN 'method'
-      WHEN o.cancelledAt IS NOT NULL OR o.total IS NULL OR o.total IS NOT json_extract(o.snapshot,'$.total') OR o.status='delivered' OR julianday(o.created)>julianday(m.booked) THEN 'changed'
+      WHEN m.iban IS NOT NULL AND json_extract(o.snapshot,'$.bank.iban') IS NOT m.iban THEN 'changed'
+      WHEN o.cancelledAt IS NOT NULL OR o.total IS NULL OR o.total IS NOT json_extract(o.snapshot,'$.total') OR o.status='delivered' OR julianday(o.created)>julianday(m.through) THEN 'changed'
       WHEN m.cents<o.total THEN 'partial'
       WHEN m.cents>o.total THEN 'excess'
-      WHEN EXISTS (SELECT 1 FROM bankMovement p WHERE p.orderId=o.id AND p.reviewed IS NULL) THEN 'ambiguous'
+      WHEN m.ambiguous OR EXISTS (SELECT 1 FROM bankMovement p WHERE p.orderId=o.id AND p.reviewed IS NULL) THEN 'ambiguous'
       ELSE 'matched'
     END,NULL
-    FROM (SELECT ? id,? source,? booked,? reference,? cents,? currency) m
+    FROM (SELECT ? id,? source,? booked,? reference,? cents,? currency,? through,? ambiguous,? iban) m
     LEFT JOIN "order" o ON o.reference=m.reference
     WHERE ${position} ON CONFLICT(id) DO NOTHING`);
   const queries = [];
@@ -56,6 +63,9 @@ export async function importBooked(db: D1Database, input: unknown) {
         reference,
         entry.cents,
         entry.currency,
+        entry.dayEnd ?? entry.booked,
+        entry.ambiguous ? 1 : 0,
+        page.iban ?? null,
         page.source,
         page.after,
       ),

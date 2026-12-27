@@ -157,6 +157,21 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   assert.equal(domains[0].previews_enabled, false);
   domains[0].previews_enabled = true;
   await run();
+  const hooks = ["/api/order-replies", "/api/order-mail"].map((path_pattern) => ({path_pattern,behavior:"public"}));
+  apps[1].destinations[0].overrides = hooks;
+  version.resources.bindings.push({name:"PIXEA_FIO_TOKEN",type:"secret_text"});
+  await run();
+  version.resources.bindings.at(-1).type="plain_text";
+  await assert.rejects(run(), /bindings/);
+  version.resources.bindings.pop();
+  apps[0].destinations[0].overrides = hooks;
+  await assert.rejects(run(), /allowlist/);
+  delete apps[0].destinations[0].overrides;
+  for (const extra of ["/api/*", "/api/order-mail/", "/api/order-replies"]) {
+    apps[1].destinations[0].overrides = [hooks[0],{path_pattern:extra,behavior:"public"}];
+    await assert.rejects(run(), /allowlist/);
+  }
+  apps[1].destinations[0].overrides = hooks;
   apps[1].policies[0].decision = "bypass";
   await assert.rejects(run(), /allowlist/);
 });

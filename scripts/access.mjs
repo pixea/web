@@ -100,7 +100,15 @@ async function verifyAccess(request, workerName, emails, apply, storefront) {
     live.type !== "self_hosted" ||
     live.name !== appName ||
     live.destinations?.length !== 1 ||
-    dest.overrides?.length ||
+    (dest.overrides?.length && (
+      !storefront ||
+      dest.overrides.length !== 2 ||
+      !["/api/order-replies", "/api/order-mail"].every((path) =>
+        dest.overrides.some((rule) =>
+          rule.path_pattern === path && rule.behavior === "public",
+        ),
+      )
+    )) ||
     (storefront
       ? dest.type !== "public" ||
         dest.uri !== "pixea.sk" ||
