@@ -11,8 +11,10 @@ export function OrderEmail({
   summary,
   note,
   intro,
+  shipment,
   href,
   action,
+  replyByEmail,
   details,
   amount,
 }: {
@@ -22,8 +24,10 @@ export function OrderEmail({
   summary: string;
   note: string | null;
   intro: string;
+  shipment: string[];
   href: string;
   action: string;
+  replyByEmail: boolean;
   details: string[];
   amount?: string;
 }) {
@@ -74,25 +78,43 @@ export function OrderEmail({
         </Text>
       )}
       {intro && <Text style={paragraph}>{intro}</Text>}
+      {shipment.map((line, i) => (
+        <Text
+          key={i}
+          style={{ ...paragraph, margin: "4px 0", overflowWrap: "anywhere" }}
+        >
+          {line}
+        </Text>
+      ))}
       {amount && (
         <Text style={{ ...paragraph, marginTop: 18, fontWeight: 700 }}>
           {amount}
         </Text>
       )}
-      <Button
-        href={href}
-        style={{
-          padding: "14px 22px",
-          marginTop: 10,
-          borderRadius: 12,
-          background: "#1c47c7",
-          color: "#fff",
-          fontSize: 16,
-          fontWeight: 600,
-        }}
-      >
-        {action}
-      </Button>
+      {replyByEmail ? (
+        <Link
+          href={href}
+          className="support"
+          style={{ color: "#173ba8", textDecoration: "underline" }}
+        >
+          {action}
+        </Link>
+      ) : (
+        <Button
+          href={href}
+          style={{
+            padding: "14px 22px",
+            marginTop: 10,
+            borderRadius: 12,
+            background: "#1c47c7",
+            color: "#fff",
+            fontSize: 16,
+            fontWeight: 600,
+          }}
+        >
+          {action}
+        </Button>
+      )}
       {details.map((line, i) => (
         <Text
           key={i}

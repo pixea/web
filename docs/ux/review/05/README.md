@@ -8,6 +8,8 @@
 | Completion     | [Hodnotenie](sk-feedback.png)          | [Feedback](en-feedback.png)          |
 | Staff review   | [Overte odoslanie](sk-paused.png)      | [Check delivery](en-paused.png)      |
 
+Dispatch shows the first three items and a count of the rest. [Five items at 320 px](sk-dispatch-long.png) · [English in dark mode](en-dispatch-long.png)
+
 ## Reviewing a paused email
 
 Open the order and find **Pending emails**. Customer and shop messages wait in separate queues. Retry uses the original message and key while the provider still remembers the key. An uncertain attempt pauses that queue two minutes before the 24-hour limit. Older saved messages without a reliable first attempt time also require review.
