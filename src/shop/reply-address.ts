@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import getDb from "@/db";
-import { webhookSecret } from "./resend-event";
 
 export const replyDomain = "pixea.sk";
 
@@ -9,7 +8,7 @@ export async function replyAddress(id: string) {
     process.env.PIXEA_ENVIRONMENT !== "production" ||
     process.env.PIXEA_REPLY_DOMAIN !== replyDomain ||
     !process.env.PIXEA_INBOUND_RESEND_KEY ||
-    !webhookSecret()
+    !process.env.PIXEA_RESEND_WEBHOOK_SECRET
   )
     return;
   const db = getDb().$client;

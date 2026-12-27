@@ -95,7 +95,6 @@ async function verifyAccess(request, workerName, emails, apply, storefront) {
   const live = await get(path);
   const dest = live.destinations?.[0];
   const overrides = dest?.overrides ?? [];
-  const hooks = ["/api/webhooks/resend", "/api/order-replies"];
   const policies = await get(path + "/policies");
   const rule = policies[0];
   if (
@@ -103,15 +102,11 @@ async function verifyAccess(request, workerName, emails, apply, storefront) {
     live.name !== appName ||
     live.destinations?.length !== 1 ||
     !Array.isArray(overrides) ||
-    (overrides.length && (
-      !storefront ||
-      overrides.length > hooks.length ||
-      !hooks.slice(0, overrides.length).every((path) =>
-        overrides.some((rule) =>
-          rule?.path_pattern === path && rule.behavior === "public",
-        ),
-      )
-    )) ||
+    (overrides.length &&
+      (!storefront ||
+        overrides.length !== 1 ||
+        overrides[0]?.path_pattern !== "/api/webhooks/resend" ||
+        overrides[0].behavior !== "public")) ||
     (storefront
       ? dest.type !== "public" ||
         dest.uri !== "pixea.sk" ||

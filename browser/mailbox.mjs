@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
 
@@ -26,7 +25,6 @@ for (const locale of ["sk", "en"]) {
       const { db, mail, origin, close } = await startShop({
         checkout: true,
         sent: {
-          secret: "whsec_" + randomBytes(32).toString("base64"),
           list: () =>
             sent.map(({ id, from, to, subject }) => ({
               id,

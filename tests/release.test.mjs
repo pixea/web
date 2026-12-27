@@ -158,11 +158,9 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   domains[0].previews_enabled = true;
   await run();
   const hook = { path_pattern: "/api/webhooks/resend", behavior: "public" };
-  const legacy = { path_pattern: "/api/order-replies", behavior: "public" };
   const apex = apps[1].destinations[0];
-  apex.overrides = [legacy, hook];
-  await run();
   apex.overrides = [hook];
+  await run();
   for (const name of [
     "PIXEA_INVOICES",
     "PIXEA_FIO_TOKEN",
@@ -182,14 +180,18 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   await assert.rejects(run(), /allowlist/);
   delete apps[0].destinations[0].overrides;
   for (const overrides of [
-    [legacy],
     [hook, hook],
-    [hook, legacy, legacy],
     [{ ...hook, behavior: "bypass" }],
-    [legacy, { ...hook, path_pattern: "/api/order-mail" }],
-    ...["/api/*", "/api/webhooks/*", "/api/order-mail", "/api/webhooks/resend/"].map(
-      (path_pattern) => [hook, { path_pattern, behavior: "public" }],
-    ),
+    ...[
+      "/api/*",
+      "/api/webhooks/*",
+      "/api/order-mail",
+      "/api/order-replies",
+      "/api/webhooks/resend/",
+    ].flatMap((path_pattern) => [
+      [{ ...hook, path_pattern }],
+      [hook, { ...hook, path_pattern }],
+    ]),
   ]) {
     apex.overrides = overrides;
     await assert.rejects(run(), /allowlist/);

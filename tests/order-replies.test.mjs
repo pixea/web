@@ -5,21 +5,16 @@ import { Webhook } from "standardwebhooks";
 import { startShop } from "../browser/local.mjs";
 
 const unified = "/api/webhooks/resend";
-const legacy = "/api/order-replies";
 
-async function startInbox(
-  t,
-  { preview = false, route = false, support, resendSecret } = {},
-) {
+async function startInbox(t, { preview = false, route = false, support } = {}) {
   const secret = "whsec_" + randomBytes(32).toString("base64");
   const inbox = new Map(),
     retrieved = [];
   const { db, origin, mail, close } = await startShop({
     checkout: true,
     preview,
-    resendSecret,
+    resendSecret: secret,
     inbound: {
-      secret,
       route,
       inbox: support,
       get(id) {
@@ -93,6 +88,16 @@ async function startInbox(
       headers,
       body: body + tamper,
     });
+    if (path !== unified) {
+      const output = await res.text();
+      for (const value of [
+        address,
+        from,
+        event.data.email_id,
+        headers["svix-signature"],
+      ])
+        assert.ok(!output.includes(value));
+    }
     return res.status;
   }
   return { db, mail, receive, send, inbox, retrieved, auth, address };
@@ -107,7 +112,6 @@ test("a signed reply is stored once and alerts only staff, including when outgoi
   assert.equal(await send(receive({ to: ["unknown@pixea.sk"] })), 200);
   assert.equal(retrieved.length, 0);
   assert.deepEqual(await Promise.all([send(reply), send(reply)]), [200, 200]);
-  assert.equal(await send(reply, { path: legacy }), 200);
   assert.equal(await send(reply), 200);
   assert.equal(mail.length, 1);
   assert.equal(mail[0].to, "staff@example.invalid");
@@ -123,22 +127,28 @@ test("a signed reply is stored once and alerts only staff, including when outgoi
   );
 });
 
-test("the configured secret replaces the fallback and legacy deliveries deduplicate across paths", async (t) => {
+test("retired paths never fetch or store incoming mail, even with a valid signature", async (t) => {
   const sign = "whsec_" + randomBytes(32).toString("base64");
   const { db, mail, receive, send, retrieved } = await startInbox(t, {
-    resendSecret: sign,
+    support: "info@pixea.sk",
   });
   const event = receive();
-  assert.equal(await send(event), 401);
-  assert.equal(await send(event, { sign, path: legacy }), 401);
-  assert.equal(await send(event, { sign, tamper: " " }), 401);
-  assert.equal(
-    await send(event, { sign, at: new Date(Date.now() - 600000) }),
-    401,
-  );
+  assert.equal(await send(event, { sign }), 401);
+  for (const path of ["/api/order-replies", "/api/order-mail"]) {
+    assert.equal(await send(event, { path }), 404);
+    assert.equal(await send(receive({ to: ["info@pixea.sk"] }), { path }), 404);
+  }
+  assert.equal(mail.length, 0);
   assert.equal(retrieved.length, 0);
-  assert.equal(await send(event, { path: legacy }), 200);
-  assert.equal(await send(event, { sign }), 200);
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM orderReply").first("n"),
+    0,
+  );
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM supportMessage").first("n"),
+    0,
+  );
+  assert.equal(await send(event), 200);
   assert.equal(mail.length, 1);
   assert.equal(retrieved.length, 1);
   assert.equal(
