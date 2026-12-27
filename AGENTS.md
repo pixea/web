@@ -4,7 +4,7 @@ Pixea is a single Next.js 16 App Router project for photo printing. Use npm and 
 
 ## Project name and pronunciation
 
-Pronounce **Pixea** (P-I-X-E-A) as **Pix-ea**. Start with “pics”, short for “pictures”, then use the short “eh” sound in “bread”. Avoid the “ee” sound in “pixie”. When a voice transcript uses “Pixar” for the photo printing service, write **Pixea**.
+Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” as in “pics”, short for “pictures”. Say the final **-ea** as two separate vowels, “eh-ah”, exactly as in the Slovak word *orchidea*. When a voice transcript uses “Pixar” for the photo printing service, write **Pixea**.
 
 ## Local workflow
 
