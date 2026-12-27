@@ -9,6 +9,7 @@ export async function startShop({
   pricingTests = false,
   preview = false,
   corrections = false,
+  matchedBank = false,
   invoices = false,
   rejectMail,
   interpret,
@@ -47,6 +48,10 @@ export async function startShop({
       bindings: {
         AUTH_TRUST_HOST: "true",
         ...(google && { PIXEA_GOOGLE_CLIENT_ID: google.client }),
+        ...(matchedBank && {
+          PIXEA_IBAN: "SK5983300000000000000001",
+          PIXEA_FIO_MODE: "match",
+        }),
         ...(corrections && { PIXEA_CORRECTIONS: "1" }),
         AUTH_SECRET: randomBytes(32).toString("hex"),
         PIXEA_ENVIRONMENT: preview
