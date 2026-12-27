@@ -85,3 +85,32 @@ test("emails and phone numbers are checked the same way in the form and on the s
   // Browsers read the pattern attribute with stricter rules.
   for (const pattern of [EMAIL, PHONE]) new RegExp(pattern, "v");
 });
+
+test("bad or duplicate locker data cannot disable a valid courier or accept a stale locker", () => {
+  const courier = { fee: 350, collection: 120 };
+  const zbox = { fee: 250, collection: 0 };
+  const point = { id: "A", label: "Box A" };
+  for (const points of [null, [], [point, point], [{ ...point, label: "" }]]) {
+    process.env.PIXEA_SHIPPING = JSON.stringify({
+      courier,
+      zbox,
+      points,
+      suggestions: [{}],
+    });
+    const config = shipping();
+    assert.deepEqual(config.courier, courier);
+    assert.deepEqual(config.suggestions, []);
+    assert.equal(config.zbox, undefined);
+    assert.equal(
+      shippingQuote(config, {
+        email: "test@example.invalid",
+        phone: "0900 123 456",
+        payment: "collection",
+        delivery: "zbox",
+        point: "A",
+      }),
+      undefined,
+    );
+  }
+  delete process.env.PIXEA_SHIPPING;
+});

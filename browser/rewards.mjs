@@ -220,12 +220,11 @@ test("verified feedback and reward checkout survive changed offers and lost resp
     return route.fallback();
   });
   await place.click();
-  await shop.getByRole("alert").waitFor();
+  await customer.waitForURL("**/en/receipt/*");
   const accepted = await db
     .prepare('SELECT * FROM "order" WHERE checkoutKey IS NOT NULL')
     .first();
   assert.ok(dropped && accepted);
-  await place.click();
   await customer.waitForURL(origin + "/en/receipt/" + accepted.id);
   await shop.getByText(/Feedback discount · 15% of €10.00/).waitFor();
   assert.equal(accepted.total, 1100);
@@ -342,7 +341,11 @@ test("the normal Worker cannot expose, grant or spend rewards, including with pr
     .prepare("UPDATE feedback SET percent=10 WHERE orderId='normal'")
     .run();
   await customer.goto("/en/order?bag=1");
-  await customer.locator("main").getByText(/12\.50/).first().waitFor();
+  await customer
+    .locator("main")
+    .getByText(/12\.50/)
+    .first()
+    .waitFor();
   const text = await customer.locator("main").innerText();
   assert.doesNotMatch(text, /Feedback discount/);
   assert.match(text, /12\.50/);

@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useTransition,
@@ -18,6 +19,7 @@ import { EMAIL, PHONE, POSTCODE, whole } from "@/shop/contact";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
+import PickupPoint from "./pickup-point";
 import { Steps } from "./steps";
 
 const limits = {
@@ -90,6 +92,9 @@ type Props = {
     id?: string;
     error?: "changed" | "invalid" | "missing" | "retry";
   }>;
+  recover?: (
+    revision: string,
+  ) => Promise<{ id: string } | { error: "changed" | "retry" }>;
   /** The design preview keeps its own draft and shows its own ending. */
   storageKey?: string;
   onPlaced?: () => void;
@@ -121,6 +126,7 @@ function Fields({
   liveCart,
   header,
   place,
+  recover,
   storageKey = "pixea.checkout",
   onPlaced,
 }: Props) {
@@ -146,10 +152,12 @@ function Fields({
   const [ready, setReady] = useState(false);
   const [compact, setCompact] = useState(() => summarizedFields(values));
   const [review, setReview] = useState(false);
+  const [pointRemoved, setPointRemoved] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<
-    "changed" | "invalid" | "missing" | "retry"
+    "changed" | "invalid" | "missing" | "retry" | "offline"
   >();
+  const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
   const moveFocus = useRef(false);
@@ -247,6 +255,9 @@ function Fields({
             ? values.address
             : data.address,
       };
+      setPointRemoved(
+        data.delivery === "zbox" && !!data.point && !restored.point,
+      );
       setValues(restored);
       if (email) setCompact(summarizedFields(restored));
       if (claimed) persist(restored);
@@ -255,6 +266,7 @@ function Fields({
     }
   });
   function update(patch: Partial<Details>) {
+    if ("point" in patch) setPointRemoved(false);
     const next = { ...values, ...patch };
     setValues(next);
     setError(undefined);
@@ -264,8 +276,40 @@ function Fields({
       return;
     }
   }
+  function openReceipt(id: string) {
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {}
+    if (onPlaced) return onPlaced();
+    router.replace({ pathname: "/receipt/[id]", params: { id } });
+  }
+  async function checkReceipt() {
+    if (!recover) return setError("retry");
+    setChecking(true);
+    setError(undefined);
+    try {
+      const result = await recover(revision);
+      if ("id" in result) return openReceipt(result.id);
+      setError(result.error);
+      if (result.error === "changed") router.refresh();
+    } catch {
+      setError("offline");
+    } finally {
+      setChecking(false);
+    }
+  }
+  const reconnect = useEffectEvent(() => {
+    if (!pending && error === "offline") start(checkReceipt);
+  });
+  useEffect(() => {
+    const online = () => reconnect();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (pending) return;
+    if (error === "offline") return start(checkReceipt);
     if (!review) {
       setChanged(false);
       moveFocus.current = true;
@@ -278,18 +322,9 @@ function Fields({
     start(async () => {
       try {
         const result = await place(values, revision, bankRevision, terms);
-        if ("id" in result && result.id) {
-          try {
-            sessionStorage.removeItem(storageKey);
-          } catch {}
-          if (onPlaced) return onPlaced();
-          router.replace({
-            pathname: "/receipt/[id]",
-            params: { id: result.id },
-          });
-          return;
-        }
+        if (result.id) return openReceipt(result.id);
         const reason = result.error ?? "retry";
+        if (reason === "retry") return checkReceipt();
         setError(reason);
         if (reason === "invalid") {
           moveFocus.current = true;
@@ -297,7 +332,7 @@ function Fields({
         }
         if (reason === "changed") router.refresh();
       } catch {
-        setError("retry");
+        return checkReceipt();
       }
     });
   }
@@ -412,7 +447,7 @@ function Fields({
       className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
       <div className="-mb-7 md:col-span-2">
-        {!pending && error !== "retry" && liveCart}
+        {!pending && error !== "retry" && error !== "offline" && liveCart}
         <Steps current={review ? 2 : 1} />
         {header}
         {!place && (
@@ -516,6 +551,14 @@ function Fields({
                     );
                   })}
                 </div>
+                {pointRemoved && (
+                  <p
+                    role="status"
+                    className="mt-3 text-sm text-[var(--danger)]"
+                  >
+                    {labels("pointRemoved")}
+                  </p>
+                )}
                 {courier ? (
                   <div className="mt-4 grid gap-4">
                     {(streetLine || cityLine) &&
@@ -554,23 +597,12 @@ function Fields({
                     )}
                   </div>
                 ) : (
-                  <label className="mt-4 grid gap-1.5 text-sm font-semibold">
-                    {t.point}
-                    <select
-                      className="input min-w-0 font-normal"
-                      name="point"
-                      required
-                      value={values.point}
-                      onChange={(e) => update({ point: e.target.value })}
-                    >
-                      <option value="">{labels("point")}</option>
-                      {config.points.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <PickupPoint
+                    locale={locale}
+                    points={config.points}
+                    selected={point}
+                    onSelect={(point) => update({ point })}
+                  />
                 )}
               </fieldset>
               <fieldset className="min-w-0">
@@ -676,6 +708,7 @@ function Fields({
         <button
           type="submit"
           className="btn btn-main mt-1"
+          formNoValidate={error === "offline"}
           aria-busy={pending}
           disabled={
             !ready ||
@@ -685,7 +718,15 @@ function Fields({
             error === "missing"
           }
         >
-          {review ? t.place : t.confirm}
+          <span aria-live="polite">
+            {checking
+              ? t.checking
+              : error === "offline"
+                ? t.checkAgain
+                : review
+                  ? t.place
+                  : t.confirm}
+          </span>
         </button>
       </OrderSummary>
     </form>

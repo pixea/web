@@ -37,16 +37,19 @@ export const copy = {
     missing:
       "An original photo is missing. Return to the item to upload it again.",
     changed: "Your order has changed. Check the updated items and total.",
+    checking: "Checking your order…",
+    checkAgain: "Check order status",
+    offline:
+      "We couldn’t check your order. Reconnect to see if it went through.",
     retry:
-      "We couldn’t confirm your order. Retry to check it without ordering twice.",
+      "We haven’t found your order yet. You can try placing it again safely.",
     paused: "Ordering is unavailable. Your photos are still in the bag.",
     fix: "Check the items in your bag before ordering.",
     products: "Prints",
     order: "Order",
     reference: "Variable symbol",
     payee: "Beneficiary",
-    instructions:
-      "Scan the code with your banking app. If you’re on your phone, copy the details below.",
+    instructions: "Copy the details or scan the QR code in your banking app.",
     saveCode: "Save QR code",
     status: {
       new: "Awaiting review",
@@ -105,8 +108,11 @@ export const copy = {
     invalid: "Skontrolujte e-mail, telefón a údaje o doručení.",
     missing: "Chýba originál fotografie. Nahrajte ju znova v úprave položky.",
     changed: "Objednávka sa zmenila. Skontrolujte položky a novú cenu.",
-    retry:
-      "Potvrdenie sa nepodarilo načítať. Skúste to znova, objednávku nevytvoríme dvakrát.",
+    checking: "Overujeme objednávku…",
+    checkAgain: "Overiť stav objednávky",
+    offline:
+      "Stav objednávky sa nepodarilo overiť. Po obnovení pripojenia ho skontrolujeme znova.",
+    retry: "Objednávku sme zatiaľ nenašli. Môžete ju bezpečne odoslať znova.",
     paused: "Objednávanie nie je dostupné. Fotografie zostali v košíku.",
     fix: "Pred objednaním skontrolujte položky v košíku.",
     products: "Tlač",
@@ -114,7 +120,7 @@ export const copy = {
     reference: "Variabilný symbol",
     payee: "Príjemca",
     instructions:
-      "Naskenujte kód v bankovej aplikácii. Ak ste na telefóne, skopírujte si údaje nižšie.",
+      "Skopírujte si údaje alebo načítajte QR kód v bankovej aplikácii.",
     saveCode: "Uložiť QR kód",
     status: {
       new: "Čaká na kontrolu",

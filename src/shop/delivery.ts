@@ -14,8 +14,8 @@ const address = z.object({
 const settings = z.object({
   courier: rate.optional(),
   zbox: rate.optional(),
-  points: z.array(z.object({ id: text, label: text })).default([]),
-  suggestions: z.array(address).default([]),
+  points: z.array(z.object({ id: text, label: text })).catch([]),
+  suggestions: z.array(address).catch([]),
 });
 const contact = z.object({
   email: z
