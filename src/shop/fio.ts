@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import { z } from "zod";
+import { reconcileRefunds } from "./refunds/reconcile.ts";
 import { importBooked } from "./transfers.ts";
 
 const zone = "Europe/Bratislava";
@@ -36,6 +37,8 @@ const movement = z.object({
   column5: value(
     z.union([z.string(), z.int().nonnegative()]).transform(String),
   ).nullish(),
+  column2: z.unknown(),
+  column25: z.unknown(),
   column16: optionalText,
   column27: optionalText,
 });
@@ -76,6 +79,16 @@ export async function reserveFio(db: D1Database, now: number) {
   return meta.changes === 1;
 }
 
+function refundReference(row: z.infer<typeof movement>) {
+  const comment = optionalText.safeParse(row.column25);
+  const target = optionalText.safeParse(row.column2);
+  if (!comment.success || !target.success) return;
+  const number = comment.data?.trim().match(/^Pixea (PX-D-\d{4}-\d{6})$/)?.[1];
+  const iban = target.data?.replace(/ /g, "").toUpperCase();
+  if (number && iban && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban))
+    return { number, iban };
+}
+
 function readEntry(row: z.infer<typeof movement>, from: string, to: string) {
   const date = row.column0;
   const booked =
@@ -96,8 +109,10 @@ function readEntry(row: z.infer<typeof movement>, from: string, to: string) {
   )
     throw Error("Invalid bank movement");
   const symbol = row.column5?.trim();
+  const refund = cents < 0 ? refundReference(row) : undefined;
   return {
     id: row.column22,
+    refund,
     booked: booked.toJSDate().toISOString(),
     dayEnd: booked.endOf("day").toJSDate().toISOString(),
     cents,
@@ -230,6 +245,7 @@ export async function syncFio(
           return "busy";
         after = cursor;
       }
+      await reconcileRefunds(db, entries);
     }
     await db
       .prepare(

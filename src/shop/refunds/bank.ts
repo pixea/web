@@ -83,6 +83,14 @@ export function parseResult(xml: string, cents: number) {
       fail();
     if (stack.length === 2 && !["result", "ordersDetails"].includes(tag.name))
       fail();
+    if (
+      stack
+        .slice(0, -1)
+        .some((name) =>
+          ["errorCode", "idInstruction", "status", "sumDebet"].includes(name),
+        )
+    )
+      fail();
     if (tag.name === "sum" && tag.attributes.id && tag.attributes.id !== "EUR")
       fail();
     const path = stack.join("/");

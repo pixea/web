@@ -2,7 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { Button, TextField } from "@radix-ui/themes";
-import { ArrowUturnLeftIcon, ClockIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowUturnLeftIcon,
+  ClockIcon,
+  CheckCircleIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/24/outline";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { changeRefund } from "@/shop/refunds/actions";
@@ -55,6 +60,12 @@ export default function RefundForm({
     });
   };
   if (id && status !== "draft") {
+    const Icon =
+      status === "settled"
+        ? CheckCircleIcon
+        : status === "pending"
+          ? ClockIcon
+          : ExclamationTriangleIcon;
     const label =
       status === "pending"
         ? sk
@@ -69,7 +80,7 @@ export default function RefundForm({
             : "Check payment in Fio";
     return (
       <p role="status" className="flex items-start gap-2 text-sm">
-        <ClockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
           {label} · {amount}
           {instruction && (
@@ -88,7 +99,10 @@ export default function RefundForm({
   );
   if (id)
     return (
-      <div className="my-2 grid gap-3 rounded-3 bg-gray-3 p-4" data-refund="">
+      <div
+        className="my-2 grid gap-3 rounded-3 border border-gray-6 bg-gray-2 p-4"
+        data-refund=""
+      >
         <strong className="flex items-center justify-between gap-2">
           {sk ? "Na vrátenie" : "To refund"}
           <span className="tabular-nums">{amount}</span>

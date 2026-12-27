@@ -26,6 +26,11 @@ async function credit(t) {
   const email = "test@example.invalid",
     purchase = {
       invoicePolicy: "PX-SK-1",
+      terms: {
+        version: "b".repeat(64),
+        accepted: "2026-01-01T10:00:00Z",
+        invoiceDelivery: "pdf-and-paper-v1",
+      },
       locale: "sk",
       total: 3000,
       deliveryFee: 150,
@@ -202,5 +207,79 @@ test("Ambiguous import results, mismatched totals, duplicate batches, warnings a
     assert.throws(() => parseResult(xml, 500));
   assert.throws(() =>
     file(bank.iban, { ...payee, cents: 0, reference: "1", number: "1" }, now),
+  );
+});
+
+test("Only a booked outgoing transfer with the same credit, IBAN, amount and order clears a draft", async (t) => {
+  const { syncFio } = await import("../src/shop/fio.ts");
+  const { db, prep, fresh, state, correction } = await credit(t);
+  await fresh();
+  await prep();
+  const draft = await state();
+  await submitRefund(
+    db,
+    "1",
+    draft.id,
+    "admin",
+    bank,
+    now,
+    async () => new Response(accepted),
+  );
+  await db
+    .prepare(
+      "INSERT INTO bankSync(source,cursor,lastSync) VALUES ('fio:verified','ok',?)",
+    )
+    .bind(new Date(now).toISOString())
+    .run();
+  const env = {
+    DB: db,
+    PIXEA_ENVIRONMENT: "production",
+    PIXEA_FIO_MODE: "match",
+    PIXEA_IBAN: bank.iban,
+    PIXEA_FIO_TOKEN: bank.token,
+  };
+  const book = async (n, iban) => {
+    const transaction = [
+      {
+        column22: { value: n },
+        column0: { value: "2026-03-31+0200" },
+        column1: { value: -5 },
+        column2: { value: iban },
+        column5: { value: 1 },
+        column14: { value: "EUR" },
+        column25: { value: "Pixea " + correction.number },
+      },
+    ];
+    assert.equal(
+      await syncFio(env, now + n * 3600000, async () =>
+        Response.json({
+          accountStatement: {
+            info: { iban: bank.iban, currency: "EUR" },
+            transactionList: { transaction },
+          },
+        }),
+      ),
+      "synced",
+    );
+  };
+  await book(2, "DE89370400440532013000");
+  assert.equal((await state()).status, "pending");
+  await book(3, "AT611904300234573201");
+  assert.equal((await state()).status, "settled");
+  assert.equal(
+    await db.prepare("SELECT settledId FROM refundDraft").first("settledId"),
+    "fio:3",
+  );
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) n FROM bankMovement WHERE reason='refund'")
+      .first("n"),
+    1,
+  );
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) n FROM bankMovement WHERE reviewed IS NULL")
+      .first("n"),
+    1,
   );
 });

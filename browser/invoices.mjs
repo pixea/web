@@ -152,9 +152,7 @@ for (const locale of ["sk", "en"])
       await main.getByText("Júlia Testová").waitFor();
       assert.equal(await field("terms").count(), 1);
       await main
-        .getByText(
-          sk ? /Faktúru dostanete aj/ : /also receive a printed copy/,
-        )
+        .getByText(sk ? /Faktúru dostanete aj/ : /also receive a printed copy/)
         .waitFor();
       await capture(
         customer,
@@ -265,11 +263,11 @@ for (const locale of ["sk", "en"])
         await button(refund, "Skontrolovať návrh").click();
         assert.equal(imports.length, 0);
         await refund.getByRole("checkbox").check();
-        await capture(staff, "sk-refund", refund);
+        await capture(staff, "sk-refund", refund.locator(".."));
         await button(refund, "Skontrolovať návrh").click();
         const submit = button(refund, "Odoslať do Fio na podpis");
         await submit.waitFor();
-        await capture(staff, "sk-refund-confirm", refund);
+        await capture(staff, "sk-refund-confirm", refund.locator(".."));
         await staff.reload();
         await submit.waitFor();
         assert.deepEqual(imports, []);
@@ -280,7 +278,7 @@ for (const locale of ["sk", "en"])
         await capture(
           staff,
           "sk-refund-pending",
-          review.getByText(/Čaká na podpis/),
+          review.getByText(/Čaká na podpis/).locator(".."),
         );
         await staff.reload();
         assert.equal(await submit.count(), 0);
