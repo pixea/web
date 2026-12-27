@@ -20,6 +20,7 @@ for (const locale of ["sk", "en"]) {
         ? "Pripravíme vám dve vzorky. Vyhovuje vám štvrtok?"
         : "We can prepare two samples for you. Does Thursday work?";
       const sent = [];
+      const retrieved = new Set();
       const provider = crypto.randomUUID();
       let lose = false;
       const { db, mail, origin, close } = await startShop({
@@ -33,7 +34,10 @@ for (const locale of ["sk", "en"]) {
               to,
               subject,
             })),
-          get: (id) => sent.find((item) => item.id === id),
+          get: (id) => {
+            retrieved.add(id);
+            return sent.find((item) => item.id === id);
+          },
         },
         loseMailResponse: () => lose,
       });
@@ -283,6 +287,7 @@ for (const locale of ["sk", "en"]) {
         .first()
         .waitFor();
       assert.equal(mail.length, 3);
+      await page.goto("about:blank");
       const envelope = {
         ...mail[2],
         id: provider,
@@ -301,11 +306,19 @@ for (const locale of ["sk", "en"]) {
         )
         .bind(Date.now() - 86400000)
         .run();
-      const verified = page.waitForResponse(
-        (r) => r.request().method() === "POST" && r.url() === origin + route,
-      );
-      await page.goto(route);
-      await verified;
+      async function reviewPending() {
+        retrieved.clear();
+        const verified = page.waitForResponse(
+          (r) => r.request().method() === "POST" && r.url() === origin + route,
+        );
+        await page.goto(route);
+        const response = await verified;
+        assert.equal(response.status(), 200);
+        await t.waitFor(() => assert.equal(retrieved.size, sent.length), {
+          timeout: 10000,
+        });
+      }
+      await reviewPending();
       const paused = page.getByText(/Overte odoslanie|Check delivery/);
       await paused.waitFor();
       assert.equal(
@@ -316,8 +329,9 @@ for (const locale of ["sk", "en"]) {
         ).n,
         1,
       );
+      await page.goto("about:blank");
       sent.splice(0, sent.length, envelope);
-      await page.reload();
+      await reviewPending();
       await paused.waitFor({
         state: "hidden",
       });
