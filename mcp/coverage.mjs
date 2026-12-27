@@ -44,7 +44,7 @@ export const coverage = [
   ],
   [
     "staff",
-    ["orders/[id]", "orders/attention", "orders/messages", "orders/transfers"],
+    ["orders/[id]", "orders/accounting", "orders/attention", "orders/messages", "orders/transfers"],
     [],
     "Production, communications, downloads and payments",
   ],

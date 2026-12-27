@@ -1,3 +1,4 @@
+import { accountantDownload } from "./accounting.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -389,6 +390,16 @@ for (const locale of ["sk", "en"])
       assert.deepEqual(await printable.body(), bytes);
       assert.deepEqual(await (await staff.request.get(href)).body(), bytes);
       assert.deepEqual(await issued(), all);
+      await accountantDownload({
+        staff,
+        customer,
+        guest,
+        sk,
+        all,
+        db,
+        bytes,
+        final,
+      });
       if (shots) writeFileSync(shots + "/" + locale + "-download.pdf", bytes);
       if (sk) {
         const changed = crypto.randomUUID();

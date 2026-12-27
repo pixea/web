@@ -1,3 +1,4 @@
+import { monthly } from "../src/shop/accounting/month.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startShop } from "../browser/local.mjs";
@@ -86,8 +87,8 @@ async function credit(t) {
             itemId: "print-a",
             productId: "photos",
             cents:
-              (previous.snapshot.original?.revisedCents ?? previous.grossCents) -
-              total,
+              (previous.snapshot.original?.revisedCents ??
+                previous.grossCents) - total,
           },
         ],
         deliveryCents: 0,
@@ -296,4 +297,29 @@ test("Only a booked outgoing transfer with the same credit, IBAN, amount and ord
       .first("n"),
     1,
   );
+
+  const { report } = await monthly(db, "2026-03", now);
+  assert.deepEqual(report.totals, {
+    opening: 0,
+    advance: 3000,
+    supply: 3000,
+    correction: -500,
+    transfer: 3000,
+    collection: 0,
+    refund: 500,
+    closing: 0,
+  });
+  const paidSupply = report.entries.find((e) => e.kind === "supply");
+  assert.equal(paidSupply.net, 0);
+  assert.equal(paidSupply.vat, 0);
+  assert.equal(paidSupply.advance, 3000);
+  assert.equal(report.exceptions.length, 1);
+  assert.equal(report.exceptions[0].reference, "fio:2");
+  const refund = report.entries.find((e) => e.kind === "refund");
+  assert.equal(refund.related, correction.number);
+  assert.equal(
+    refund.payment,
+    report.entries.find((e) => e.kind === "transfer").reference,
+  );
+  assert.equal(refund.reference, "fio:3");
 });
