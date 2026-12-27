@@ -469,6 +469,95 @@ test("order links open once, reject the wrong account and preserve the receipt t
     .waitFor();
 });
 
+for (const [locale, order, contact, empty, retry] of [
+  [
+    "sk",
+    "/sk/objednavka",
+    "/sk/kontakt",
+    "Zatiaľ nemáte žiadne objednávky.",
+    "Skúsiť znova",
+  ],
+  [
+    "en",
+    "/en/order",
+    "/en/contact",
+    "You haven’t placed an order yet.",
+    "Try again",
+  ],
+]) {
+  test(`${locale} empty history and bag follow availability and history errors can be retried`, async (t) => {
+    const shop = await fixture(t);
+    const { db } = shop;
+    const { page, context } = await shop.visit(order);
+    const main = page.locator("main");
+    const file = main.locator('input[type="file"]');
+    const history = "/" + locale + "/auth?tab=orders";
+    const nothing = main.getByText(empty, { exact: true });
+    const target = (path) => main.locator('a[href="' + path + '"]');
+    const capture = async (name) => {
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (!process.env.IDENTITY_SHOTS) return;
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: process.env.IDENTITY_SHOTS + "/" + locale + "-" + name + ".png",
+        animations: "disabled",
+      });
+    };
+    await file.waitFor({ state: "attached" });
+    await page.goto(order + "?bag=1");
+    await target(order).click();
+    await file.waitFor({ state: "attached" });
+
+    const signIn = await verify(shop, context);
+    await signIn();
+    await page.goto(history);
+    await nothing.waitFor();
+    await capture("first-order");
+    await target(order).click();
+    await file.waitFor({ state: "attached" });
+
+    await db.prepare("UPDATE product SET status='draft'").run();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    for (const path of [history, order + "?bag=1", order]) {
+      await page.goto(path);
+      if (path === history) await nothing.waitFor();
+      assert.equal(await target(order).count(), 0);
+      assert.equal(await file.count(), 0);
+      await target(contact).waitFor();
+      if (path === history) await capture("closed");
+      await target(contact).click();
+      await page.waitForURL(contact);
+      await main.locator('a[href="mailto:info@pixea.sk"]').waitFor();
+      await main.locator('a[href="tel:+421917689801"]').waitFor();
+    }
+
+    const id = crypto.randomUUID();
+    await db
+      .prepare(
+        `INSERT INTO "order" (id,reference,email,status,snapshot,total)
+       VALUES (?,'2604120874',?,'new','{',400)`,
+      )
+      .bind(id, customer)
+      .run();
+    await page.goto(history);
+    const again = main.getByRole("button", { name: retry });
+    await again.waitFor();
+    assert.equal(await nothing.count(), 0);
+    await db
+      .prepare('UPDATE "order" SET snapshot=? WHERE id=?')
+      .bind(JSON.stringify({ lines: [] }), id)
+      .run();
+    await again.click();
+    await main.locator('a[href$="/' + id + '"]').waitFor();
+    assert.equal(await nothing.count(), 0);
+  });
+}
+
 test("history groups saved print sizes, keeps old orders and separates sets", async (t) => {
   const shop = await fixture(t);
   const { db } = shop;
