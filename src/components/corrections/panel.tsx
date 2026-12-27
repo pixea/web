@@ -47,7 +47,7 @@ export default async function CorrectionPanel({
   const pending = active && !active.response;
   const config = shipping();
   return (
-    <section className="my-5 grid gap-5">
+    <section id="corrections" className="my-5 grid scroll-mt-24 gap-5">
       {pending &&
         (!staff && !closed && config ? (
           <Editor

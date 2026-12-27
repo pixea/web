@@ -1,4 +1,4 @@
-import { and, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, or, lte, isNotNull, sql } from "drizzle-orm";
 import { enabled } from "@/shop/corrections/records";
 import getDb from "@/db";
 import { reason } from "../transfers/reason";
@@ -8,6 +8,7 @@ import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
 import {
   stageLimits,
+  stages,
   type Stage,
   type AttentionItem,
   type Sources,
@@ -45,7 +46,7 @@ async function failedMail(
     orderId,
     reference,
     since,
-    href: href(locale, orderId),
+    href: href(locale, orderId) + "#messages",
     reason: staff ? "staffMail" : "customerMail",
   }));
 }
@@ -67,19 +68,24 @@ async function stalled(
     .where(
       and(
         sql`${orders.cancelledAt} IS NULL`,
-        inArray(orders.status, active),
+        or(
+          ...active.map((stage) =>
+            and(
+              eq(orders.status, stage),
+              lte(
+                stage === "new" ? orders.created : orders.updated,
+                new Date(now - limits[stage]! * 3600000).toISOString(),
+              ),
+            ),
+          ),
+        ),
         isNotNull(orders.snapshot),
         isNotNull(orders.reference),
         isNotNull(orders.total),
       ),
     );
   return rows.flatMap(({ orderId, reference, since, status }) => {
-    if (
-      !reference ||
-      status === "delivered" ||
-      now - Date.parse(since) < limits[status]! * 3600000
-    )
-      return [];
+    if (!reference) return [];
     return [
       {
         orderId,
@@ -127,12 +133,15 @@ async function corrections(locale: Locales): Promise<AttentionItem[]> {
   const { results } = await getDb()
     .$client.prepare(
       `
-    SELECT c.orderId,o.reference,c.requestedAt,c.submittedAt FROM orderCorrection c
-    JOIN "order" o ON o.id=c.orderId
-    WHERE o.cancelledAt IS NULL AND o.status!='delivered' AND o.reference IS NOT NULL AND
-      c.version=(SELECT max(p.version) FROM orderCorrection p WHERE p.orderId=c.orderId)
+    SELECT c.orderId,o.reference,c.requestedAt,c.submittedAt FROM "order" o
+    JOIN orderCorrection c ON c.rowid=(
+      SELECT rowid FROM orderCorrection WHERE orderId=o.id ORDER BY version DESC LIMIT 1
+    )
+    WHERE o.status IN (${stages.map(() => "?").join(",")}) AND o.cancelledAt IS NULL
+      AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
   `,
     )
+    .bind(...stages)
     .all<{
       orderId: string;
       reference: string;
@@ -144,7 +153,7 @@ async function corrections(locale: Locales): Promise<AttentionItem[]> {
     reference: c.reference,
     reason: c.submittedAt ? "review" : "customer",
     since: c.submittedAt ?? c.requestedAt,
-    href: href(locale, c.orderId),
+    href: href(locale, c.orderId) + "#corrections",
   }));
 }
 
@@ -152,18 +161,18 @@ export async function checks(locale: Locales) {
   const now = Date.now();
   const setting = process.env.PIXEA_ATTENTION_HOURS;
   const limits = stageLimits(setting);
-  const [mail, orders] = await Promise.all([
+  const [mail, orders, bank, edits] = await Promise.all([
     failedMail(locale, now).catch(() => undefined),
     limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
+    bankReview(locale).catch(() => undefined),
+    enabled() ? corrections(locale).catch(() => undefined) : undefined,
   ]);
   const sources: Sources = {
     mail,
     orders,
-    bank: await bankReview(locale).catch(() => undefined),
+    bank,
     invoices: undefined,
-    corrections: enabled()
-      ? await corrections(locale).catch(() => undefined)
-      : undefined,
+    corrections: edits,
   };
   return { now, sources, configured: !!setting };
 }

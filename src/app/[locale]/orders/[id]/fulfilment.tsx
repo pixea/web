@@ -1,13 +1,13 @@
 import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
-import { eq, and, isNull } from "drizzle-orm";
 import { Button, TextArea } from "@radix-ui/themes";
 import { auth } from "@/auth";
 import getDb from "@/db";
-import { outbox } from "@/db/schema";
+import { pendingMail } from "@/shop/outbox";
+import PendingMail from "./pending-mail";
 import { findOrder, type AcceptedOrder } from "@/shop/orders";
-import { cancellationId, flush } from "@/shop/mail";
+import { flush } from "@/shop/mail";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 
@@ -63,27 +63,11 @@ async function update(id: string, revision: number, form: FormData) {
   revalidatePath("/[locale]/orders", "layout");
 }
 
-async function resend(id: string) {
-  "use server";
-  if ((await auth())?.user.role !== "admin") return;
-  await flush(id);
-  revalidatePath("/[locale]/orders/[id]", "page");
-}
-
 export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
   const { status } = copy[locale];
-  const pending = await getDb()
-    .select({ staff: outbox.staff })
-    .from(outbox)
-    .where(
-      and(
-        eq(outbox.orderId, order.id),
-        isNull(outbox.sent),
-        order.cancelledAt ? eq(outbox.id, cancellationId(order.id)) : undefined,
-      ),
-    );
+  const pending = await pendingMail(getDb().$client, order.id);
   const closed = order.status === "delivered" || !!order.cancelledAt;
   if (!pending.length && closed) return null;
   return (
@@ -126,17 +110,7 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
         </form>
       )}
       {pending.length > 0 && (
-        <form
-          action={resend.bind(null, order.id)}
-          className="flex items-center flex-wrap gap-3"
-        >
-          <p role="status">
-            {sk ? "Neodoslané e-maily" : "Unsent emails"} · {pending.length}
-          </p>
-          <Button type="submit" variant="soft">
-            {sk ? "Skúsiť znova" : "Retry delivery"}
-          </Button>
-        </form>
+        <PendingMail id={order.id} pending={pending} sk={sk} />
       )}
     </section>
   );

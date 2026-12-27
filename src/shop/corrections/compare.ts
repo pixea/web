@@ -8,6 +8,7 @@ type Field =
   | "product"
   | "size"
   | "options"
+  | "comment"
   | "added"
   | "removed"
   | "replaced"
@@ -69,6 +70,7 @@ export function changes(before: Snapshot, after: Snapshot, locale: Locales) {
       b?.options[locale].join(", ") ?? "",
       group,
     );
+    compare("comment", a?.item.comment ?? "", b?.item.comment ?? "", group);
     const originals = new Map(
       a?.item.files.items.map((file) => [file.id, file]),
     );
@@ -87,7 +89,14 @@ export function changes(before: Snapshot, after: Snapshot, locale: Locales) {
           after: current.name,
         });
       if (a?.perPhoto || b?.perPhoto)
-        compare("copies", old?.pieces ?? 0, current?.pieces ?? 0, target);
+        compare(
+          "copies",
+          old && a?.perPhoto ? (old.pieces ?? a.item.files.pieces ?? 1) : 0,
+          current && b?.perPhoto
+            ? (current.pieces ?? b.item.files.pieces ?? 1)
+            : 0,
+          target,
+        );
     }
     compare(
       (b ?? a)!.perPhoto ? "prints" : "sets",
@@ -123,7 +132,10 @@ export function draftItem(item: Snapshot["lines"][number]["item"]) {
 
 export function draft(snapshot: Snapshot) {
   return {
-    items: snapshot.lines.map(({ item }) => draftItem(item)),
+    items: snapshot.lines.map(({ item }) => ({
+      ...draftItem(item),
+      comment: item.comment ?? "",
+    })),
     checkout: snapshot.checkout,
   };
 }

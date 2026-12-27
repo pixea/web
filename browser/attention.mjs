@@ -124,8 +124,10 @@ test("staff action list separates missing checks and removes only resolved items
     assert.deepEqual(
       await jobs
         .locator("a")
-        .evaluateAll((nodes) => nodes.map((a) => a.pathname)),
-      ["A", "C", "D", "B"].map((id) => queue + "/" + id),
+        .evaluateAll((nodes) => nodes.map((a) => a.pathname + a.hash)),
+      ["A", "A#messages", "C", "D#messages", "B#messages"].map(
+        (id) => queue + "/" + id,
+      ),
     );
     const text = await admin.locator("main").innerText();
     assert.match(text, /Fio/);
@@ -135,6 +137,14 @@ test("staff action list separates missing checks and removes only resolved items
         !text.includes("PRIVATE_MAIL_BODY"),
     );
     await shot("attention-" + width);
+    if (width === 390) {
+      await admin.setViewportSize({ width: 320, height: 780 });
+      await admin.emulateMedia({ colorScheme: "dark" });
+      await admin.locator("html.dark").waitFor();
+      await shot("attention-dark-320");
+      await admin.emulateMedia({ colorScheme: "light" });
+      await admin.setViewportSize({ width, height: 900 });
+    }
     await admin.locator("select[name=reason]").selectOption("customerMail");
     await admin.locator("select[name=hours]").selectOption("6");
     await admin.locator("main button[type=submit]").click();
