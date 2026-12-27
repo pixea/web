@@ -1,10 +1,18 @@
 # Pixea issue review
 
-26 December 2026 · [pixea/web](https://github.com/pixea/web) · [Roadmap](https://github.com/pixea/web/issues/57)
+[Current issues](https://github.com/pixea/web/issues) · [Review evidence](ux/review/README.md) · [Release checks](release-checks.md)
+
+## Integrated review · 27 December 2026
+
+Order recovery uses a read-only receipt check. Checkout and staff tests follow the same photos into a ZIP, both payment methods, delivery and private feedback. Private gallery transfers now stream through the Worker. The capacity checks still need real deployment measurements. New product warnings identify missing costs. Invoices, partner discounts and customer-specific pricing remain examples.
+
+Live ordering stays paused. Confirm merchant, carrier, legal and sender settings and complete the operational rehearsal before enabling it. Check the linked issues for the remaining work. The original branch list below records the starting point. Later pull requests have integrated and revised these changes on main.
+
+## Original review · 26 December 2026 · [pixea/web](https://github.com/pixea/web) · [Roadmap](https://github.com/pixea/web/issues/57)
 
 **Keep public ordering paused.** The 79 original issues and the new [design brief](https://github.com/pixea/web/issues/139) are all covered below. This is a review snapshot. The issues remain open and no PR was merged. Production, billing, DNS, access rules, sending credentials and live merchant settings were left in place.
 
-## Review order
+### Review order
 
 1. **Guest order** · [#133](https://github.com/pixea/web/pull/133) through [#138](https://github.com/pixea/web/pull/138), then [#140](https://github.com/pixea/web/pull/140) through [#143](https://github.com/pixea/web/pull/143). Start with an anonymous upload. Verify seven copies, a saved bag, two checkout routes, receipt recovery, staff download, fulfilment and feedback.
 2. **Customer experience** · [#144](https://github.com/pixea/web/pull/144) through [#147](https://github.com/pixea/web/pull/147). Review [desktop and phone concepts](https://github.com/pixea/web/pull/145), mixed sizes, transfer updates and phone pairing.
@@ -13,14 +21,14 @@
 
 The feature PRs build on each other in that order. Review each against its named base. Preserve commit ancestry when integrating or rebase dependent branches after a squash. Verify the next PR’s base and diff before each merge. Use the screenshots in each UI PR to review the features at that stage.
 
-## Release decisions
+### Release decisions
 
 - **Shop owner** · Supply the catalog, staff assignment, contact telephone, approved English and Slovak pages, supported carriers, collection fees, Z-BOX data, beneficiary and sender. Calibrate sharpness and crop against a physical print.
 - **Fulfilment and accounting** · Decide how to handle changed totals, refunds, waiting thresholds, production holds, matching exceptions, invoice series, VAT, advance payments and Verteco eligibility. Review the synthetic monthly records.
 - **Photographer pilot** · Confirm studio domains, email identity, capacity budget, retention and realistic archive size. Rehearse on private hosts before inviting clients.
 - **Release owner** · Verify live Access and isolation, sender identity, performance, operating controls and restoration. Leave customer reminders, agent connections and financial integrations disconnected. Pricing examples remain test-only.
 
-## Verification
+### Verification
 
 - The combined code passed lint, the Worker dry run, 67 automated checks, 34 Chromium cases, 17 infrastructure checks and three MCP tests. The browser cases ran in two groups. They include scanning the rendered payment QR and comparing it to the accepted order, plus two rounds of changes to a 100-photo order in English and Slovak.
 - The final local baseline recorded 400 requests across both languages with 60 unique photos and no retries, failed requests or outgoing email. The ten six-photo batches took 418 ms at the median and 1,180 ms at p95. Measure again on the deployed preview before drawing conclusions about live performance.
