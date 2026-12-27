@@ -41,6 +41,39 @@ export async function inspect(db, key, now) {
   return n ? "expired" : "orphan";
 }
 
+async function reconcile(db, bucket, now) {
+  const { results } = await db
+    .prepare(
+      `SELECT key,since FROM retentionLog
+       WHERE key>coalesce((SELECT reason FROM retentionLog WHERE key='recovery'),'')
+       AND state IN ('deleting','failed') ORDER BY key LIMIT 20`,
+    )
+    .all();
+  let failed = 0;
+  for (const entry of results) {
+    try {
+      if (await bucket.head(entry.key)) continue;
+    } catch {
+      failed++;
+      continue;
+    }
+    await db
+      .prepare(
+        `UPDATE retentionLog SET state='deleted',since=?
+         WHERE key=? AND since=? AND state IN ('deleting','failed')`,
+      )
+      .bind(now, entry.key, entry.since)
+      .run();
+  }
+  await db
+    .prepare(
+      "INSERT OR REPLACE INTO retentionLog VALUES('recovery',?,'scan',?)",
+    )
+    .bind(now, results.length === 20 ? results.at(-1).key : "")
+    .run();
+  return failed;
+}
+
 export async function sweep({ DB: db, PHOTOS: bucket }, now, apply) {
   const summary = {
     protected: 0,
@@ -75,23 +108,7 @@ export async function sweep({ DB: db, PHOTOS: bucket }, now, apply) {
         )
         .bind(now / 1000),
     ]);
-  }
-  if (apply) {
-    // Reconcile an interruption between R2 deletion and the D1 audit write.
-    const pending = await db
-      .prepare(
-        "SELECT key FROM retentionLog WHERE state IN ('deleting','failed') LIMIT 20",
-      )
-      .all();
-    for (const entry of pending.results) {
-      if (!(await bucket.head(entry.key)))
-        await db
-          .prepare(
-            "UPDATE retentionLog SET state='deleted',since=? WHERE key=?",
-          )
-          .bind(now, entry.key)
-          .run();
-    }
+    summary.failed = await reconcile(db, bucket, now);
   }
   // Resume bounded scans. Never treat a lifecycle rule as a reference check.
   const cursor = await db
@@ -112,17 +129,18 @@ export async function sweep({ DB: db, PHOTOS: bucket }, now, apply) {
       .prepare("SELECT * FROM retentionLog WHERE key=?")
       .bind(object.key)
       .first();
+    const reset = () =>
+      db
+        .prepare("DELETE FROM retentionLog WHERE key=? AND state!='deleted'")
+        .bind(object.key)
+        .run();
     if (reason === "protected") {
       summary.protected++;
-      if (old && apply)
-        await db
-          .prepare("DELETE FROM retentionLog WHERE key=?")
-          .bind(object.key)
-          .run();
+      if (old && apply) await reset();
       continue;
     }
-    const since =
-      old?.reason === reason && old.state !== "deleted" ? old.since : now;
+    const tracked = old?.reason === reason && old.state !== "deleted";
+    const since = tracked ? old.since : now;
     const record = async (state, time) =>
       db
         .prepare(
@@ -135,7 +153,7 @@ export async function sweep({ DB: db, PHOTOS: bucket }, now, apply) {
       (reason === "orphan" && since > now - day)
     ) {
       summary.waiting++;
-      if (apply) await record("waiting", since);
+      if (apply && !tracked) await record("waiting", now);
       continue;
     }
     summary.eligible++;
@@ -146,14 +164,13 @@ export async function sweep({ DB: db, PHOTOS: bucket }, now, apply) {
         !current ||
         current.version !== object.version ||
         (await inspect(db, key, now)) !== reason
-      )
+      ) {
+        await reset();
         continue;
-      await record("deleting", since);
+      }
+      await record("deleting", now);
       if ((await inspect(db, key, now)) !== reason) {
-        await db
-          .prepare("DELETE FROM retentionLog WHERE key=?")
-          .bind(object.key)
-          .run();
+        await reset();
         continue;
       }
       await bucket.delete(object.key);
@@ -161,7 +178,7 @@ export async function sweep({ DB: db, PHOTOS: bucket }, now, apply) {
       await record("deleted", now);
       summary.removed++;
     } catch {
-      await record("failed", since);
+      await record("failed", now);
       summary.failed++;
     }
   }

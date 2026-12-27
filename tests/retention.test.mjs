@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { migrations } from "../scripts/migrations.mjs";
 import { day, sweep, inspect } from "../retention/storage.mjs";
-import { notify, bagStage } from "../retention/notifications.mjs";
+import { notify, bagStage, runRetention } from "../retention/notifications.mjs";
 const now = Date.now(),
   g = crypto.randomUUID(),
   photo = crypto.randomUUID(),
@@ -176,6 +176,176 @@ test("late reference and object replacement both veto physical deletion", async 
   env.PHOTOS.head = (k) => ({ ...objects.get(k), version: "replaced" });
   assert.equal((await sweep(env, now, true)).removed, 0);
   assert.equal(objects.size, 2);
+});
+
+for (const veto of ["late reference", "last check", "replacement"]) {
+  test(`an orphan needs a new full day after a ${veto} veto`, async (t) => {
+    const { env, sql, objects } = fixture(t);
+    objects.delete("thumbnail/" + key);
+    sql.exec("DELETE FROM galleryPhoto");
+    const reference = `INSERT INTO "guest-cart" (id,content) VALUES ('late','{"key":"${key}"}')`;
+    assert.equal((await sweep(env, now, true)).waiting, 1);
+    const head = env.PHOTOS.head;
+    if (veto === "last check")
+      sql.exec(`CREATE TRIGGER add_reference AFTER INSERT ON retentionLog
+        WHEN NEW.state='deleting' BEGIN ${reference}; END`);
+    else
+      env.PHOTOS.head = (k) => {
+        if (veto === "late reference") sql.exec(reference);
+        else objects.set(k, { ...head(k), version: "2" });
+        return head(k);
+      };
+    assert.equal((await sweep(env, now + day, true)).removed, 0);
+    assert.equal(objects.size, 1);
+    env.PHOTOS.head = head;
+    sql.exec('DROP TRIGGER IF EXISTS add_reference; DELETE FROM "guest-cart"');
+    const restart = now + day + 1000;
+    assert.equal((await sweep(env, restart, true)).waiting, 1);
+    assert.equal((await sweep(env, restart + day - 1, true)).waiting, 1);
+    assert.equal((await sweep(env, restart + day, true)).removed, 1);
+  });
+}
+
+test("a failed audit records the failure time and reconciles absent originals without deleting again", async (t) => {
+  const { env, sql, objects } = fixture(t);
+  sql.exec("DELETE FROM galleryPhoto");
+  await sweep(env, now, true);
+  sql.exec(`CREATE TRIGGER interrupt BEFORE INSERT ON retentionLog
+    WHEN NEW.state='deleted' BEGIN SELECT raise(ABORT,'interrupted'); END`);
+  assert.equal((await sweep(env, now + day, true)).failed, 2);
+  assert.equal(objects.size, 0);
+  const count = (state, since) =>
+    sql
+      .prepare(
+        "SELECT count(*) n FROM retentionLog WHERE state=? AND since=? AND reason='orphan'",
+      )
+      .get(state, since).n;
+  assert.equal(count("failed", now + day), 2);
+  sql.exec("DROP TRIGGER interrupt");
+  const deletes = t.mock.fn();
+  env.PHOTOS.delete = deletes;
+  assert.equal((await sweep(env, now + day + 1, true)).removed, 0);
+  assert.equal(deletes.mock.callCount(), 0);
+  assert.equal(count("deleted", now + day + 1), 2);
+});
+
+test("recovery rotates past 20 present or unavailable objects and never removes by log alone", async (t) => {
+  const { env, sql } = fixture(t);
+  const keys = Array.from(
+    { length: 22 },
+    () => "original/gallery/" + g + "/" + crypto.randomUUID(),
+  ).sort();
+  for (const [i, k] of keys.entries())
+    sql
+      .prepare("INSERT INTO retentionLog VALUES(?,?,?,'expired')")
+      .run(k, now, i % 2 ? "failed" : "deleting");
+  const checked = [];
+  env.PHOTOS.head = (k) => {
+    checked.push(k);
+    if (k === keys[0] && checked.length === 1) throw Error("offline");
+    if (k > keys[0] && k < keys[20]) return { key: k };
+  };
+  const deleted = [];
+  env.PHOTOS.delete = (k) => deleted.push(k);
+  assert.equal((await sweep(env, now, false)).failed, 0);
+  assert.deepEqual(checked, []);
+  assert.equal((await sweep(env, now, true)).failed, 1);
+  assert.deepEqual(checked, keys.slice(0, 20));
+  await sweep(env, now + 1, true);
+  assert.deepEqual(checked, keys);
+  const recovered = () =>
+    sql
+      .prepare(
+        "SELECT key FROM retentionLog WHERE state='deleted' AND reason='expired' ORDER BY key",
+      )
+      .all()
+      .map((row) => row.key);
+  assert.deepEqual(recovered(), keys.slice(20));
+  await sweep(env, now + 2, true);
+  assert.deepEqual(recovered(), [keys[0], ...keys.slice(20)]);
+  assert.deepEqual(deleted, []);
+});
+
+test("a failed staff alert survives successful cleanup and midnight, with the original idempotency key", async (t) => {
+  const { env, sql } = fixture(t);
+  env.PIXEA_STAFF_EMAIL = "staff@example.invalid";
+  sql.exec("UPDATE gallery SET expiresAt=" + (now - 9 * day));
+  const remove = env.PHOTOS.delete;
+  env.PHOTOS.delete = () => {
+    throw Error("unavailable");
+  };
+  const attempts = [];
+  const send = (...args) => {
+    attempts.push(args);
+    if (attempts.length === 1) throw Error("lost response");
+  };
+  const midnight = (Math.floor(now / day) + 1) * day;
+  const run = (at, apply = true, deliver = send) =>
+    runRetention(env, at, apply, false, deliver);
+  const alertState = () =>
+    sql.prepare("SELECT state FROM retentionLog WHERE reason='cleanup'").get()
+      ?.state;
+  assert.equal((await run(midnight - 1)).failed, 2);
+  assert.equal(alertState(), "pending");
+  env.PHOTOS.delete = remove;
+  await run(midnight, false);
+  await run(midnight, true, false);
+  assert.equal(attempts.length, 1);
+  assert.equal((await run(midnight + 1)).failed, 0);
+  assert.deepEqual(attempts[0], attempts[1]);
+  assert.equal(attempts[0][1], env.PIXEA_STAFF_EMAIL);
+  assert.doesNotMatch(
+    JSON.stringify(attempts),
+    /gallery\/|original\/|thumbnail\/|unavailable/,
+  );
+  assert.equal(alertState(), "sent");
+  await run(midnight + 2);
+  assert.equal(attempts.length, 2);
+});
+
+test("scan failures alert staff once a day, surface the original error and skip customer notices", async (t) => {
+  const { env, sql } = fixture(t);
+  const error = Error("private bucket details");
+  env.PHOTOS.list = () => {
+    throw error;
+  };
+  const sent = [];
+  const run = (at) =>
+    runRetention(env, at, true, true, (...args) => sent.push(args));
+  await assert.rejects(run(now), (e) => e === error);
+  assert.equal(sent.length, 0);
+  assert.equal(
+    sql
+      .prepare("SELECT count(*) n FROM retentionLog WHERE state='pending'")
+      .get().n,
+    1,
+  );
+  env.PIXEA_STAFF_EMAIL = "staff@example.invalid";
+  for (const at of [now, now, now + day])
+    await assert.rejects(run(at), (e) => e === error);
+  assert.deepEqual(
+    sent.map(([, to]) => to),
+    [env.PIXEA_STAFF_EMAIL, env.PIXEA_STAFF_EMAIL],
+  );
+  assert.notEqual(sent[0][0], sent[1][0]);
+  assert.doesNotMatch(JSON.stringify(sent), /private bucket details/);
+});
+
+test("staff receive a best-effort alert if the audit database itself is unavailable", async (t) => {
+  const { env } = fixture(t);
+  env.PIXEA_STAFF_EMAIL = "staff@example.invalid";
+  const error = Error("private D1 details");
+  env.DB.prepare = () => {
+    throw error;
+  };
+  const sent = [];
+  await assert.rejects(
+    runRetention(env, now, true, true, (...args) => sent.push(args)),
+    (e) => e === error,
+  );
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1], env.PIXEA_STAFF_EMAIL);
+  assert.doesNotMatch(JSON.stringify(sent), /private D1 details/);
 });
 
 test("correction-only photos remain protected while a correction is pending", async (t) => {
