@@ -15,7 +15,17 @@ type Kind =
   | "transfer"
   | "collection"
   | "refund";
+type Routing = {
+  providerId: string | null;
+  messageId: string | null;
+  state: string;
+  reporting: string | null;
+  outcome: string | null;
+  tddId: string | null;
+  response: string | null;
+};
 type Entry = {
+  routing?: Routing;
   kind: Kind;
   reference: string;
   date: string;
@@ -160,7 +170,7 @@ export async function monthly(
   if (!validPeriod(period, now)) throw Error("Invalid month");
   const from = DateTime.fromISO(period + "-01", { zone }),
     until = from.plus({ months: 1 });
-  const [ledger, open] = await db.batch([
+  const [ledger, open, deliveries] = await db.batch([
     db.prepare(movements).bind(until.toISODate(), until.toUTC().toISO()),
     db
       .prepare(
@@ -168,7 +178,23 @@ export async function monthly(
       WHERE reviewed IS NULL AND reason NOT IN ('matched','refund') AND booked>=? AND booked<? ORDER BY booked,id`,
       )
       .bind(from.toUTC().toISO(), until.toUTC().toISO()),
+    db
+      .prepare(
+        `SELECT d.invoiceId,d.providerId,d.messageId,d.state,
+      json_extract(d.report,'$.state') reporting,json_extract(d.report,'$.outcome') outcome,json_extract(d.report,'$.tddMessageId') tddId,json_extract(d.report,'$.c5ResponseCode') response
+      FROM invoiceDelivery d JOIN invoice i ON i.id=d.invoiceId WHERE i.issueDate>=? AND i.issueDate<?`,
+      )
+      .bind(from.toISODate(), until.toISODate()),
   ]);
+  const routing = new Map(
+    (deliveries.results as (Routing & { invoiceId: string })[]).map(
+      ({ invoiceId, ...row }) => [invoiceId, row],
+    ),
+  );
+  for (const entry of ledger.results as Entry[]) {
+    if (entry.id && routing.has(entry.id))
+      entry.routing = routing.get(entry.id);
+  }
   const report = summarize(
     period,
     ledger.results as Entry[],

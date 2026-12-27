@@ -9,7 +9,7 @@ Choose **Orders → Accounting** and the month. Check the closing balance and op
 | File | Contents |
 | --- | --- |
 | suhrn.csv | Month, generation time in UTC, revision, EUR totals and opening and closing balances |
-| doklady.csv | Number, order, issue and supply dates, related document and payment, base and VAT after any taxed advance, total before deduction and change in balance |
+| doklady.csv | Number, order, issue and supply dates, related document and payment, base and VAT after any taxed advance, total before deduction change in balance and available Verteco, Peppol and tax reporting references |
 | platby.csv | Transfer, collection or refund with the transaction reference, related credit and original payment where applicable |
 | zostatky.csv | Opening balance, net change and closing balance by order |
 | na-kontrolu.csv | Unresolved bank entries with reference, date, reason, currency and amount |

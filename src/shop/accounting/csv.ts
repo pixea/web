@@ -60,6 +60,13 @@ export function csvFiles({ report, revision, generated }: Edition) {
         "DPH po odpočte EUR",
         "Celkom pred odpočtom EUR",
         "Zmena zostatku EUR",
+        "Verteco ID",
+        "Peppol ID",
+        "Doručenie",
+        "Hlásenie FS",
+        "ID hlásenia",
+        "Výsledok hlásenia",
+        "Odpoveď C5",
       ],
       ...entries
         .filter((e) => e.id)
@@ -76,6 +83,13 @@ export function csvFiles({ report, revision, generated }: Edition) {
           e.vat,
           e.cents,
           e.change,
+          e.routing?.providerId ?? null,
+          e.routing?.messageId ?? null,
+          e.routing?.state ?? null,
+          e.routing?.reporting ?? null,
+          e.routing?.tddId ?? null,
+          e.routing?.outcome ?? null,
+          e.routing?.response ?? null,
         ]),
     ),
     "platby.csv": csv(
