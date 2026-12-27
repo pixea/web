@@ -16,6 +16,15 @@ const inbound = z.object({
   bcc: z.array(z.string()).nullish(),
 });
 
+function mailbox(value: string) {
+  if (value.length > 512 || /[\p{Cc}\p{Cf}]/u.test(value)) return;
+  const raw = value.trim();
+  const named = /^(?:"[^"<>@\\]*" *|[^"<>@,:;\\]*)<([^<>]+)>$/.exec(raw);
+  const address = named?.[1] ?? raw;
+  if (address.length <= 254 && whole(EMAIL).test(address))
+    return address.toLowerCase();
+}
+
 function messageText(text: string | null, limit: number) {
   if (!text) return;
   const lines = [];
@@ -41,7 +50,7 @@ function messageText(text: string | null, limit: number) {
   return body;
 }
 
-function classify(mail: GetReceivingEmailResponseSuccess) {
+function classify(mail: GetReceivingEmailResponseSuccess, sender?: string) {
   const headers = new Map<string, string>();
   for (const [field, raw] of Object.entries(mail.headers ?? {})) {
     const name = field.toLowerCase();
@@ -68,7 +77,7 @@ function classify(mail: GetReceivingEmailResponseSuccess) {
     headers.has("list-id") ||
     headers.has("x-autoreply") ||
     /^(mailer-daemon|postmaster|(?:do[-_]?not|no)[-_]?reply)@/i.test(
-      mail.from,
+      sender ?? "",
     ) ||
     /^(automatic reply|out of office|automatická odpoveď):/i.test(mail.subject)
   )
@@ -99,7 +108,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return response(400);
   const { email_id, message_id, to, from, cc, bcc } = parsed.data;
   if (to.length !== 1 || cc?.length || bcc?.length) return response(204);
-  const address = to[0].toLowerCase();
+  const address = mailbox(to[0]);
+  if (!address) return response(204);
   const support =
     inboxEnabled() &&
     (address === supportInbox || /^s-[0-9a-f]{48}@pixea\.sk$/.test(address));
@@ -136,17 +146,16 @@ export async function POST(request: Request) {
   );
   if (!mail || mail.id !== email_id || mail.message_id !== message_id)
     return response(503);
-  const kind = classify(mail);
+  const sender = mailbox(mail.from);
+  const kind = classify(mail, sender);
   if (kind === "ignore") return response(204);
   const body =
     kind === "message" && messageText(mail.text, support ? 4000 : 2000);
-  const sender = mail.from.toLowerCase();
   const valid =
+    !!sender &&
     mail.to.length === 1 &&
-    mail.to[0].toLowerCase() === address &&
-    from.toLowerCase() === sender &&
-    sender.length <= 254 &&
-    whole(EMAIL).test(sender) &&
+    mailbox(mail.to[0]) === address &&
+    mailbox(from) === sender &&
     (!target || target.email.toLowerCase() === sender);
   if (support) {
     const subject = mail.subject?.trim() ?? "";
