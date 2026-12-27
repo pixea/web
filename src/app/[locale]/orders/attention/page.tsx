@@ -7,6 +7,8 @@ import {
 import { Button, Container, Heading } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import getDb from "@/db";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
@@ -15,6 +17,17 @@ import { staff } from "../labels";
 import { checks } from "./checks";
 
 const pageSize = 40;
+async function resolveInbound(reference: string) {
+  "use server";
+  if ((await auth())?.user.role !== "admin") return;
+  await getDb()
+    .$client.prepare(
+      "UPDATE orderReply SET reviewed=? WHERE id=? AND body IS NULL AND reviewed IS NULL",
+    )
+    .bind(new Date().toISOString(), "resend-" + reference)
+    .run();
+  revalidatePath("/[locale]/orders/attention", "page");
+}
 const periods = [0, 1, 6, 24, 72, 168];
 
 function elapsed(now: number, since: string) {
@@ -41,6 +54,16 @@ export default async function AttentionPage({
   const mail = sk ? "Skontrolovať e-maily" : "Check emails";
   const invoice = sk ? "Otvoriť faktúru" : "Open invoice";
   const labels = {
+    reply: [
+      sk ? "Správa od zákazníka" : "Customer message",
+      sk ? "Otvoriť správy" : "Open messages",
+    ],
+    inbound: [
+      sk
+        ? "Skontrolujte prijatý e-mail v Resend"
+        : "Check incoming email in Resend",
+      sk ? "Označiť ako vybavené" : "Mark resolved",
+    ],
     bank: [
       sk ? "Nepriradená platba" : "Payment needs review",
       sk ? "Skontrolovať platbu" : "Review payment",
@@ -72,6 +95,7 @@ export default async function AttentionPage({
     ],
   };
   const names = {
+    replies: sk ? "správy zákazníkov" : "customer messages",
     mail: sk ? "odosielanie e-mailov" : "email delivery",
     orders: sk ? "časové limity" : "waiting limits",
     bank: sk ? "platby Fio" : "Fio transfers",
@@ -208,14 +232,27 @@ export default async function AttentionPage({
                             </time>
                           </p>
                         </div>
-                        <a
-                          className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-medium text-blue-11 hover:underline"
-                          href={item.href}
-                        >
-                          {labels[item.reason][1]}
-                          <span className="sr-only"> · {item.reference}</span>
-                          <ArrowRightIcon className="size-4" />
-                        </a>
+                        {item.reason === "inbound" ? (
+                          <form
+                            action={resolveInbound.bind(null, item.reference)}
+                          >
+                            <button
+                              type="submit"
+                              className="min-h-10 text-sm font-medium text-blue-11 hover:underline"
+                            >
+                              {labels.inbound[1]}
+                            </button>
+                          </form>
+                        ) : (
+                          <a
+                            className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-medium text-blue-11 hover:underline"
+                            href={item.href}
+                          >
+                            {labels[item.reason][1]}
+                            <span className="sr-only"> · {item.reference}</span>
+                            <ArrowRightIcon className="size-4" />
+                          </a>
+                        )}
                       </div>
                     ))}
                   </div>

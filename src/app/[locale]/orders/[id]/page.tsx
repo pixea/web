@@ -98,10 +98,15 @@ export default async function OrderPage({
         .bind(now, now + 14 * 86400000, id, revision, id),
       db
         .prepare(
-          `INSERT INTO outbox(id,orderId,staff,status,revision,note)
-          SELECT ?,id,0,status,revision,? FROM "order" WHERE id=? AND changes()=1`,
+          `INSERT INTO outbox(id,orderId,staff,status,revision,note,created)
+          SELECT ?,id,0,status,revision,?,? FROM "order" WHERE id=? AND changes()=1`,
         )
-        .bind(cancellationId(id), message || null, id),
+        .bind(
+          cancellationId(id),
+          message || null,
+          new Date(now).toISOString(),
+          id,
+        ),
     ]);
     if (changed.meta.changes) await flush(id);
     revalidatePath("/[locale]/orders", "layout");

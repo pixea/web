@@ -9,6 +9,8 @@ export type AttentionItem = {
     | "customer"
     | "review"
     | "stage"
+    | "reply"
+    | "inbound"
     | "staffMail"
     | "customerMail";
   since: string;
@@ -18,7 +20,7 @@ export type AttentionItem = {
   detail?: string;
 };
 export type Sources = Record<
-  "orders" | "mail" | "bank" | "invoices" | "corrections",
+  "orders" | "mail" | "bank" | "invoices" | "corrections" | "replies",
   AttentionItem[] | undefined
 >;
 

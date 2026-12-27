@@ -7,9 +7,23 @@
 | Dispatch       | [Na ceste](sk-dispatch.png)            | [On the way](en-dispatch.png)        |
 | Completion     | [Hodnotenie](sk-feedback.png)          | [Feedback](en-feedback.png)          |
 | Receipt        | [Dobierka](sk-receipt.png)             | [Bank transfer](en-receipt.png)      |
+| Order thread   | [Zákazník](sk-conversation.png)        | [Customer](en-conversation.png)      |
+| Shop replies   | [Obsluha](sk-staff-thread.png)         | [Staff](en-staff-thread.png)         |
 | Staff review   | [Overte odoslanie](sk-paused.png)      | [Check delivery](en-paused.png)      |
 
 Dispatch shows the first three items and a count of the rest. [Five items at 320 px](sk-dispatch-long.png) · [English in dark mode](en-dispatch-long.png)
+
+## Private order messages
+
+A verified buyer can reply on the receipt. Staff see [web and email replies](sk-inbound.png) under the order and new messages in **Needs attention**. An answer resolves only replies visible when the page loaded. **Mark resolved** handles those replies without emailing the customer. Past customer-facing notes are included, with dates when recorded.
+
+### Optional email replies
+
+1. Keep the existing shop inbox and its MX records. Set up receiving on `reply.pixea.sk` in Resend, and subscribe to `email.received` at `https://pixea.sk/api/order-replies`.
+2. Set `PIXEA_INBOUND_WEBHOOK_SECRET` and a dedicated Resend full-access `PIXEA_INBOUND_RESEND_KEY` as production runtime secrets only. Keep the sending key unchanged. Check signed delivery and unsigned rejection before turning on new reply addresses.
+3. Set `PIXEA_REPLY_DOMAIN` to `reply.pixea.sk` in production to issue private per-order reply addresses. Leave this unset for normal replies to the shop inbox. To stop issuing addresses, unset only this value and keep the inbound webhook, keys and MX active for previous emails.
+
+Only issued addresses are processed. Incoming messages require a signed event, matching provider copy, one recipient, matching checkout sender and an authentication header reporting a DMARC pass. Treat all email as untrusted correspondence. A webhook signature verifies Resend, and mail headers alone cannot verify the buyer. No reply changes order status or payment. Plain text only is shown. Inspect ambiguous replies in Resend using the provider ID under **Needs attention**. Their content stays out of Pixea.
 
 ## Reviewing a paused email
 
@@ -28,6 +42,6 @@ The remaining queued emails resume on confirmation. The order and payment stay u
 After the local build and browser setup, run the following from the repository root. The screenshots use disposable orders and a local mail sink.
 
 ```sh
-node --test --test-concurrency=1 tests/outbox.test.mjs tests/retention.test.mjs tests/preview-retention.test.mjs
+node --test --test-concurrency=1 tests/outbox.test.mjs tests/order-replies.test.mjs tests/retention.test.mjs tests/preview-retention.test.mjs
 MESSAGE_SHOTS=docs/ux/review/05 node --test browser/messages.mjs
 ```

@@ -157,15 +157,34 @@ async function corrections(locale: Locales): Promise<AttentionItem[]> {
   }));
 }
 
+async function customerReplies(locale: Locales): Promise<AttentionItem[]> {
+  const { results } = await getDb()
+    .$client.prepare(
+      `SELECT r.orderId, coalesce(o.reference, substr(r.id,8)) AS reference, min(r.created) AS since
+    FROM orderReply r LEFT JOIN "order" o ON o.id=r.orderId
+    WHERE r.reviewed IS NULL
+    GROUP BY r.orderId, coalesce(o.reference, substr(r.id,8))`,
+    )
+    .all<{ orderId: string | null; reference: string; since: string }>();
+  return results.map(({ orderId, reference, since }) => ({
+    orderId: orderId ?? undefined,
+    reference,
+    since,
+    reason: orderId ? "reply" : "inbound",
+    href: orderId ? href(locale, orderId) + "#conversation" : "",
+  }));
+}
+
 export async function checks(locale: Locales) {
   const now = Date.now();
   const setting = process.env.PIXEA_ATTENTION_HOURS;
   const limits = stageLimits(setting);
-  const [mail, orders, bank, edits] = await Promise.all([
+  const [mail, orders, bank, edits, replies] = await Promise.all([
     failedMail(locale, now).catch(() => undefined),
     limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
     bankReview(locale).catch(() => undefined),
     enabled() ? corrections(locale).catch(() => undefined) : undefined,
+    customerReplies(locale).catch(() => undefined),
   ]);
   const sources: Sources = {
     mail,
@@ -173,6 +192,7 @@ export async function checks(locale: Locales) {
     bank,
     invoices: undefined,
     corrections: edits,
+    replies,
   };
   return { now, sources, configured: !!setting };
 }

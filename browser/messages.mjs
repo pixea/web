@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { randomBytes } from "node:crypto";
+import { Webhook } from "standardwebhooks";
 import { startShop } from "./local.mjs";
 
 const day = 86_400_000;
@@ -98,10 +100,13 @@ for (const locale of ["en", "sk"]) {
       " order mail in sequence, verified provider decision and private feedback",
     async (t) => {
       let fail = true;
+      const incoming = new Map();
+      const secret = "whsec_" + randomBytes(32).toString("base64");
       const completion = (msg) =>
         fail && /Delivered|Doručená/.test(msg.subject);
       const { db, origin, mail, close } = await startShop({
         checkout: true,
+        inbound: sk && { secret, route: true, get: (id) => incoming.get(id) },
         loseMailResponse: (msg) => !sk && completion(msg),
         rejectMail: (msg) => sk && completion(msg),
       });
@@ -318,7 +323,10 @@ for (const locale of ["en", "sk"]) {
       );
       const letter = await buyer.newPage();
       for (const [i, msg] of letters.entries()) {
-        assert.equal(msg.reply_to, "info@pixea.sk");
+        if (sk) {
+          assert.match(msg.reply_to, /^[0-9a-f]{48}@reply\.pixea\.sk$/);
+          assert.equal(msg.reply_to, letters[0].reply_to);
+        } else assert.equal(msg.reply_to, "info@pixea.sk");
         assert.ok(msg.subject.includes(reference));
         assert.doesNotMatch(
           msg.html + msg.text,
@@ -432,6 +440,141 @@ for (const locale of ["en", "sk"]) {
         1,
       );
       assert.equal(mail.length, sk ? 6 : 5);
+      const before = await db
+        .prepare('SELECT photoExpires, status, paid FROM "order" WHERE id=?')
+        .bind(id)
+        .first();
+      const thread = customer.locator("#conversation");
+      const box = thread.locator("textarea");
+      assert.equal(await thread.getByText(question).count(), 1);
+      assert.doesNotMatch(
+        await thread.innerText(),
+        /Private answer|Outdated note/,
+      );
+      const ask = sk
+        ? "Dá sa objednať ešte jedna sada?"
+        : "Could I order another set?";
+      const answer = sk
+        ? "Áno, napíšte nám počet kópií."
+        : "Yes, just tell us how many copies you need.";
+      await box.fill(ask);
+      await thread.getByRole("button").click();
+      await thread.getByText(ask, { exact: true }).waitFor();
+      await thread.getByRole("status").waitFor();
+      assert.equal(await box.inputValue(), "");
+      const notification = mail.at(-1);
+      assert.equal(notification.to, "staff@example.invalid");
+      assert.ok(
+        notification.text.includes("/sk/objednavky/" + id + "#conversation"),
+      );
+      assert.ok(!notification.text.includes(ask));
+      const unverified = await client();
+      const other = await unverified.newPage();
+      await other.goto(receipt);
+      assert.equal(await other.locator("#conversation").count(), 0);
+      assert.ok(!(await other.locator("main").innerText()).includes(ask));
+      await unverified.close();
+      await staff.reload();
+      const staffThread = staff.locator("#conversation");
+      await staffThread.getByText(ask).waitFor();
+      await shot(staffThread, locale + "-staff-thread");
+      if (sk) {
+        const key = crypto.randomUUID();
+        const data = {
+          email_id: key,
+          from: email,
+          to: [letters[0].reply_to],
+          message_id: "<" + key + "@example.invalid>",
+        };
+        incoming.set(key, {
+          ...data,
+          id: key,
+          headers: { "Authentication-Results": "mx.example; dmarc=pass" },
+          subject: "Otázka",
+          text: "Stačia mi dve kópie.\n\n> https://pixea.sk/sk/auth?order=private",
+          attachments: [],
+        });
+        const payload = JSON.stringify({ type: "email.received", data });
+        const now = new Date();
+        const response = await fetch(origin + "/api/order-replies", {
+          method: "POST",
+          body: payload,
+          headers: {
+            "svix-id": key,
+            "svix-timestamp": String(Math.floor(now.getTime() / 1000)),
+            "svix-signature": new Webhook(secret).sign(key, now, payload),
+          },
+        });
+        assert.equal(response.status, 204);
+      }
+      await staffThread.locator("textarea[name=note]").fill(answer);
+      const count = mail.length;
+      await submit(
+        staff,
+        staffThread.getByRole("button", {
+          name: sk ? "Odoslať odpoveď" : "Send reply",
+        }),
+      );
+      assert.equal(mail.length, count + 1);
+      const followUp = mail.at(-1);
+      assert.equal(followUp.reply_to, letters[0].reply_to);
+      assert.equal(followUp.to, email);
+      assert.ok(followUp.text.includes(answer));
+      assert.doesNotMatch(
+        followUp.text,
+        /Leave feedback|Ohodnotiť objednávku|Your feedback is private|Vaše hodnotenie/,
+      );
+      assert.deepEqual(
+        await db
+          .prepare('SELECT photoExpires,status,paid FROM "order" WHERE id=?')
+          .bind(id)
+          .first(),
+        before,
+      );
+      await letter.setContent(followUp.html);
+      const destination = new URL(
+        await letter.locator("a[href^='https:']").getAttribute("href"),
+      );
+      assert.equal(destination.searchParams.get("conversation"), "1");
+      await customer.goto(
+        destination.pathname + destination.search + destination.hash,
+      );
+      await customer.waitForURL(receipt + "#conversation");
+      await thread.getByText(answer).waitFor();
+      assert.equal(await thread.getByText(ask).count(), 1);
+      if (sk) {
+        await thread
+          .getByText("Stačia mi dve kópie.", { exact: true })
+          .waitFor();
+        await staff.reload();
+        await staffThread.getByText("E-mail", { exact: true }).waitFor();
+        await shot(staffThread, locale + "-inbound");
+        await staffThread
+          .getByRole("button", { name: "Označiť ako vybavené" })
+          .click();
+        await staffThread
+          .getByText("Označiť ako vybavené")
+          .waitFor({ state: "detached" });
+      }
+      await shot(thread, locale + "-conversation");
+      assert.equal(
+        await db
+          .prepare("SELECT count(*) n FROM orderReply WHERE reviewed IS NULL")
+          .first("n"),
+        0,
+      );
+      await buyer.clearCookies();
+      await box.fill("Session expired");
+      await thread.getByRole("button").click();
+      await thread.getByRole("alert").waitFor();
+      assert.equal(
+        await db
+          .prepare(
+            "SELECT count(*) n FROM orderReply WHERE body='Session expired'",
+          )
+          .first("n"),
+        0,
+      );
     },
   );
 }

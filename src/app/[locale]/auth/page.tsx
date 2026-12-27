@@ -17,9 +17,13 @@ import Access from "./access";
 const AuthPage = async ({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; order?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    order?: string;
+    conversation?: string;
+  }>;
 }) => {
-  const { tab, order } = await searchParams;
+  const { tab, order, conversation } = await searchParams;
   const t = await getTranslations("Auth");
 
   const cookieStore = await cookies();
@@ -27,7 +31,13 @@ const AuthPage = async ({
   const session = await auth();
 
   if (typeof order === "string" && uuidV4.test(order))
-    return <OrderLink id={order} signedIn={!!session} />;
+    return (
+      <OrderLink
+        id={order}
+        signedIn={!!session}
+        conversation={conversation === "1"}
+      />
+    );
 
   if (!session)
     return (
@@ -56,10 +66,7 @@ const AuthPage = async ({
           <p className="mt-1 text-[var(--muted)]">{email}</p>
         </div>
         {(await photographer()) && (
-          <Link
-            href="/gallery/manage"
-            className="text-link"
-          >
+          <Link href="/gallery/manage" className="text-link">
             {(await getLocale()) === "sk" ? "Moje galérie" : "My galleries"} →
           </Link>
         )}

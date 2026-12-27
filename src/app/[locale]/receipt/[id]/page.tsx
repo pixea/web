@@ -25,6 +25,9 @@ import { sizeLabel, toSize } from "@/components/shop/print";
 import RewardLine from "@/components/reward-line";
 import { rewardTestsEnabled, saveResponse } from "@/shop/rewards";
 import { SupportLinks } from "@/components/shop-info";
+import { OrderConversation } from "@/components/order-conversation";
+import { conversation } from "@/shop/conversation";
+import Reply from "./reply";
 
 async function checkPayment(id: string) {
   "use server";
@@ -128,9 +131,15 @@ export default async function Receipt({
     !complete &&
     corrections[0] &&
     !corrections[0].response;
-  const viewer = complete ? (await auth())?.user : undefined;
+  const viewer = (await auth())?.user;
   const verified = viewer?.verified;
+  const entries = verified ? await conversation(id) : [];
+  const sk = locale === "sk";
+  const composer = !order.cancelledAt && (
+    <Reply id={id} nonce={crypto.randomUUID()} sk={sk} />
+  );
   const answered =
+    complete &&
     verified &&
     (await getDb().query.feedback.findFirst({
       columns: { userId: true, percent: true, redeemedBy: true },
@@ -378,6 +387,38 @@ export default async function Receipt({
           </form>
         </section>
       )}
+      {!verified && !order.cancelledAt ? (
+        <Link
+          className="text-link"
+          href={{
+            pathname: "/auth",
+            query: { redirect: redirect + "#conversation" },
+          }}
+        >
+          {sk
+            ? "Overiť e-mail a napísať do predajne"
+            : "Verify your email to message the shop"}
+        </Link>
+      ) : entries.length || composer ? (
+        <section
+          id="conversation"
+          className="scroll-mt-24 space-y-4 border-t border-[var(--line)] pt-5"
+        >
+          {entries.length ? (
+            <>
+              <OrderConversation entries={entries} locale={locale} />
+              {composer}
+            </>
+          ) : (
+            <details>
+              <summary className="text-link cursor-pointer">
+                {sk ? "Napísať do predajne" : "Message the shop"}
+              </summary>
+              <div className="mt-4">{composer}</div>
+            </details>
+          )}
+        </section>
+      ) : null}
       <MadeForYou className="max-w-[40rem]" />
       <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
         <span>{t.help}</span>

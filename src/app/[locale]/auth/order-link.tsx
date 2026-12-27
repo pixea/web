@@ -9,9 +9,11 @@ import { getPathname } from "@/i18n/routing";
 export default function OrderLink({
   id,
   signedIn,
+  conversation,
 }: {
   id: string;
   signedIn: boolean;
+  conversation: boolean;
 }) {
   const locale = useLocale();
   const t = useTranslations("Auth.orderLink");
@@ -23,10 +25,11 @@ export default function OrderLink({
   const open = useCallback(
     async (confirmed: boolean) => {
       setBusy(true);
-      const redirect = getPathname({
-        locale,
-        href: { pathname: "/receipt/[id]", params: { id } },
-      });
+      const redirect =
+        getPathname({
+          locale,
+          href: { pathname: "/receipt/[id]", params: { id } },
+        }) + (conversation ? "#conversation" : "");
       try {
         const result = await fetch("/api/order-access", {
           method: "POST",
@@ -51,7 +54,7 @@ export default function OrderLink({
       }
       setBusy(false);
     },
-    [id, locale, signedIn],
+    [id, locale, signedIn, conversation],
   );
 
   useEffect(() => {
