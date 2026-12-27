@@ -4,9 +4,42 @@ import { unzipSync } from "fflate";
 import { fitsZip, streamArchive } from "../src/shop/archive.ts";
 import {
   capacity,
+  printLimit,
   selectPhotos,
   splitDelivery,
 } from "../src/studios/delivery.ts";
+import { inventoryState } from "../src/studios/inventory.ts";
+
+test("a gallery product accepts the full range of selected photo counts", () => {
+  const product = { min: 2, max: 4 };
+  assert.deepEqual(printLimit(1, product), product);
+  assert.equal(printLimit(2, product), undefined);
+  assert.equal(printLimit(4, product), undefined);
+  assert.deepEqual(printLimit(5, product), product);
+  assert.deepEqual(printLimit(5, { max: 1 }), { min: 1, max: 1 });
+  assert.deepEqual(printLimit(1, { min: 3 }), { min: 3, max: Infinity });
+  assert.equal(printLimit(capacity, {}), undefined);
+});
+
+test("an old object needs a full day of orphan observations after the latest upload", () => {
+  const path =
+    "original/gallery/" + crypto.randomUUID() + "/" + crypto.randomUUID();
+  const day = 86400000;
+  const now = 5 * day;
+  const orphan = (since) => ({ reason: null, since });
+  const state = (audit) => inventoryState(path, day, now, audit);
+  assert.equal(state(), "uncertain");
+  assert.equal(state(orphan(null)), "waiting");
+  assert.equal(state(orphan(day - 1)), "waiting");
+  assert.equal(state(orphan(now - day + 1)), "waiting");
+  assert.equal(state(orphan(now - day)), "unreferenced");
+  assert.equal(state({ reason: "cart", since: day }), "cart");
+  assert.equal(inventoryState(path, now, now, orphan(day)), "recent");
+  assert.equal(
+    inventoryState(path + "/other", day, now, orphan(day)),
+    "uncertain",
+  );
+});
 
 const photos = Array.from({ length: capacity }, (_, i) => ({
   id: String(i),

@@ -86,8 +86,20 @@ export async function manage(id: string, revision: number, form: FormData) {
   );
   if (operation === "extend" && gallery.expiresAt) {
     const extra = Number(form.get("extra"));
-    if (!Number.isInteger(extra) || extra < 1 || extra > 365) return;
-    update.expiresAt = gallery.expiresAt + extra * 86400000;
+    if (
+      Number(form.get("deadline")) !== gallery.expiresAt ||
+      !Number.isInteger(extra) ||
+      extra < 1 ||
+      extra > 365
+    )
+      return;
+    // Extending the same delivery keeps open downloads and favourites valid.
+    await db
+      .update(galleries)
+      .set({ expiresAt: gallery.expiresAt + extra * 86400000 })
+      .where(and(match, eq(galleries.expiresAt, gallery.expiresAt)));
+    revalidatePath("/[locale]/gallery/manage/[id]", "page");
+    return;
   } else if (gallery.share) {
     if (operation !== "stop") return;
     update.share = null;

@@ -9,11 +9,14 @@ import Expiration from "./expiration";
 import Studio from "./studio";
 import { site, photographer } from "@/studios/server";
 import { createGallery } from "../actions";
+import { deadlineLabel } from "../deadline";
 
 export default async function GalleriesPage() {
   const owner = await photographer();
   if (!owner) notFound();
-  const sk = (await getLocale()) === "sk";
+  const locale = await getLocale();
+  const sk = locale === "sk";
+  const now = new Date().getTime();
   const list = await getDb()
     .select()
     .from(galleries)
@@ -45,36 +48,51 @@ export default async function GalleriesPage() {
         </Button>
       </form>
       <ul className="mt-6 divide-y divide-gray-6">
-        {list.map((gallery) => (
-          <li key={gallery.id}>
-            <Link
-              prefetch={false}
-              href={{
-                pathname: "/gallery/manage/[id]",
-                params: { id: gallery.id },
-              }}
-              className="flex items-center justify-between gap-4 py-4"
+        {list.map((gallery) =>
+          gallery.expiresAt && gallery.expiresAt <= now ? (
+            <li
+              key={gallery.id}
+              className="flex items-center justify-between gap-4 py-4 text-gray-11"
             >
-              <span className="font-medium text-blue-11 min-w-0 break-words hover:underline">
-                {gallery.title}
+              <span className="min-w-0 break-words">{gallery.title}</span>
+              <span className="shrink-0 text-sm">
+                {sk ? "Platnosť skončila" : "Expired"}
               </span>
-              <span className="shrink-0 text-sm text-gray-11">
-                {gallery.expiresAt && gallery.expiresAt <= new Date().getTime()
-                  ? sk
-                    ? "Platnosť skončila"
-                    : "Expired"
-                  : gallery.share
+            </li>
+          ) : (
+            <li key={gallery.id}>
+              <Link
+                prefetch={false}
+                href={{
+                  pathname: "/gallery/manage/[id]",
+                  params: { id: gallery.id },
+                }}
+                className="flex items-center justify-between gap-4 py-4"
+              >
+                <span className="min-w-0 break-words">
+                  <span className="font-medium text-blue-11 hover:underline">
+                    {gallery.title}
+                  </span>
+                  {gallery.expiresAt && (
+                    <span className="block text-sm text-gray-11">
+                      {deadlineLabel(gallery.expiresAt, locale)}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 text-sm text-gray-11">
+                  {gallery.share
                     ? sk
                       ? "Zdieľaná"
                       : "Shared"
                     : sk
                       ? "Súkromná"
                       : "Private"}{" "}
-                →
-              </span>
-            </Link>
-          </li>
-        ))}
+                  →
+                </span>
+              </Link>
+            </li>
+          ),
+        )}
       </ul>
       <Studio
         sk={sk}

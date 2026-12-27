@@ -155,6 +155,20 @@ export async function GET(request: Request, { params }: Context) {
   const current = managing ? await managedGallery(id) : await sharedGallery(id);
   if (!current || String(current.gallery.revision) !== query.get("v"))
     return denied();
+  const sk = query.get("locale") === "sk";
+  const missing = () =>
+    new Response(
+      sk
+        ? "Fotografia chýba. Kontaktujte fotografa."
+        : "An original is missing. Contact the photographer.",
+      {
+        status: 409,
+        headers: {
+          ...privateHeaders,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      },
+    );
   const bucket = getPhotos();
   async function track(stream: ReadableStream<Uint8Array>) {
     if (managing || request.method !== "GET") return stream;
@@ -198,7 +212,8 @@ export async function GET(request: Request, { params }: Context) {
     const object = await bucket.get(
       (preview ? "thumbnail/" : "original/") + keyFor(id, photo.id),
     );
-    if (!object || (!preview && object.size !== photo.size)) return denied();
+    if (!object || (!preview && object.size !== photo.size))
+      return preview ? denied() : missing();
     return new Response(preview ? object.body : await track(object.body), {
       headers: {
         ...privateHeaders,
@@ -212,14 +227,18 @@ export async function GET(request: Request, { params }: Context) {
     });
   }
   if (managing || !/^[1-9]\d?$/.test(query.get("part") ?? "")) return denied();
-  const selection = selectPhotos(await originals(id), query.get("only"));
+  const photos = await originals(id);
+  const selection = selectPhotos(photos, query.get("only"));
   if (!selection?.length) return denied();
   const parts = splitDelivery(selection);
   const number = Number(query.get("part"));
   const part = parts[number - 1];
   if (!part) return denied();
-  const entries = part.photos.map((photo, i) => ({
-    name: String(i + 1).padStart(3, "0") + "-" + photoFilename(photo.name),
+  const entries = part.photos.map((photo) => ({
+    name:
+      String(photos.indexOf(photo) + 1).padStart(3, "0") +
+      "-" +
+      photoFilename(photo.name),
     key: keyFor(id, photo.id),
     size: photo.size,
   }));
@@ -233,19 +252,7 @@ export async function GET(request: Request, { params }: Context) {
             (await bucket.head("original/" + entry.key))?.size === entry.size,
         ),
     );
-    if (available.includes(false))
-      return new Response(
-        query.get("locale") === "sk"
-          ? "Fotografia chýba. Kontaktujte fotografa."
-          : "An original is missing. Contact the photographer.",
-        {
-          status: 409,
-          headers: {
-            ...privateHeaders,
-            "Content-Type": "text/plain; charset=utf-8",
-          },
-        },
-      );
+    if (available.includes(false)) return missing();
   }
   const body = streamArchive(
     entries,
@@ -255,7 +262,7 @@ export async function GET(request: Request, { params }: Context) {
     encodeURIComponent(
       current.gallery.title.replace(/[^\p{L}\p{N} _-]/gu, "_"),
     ) +
-    "-" +
+    (query.has("only") ? (sk ? "-vyber-" : "-favourites-") : "-") +
     number +
     "-" +
     parts.length +

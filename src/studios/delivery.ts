@@ -12,6 +12,13 @@ export const formats = [
 export const keyFor = (gallery: string, id: string) =>
   "gallery/" + gallery + "/" + id;
 
+export function printLimit(
+  count: number,
+  { min = 1, max = Infinity }: { min?: number; max?: number },
+) {
+  if (count < min || count > max) return { min, max };
+}
+
 export function selectPhotos(photos: Photo[], selection: string | null) {
   if (selection === null) return photos;
   if (!/^\d{1,3}(,\d{1,3}){0,499}$/.test(selection)) return;

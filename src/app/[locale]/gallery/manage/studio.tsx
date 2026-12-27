@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { saveStudio } from "./brand";
 
@@ -19,6 +19,9 @@ export default function Studio({
   logo: boolean;
 }) {
   const [status, submit, pending] = useActionState(saveStudio, "");
+  const [studio, setStudio] = useState(name ?? "");
+  const [address, setAddress] = useState("");
+  const [colour, setColour] = useState(accent ?? "#224db9");
   return (
     <details className="mt-8 border-t border-gray-6 pt-5">
       <summary className="cursor-pointer text-blue-11">
@@ -31,19 +34,32 @@ export default function Studio({
             name="name"
             required
             maxLength={60}
-            defaultValue={name ?? ""}
+            value={studio}
+            onChange={(event) => setStudio(event.target.value)}
           />
         </label>
         {slug ? (
-          <p className="break-words">
-            {slug}.{root}
-          </p>
+          <a
+            className="justify-self-start break-all text-blue-11 hover:underline"
+            href={`//${slug}.${root}/${sk ? "sk" : "en"}`}
+          >
+            {slug}.{root} →
+          </a>
         ) : (
           <label className="grid gap-1 min-w-0">
             {sk
               ? "Verejná adresa štúdia (nepovinné)"
               : "Public studio address (optional)"}
-            <TextField.Root name="slug" minLength={3} maxLength={30}>
+            <TextField.Root
+              name="slug"
+              minLength={3}
+              maxLength={30}
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            >
               <TextField.Slot side="right">.{root}</TextField.Slot>
             </TextField.Root>
             <span className="text-sm text-gray-11">
@@ -57,7 +73,8 @@ export default function Studio({
           <input
             type="color"
             name="accent"
-            defaultValue={accent ?? "#224db9"}
+            value={colour}
+            onChange={(event) => setColour(event.target.value)}
           />
           {sk ? "Farba štúdia" : "Accent colour"}
         </label>

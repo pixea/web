@@ -4,6 +4,7 @@ import { Button, Heading, Container } from "@radix-ui/themes";
 import Image from "next/image";
 import {
   ArrowDownTrayIcon,
+  ArrowUpIcon,
   HeartIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -12,7 +13,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { formatFileSize } from "@/utils/file";
-import { splitDelivery, type Photo } from "@/studios/delivery";
+import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
 import { printSelection } from "./print";
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
     id: string;
     title: string;
     cover: string | null;
+    deadline: string | null;
     revision: number;
   };
   studio: { name: string | null; accent: string | null; logo: boolean };
@@ -33,6 +35,22 @@ type Props = {
   }[];
   locale: Locales;
 };
+
+function limitLabel(sk: boolean, min: number, max: number) {
+  const count = Number.isFinite(max) ? max : min;
+  const range =
+    min === max
+      ? String(min)
+      : !Number.isFinite(max)
+        ? (sk ? "aspoň " : "at least ") + min
+        : min === 1
+          ? (sk ? "najviac " : "up to ") + max
+          : min + (sk ? " až " : "–") + max;
+  if (!sk) return `Select ${range} ${count === 1 ? "photo" : "photos"}`;
+  const unit =
+    count === 1 ? "fotografiu" : count < 5 ? "fotografie" : "fotografií";
+  return `Vyberte ${range} ${unit}`;
+}
 
 export default function View({
   gallery,
@@ -88,7 +106,8 @@ export default function View({
     select(picked ? chosen.filter((n) => n !== index) : [...chosen, index]);
   }
   const media = "/api/gallery/" + id + "?v=" + revision;
-  const url = (photo: Photo) => media + "&photo=" + photo.id;
+  const url = (photo: Photo) =>
+    media + "&photo=" + photo.id + "&locale=" + locale;
   function actions(i: number) {
     const photo = photos[i];
     const picked = chosen.includes(i);
@@ -135,7 +154,7 @@ export default function View({
           src={url(cover) + "&preview"}
           className="w-full max-h-[55svh] rounded-3 object-contain"
         />
-        <div>
+        <div className="min-w-0" id="delivery" tabIndex={-1}>
           <div className="flex items-center justify-between gap-3">
             {studio.logo && (
               <Image
@@ -169,6 +188,9 @@ export default function View({
           <p className="mt-2 text-gray-11">
             {sk ? "Fotografie" : "Photos"} · {photos.length} · {size}
           </p>
+          {gallery.deadline && (
+            <p className="mt-1 text-sm text-gray-11">{gallery.deadline}</p>
+          )}
           <div className="mt-5 flex flex-wrap gap-2">
             {parts.map((part, i) => (
               <Button asChild size="3" variant={i ? "soft" : "solid"} key={i}>
@@ -202,35 +224,40 @@ export default function View({
             ))}
           </div>
           <p className="mt-2 text-sm text-gray-11">
-            {sk
-              ? "Originály sú zadarmo. Pri prerušení stiahnite danú časť znova."
-              : "Originals are free. If a download stops, retry that part."}
+            {sk ? "Originály sú zadarmo." : "Originals are free."}
+            {parts.length > 1 &&
+              (sk
+                ? " Stiahnite každú časť zvlášť. Pri prerušení zopakujte iba danú časť."
+                : " Save each part separately. If a download stops, retry just that part.")}
           </p>
           {!!products.length && (
             <details className="mt-5 border-t border-gray-6 pt-4">
               <summary className="cursor-pointer py-2 font-semibold text-blue-11">
-                {sk ? "Objednať tlač" : "Order prints"} · {selected.length}
+                {chosen.length
+                  ? sk
+                    ? "Vytlačiť výber"
+                    : "Print favourites"
+                  : sk
+                    ? "Objednať tlač"
+                    : "Order prints"}{" "}
+                · {selected.length}
               </summary>
               {products.map((product) => {
-                const tooFew = selected.length < product.min;
-                const tooMany =
-                  product.max !== undefined && selected.length > product.max;
+                const limit = printLimit(selected.length, product);
                 return (
                   <div
                     key={product.id}
                     className="mt-3 flex flex-wrap gap-2 items-center justify-between"
                   >
                     <span>{product.name}</span>
-                    {tooFew || tooMany ? (
-                      <span className="text-sm text-gray-11">
-                        {tooFew
-                          ? (sk ? "Minimálny počet" : "Minimum") +
-                            " · " +
-                            product.min
-                          : (sk ? "Maximálny počet" : "Maximum") +
-                            " · " +
-                            product.max}
-                      </span>
+                    {limit ? (
+                      <a
+                        href="#photos"
+                        onClick={() => setFilter(false)}
+                        className="py-2 text-sm text-blue-11 hover:underline"
+                      >
+                        {limitLabel(sk, limit.min, limit.max)}
+                      </a>
                     ) : (
                       <Button
                         disabled={pending}
@@ -266,16 +293,20 @@ export default function View({
           )}
         </div>
       </div>
-      <div className="mt-7 mb-4 flex flex-wrap items-center gap-3 border-b border-gray-6 pb-3">
-        <Heading size="4" aria-live="polite">
+      <div
+        id="photos"
+        tabIndex={-1}
+        className="sticky top-[4.75rem] z-[1] mt-4 mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-6 bg-gray-1 py-2 sm:gap-x-4"
+      >
+        <h2 className="!text-base sm:!text-xl" aria-live="polite">
           {sk ? "Obľúbené" : "Favourites"} · {chosen.length}
-        </Heading>
+        </h2>
         {!!chosen.length && (
           <>
             <Button size="2" variant="soft" onClick={() => setFilter(!filter)}>
               {filter
                 ? sk
-                  ? "Všetky fotografie"
+                  ? "Všetky"
                   : "Show all"
                 : sk
                   ? "Iba obľúbené"
@@ -285,22 +316,34 @@ export default function View({
               size="2"
               variant="ghost"
               color="gray"
+              aria-label={sk ? "Zrušiť výber" : "Clear"}
               onClick={() => {
                 select([]);
                 setFilter(false);
               }}
             >
-              {sk ? "Zrušiť výber" : "Clear"}
+              {sk ? "Zrušiť" : "Clear"}
             </Button>
           </>
         )}
+        <a
+          href="#delivery"
+          className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-blue-11 hover:bg-blue-3"
+          aria-label={sk ? "Späť na sťahovanie" : "Back to downloads"}
+          title={sk ? "Späť na sťahovanie" : "Back to downloads"}
+        >
+          <ArrowUpIcon className="size-5" aria-hidden />
+        </a>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
         {photos.map((photo, i) => {
           const picked = chosen.includes(i);
           if (filter && !picked) return null;
           return (
-            <li key={photo.id} className="min-w-0">
+            <li
+              key={photo.id}
+              className="min-w-0 [&_a]:scroll-mt-24 [&_button]:scroll-mt-24"
+            >
               <button
                 type="button"
                 className="block w-full rounded-2 focus-visible:outline-blue-11"

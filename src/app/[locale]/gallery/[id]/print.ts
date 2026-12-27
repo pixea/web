@@ -8,7 +8,7 @@ import { readCart, startCart, editCart, guestCartId } from "@/db/cart";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { sharedGallery, originals, site } from "@/studios/server";
-import { keyFor, selectPhotos } from "@/studios/delivery";
+import { keyFor, printLimit, selectPhotos } from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
 import { resolveOptions } from "@/utils/pricing";
 
@@ -28,16 +28,15 @@ export async function printSelection(
   )
     return;
   const selected = selectPhotos(await originals(id), only);
-  const product = (await activeProducts(locale)).find(
-    (p) => p.id === productId && p.updated === updated,
-  );
-  if (
-    !product ||
-    !selected ||
-    selected.length < (product.files.min ?? 1) ||
-    selected.length > (product.files.max ?? Infinity)
-  )
-    return;
+  if (!selected?.length) return;
+  const offer = async () =>
+    (await activeProducts(locale)).find(
+      (p) =>
+        p.id === productId &&
+        p.updated === updated &&
+        !printLimit(selected.length, p.files),
+    );
+  if (!(await offer())) return;
   const line = crypto.randomUUID();
   const bucket = getPhotos();
   const items = [];
@@ -67,8 +66,6 @@ export async function printSelection(
       });
     }
   }
-  const entry = { id: line, productId, files: { pieces: 1, items } };
-  const options = resolveOptions(product, entry);
   let cart = await readCart();
   if (!cart) {
     if (!(await guestCartId())) {
@@ -82,7 +79,11 @@ export async function printSelection(
     }
     cart = await startCart();
   }
-  if ((await sharedGallery(id))?.gallery.revision !== revision) return;
+  // Checking hundreds of originals can outlast the offer or invitation.
+  const [product, delivery] = await Promise.all([offer(), sharedGallery(id)]);
+  if (!product || delivery?.gallery.revision !== revision) return;
+  const entry = { id: line, productId, files: { pieces: 1, items } };
+  const options = resolveOptions(product, entry);
   await editCart((draft) => {
     (draft.items ??= []).push({ ...entry, ...options });
   }, cart.content.id);
