@@ -20,12 +20,12 @@ export function OrderEmail({
 }: {
   locale: Locales;
   title: string;
-  reference: string;
+  reference?: string;
   summary: string;
   note: string | null;
   intro: string;
   shipment: string[];
-  href: string;
+  href?: string;
   action: string;
   replyByEmail: boolean;
   details: string[];
@@ -35,11 +35,11 @@ export function OrderEmail({
   return (
     <Email
       locale={locale}
-      preview={summary}
+      preview={summary || title}
       title={title}
       footer={
         <>
-          {t.help}{" "}
+          {reference && t.help + " "}
           {supportLinks(locale, reference).map(({ href, label }) => (
             <Link
               key={href}
@@ -58,12 +58,14 @@ export function OrderEmail({
         </>
       }
     >
-      <Text
-        className="muted"
-        style={{ color: "#454a55", margin: "8px 0 20px" }}
-      >
-        {summary}
-      </Text>
+      {summary && (
+        <Text
+          className="muted"
+          style={{ color: "#454a55", margin: "8px 0 20px" }}
+        >
+          {summary}
+        </Text>
+      )}
       {note && (
         <Text
           style={{
@@ -91,30 +93,31 @@ export function OrderEmail({
           {amount}
         </Text>
       )}
-      {replyByEmail ? (
-        <Link
-          href={href}
-          className="support"
-          style={{ color: "#173ba8", textDecoration: "underline" }}
-        >
-          {action}
-        </Link>
-      ) : (
-        <Button
-          href={href}
-          style={{
-            padding: "14px 22px",
-            marginTop: 10,
-            borderRadius: 12,
-            background: "#1c47c7",
-            color: "#fff",
-            fontSize: 16,
-            fontWeight: 600,
-          }}
-        >
-          {action}
-        </Button>
-      )}
+      {href &&
+        (replyByEmail ? (
+          <Link
+            href={href}
+            className="support"
+            style={{ color: "#173ba8", textDecoration: "underline" }}
+          >
+            {action}
+          </Link>
+        ) : (
+          <Button
+            href={href}
+            style={{
+              padding: "14px 22px",
+              marginTop: 10,
+              borderRadius: 12,
+              background: "#1c47c7",
+              color: "#fff",
+              fontSize: 16,
+              fontWeight: 600,
+            }}
+          >
+            {action}
+          </Button>
+        ))}
       {details.map((line, i) => (
         <Text
           key={i}

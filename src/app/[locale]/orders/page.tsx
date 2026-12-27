@@ -1,9 +1,11 @@
 import { enabled } from "@/shop/corrections/records";
+import OrderSearch from "./search";
 import StaffHeading from "./heading";
 import {
   ChartBarIcon,
   ExclamationCircleIcon,
   GiftIcon,
+  EnvelopeIcon,
 } from "@heroicons/react/24/outline";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -60,6 +62,10 @@ export default async function OrdersPage({
             <ExclamationCircleIcon className="size-5" />
             {locale === "sk" ? "Na riešenie" : "Needs attention"}
           </Link>
+          <Link prefetch={false} href="/orders/messages">
+            <EnvelopeIcon className="size-5" />
+            {locale === "sk" ? "Správy" : "Messages"}
+          </Link>
           <Link prefetch={false} href="/margin">
             <ChartBarIcon className="size-5" />
             {margin("title")}
@@ -72,62 +78,71 @@ export default async function OrdersPage({
           )}
         </nav>
       </StaffHeading>
-      <nav
-        aria-label={t.title}
-        className="mt-4 flex gap-7 border-b border-gray-6"
-      >
-        {[false, true].map((value) => (
-          <Link
-            key={String(value)}
-            href={{ pathname: "/orders", query: value ? { history: "1" } : {} }}
-            aria-current={value === history ? "page" : undefined}
-            prefetch={false}
-            className="py-3 font-medium text-gray-11 hover:text-blue-11 aria-[current=page]:border-b-2 aria-[current=page]:border-blue-9 aria-[current=page]:text-blue-11"
-          >
-            {value ? t.history : t.pending}
-          </Link>
-        ))}
-      </nav>
-      {!history && (stage || page > 1 || rows.length > pageSize) && (
+      <OrderSearch locale={locale}>
         <nav
-          className="mt-4 flex flex-wrap gap-1 text-sm font-medium"
-          aria-label={t.stage}
+          aria-label={t.title}
+          className="mt-4 flex gap-7 border-b border-gray-6"
         >
-          {[undefined, ...stages].map((value) => (
+          {[false, true].map((value) => (
             <Link
-              key={value ?? "all"}
+              key={String(value)}
+              href={{
+                pathname: "/orders",
+                query: value ? { history: "1" } : {},
+              }}
+              aria-current={value === history ? "page" : undefined}
               prefetch={false}
-              href={{ pathname: "/orders", query: { stage: value } }}
-              aria-current={value === stage ? "page" : undefined}
-              className="rounded-3 px-3 py-2 text-gray-11 hover:bg-gray-3 aria-[current=page]:bg-blue-3 aria-[current=page]:text-blue-11"
+              className="py-3 font-medium text-gray-11 hover:text-blue-11 aria-[current=page]:border-b-2 aria-[current=page]:border-blue-9 aria-[current=page]:text-blue-11"
             >
-              {value ? copy[locale].status[value] : t.all}
+              {value ? t.history : t.pending}
             </Link>
           ))}
         </nav>
-      )}
-      {rows.length ? (
-        <OrdersTable rows={rows.slice(0, pageSize)} locale={locale} />
-      ) : (
-        <p className="py-8">
-          {history ? t.noHistory : stage ? t.noStage : t.empty}
-        </p>
-      )}
-      <nav
-        aria-label={`${t.previous} / ${t.next}`}
-        className="mt-4 flex justify-between text-blue-11"
-      >
-        {page > 1 && (
-          <Link prefetch={false} href={pageLink(page - 1)}>
-            {t.previous}
-          </Link>
+        {!history && (stage || page > 1 || rows.length > pageSize) && (
+          <nav
+            className="mt-4 flex flex-wrap gap-1 text-sm font-medium"
+            aria-label={t.stage}
+          >
+            {[undefined, ...stages].map((value) => (
+              <Link
+                key={value ?? "all"}
+                prefetch={false}
+                href={{ pathname: "/orders", query: { stage: value } }}
+                aria-current={value === stage ? "page" : undefined}
+                className="rounded-3 px-3 py-2 text-gray-11 hover:bg-gray-3 aria-[current=page]:bg-blue-3 aria-[current=page]:text-blue-11"
+              >
+                {value ? copy[locale].status[value] : t.all}
+              </Link>
+            ))}
+          </nav>
         )}
-        {rows.length > pageSize && (
-          <Link className="ml-auto" prefetch={false} href={pageLink(page + 1)}>
-            {t.next}
-          </Link>
+        {rows.length ? (
+          <OrdersTable rows={rows.slice(0, pageSize)} locale={locale} />
+        ) : (
+          <p className="py-8">
+            {history ? t.noHistory : stage ? t.noStage : t.empty}
+          </p>
         )}
-      </nav>
+        <nav
+          aria-label={`${t.previous} / ${t.next}`}
+          className="mt-4 flex justify-between text-blue-11"
+        >
+          {page > 1 && (
+            <Link prefetch={false} href={pageLink(page - 1)}>
+              {t.previous}
+            </Link>
+          )}
+          {rows.length > pageSize && (
+            <Link
+              className="ml-auto"
+              prefetch={false}
+              href={pageLink(page + 1)}
+            >
+              {t.next}
+            </Link>
+          )}
+        </nav>
+      </OrderSearch>
     </Container>
   );
 }

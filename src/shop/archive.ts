@@ -1,4 +1,5 @@
 import { Zip, ZipPassThrough } from "fflate";
+import type { Line } from "@/shop/model";
 
 type Entry = { name: string } & (
   | { data: Uint8Array }
@@ -10,6 +11,24 @@ export function photoFilename(name: string) {
   return /\.(?:png|jpe?g|gif|tiff?|psd|pdf|svg|eps|cdr|heic|heif|avif|webp|bmp)$/i.test(clean)
     ? clean
     : clean + ".bin";
+}
+
+export function printFile(line: Line, index: number, photo: number) {
+  const { files } = line.item;
+  const file = files.items[photo];
+  const copies = line.perPhoto
+    ? (file.pieces ?? files.pieces ?? 1)
+    : line.quantity;
+  const prefix = line.perPhoto
+    ? `${index + 1}/${photo + 1}-${copies}x-`
+    : `${index + 1}-${copies}x/${photo + 1}-`;
+  let filename = photoFilename(file.name);
+  if (new TextEncoder().encode(prefix + filename).length > 255) {
+    filename = [...filename]
+      .slice(-Math.floor((255 - prefix.length) / 4))
+      .join("");
+  }
+  return { name: prefix + filename, copies };
 }
 
 export function fitsZip(entries: Entry[]) {

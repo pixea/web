@@ -168,6 +168,16 @@ for (const locale of ["en", "sk"]) {
         });
       }
       const queue = en ? "/en/orders" : "/sk/objednavky";
+      const opened = [];
+      staff.on("request", (request) => {
+        const { pathname, searchParams } = new URL(request.url());
+        if (
+          pathname === "/api/staff/orders/" + id &&
+          searchParams.has("photo") &&
+          !searchParams.has("preview")
+        )
+          opened.push(searchParams.get("photo"));
+      });
       await staff.goto(queue + "/" + id);
       const main = staff.locator("main");
       await main
@@ -307,7 +317,9 @@ for (const locale of ["en", "sk"]) {
       await capture(customer, "mobile-03-other-edit");
       await count.fill("1");
       await amount.first().waitFor({ state: "hidden" });
-      await edit.getByText(en ? "Revised total" : "Nová suma").waitFor();
+      await edit
+        .getByText(en ? "No change" : "Bez zmeny", { exact: true })
+        .waitFor();
       assert.equal(
         (await edit.innerText()).includes(
           en ? "Copies · photo-50" : "Kópie · photo-50",
@@ -327,6 +339,27 @@ for (const locale of ["en", "sk"]) {
       await customer.evaluate(() =>
         document.querySelector("#correction").scrollIntoView(),
       );
+      const difference = en ? "+€1.10" : "+1,10 €";
+      const paid = en ? "Payment recorded" : "Uhradené";
+      async function checkPrice(scope, change) {
+        const proposal = scope
+          .locator("dl")
+          .filter({ hasText: en ? "Proposed total" : "Navrhovaná suma" });
+        await proposal.getByText(change, { exact: true }).waitFor();
+        assert.equal(
+          await proposal.getByText(paid, { exact: true }).count(),
+          0,
+        );
+        const payment = scope.locator("dl").filter({ hasText: paid });
+        await payment
+          .getByText(en ? "€30.00" : "30,00 €", { exact: true })
+          .waitFor();
+        assert.doesNotMatch(
+          await scope.innerText(),
+          /Remaining balance|Overpayment|Zostáva uhradiť|Preplatok/,
+        );
+      }
+      await checkPrice(edit, difference);
       await capture(customer, "mobile-04-review");
       for (const text of [
         "garden.jpg",
@@ -366,7 +399,12 @@ for (const locale of ["en", "sk"]) {
       await staff.goto(queue);
       await main.getByText(submitted, { exact: true }).click();
       await main.locator("summary").filter({ hasText: submitted }).waitFor();
+      await checkPrice(main.locator("#corrections"), difference);
       await capture(staff, "desktop-03-comparison");
+      await staff.emulateMedia({ colorScheme: "dark" });
+      await staff.locator("html.dark").waitFor();
+      await capture(staff, "desktop-03-comparison-dark");
+      await staff.emulateMedia({ colorScheme: "light" });
       assert.equal((await staff.request.get(replacement)).status(), 200);
       assert.equal((await other.request.get(replacement)).status(), 404);
       assert.equal((await customer.request.put(url, malformed)).status(), 404);
@@ -437,6 +475,28 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(waiting, { exact: true }).waitFor();
       assert.equal(mail.length, 3);
       await customer.reload();
+      await all.click();
+      await edit.getByRole("searchbox").fill("photo-50.jpg");
+      await edit
+        .locator("#correction-item-0")
+        .getByRole("button", { name: en ? "Remove" : "Odstrániť", exact: true })
+        .click();
+      await checkPrice(edit, en ? "-€0.27" : "-0,27 €");
+      await customer.emulateMedia({ colorScheme: "dark" });
+      await customer.locator("html.dark").waitFor();
+      await edit
+        .getByRole("heading", { name: en ? "Changes" : "Zmeny", exact: true })
+        .evaluate((el) =>
+          window.scrollBy(0, el.getBoundingClientRect().top - 100),
+        );
+      await capture(customer, "mobile-reduction-dark");
+      await customer.emulateMedia({ colorScheme: "light" });
+      await edit
+        .getByRole("button", {
+          name: en ? "Undo all changes" : "Vrátiť všetky zmeny",
+        })
+        .click();
+      await all.click();
       await edit.locator('a[href="#correction-contact"]').click();
       await edit.locator("#correction-contact").waitFor();
       const contact = edit.locator("details").last();
@@ -540,6 +600,7 @@ for (const locale of ["en", "sk"]) {
       await customer.evaluate(() =>
         document.querySelector("#correction").scrollIntoView(),
       );
+      await checkPrice(edit, en ? "No change" : "Bez zmeny");
       await capture(customer, "mobile-08-comment");
       await send.click();
       await customer
@@ -560,7 +621,38 @@ for (const locale of ["en", "sk"]) {
       });
       await accepted.waitFor();
       await staff.evaluate(() => window.scrollTo(0, 0));
+      await checkPrice(
+        main.locator("#corrections details[open]").first(),
+        en ? "No change" : "Bez zmeny",
+      );
       await capture(staff, "desktop-05-comment");
+      assert.deepEqual(opened, []);
+      await main.getByRole("button", { name: /1\.2 · photo-2\.jpg/ }).click();
+      const inspect = staff.getByRole("dialog");
+      await inspect.locator("img").evaluate((image) => image.decode());
+      assert.match(await inspect.innerText(), /2 \/ 100/);
+      assert.match(await inspect.innerText(), /photo-2\.jpg/);
+      assert.doesNotMatch(await inspect.innerText(), /garden\.jpg/);
+      await staff.keyboard.press("ArrowRight");
+      await inspect
+        .locator('img[src$="?line=0&photo=2"]')
+        .evaluate((image) => image.decode());
+      assert.deepEqual(opened, ["1", "2"]);
+      await staff.keyboard.press("Escape");
+      await inspect.waitFor({ state: "hidden" });
+      await staff.setViewportSize({ width: 320, height: 844 });
+      await main
+        .getByRole("button", { name: /1\.100 · photo-100\.jpg/ })
+        .click();
+      await inspect.locator("img").evaluate((image) => image.decode());
+      assert.deepEqual(opened, ["1", "2", "99"]);
+      assert.ok(
+        await inspect.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
+      const last = inspect.getByText("100 / 100", { exact: true });
+      assert.ok((await last.boundingBox()).height < 28);
+      await staff.keyboard.press("Escape");
+      await inspect.waitFor({ state: "hidden" });
       if (en) {
         const archive = accepted.locator("..").getByRole("link");
         const response = await staff.request.get(
@@ -573,18 +665,18 @@ for (const locale of ["en", "sk"]) {
         assert.ok(instructions.includes(old));
         assert.ok(!instructions.includes(updated));
         assert.ok(!instructions.includes("garden.jpg"));
-        assert.match(instructions, /1\/50-photo-50\.jpg × 1\n/);
+        assert.match(instructions, /1\/50-1x-photo-50\.jpg\n/);
         for (const [
           index,
           file,
         ] of snapshot.lines[0].item.files.items.entries()) {
           assert.equal(
-            entries[`1/${index + 1}-${file.name}`].length,
+            entries[`1/${index + 1}-1x-${file.name}`].length,
             file.size,
           );
         }
         assert.deepEqual(
-          Buffer.from(entries["1/2-photo-2.jpg"]),
+          Buffer.from(entries["1/2-1x-photo-2.jpg"]),
           readFileSync("public/family.jpg"),
         );
         await response.dispose();

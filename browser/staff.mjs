@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { unzipSync } from "fflate";
 import { startShop } from "./local.mjs";
@@ -47,6 +47,7 @@ test("private print queue, original downloads and independent payment records", 
   async function client(role) {
     const context = await browser.newContext({
       baseURL: origin,
+      hasTouch: role === "admin",
       viewport: { width: 1280, height: 900 },
     });
     await context.route("**/*", (route) =>
@@ -78,6 +79,17 @@ test("private print queue, original downloads and independent payment records", 
   const guest = await client();
   const customer = await client("customer");
   const page = await admin.newPage();
+  const loaded = [];
+  page.on("request", (request) => {
+    const { pathname, searchParams } = new URL(request.url());
+    if (
+      pathname.startsWith("/api/staff/orders/") &&
+      searchParams.has("line") &&
+      !searchParams.has("preview")
+    ) {
+      loaded.push(searchParams.toString());
+    }
+  });
   const photos = await mf.getR2Bucket("PHOTOS");
   const bytes = await Promise.all([
     landscape(page, false),
@@ -116,7 +128,12 @@ test("private print queue, original downloads and independent payment records", 
       cents: 1000,
     },
     {
-      item: { ...item, id: "set", files: { items: [files[0]], pieces: 2 } },
+      item: {
+        ...item,
+        id: "set",
+        size: { dimensions: [105, 148] },
+        files: { items: [files[0]], pieces: 1 },
+      },
       name: { en: "Greeting cards", sk: "Pohľadnice" },
       options: { en: ["Glossy"], sk: ["Lesklý papier"] },
       perPhoto: false,
@@ -235,23 +252,66 @@ test("private print queue, original downloads and independent payment records", 
       });
     assert.match(await page.locator("main").innerText(), /Matte|Matný papier/);
     assert.match(await page.locator("main").innerText(), /18[.,]00/);
-    await page.getByRole("button", { name: /1\.2 · Landscape/ }).press("Enter");
+    const trigger = page.getByRole("button", { name: /1\.2 · Landscape/ });
+    assert.deepEqual(loaded, []);
+    await trigger.press("Enter");
     const dialog = page.getByRole("dialog");
     await dialog.locator("img").evaluate((image) => image.decode());
     assert.equal(
       await dialog.locator("img").evaluate((image) => image.src),
       origin + url + "?line=0&photo=1",
     );
-    assert.match(await dialog.innerText(), /15 px.*240 × 160 px/);
-    assert.equal(await dialog.getByRole("button").count(), 1);
+    assert.match(await dialog.innerText(), /15 px.*240 × 160 px/s);
+    assert.deepEqual(loaded, ["line=0&photo=1"]);
+    assert.equal(await dialog.getByRole("button").count(), 3);
+    const previous = dialog.getByRole("button", {
+      name: /Previous photo|Predchádzajúca fotografia/,
+    });
+    const next = dialog.getByRole("button", {
+      name: /Next photo|Ďalšia fotografia/,
+    });
+    assert.match(await dialog.innerText(), /2 \/ 3/);
+    assert.match(await dialog.innerText(), /Copies: 3|Počet kópií: 3/);
+    assert.equal(
+      await dialog.locator("div[aria-hidden]").evaluate((el) => el.style.inset),
+      "0% 15% 0% 5%",
+    );
     if (process.env.STAFF_SHOTS) {
       await page.screenshot({
         path: process.env.STAFF_SHOTS + "/framing-" + width + ".png",
         animations: "disabled",
       });
     }
+    await next.click();
+    await dialog
+      .locator('img[src$="?line=1&photo=0"]')
+      .evaluate((image) => image.decode());
+    assert.match(await dialog.innerText(), /3 \/ 3/);
+    assert.match(await dialog.innerText(), /Greeting cards|Pohľadnice/);
+    assert.match(await dialog.innerText(), /105 × 148 mm/);
+    assert.match(await dialog.innerText(), /Sets: 2|Počet súprav: 2/);
+    assert.doesNotMatch(await dialog.innerText(), /240 × 160 px/);
+    assert.ok(await next.isDisabled());
+    await page.keyboard.press("ArrowRight");
+    assert.match(await dialog.innerText(), /3 \/ 3/);
+    await page.keyboard.press("ArrowLeft");
+    await dialog.locator('img[src$="?line=0&photo=1"]').waitFor();
+    await previous.click();
+    await dialog.locator('img[src$="?line=0&photo=0"]').waitFor();
+    assert.match(await dialog.innerText(), /1 \/ 3/);
+    assert.match(await dialog.innerText(), /Copies: 2|Počet kópií: 2/);
+    assert.ok(await previous.isDisabled());
+    await page.keyboard.press("ArrowLeft");
+    assert.match(await dialog.innerText(), /1 \/ 3/);
+    await page.keyboard.press("ArrowRight");
+    await dialog.locator('img[src$="?line=0&photo=1"]').waitFor();
+    assert.match(await dialog.innerText(), /15 px.*240 × 160 px/s);
+    await next.click();
+    await dialog.locator('img[src$="?line=1&photo=0"]').waitFor();
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    await page.locator("#photo-0-1 button:focus").waitFor({ timeout: 3000 });
+    loaded.length = 0;
     await page.locator("main details summary").first().click();
     await capture("review-" + width);
     if (width === 390) {
@@ -336,10 +396,10 @@ test("private print queue, original downloads and independent payment records", 
     download.headers()["content-disposition"],
     /Pixea-2601001234.zip/,
   );
-  const entries = unzipSync(await download.body());
+  const zip = await download.body();
+  const entries = unzipSync(zip);
   const manifest = new TextDecoder().decode(entries["Pixea.txt"]);
-  assert.match(manifest, /1\/1-Landscape.jpg × 2/);
-  assert.match(manifest, /1\/2-Landscape.jpg × 3/);
+  assert.match(manifest, /Copies: 5/);
   assert.match(manifest, /Sets: 2/);
   assert.match(
     manifest,
@@ -354,15 +414,39 @@ test("private print queue, original downloads and independent payment records", 
     new TextDecoder().decode(skEntries["Pixea.txt"]),
     /Poznámka k objednávke\n> Please pack prints separately\./,
   );
-  for (const [name, index] of [
-    ["1/1", 0],
-    ["1/2", 1],
-    ["2/1", 0],
-  ]) {
+  const paths = [
+    "1/1-2x-Landscape.jpg",
+    "1/2-3x-Landscape.jpg",
+    "2-2x/1-Landscape.jpg",
+  ];
+  for (const archive of [entries, skEntries]) {
+    assert.deepEqual(Object.keys(archive), ["Pixea.txt", ...paths]);
+    const sheet = new TextDecoder().decode(archive["Pixea.txt"]);
     assert.deepEqual(
-      Buffer.from(entries[name + "-Landscape.jpg"]),
-      bytes[index],
+      sheet.split("\n").filter((line) => /^\d+.*\//.test(line)),
+      paths,
     );
+    for (const [i, path] of paths.entries())
+      assert.deepEqual(Buffer.from(archive[path]), bytes[i % 2]);
+  }
+  for (const [i, query] of [
+    "line=0&photo=0",
+    "line=0&photo=1",
+    "line=1&photo=0",
+  ].entries()) {
+    const file = await admin.request.get(url + "?" + query);
+    assert.deepEqual(await file.body(), bytes[i % 2]);
+    assert.equal(
+      file.headers()["content-disposition"],
+      "attachment; filename*=UTF-8''" + paths[i].replace("/", "-"),
+    );
+  }
+  if (process.env.PRINT_SAMPLES) {
+    const dir = process.env.PRINT_SAMPLES;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(dir + "/Pixea-2601001234.zip", zip);
+    writeFileSync(dir + "/en-Pixea.txt", entries["Pixea.txt"]);
+    writeFileSync(dir + "/sk-Pixea.txt", skEntries["Pixea.txt"]);
   }
 
   const actions = JSON.parse(
@@ -457,6 +541,95 @@ test("private print queue, original downloads and independent payment records", 
   await page.reload();
   assert.equal(await page.getByText("Record cancellation").count(), 0);
   assert.equal(await page.getByLabel("Order status").count(), 0);
+  const dialog = page.getByRole("dialog");
+  await page.route(/orders\/A\?line=0&photo=1$/, (route) => route.abort(), {
+    times: 1,
+  });
+  await page.goto("/en/orders/A");
+  await page.getByRole("button", { name: /1\.2 · Landscape/ }).click();
+  await dialog.getByText("No preview available.").waitFor();
+  assert.equal(await dialog.locator("img").count(), 0);
+  await page.keyboard.press("ArrowLeft");
+  await dialog.locator("img").evaluate((image) => image.decode());
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  const image = readFileSync("public/family.jpg");
+  const portrait = {
+    ...files[1],
+    name: "IMG_4560.jpg",
+    s3Key: "job/" + crypto.randomUUID(),
+    size: image.length,
+    metadata: { width: 640, height: 427 },
+    crop: { x: 40, y: 50 },
+  };
+  await photos.put("original/" + portrait.s3Key, image);
+  await photos.put("thumbnail/" + portrait.s3Key, image);
+  const review = structuredClone(lines);
+  review[0].item.size.dimensions = [130, 180];
+  delete review[0].item.comment;
+  review[0].item.files.items[1] = portrait;
+  review[1].item.files.items[0] = { ...portrait, hasThumbnail: false };
+  await db
+    .prepare(
+      `UPDATE "order" SET snapshot=json_set(snapshot, '$.lines',json(?)) WHERE id='D'`,
+    )
+    .bind(JSON.stringify(review))
+    .run();
+  for (const [route, width, colorScheme] of [
+    ["/en/orders/D", 1280, "light"],
+    ["/sk/objednavky/D", 390, "light"],
+    ["/en/orders/D", 390, "dark"],
+    ["/sk/objednavky/D", 1280, "dark"],
+    ["/sk/objednavky/D", 320, "dark"],
+  ]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
+    await page.emulateMedia({ colorScheme });
+    loaded.length = 0;
+    await page.goto(route);
+    const last = page.getByRole("button", { name: /2\.1 · IMG/ });
+    assert.equal(await last.locator("img").count(), 0);
+    if (width < 400) await last.tap();
+    else await last.click();
+    await dialog.locator("img").evaluate((image) => image.decode());
+    assert.deepEqual(loaded, ["line=1&photo=0"]);
+    assert.match(await dialog.innerText(), /Sets: 2|Počet súprav: 2/);
+    if (width !== 320) {
+      const back = dialog.getByRole("button", {
+        name: /Previous photo|Predchádzajúca fotografia/,
+      });
+      if (width < 400) await back.tap();
+      else await back.click();
+      await dialog
+        .locator('img[src$="?line=0&photo=1"]')
+        .evaluate((image) => image.decode());
+      assert.match(await dialog.innerText(), /20 px.*591 × 427 px/s);
+      assert.match(await dialog.innerText(), /Copies: 3|Počet kópií: 3/);
+    }
+    const position = dialog.getByText(width === 320 ? "3 / 3" : "2 / 3", {
+      exact: true,
+    });
+    assert.ok((await position.boundingBox()).height < 28);
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (process.env.STAFF_SHOTS) {
+      await page.mouse.move(2, 2);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path:
+          process.env.STAFF_SHOTS +
+          "/inspect-" +
+          route.slice(1, 3) +
+          "-" +
+          colorScheme +
+          "-" +
+          width +
+          ".png",
+        animations: "disabled",
+      });
+    }
+    await dialog.getByRole("button", { name: /Close|Zavrieť/ }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
   await photos.delete("original/" + files[1].s3Key);
   assert.equal((await admin.request.get(url + "?archive=1")).status(), 409);
   await page.goto("/en/orders/A");
@@ -480,6 +653,20 @@ test("private print queue, original downloads and independent payment records", 
     assert.equal(await target.locator("a,img").count(), 0);
     assert.equal(await page.locator('main a[href*="archive=1"]').count(), 0);
     await capture("target-" + width);
+    loaded.length = 0;
+    await page.getByRole("button", { name: /1\.1 · Landscape/ }).click();
+    await dialog.locator("img").evaluate((image) => image.decode());
+    await page.keyboard.press("ArrowRight");
+    await dialog
+      .getByText(/Original unavailable|Originál nie je dostupný/)
+      .waitFor();
+    assert.equal(await dialog.locator("img").count(), 0);
+    assert.match(await dialog.innerText(), /2 \/ 3/);
+    await page.keyboard.press("ArrowRight");
+    await dialog.locator("img").evaluate((image) => image.decode());
+    assert.deepEqual(loaded, ["line=0&photo=0", "line=1&photo=0"]);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
   }
 
   const expired = Date.now() - 8 * 86400000;
@@ -513,5 +700,9 @@ test("private print queue, original downloads and independent payment records", 
   ]) {
     assert.equal((await admin.request.get(url + path)).status(), 404);
   }
+  assert.equal(
+    await page.getByRole("button", { name: /Landscape/ }).count(),
+    0,
+  );
   await capture("expired-320");
 });

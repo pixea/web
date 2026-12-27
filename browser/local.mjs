@@ -15,6 +15,7 @@ export async function startShop({
   loseMailResponse,
   attentionHours,
   inbound,
+  sent,
   points,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
@@ -52,6 +53,10 @@ export async function startShop({
             ? "test"
             : "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(sent && {
+          PIXEA_SENT_WEBHOOK_SECRET: sent.secret,
+          PIXEA_INBOUND_RESEND_KEY: "local-inbound",
+        }),
         ...(inbound && {
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",
           PIXEA_INBOUND_WEBHOOK_SECRET: inbound.secret,
@@ -92,6 +97,21 @@ export async function startShop({
           );
           return message
             ? Response.json(message)
+            : new Response(null, { status: 503 });
+        }
+        if (
+          sent &&
+          request.method === "GET" &&
+          request.url.startsWith("https://api.resend.com/emails") &&
+          request.headers.get("authorization") === "Bearer local-inbound"
+        ) {
+          const path = new URL(request.url).pathname;
+          const item =
+            path === "/emails"
+              ? { data: sent.list(), has_more: false, object: "list" }
+              : sent.get(path.split("/").at(-1));
+          return item
+            ? Response.json(item)
             : new Response(null, { status: 503 });
         }
         if (

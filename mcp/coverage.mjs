@@ -40,11 +40,11 @@ export const coverage = [
     "staff",
     ["orders"],
     ["pending_orders"],
-    "Pagination and fulfilled order history",
+    "Search, pagination and fulfilled order history",
   ],
   [
     "staff",
-    ["orders/[id]", "orders/attention", "orders/transfers"],
+    ["orders/[id]", "orders/attention", "orders/messages", "orders/transfers"],
     [],
     "Production, communications, downloads and payments",
   ],

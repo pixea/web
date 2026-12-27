@@ -1,3 +1,4 @@
+import { verifyEvent } from "@/shop/resend-event";
 import { Resend, type GetReceivingEmailResponseSuccess } from "resend";
 import { z } from "zod";
 import getDb from "@/db";
@@ -83,34 +84,9 @@ export async function POST(request: Request) {
   const webhookSecret = process.env.PIXEA_INBOUND_WEBHOOK_SECRET;
   if (process.env.PIXEA_ENVIRONMENT !== "production" || !key || !webhookSecret)
     return response(404);
-  if (!request.body || Number(request.headers.get("content-length")) > 65536)
-    return response(413);
   const resend = new Resend(key);
-  let event;
-  try {
-    const reader = request.body.getReader();
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    let size = 0,
-      payload = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > 65536) return response(413);
-      payload += decoder.decode(value, { stream: true });
-    }
-    event = resend.webhooks.verify({
-      webhookSecret,
-      payload: payload + decoder.decode(),
-      headers: {
-        id: request.headers.get("svix-id") ?? "",
-        timestamp: request.headers.get("svix-timestamp") ?? "",
-        signature: request.headers.get("svix-signature") ?? "",
-      },
-    });
-  } catch {
-    return response(401);
-  }
+  const event = await verifyEvent(request, resend, webhookSecret);
+  if (event instanceof Response) return event;
   if (event.type !== "email.received") return response(204);
   const parsed = inbound.safeParse(event.data);
   if (!parsed.success) return response(400);

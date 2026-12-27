@@ -7,5 +7,6 @@
   "0006_order_corrections.sql": "51e38f91111da17d48e08d3b238d9aedd12873e4f5ca36f7dcf6d04ddd18fa24",
   "0007_photo_retention.sql": "5e0c84793381d1e99453dec7d0a5bfe63491f0a02721ae3a0f4995a66352bd40",
   "0008_order_cancellation.sql": "f1b96110017e0150e2aa804aa3763b8ba2d28a1cb7c09252880039d2c69ed77b",
-  "0009_order_replies.sql": "ecb20a4848c5cc25ddf3d8f81bac86fd72465e376d6a1919eb027c2489941e2b"
+  "0009_order_replies.sql": "ecb20a4848c5cc25ddf3d8f81bac86fd72465e376d6a1919eb027c2489941e2b",
+  "0010_staff_messages.sql": "8726f4e05cc2ce6ea0679a9fd908111a9dc1b9c042623ce9bec263b3dc782754"
 }

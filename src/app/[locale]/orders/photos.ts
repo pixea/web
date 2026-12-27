@@ -1,13 +1,9 @@
 import type { Locales } from "@/i18n/locales";
 import type { AcceptedOrder } from "@/shop/orders";
 import { printCrop } from "@/utils/photo-fit";
-import { photoFilename } from "@/shop/archive";
+import { printFile } from "@/shop/archive";
 import { getPhotos } from "@/utils/s3";
 import { staff } from "./labels";
-
-export function archivePath(line: number, photo: number, name: string) {
-  return `${line + 1}/${photo + 1}-${photoFilename(name)}`;
-}
 
 export function printJob(order: AcceptedOrder, locale: Locales) {
   const t = staff[locale];
@@ -29,11 +25,8 @@ export function printJob(order: AcceptedOrder, locale: Locales) {
       );
     }
     return line.item.files.items.map((file, j) => {
-      const copies = line.perPhoto
-        ? (file.pieces ?? line.item.files.pieces ?? 1)
-        : line.quantity;
-      const name = archivePath(i, j, file.name);
-      instructions.push(name + (line.perPhoto ? " × " + copies : ""));
+      const { name, copies } = printFile(line, i, j);
+      instructions.push(name);
       const crop = printCrop(file, line.item.size.dimensions, locale);
       if (crop) instructions.push("  " + crop);
       return {
