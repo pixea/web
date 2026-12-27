@@ -7,13 +7,7 @@ import type { Destination } from "@/shop/model";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 
-function normalize(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/(\d{3}) (\d{2})\b/g, "$1$2");
-}
+import { indexPoints, matchPoints } from "@/shop/locations";
 
 export default function PickupPoint({
   locale,
@@ -33,10 +27,7 @@ export default function PickupPoint({
   const [invalid, setInvalid] = useState(false);
   const control = useRef<HTMLDivElement>(null);
   const hint = useId();
-  const indexed = useMemo(
-    () => points.map((point) => ({ ...point, search: normalize(point.label) })),
-    [points],
-  );
+  const indexed = useMemo(() => indexPoints(points), [points]);
   if (points.length <= 8)
     return (
       <label className="mt-4 grid gap-1.5 text-sm font-semibold">
@@ -57,10 +48,7 @@ export default function PickupPoint({
         </select>
       </label>
     );
-  const words = normalize(query).trim().split(/\s+/);
-  const results = indexed.filter((point) =>
-    words.every((word) => point.search.includes(word)),
-  );
+  const results = matchPoints(indexed, query);
   function select(id: string) {
     onSelect(id);
     setInvalid(false);

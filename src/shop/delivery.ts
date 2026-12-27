@@ -58,16 +58,26 @@ export function shipping(): Shipping | undefined {
   }
 }
 
+export function deliveryFees(
+  config: Shipping,
+  delivery: Details["delivery"],
+  payment: Details["payment"],
+) {
+  const method = config[delivery];
+  if (!method || (payment === "transfer" && !config.transfer)) return;
+  const paymentFee = payment === "collection" ? method.collection : 0;
+  if (paymentFee === undefined) return;
+  return { deliveryFee: method.fee, paymentFee };
+}
+
 export function shippingQuote(config: Shipping, raw: unknown) {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return;
   const d = parsed.data;
-  const method = config[d.delivery];
-  if (!method) return;
+  const fees = deliveryFees(config, d.delivery, d.payment);
+  if (!fees) return;
   const bank = d.payment === "transfer" ? merchant() : undefined;
-  if (d.payment === "transfer" && (!config.transfer || !bank)) return;
-  const paymentFee = d.payment === "collection" ? method.collection : 0;
-  if (paymentFee === undefined) return;
+  if (d.payment === "transfer" && !bank) return;
   const destination =
     d.delivery === "zbox"
       ? config.points.find((p) => p.id === d.point)?.label
@@ -84,5 +94,5 @@ export function shippingQuote(config: Shipping, raw: unknown) {
     d.delivery === "zbox"
       ? { ...d, address: { street: "", city: "", zip: "", additional: "" } }
       : { ...d, point: "" };
-  return { checkout, destination, deliveryFee: method.fee, paymentFee, bank };
+  return { checkout, destination, ...fees, bank };
 }

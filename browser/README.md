@@ -6,6 +6,7 @@ Run a check on demand after a **trusted push to pixea/web**. The browser uses th
 | --- | --- |
 | `smoke` | Slovak mobile and English desktop carts, language, layout width, product selection and item editor. Requires an active product. |
 | `upload` | Smoke plus a generated JPEG through the real file input. Checks a decoded thumbnail before and after reload. |
+| `batch` | Both languages of the first public product and order page, with the browser cache cleared and then reused. Upload six different generated JPEGs and require six distinct thumbnails after reload. |
 | `order` | Upload plus one paid request using the preview key. Checks the count, matte finish, 10 × 15 cm size and price on screen. Requires that product in the test catalog. Accepts the quote in the synthetic cart and stops at Delivery before entering any contact details. |
 | `roles` | Signed-out redirect, synthetic customer and admin profiles, denial and admission to product administration. |
 
@@ -49,3 +50,8 @@ Use `CHROMIUM_PATH` for an existing Chromium executable. Local smoke and upload 
 Use Node 24, run `npm ci` at the root and `npm ci --prefix browser`, then install Chromium with `npx --prefix browser playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run cf:check`, `npm run test:cloudflare` and `npm run test:journey` in that order. The browser cases run serially against fresh local shops. Keep this shell free of production secrets. Use `node --test browser/journey.mjs` for the short guest upload check.
 
 Run `npm run check:shop` against local D1 and local runtime settings. The command reports missing fields by name. It expects both payment methods for the first-order rehearsal. A pass cannot establish sender verification, legal approval, complete material coverage, remote access controls or readiness to launch. See [release checks](../docs/release-checks.md).
+
+For the first-order handoff alone, run `node --test --test-concurrency=1 browser/checkout.mjs browser/identity.mjs` after the build. The English guest orders with a transfer and the Slovak customer pays on collection. Each run takes two photos from five to seven prints, interrupts submission, verifies the private receipt, opens the staff ZIP and compares its two originals and manifest to the upload. It records the exact payment, sends a question, delivers the order and verifies one feedback invitation and response. The identity cases exercise a separate browser, simultaneous cart transfers, reused links and customer isolation. All deliveries and payments are synthetic.
+
+
+Run `node --test browser/batch.mjs` to rehearse the six-photo check locally. For one authorized remote sample use the same connector command with `batch` instead of `upload`. Run serially. Each run uses a new guest cart and the same bounded cleanup as the upload check. The result gives page times to visible main content, the final upload acknowledgement, all thumbnails ready, reload time, request count and Access propagation retries. A cold browser cache says nothing about whether the Worker was already running. Browser cancellations after a successful action response have a separate count. Storage failures, extra upload requests, failed navigation and HTTP errors fail the check. The test stops before placing an order or requesting interpretation.

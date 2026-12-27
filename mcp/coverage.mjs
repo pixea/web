@@ -8,14 +8,14 @@ export const coverage = [
   [
     "customer",
     ["order", "order/item/[id]"],
-    ["quote_prints"],
-    "Upload, save, size changes, delivery and confirmed checkout",
+    ["quote_prints", "find_pickup_points"],
+    "Upload, save, size changes, saved delivery and confirmed checkout",
   ],
   [
     "customer",
     ["about", "contact", "delivery", "terms", "privacy"],
-    [],
-    "Shop information and approved policies",
+    ["shop_information"],
+    "Approved policies and contact form submission",
   ],
   [
     "customer",
@@ -40,7 +40,7 @@ export const coverage = [
     "staff",
     ["orders"],
     ["pending_orders"],
-    "Filtering and fulfilled order history",
+    "Pagination and fulfilled order history",
   ],
   [
     "staff",
