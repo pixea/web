@@ -3,8 +3,7 @@ import { runInvoices } from "../src/shop/invoices/run.ts";
 import { fioCron, pollFio } from "../src/shop/fio.ts";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
-import { sweep } from "./storage.mjs";
-import { notify, unsubscribe } from "./notifications.mjs";
+import { runRetention, unsubscribe } from "./notifications.mjs";
 
 export default {
   ...app,
@@ -31,16 +30,13 @@ export default {
       await reconcileDeliveries(env).catch(() => console.warn("Verteco status unavailable"));
     }
     const now = event.scheduledTime;
-    const summary = await sweep(env, now, env.PIXEA_RETENTION === "apply");
-    console.log("Photo retention", summary);
-    if (
+    const summary = await runRetention(
+      env,
+      now,
+      env.PIXEA_RETENTION === "apply",
+      event.cron === "17 3 * * *",
       env.PIXEA_NOTICES === "enabled" &&
-      (event.cron === "17 3 * * *" || summary.failed)
-    )
-      await notify(
-        env,
-        now,
-        async (key, to, subject, text, headers, html) => {
+        (async (key, to, subject, text, headers, html) => {
           const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -59,9 +55,8 @@ export default {
           });
           if (!response.ok)
             throw Error("Notice delivery failed " + response.status);
-        },
-        summary.failed,
-        event.cron === "17 3 * * *",
-      );
+        }),
+    );
+    console.log("Photo retention", summary);
   },
 };

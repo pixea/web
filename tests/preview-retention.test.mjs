@@ -64,6 +64,12 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
     for (const s of file.sql.split("--> statement-breakpoint"))
       if (s.trim()) await db.prepare(s).run();
   const bucket = await mf.getR2Bucket("PHOTOS");
+  await db
+    .prepare(
+      "INSERT INTO retentionLog VALUES('cleanup:2026-07-01',?,'pending','cleanup')",
+    )
+    .bind(Date.parse("2026-07-01"))
+    .run();
   const key = "a".repeat(64) + "/" + crypto.randomUUID();
   await bucket.put("original/" + key, "test");
   const cart = {
@@ -87,8 +93,18 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
       ).text(),
       "OK",
     );
-  for (let i = 0; i < 80 && !mail.length; i++) await pause(100);
-  assert.equal(mail.length, 1);
+  for (let i = 0; i < 80 && mail.length < 2; i++) await pause(100);
+  assert.equal(mail.length, 2);
+  const alert = mail.shift();
+  assert.equal(alert.to, "info@pixea.sk");
+  assert.equal(alert.subject, "[Preview] Pixea · Photo cleanup failed");
+  assert.match(alert.text, /2026-07-01/);
+  assert.equal(
+    await db
+      .prepare("SELECT state FROM retentionLog WHERE key='cleanup:2026-07-01'")
+      .first("state"),
+    "sent",
+  );
   assert.match(mail[0].subject, /^\[Preview\]/);
   assert.match(mail[0].text, /https:\/\/dev\.pixea\.sk\//);
   assert.ok(

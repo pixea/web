@@ -6,7 +6,7 @@ import {
   catalogMatches,
   catalogSnapshot,
 } from "../src/shop/discounts.ts";
-import { day } from "./storage.mjs";
+import { day, sweep } from "./storage.mjs";
 import { selection } from "./cart-summary.mjs";
 import { reminder, stopReminders } from "./reminder.mjs";
 
@@ -62,7 +62,69 @@ JOIN user u ON u.id=r.userId
 WHERE p.enabled AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.expiresAt<=? AND g.expiresAt>?
 `;
 
-export async function notify(env, now, send, failures, daily = true) {
+function mailKey(id) {
+  return (
+    "mail:" + createHash("sha256").update(JSON.stringify(id)).digest("hex")
+  );
+}
+
+async function cleanupAlert(env, now, send, failed) {
+  const db = env.DB;
+  const today = "cleanup:" + new Date(now).toISOString().slice(0, 10);
+  let pending;
+  try {
+    if (failed)
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO retentionLog SELECT ?,?,'pending','cleanup'
+           WHERE NOT EXISTS (SELECT 1 FROM retentionLog WHERE key=?)`,
+        )
+        .bind(today, now, mailKey(["cleanup", Math.floor(now / day)]))
+        .run();
+    pending = await db
+      .prepare(
+        `SELECT key,since FROM retentionLog WHERE key GLOB 'cleanup:*'
+         AND state='pending' AND reason='cleanup' ORDER BY key LIMIT 1`,
+      )
+      .first();
+  } catch (error) {
+    if (!failed) throw error;
+    pending = { key: today, since: now };
+  }
+  if (!pending) return;
+  if (!env.PIXEA_STAFF_EMAIL) throw Error("Missing staff address");
+  const date = new Date(pending.since).toISOString().slice(0, 10);
+  await send(
+    pending.key,
+    env.PIXEA_STAFF_EMAIL,
+    "Pixea · Photo cleanup failed",
+    `Photo cleanup failed on ${date} UTC. Check the scheduled Worker and retentionLog.`,
+  );
+  await db
+    .prepare(
+      "UPDATE retentionLog SET state='sent' WHERE key=? AND state='pending'",
+    )
+    .bind(pending.key)
+    .run();
+}
+
+export async function runRetention(env, now, apply, daily, send) {
+  let summary;
+  try {
+    summary = await sweep(env, now, apply);
+  } finally {
+    if (apply && send)
+      try {
+        await cleanupAlert(env, now, send, !summary || summary.failed);
+      } catch {
+        console.error("Pixea cleanup alert could not be confirmed");
+      }
+  }
+  if (daily && send) await notify(env, now, send);
+  return summary;
+}
+
+export async function notify(env, now, send) {
   const db = env.DB;
   const origin =
     env.PIXEA_ENVIRONMENT === "preview"
@@ -70,8 +132,7 @@ export async function notify(env, now, send, failures, daily = true) {
       : "https://pixea.sk";
   async function once(id, email, compose, eligible) {
     if (!email) return;
-    const key =
-      "mail:" + createHash("sha256").update(JSON.stringify(id)).digest("hex");
+    const key = mailKey(id);
     if (
       await db
         .prepare("SELECT 1 FROM retentionLog WHERE key=?")
@@ -95,17 +156,6 @@ export async function notify(env, now, send, failures, daily = true) {
       .bind(key, now)
       .run();
   }
-  if (failures)
-    await once(
-      ["cleanup", Math.floor(now / day)],
-      env.PIXEA_STAFF_EMAIL,
-      () => ({
-        subject: "Pixea · Photo cleanup failed",
-        text: failures + " objects need review.",
-      }),
-      () => true,
-    );
-  if (!daily) return;
   const horizon = now + 14 * day;
   const rows = await db.prepare(gallerySql).bind(horizon, horizon, now).all();
   for (const row of rows.results) {

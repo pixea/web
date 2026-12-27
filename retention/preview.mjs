@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
-import { sweep, day } from "./storage.mjs";
-import { notify, unsubscribe } from "./notifications.mjs";
+import { day } from "./storage.mjs";
+import { runRetention, unsubscribe } from "./notifications.mjs";
 
 // Only the persistent dev preview exports this class. All feature previews
 // use the same test data, so they must not install independent timers.
@@ -19,13 +19,9 @@ export class PreviewRetention extends DurableObject {
     const now = Date.now();
     const hour = 3600000;
     await this.ctx.storage.setAlarm(now + hour);
-    const summary = await sweep(env, now, true);
-    console.log("Preview photo retention", summary);
     const last = await this.ctx.storage.get("lastNotices");
     const daily = !last || Math.floor(now / day) > Math.floor(last / day);
-    if (!daily && !summary.failed) return;
-    if (!env.PIXEA_PREVIEW_RESEND_KEY) throw Error("Missing preview mail key");
-    await notify(
+    const summary = await runRetention(
       {
         DB: env.DB,
         AUTH_SECRET: env.AUTH_SECRET,
@@ -34,29 +30,33 @@ export class PreviewRetention extends DurableObject {
         PIXEA_STAFF_EMAIL: "info@pixea.sk",
       },
       now,
-      async (key, to, subject, text, headers, html) => {
-        const response = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + env.PIXEA_PREVIEW_RESEND_KEY,
-            "Content-Type": "application/json",
-            "Idempotency-Key": "preview-" + key,
-          },
-          body: JSON.stringify({
-            from: "Pixea <no-reply@pixea.sk>",
-            to,
-            subject: "[Preview] " + subject,
-            text,
-            html,
-            headers,
-          }),
-        });
-        if (!response.ok)
-          throw Error("Preview notice delivery failed " + response.status);
-      },
-      summary.failed,
+      true,
       daily,
+      env.PIXEA_PREVIEW_RESEND_KEY &&
+        (async (key, to, subject, text, headers, html) => {
+          const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + env.PIXEA_PREVIEW_RESEND_KEY,
+              "Content-Type": "application/json",
+              "Idempotency-Key": "preview-" + key,
+            },
+            body: JSON.stringify({
+              from: "Pixea <no-reply@pixea.sk>",
+              to,
+              subject: "[Preview] " + subject,
+              text,
+              html,
+              headers,
+            }),
+          });
+          if (!response.ok)
+            throw Error("Preview notice delivery failed " + response.status);
+        }),
     );
+    console.log("Preview photo retention", summary);
+    if ((daily || summary.failed) && !env.PIXEA_PREVIEW_RESEND_KEY)
+      throw Error("Missing preview mail key");
     if (daily) await this.ctx.storage.put("lastNotices", now);
   }
 }
