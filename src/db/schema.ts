@@ -227,6 +227,10 @@ export const orders = sqliteTable(
     index("orders_by_created").on(table.created, table.id),
     index("orders_by_user").on(table.userId),
     index("orders_by_email").on(table.email, table.created),
+    index("orders_by_phone").on(
+      sql`replace(replace(replace(replace(replace(replace(replace(phone,' ',''),'+',''),'-',''),'.',''),'/',''),'(',''),')','')`,
+      table.created,
+    ),
     index("orders_by_status").on(table.status, table.created, table.id),
   ],
 );
@@ -234,6 +238,32 @@ export const orders = sqliteTable(
 export type User = InferSelectModel<typeof users>;
 export type Product = InferSelectModel<typeof products>;
 export type Order = InferSelectModel<typeof orders>;
+
+const deliveryFields = () => ({
+  tag: text().unique(),
+  providerId: text(),
+  payload: text(),
+  lease: text(),
+  tried: text(),
+  sent: text(),
+});
+
+export const directMail = sqliteTable(
+  "directMail",
+  {
+    id: id(),
+    recipient: text().notNull(),
+    subject: text().notNull(),
+    locale: text({ enum: ["en", "sk"] }).notNull(),
+    note: text().notNull(),
+    created: text().notNull().default(now),
+    ...deliveryFields(),
+  },
+  (table) => [
+    index("mail_recipient").on(table.recipient, table.created),
+    index("direct_mail_sent").on(table.sent, table.id),
+  ],
+);
 
 export const outbox = sqliteTable(
   "outbox",
@@ -247,12 +277,14 @@ export const outbox = sqliteTable(
     status: text({ enum: orderStatuses }).notNull(),
     note: text(),
     created: text(),
-    payload: text(),
-    lease: text(),
-    tried: text(),
-    sent: text(),
+    subject: text(),
+    locale: text({ enum: ["en", "sk"] }),
+    ...deliveryFields(),
   },
   (table) => [
+    index("order_mail_sent")
+      .on(table.sent, table.id)
+      .where(sql`${table.staff}=0 and ${table.sent} is not null`),
     index("mail_queue").on(
       table.orderId,
       table.staff,

@@ -9,7 +9,7 @@ import { getResend } from "@/emails";
 import { copy, money } from "./copy";
 import type { Line } from "./model";
 import { findOrder, type AcceptedOrder } from "./orders";
-import { cancellationId, deliver, type Message } from "./outbox";
+import { cancellationId, deliver, queue, type Message } from "./outbox";
 import { replyAddress } from "./reply-address";
 
 export { cancellationId };
@@ -55,15 +55,20 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   if (!origin || !to || !/^https:\/\/[a-z0-9.-]+$/i.test(origin))
     throw Error("Missing mail settings");
   const { snapshot, reference } = order;
-  const locale = staff ? "sk" : snapshot.locale;
+  const locale = staff ? "sk" : (message.locale ?? snapshot.locale);
   const t = copy[locale];
   const letter = letters[locale];
   const { status, note } = message;
   const alert = staff && message.id.startsWith("reply-");
-  const afterDelivery = message.id.startsWith("note-");
+  const standalone = message.id.startsWith("note-");
   const correction = message.id.startsWith("correction-");
   const cancelled = message.id === cancellationId(order.id);
-  const first = !staff && !correction && !cancelled && message.revision === 0;
+  const first =
+    !staff &&
+    !correction &&
+    !cancelled &&
+    !standalone &&
+    message.revision === 0;
   const replyTo =
     !staff && !cancelled ? await replyAddress(order.id) : undefined;
   const address = replyTo ?? support.email ?? undefined;
@@ -112,11 +117,11 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       if (snapshot.paymentFee)
         details.push(`${t.collection} · ${money(snapshot.paymentFee, locale)}`);
       if (snapshot.terms) details.push(t.attached);
-    } else if (status === "delivered" && !afterDelivery) {
+    } else if (status === "delivered" && !standalone) {
       intro += " " + letter.privacy;
       action = letter.feedback;
     } else if (note) {
-      title = letter.note;
+      title = message.locale && message.subject ? message.subject : letter.note;
       replyByEmail = !!address;
       intro = replyByEmail ? letter.reply : "";
     } else if (status === "delivery") {
@@ -126,7 +131,11 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       const remaining = snapshot.lines.length - shipment.length;
       if (remaining) shipment.push(letter.more(remaining));
     }
-    if (first || staff || (status === "delivery" && payment === "collection")) {
+    if (
+      first ||
+      staff ||
+      (!standalone && status === "delivery" && payment === "collection")
+    ) {
       const label = order.paid
         ? t.received
         : payment === "collection"
@@ -136,25 +145,24 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     }
   }
 
+  const personal = standalone || title === letter.note;
   const summary = [
     t.order + " " + reference,
     !cancelled &&
-      (first || staff || correction || title === letter.note) &&
+      (first || staff || correction || personal) &&
       t.status[status],
   ]
     .filter(Boolean)
     .join(" · ");
-  const subject = "Pixea · " + title + " · " + reference;
+  const subject =
+    message.locale && message.subject
+      ? message.subject
+      : "Pixea · " + title + " · " + reference;
   const href =
     origin +
     (staff
       ? "/sk/objednavky/" + order.id + (alert ? "#conversation" : "")
-      : await createOrderLink(
-          order.id,
-          locale,
-          undefined,
-          title === letter.note,
-        ));
+      : await createOrderLink(order.id, locale, undefined, personal));
   const html = await render(
     OrderEmail({
       locale,
@@ -197,6 +205,45 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   };
 }
 
+async function direct(message: Message) {
+  const { locale, subject, note } = message;
+  const to = await getDb()
+    .$client.prepare("SELECT recipient FROM directMail WHERE id=?")
+    .bind(message.id)
+    .first<string>("recipient");
+  if (!to || !locale || !subject || !note) throw Error("Missing message");
+  const intro = support.email ? letters[locale].reply : "";
+  return {
+    from: "Pixea <no-reply@pixea.sk>",
+    replyTo: support.email ?? undefined,
+    to,
+    subject,
+    html: await render(
+      OrderEmail({
+        locale,
+        title: subject,
+        summary: "",
+        note,
+        intro,
+        shipment: [],
+        action: "",
+        replyByEmail: true,
+        details: [],
+      }),
+    ),
+    text: [
+      subject,
+      note,
+      intro,
+      supportLinks(locale)
+        .map((link) => link.label)
+        .join(" "),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+
 export async function flush(id: string) {
   if (
     process.env.PIXEA_ENVIRONMENT === "preview" ||
@@ -204,13 +251,15 @@ export async function flush(id: string) {
   )
     return;
   const db = getDb().$client;
+  const independent = queue(id).table === "directMail";
   await Promise.all(
-    [false, true].map((staff) =>
+    (independent ? [false] : [false, true]).map((staff) =>
       deliver(
         db,
         id,
         staff,
         async (row) => {
+          if (independent) return direct(row);
           const order = await findOrder(id);
           if (!order) throw Error("Order unavailable");
           return compose(order, row, staff);
