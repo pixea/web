@@ -15,7 +15,8 @@ function digest(token: string) {
 export async function createOrderLink(
   id: string,
   locale: Locales,
-  validHours = Number(process.env.PIXEA_LINK_HOURS ?? 24)
+  validHours = Number(process.env.PIXEA_LINK_HOURS ?? 24),
+  conversation = false,
 ) {
   if (!Number.isFinite(validHours) || validHours <= 0)
     throw new Error("Invalid order link lifetime");
@@ -31,7 +32,7 @@ export async function createOrderLink(
     token: digest(`${locale}.${id}.${key}`),
     expires: new Date(Date.now() + validHours * 3600000),
   });
-  return `/${locale}/auth?order=${id}#${key}`;
+  return `/${locale}/auth?order=${id}${conversation ? "&conversation=1" : ""}#${key}`;
 }
 
 export async function getOrderAddress(id: string, token: string) {
@@ -40,15 +41,15 @@ export async function getOrderAddress(id: string, token: string) {
     .from(orders)
     .innerJoin(
       verificationTokens,
-      eq(orders.email, verificationTokens.identifier)
+      eq(orders.email, verificationTokens.identifier),
     )
     .where(
       and(
         eq(orders.id, id),
         isNotNull(orders.snapshot),
         eq(verificationTokens.token, digest(token)),
-        gt(verificationTokens.expires, new Date())
-      )
+        gt(verificationTokens.expires, new Date()),
+      ),
     );
   return record;
 }
@@ -59,7 +60,7 @@ export async function consumeOrderLink(email: string, token: string) {
     .where(
       and(
         eq(verificationTokens.identifier, email),
-        eq(verificationTokens.token, digest(token))
-      )
+        eq(verificationTokens.token, digest(token)),
+      ),
     );
 }

@@ -246,6 +246,7 @@ export const outbox = sqliteTable(
     revision: integer().notNull(),
     status: text({ enum: orderStatuses }).notNull(),
     note: text(),
+    created: text(),
     payload: text(),
     lease: text(),
     tried: text(),
@@ -257,6 +258,34 @@ export const outbox = sqliteTable(
       table.staff,
       table.sent,
       table.revision,
+    ),
+  ],
+);
+
+export const replyAddresses = sqliteTable("orderReplyAddress", {
+  orderId: text()
+    .primaryKey()
+    .references(() => orders.id),
+  address: text().notNull().unique(),
+});
+
+export const orderReplies = sqliteTable(
+  "orderReply",
+  {
+    id: id(),
+    orderId: text().references(() => orders.id),
+    body: text(),
+    created: text().notNull().default(now),
+    reviewed: text(),
+  },
+  (table) => [
+    index("order_reply_history").on(table.orderId, table.created),
+    index("order_reply_pending")
+      .on(table.created)
+      .where(sql`${table.reviewed} is null`),
+    check(
+      "order_reply_body",
+      sql`${table.body} is null or (${table.orderId} is not null and length(${table.body}) between 1 and 2000)`,
     ),
   ],
 );

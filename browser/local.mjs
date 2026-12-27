@@ -14,6 +14,7 @@ export async function startShop({
   google,
   loseMailResponse,
   attentionHours,
+  inbound,
   points,
 } = {}) {
   const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
@@ -51,6 +52,11 @@ export async function startShop({
             ? "test"
             : "production",
         AUTH_RESEND_KEY: "local-test",
+        ...(inbound && {
+          PIXEA_INBOUND_RESEND_KEY: "local-inbound",
+          PIXEA_INBOUND_WEBHOOK_SECRET: inbound.secret,
+          ...(inbound.route && { PIXEA_REPLY_DOMAIN: "reply.pixea.sk" }),
+        }),
         ...(interpret && {
           OPENAI_API_KEY: "local-stub",
         }),
@@ -76,6 +82,18 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (
+          inbound &&
+          request.url.startsWith("https://api.resend.com/emails/receiving/") &&
+          request.headers.get("authorization") === "Bearer local-inbound"
+        ) {
+          const message = inbound.get(
+            new URL(request.url).pathname.split("/").at(-1),
+          );
+          return message
+            ? Response.json(message)
+            : new Response(null, { status: 503 });
+        }
         if (
           google &&
           request.url === "https://www.googleapis.com/oauth2/v3/certs"

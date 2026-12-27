@@ -1,0 +1,158 @@
+import { test } from "node:test";
+import { randomBytes } from "node:crypto";
+import assert from "node:assert/strict";
+import { Webhook } from "standardwebhooks";
+import { startShop } from "../browser/local.mjs";
+
+async function startInbox(t, { preview = false, route = false } = {}) {
+  const secret = "whsec_" + randomBytes(32).toString("base64");
+  const inbox = new Map(),
+    retrieved = [];
+  const { db, origin, mail, close } = await startShop({
+    checkout: true,
+    preview,
+    inbound: {
+      secret,
+      route,
+      get(id) {
+        retrieved.push(id);
+        return inbox.get(id);
+      },
+    },
+  });
+  t.after(close);
+  const from = "customer@example.invalid",
+    address = randomBytes(24).toString("hex") + "@reply.pixea.sk";
+  await db
+    .prepare(
+      `INSERT INTO "order"(id,email,status,revision,reference,total,snapshot)
+    VALUES ('target',?,'delivery',4,'2601234567',1300,'{"locale":"sk","checkout":{"payment":"transfer"}}')`,
+    )
+    .bind(from)
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO orderReplyAddress(orderId,address) VALUES('target',?)",
+    )
+    .bind(address)
+    .run();
+  const auth = {
+    "Authentication-Results":
+      "mx.example;\r\n dmarc=pass header.from=example.invalid",
+    From: "Ľubo Šimek <customer@example.invalid>",
+    Subject: "Súhlasím s úpravou",
+  };
+  function receive(overrides = {}) {
+    const id = crypto.randomUUID();
+    const item = {
+      id,
+      from,
+      to: [address],
+      headers: auth,
+      subject: "Súhlasím",
+      text: "Ďakujem, áno.\r\n\r\nOn Monday, Pixea wrote:\n> https://pixea.sk/sk/auth?order=private#token",
+      html: "<b>Never render this</b>",
+      message_id: "<" + id + "@example.invalid>",
+      attachments: [],
+      ...overrides,
+    };
+    inbox.set(id, item);
+    return {
+      type: "email.received",
+      created_at: new Date().toISOString(),
+      data: {
+        email_id: id,
+        message_id: item.message_id,
+        from: item.from,
+        to: item.to,
+      },
+    };
+  }
+  async function send(event, { at = new Date(), tamper = "" } = {}) {
+    const body = JSON.stringify(event),
+      id = "msg_" + crypto.randomUUID();
+    const headers = {
+      "content-type": "application/json",
+      "svix-id": id,
+      "svix-timestamp": String(Math.floor(at.getTime() / 1000)),
+      "svix-signature": new Webhook(secret).sign(id, at, body),
+    };
+    const res = await fetch(origin + "/api/order-replies", {
+      method: "POST",
+      headers,
+      body: body + tamper,
+    });
+    return res.status;
+  }
+  return { db, mail, receive, send, inbox, retrieved, auth, address };
+}
+
+test("a signed reply is stored once and alerts only staff, including when outgoing routing is paused", async (t) => {
+  const { db, mail, receive, send, retrieved } = await startInbox(t);
+  const reply = receive();
+  assert.equal(await send(reply, { tamper: " " }), 401);
+  assert.equal(await send(reply, { at: new Date(Date.now() - 600000) }), 401);
+  assert.equal(await send(receive({ to: ["info@example.invalid"] })), 204);
+  assert.equal(await send(receive({ to: ["unknown@reply.pixea.sk"] })), 204);
+  assert.equal(retrieved.length, 0);
+  assert.deepEqual(await Promise.all([send(reply), send(reply)]), [204, 204]);
+  assert.equal(await send(reply), 204);
+  assert.equal(mail.length, 1);
+  assert.equal(mail[0].to, "staff@example.invalid");
+  assert.match(mail[0].text, /2601234567[^]*target#conversation/);
+  assert.doesNotMatch(mail[0].text, /Ďakujem|token|Never render/);
+  assert.deepEqual(
+    (await db.prepare("SELECT orderId,body FROM orderReply").all()).results,
+    [{ orderId: "target", body: "Ďakujem, áno." }],
+  );
+  assert.deepEqual(
+    await db.prepare('SELECT revision,paid,status FROM "order"').first(),
+    { revision: 4, paid: 0, status: "delivery" },
+  );
+});
+
+test("ambiguous inbound mail is held by provider ID only and loops are ignored", async (t) => {
+  const { db, mail, receive, send, inbox, auth } = await startInbox(t, {
+    route: true,
+  });
+  const transient = receive();
+  inbox.delete(transient.data.email_id);
+  assert.equal(await send(transient), 503);
+  assert.equal(
+    await send(
+      receive({ headers: { ...auth, "Auto-Submitted": "auto-replied" } }),
+    ),
+    204,
+  );
+  const ambiguous = [
+    { from: "other@example.invalid" },
+    { text: null },
+    { text: "https://pixea.sk/en/auth?order=private#token" },
+    { text: "Code: ABCD-1234" },
+    { text: "A".repeat(2001) },
+    { headers: null },
+    { headers: { "Authentication-Results": "dmarc=fail" } },
+    { headers: { "Authentication-Results": "dmarc=pass\r\nOther: fail" } },
+    { attachments: [{ id: "private" }] },
+    { cc: ["extra@example.invalid"] },
+  ];
+  for (const change of ambiguous) {
+    const item = receive(change);
+    assert.equal(await send(item), 204);
+    assert.equal(await send(item), 204);
+  }
+  assert.equal(mail.length, 0);
+  const rows = (await db.prepare("SELECT body,orderId FROM orderReply").all())
+    .results;
+  assert.equal(rows.length, ambiguous.length);
+  assert.ok(rows.every((r) => r.body === null && r.orderId === null));
+});
+
+test("a preview never handles inbound email", async (t) => {
+  const { receive, send, retrieved } = await startInbox(t, {
+    preview: true,
+    route: true,
+  });
+  assert.equal(await send(receive()), 404);
+  assert.equal(retrieved.length, 0);
+});

@@ -168,6 +168,9 @@ export function checkBuild(env, vars, trusted = false) {
     vars.AUTH_SECRET ||
     vars.AUTH_RESEND_KEY ||
     vars.PIXEA_PREVIEW_RESEND_KEY ||
+    vars.PIXEA_INBOUND_RESEND_KEY ||
+    vars.PIXEA_INBOUND_WEBHOOK_SECRET ||
+    vars.PIXEA_REPLY_DOMAIN ||
     vars[production ? "PIXEA_PREVIEW_D1_ID" : "PIXEA_PRODUCTION_D1_ID"]
   ) {
     throw new Error("Unexpected build environment for " + env);

@@ -10,6 +10,7 @@ import { copy, money } from "./copy";
 import type { Line } from "./model";
 import { findOrder, type AcceptedOrder } from "./orders";
 import { cancellationId, deliver, type Message } from "./outbox";
+import { replyAddress } from "./reply-address";
 
 export { cancellationId };
 
@@ -58,14 +59,14 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   const t = copy[locale];
   const letter = letters[locale];
   const { status, note } = message;
-  const href =
-    origin +
-    (staff
-      ? "/sk/objednavky/" + order.id
-      : await createOrderLink(order.id, locale));
+  const alert = staff && message.id.startsWith("reply-");
+  const afterDelivery = message.id.startsWith("note-");
   const correction = message.id.startsWith("correction-");
   const cancelled = message.id === cancellationId(order.id);
   const first = !staff && !correction && !cancelled && message.revision === 0;
+  const replyTo =
+    !staff && !cancelled ? await replyAddress(order.id) : undefined;
+  const address = replyTo ?? support.email ?? undefined;
   const payment = snapshot.checkout.payment;
   let title: string = t.status[status];
   let intro: string = t.progress[status];
@@ -81,7 +82,11 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     return `${line.name[locale]} · ${size} cm · ${count(line.quantity)}`;
   }
 
-  if (cancelled) {
+  if (alert) {
+    title = "Správa od zákazníka";
+    intro = "Zákazník vám napísal k objednávke.";
+    action = "Otvoriť správy";
+  } else if (cancelled) {
     title = t.cancelled;
     intro = t.cancelledText;
   } else if (correction) {
@@ -107,12 +112,12 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       if (snapshot.paymentFee)
         details.push(`${t.collection} · ${money(snapshot.paymentFee, locale)}`);
       if (snapshot.terms) details.push(t.attached);
-    } else if (status === "delivered") {
+    } else if (status === "delivered" && !afterDelivery) {
       intro += " " + letter.privacy;
       action = letter.feedback;
     } else if (note) {
       title = letter.note;
-      replyByEmail = !!support.email;
+      replyByEmail = !!address;
       intro = replyByEmail ? letter.reply : "";
     } else if (status === "delivery") {
       title = letter.delivery;
@@ -140,6 +145,16 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     .filter(Boolean)
     .join(" · ");
   const subject = "Pixea · " + title + " · " + reference;
+  const href =
+    origin +
+    (staff
+      ? "/sk/objednavky/" + order.id + (alert ? "#conversation" : "")
+      : await createOrderLink(
+          order.id,
+          locale,
+          undefined,
+          title === letter.note,
+        ));
   const html = await render(
     OrderEmail({
       locale,
@@ -158,7 +173,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   );
   return {
     from: "Pixea <no-reply@pixea.sk>",
-    replyTo: support.email ?? undefined,
+    replyTo: address,
     to,
     subject,
     html,
