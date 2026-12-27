@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
 
-export async function purchase(t, screenshots, { pricingTests = false } = {}) {
+export async function purchase(
+  t,
+  screenshots,
+  { pricingTests = false, points } = {},
+) {
   const { db, origin, mf, mail, close } = await startShop({
     checkout: true,
     pricingTests,
+    points,
   });
   t.after(close);
   const browser = await chromium.launch({

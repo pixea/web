@@ -448,6 +448,8 @@ for (const locale of ["en", "sk"]) {
           .context()
           .grantPermissions(["clipboard-read", "clipboard-write"], { origin });
         for (const [label, expected] of [
+          ["Amount", (accepted.total / 100).toFixed(2)],
+          ["Beneficiary", snapshot.bank.name],
           ["IBAN", snapshot.bank.iban],
           ["Variable symbol", accepted.reference],
         ]) {

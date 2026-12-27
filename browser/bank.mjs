@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
+import { purchase } from "./purchase.mjs";
 import { importBooked } from "../src/shop/transfers.ts";
 
 test("only staff can inspect and resolve an unmatched movement without collecting a payment", async (t) => {
@@ -95,4 +96,171 @@ test("only staff can inspect and resolve an unmatched movement without collectin
     null,
   );
   assert.equal(mail.length, 0);
+});
+
+test("two private receipts reconcile one booked transfer after reconnect and suppress cancelled requests", async (t) => {
+  const { db, customer, admin, mail, origin, errors } = await purchase(t);
+  const statement = {
+    source: "sample",
+    cursor: "1",
+    after: "",
+    movements: [
+      {
+        id: "BOOKED",
+        reference: "74123",
+        cents: 1250,
+        currency: "EUR",
+        booked: "2026-03-09T08:55:03Z",
+      },
+    ],
+  };
+  const item = {
+    id: "prints",
+    productId: "sample",
+    size: { dimensions: [100, 150] },
+    configuration: [],
+    files: {
+      items: [
+        {
+          id: "file",
+          name: "Beach.jpg",
+          s3Key: "test/beach",
+          pieces: 5,
+          size: 4,
+          hasThumbnail: false,
+        },
+      ],
+      pieces: 1,
+    },
+  };
+  const snapshot = {
+    total: 1250,
+    deliveryFee: 250,
+    paymentFee: 0,
+    destination: "Z-BOX 01, Testovacia 1, Bratislava",
+    checkout: {
+      payment: "transfer",
+      delivery: "zbox",
+      phone: "+421 900 000 000",
+    },
+    bank: { name: "Test Print", iban: "SK5000000000000000000001" },
+    lines: [
+      {
+        item,
+        quantity: 5,
+        perPhoto: true,
+        cents: 1000,
+        name: { en: "Photo print", sk: "Fotografia" },
+        options: { en: [], sk: [] },
+      },
+    ],
+  };
+  for (const [id, reference] of [
+    ["bank", "0000074123"],
+    ["cancelled", "0000074124"],
+  ]) {
+    await db
+      .prepare(
+        `INSERT INTO "order"(id,reference,total,snapshot,email,userId,created) VALUES(?,?,1250,?,'customer@example.invalid','customer','2026-03-08T10:00:00Z')`,
+      )
+      .bind(id, reference, JSON.stringify(snapshot))
+      .run();
+  }
+  await admin.goto("/en/receipt/bank");
+  assert.doesNotMatch(await admin.locator("main").innerText(), /0000074123/);
+  const ctx = customer.context();
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  const second = await ctx.newPage();
+  const tabs = [customer, second];
+  const code = (page) => page.locator('main img[alt="PAY by square"]');
+  await second.setViewportSize({ width: 390, height: 844 });
+  await second.emulateMedia({ colorScheme: "dark" });
+  await Promise.all([
+    customer.goto("/en/receipt/bank"),
+    second.goto("/sk/potvrdenie/bank"),
+  ]);
+  const shot = async (page, key) => {
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.CHECKOUT_SHOTS) {
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: process.env.CHECKOUT_SHOTS + "/" + key + ".png",
+        animations: "disabled",
+        fullPage: false,
+      });
+    }
+  };
+  for (const tab of tabs) await code(tab).waitFor();
+  await shot(customer, "en-bank");
+  await shot(second, "sk-bank-dark");
+  for (const [button, expected] of [
+    ["Suma", "12,50"],
+    ["Príjemca", snapshot.bank.name],
+    ["Variabilný symbol", "0000074123"],
+  ]) {
+    await second.getByRole("button", { name: "Kopírovať " + button }).click();
+    await second.waitForFunction(
+      async (value) => (await navigator.clipboard.readText()) === value,
+      expected,
+    );
+  }
+  await ctx.setOffline(true);
+  assert.equal(await importBooked(db, statement), true);
+  assert.equal(await importBooked(db, statement), false);
+  assert.equal(
+    await importBooked(db, { ...statement, after: "1", cursor: "2" }),
+    true,
+  );
+  await ctx.setOffline(false);
+  await Promise.all([
+    customer.getByText("Payment received", { exact: false }).first().waitFor(),
+    second
+      .getByText(/Platba prijatá/)
+      .first()
+      .waitFor(),
+  ]);
+  for (const tab of tabs) {
+    assert.equal(await code(tab).count(), 0);
+    assert.match(await tab.locator("main").innerText(), /0000074123/);
+  }
+  await shot(second, "sk-bank-paid");
+  assert.equal(
+    await db
+      .prepare("SELECT count(invoiceEvent) n FROM bankMovement")
+      .first("n"),
+    1,
+  );
+  assert.equal(
+    await db
+      .prepare('SELECT settledCents FROM "order" WHERE id=?')
+      .bind("bank")
+      .first("settledCents"),
+    1250,
+  );
+  assert.equal(
+    await db
+      .prepare('SELECT status FROM "order" WHERE id=?')
+      .bind("bank")
+      .first("status"),
+    "new",
+  );
+  await second.goto("/sk/potvrdenie/cancelled");
+  await code(second).waitFor();
+  await db
+    .prepare('UPDATE "order" SET cancelledAt=? WHERE id=?')
+    .bind(Date.now(), "cancelled")
+    .run();
+  await second.getByRole("button", { name: "Skontrolovať platbu" }).click();
+  await second.getByRole("heading", { name: "Zrušená" }).waitFor();
+  assert.equal(await code(second).count(), 0);
+  assert.equal(
+    await second.getByRole("button", { name: "Kopírovať IBAN" }).count(),
+    0,
+  );
+  assert.equal(mail.length, 0);
+  assert.deepEqual(errors, []);
 });

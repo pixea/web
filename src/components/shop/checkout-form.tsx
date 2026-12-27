@@ -19,6 +19,7 @@ import { EMAIL, PHONE, POSTCODE, whole } from "@/shop/contact";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
+import PickupPoint from "./pickup-point";
 import { Steps } from "./steps";
 
 const limits = {
@@ -151,6 +152,7 @@ function Fields({
   const [ready, setReady] = useState(false);
   const [compact, setCompact] = useState(() => summarizedFields(values));
   const [review, setReview] = useState(false);
+  const [pointRemoved, setPointRemoved] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<
     "changed" | "invalid" | "missing" | "retry" | "offline"
@@ -253,6 +255,9 @@ function Fields({
             ? values.address
             : data.address,
       };
+      setPointRemoved(
+        data.delivery === "zbox" && !!data.point && !restored.point,
+      );
       setValues(restored);
       if (email) setCompact(summarizedFields(restored));
       if (claimed) persist(restored);
@@ -261,6 +266,7 @@ function Fields({
     }
   });
   function update(patch: Partial<Details>) {
+    if ("point" in patch) setPointRemoved(false);
     const next = { ...values, ...patch };
     setValues(next);
     setError(undefined);
@@ -545,6 +551,14 @@ function Fields({
                     );
                   })}
                 </div>
+                {pointRemoved && (
+                  <p
+                    role="status"
+                    className="mt-3 text-sm text-[var(--danger)]"
+                  >
+                    {labels("pointRemoved")}
+                  </p>
+                )}
                 {courier ? (
                   <div className="mt-4 grid gap-4">
                     {(streetLine || cityLine) &&
@@ -583,23 +597,12 @@ function Fields({
                     )}
                   </div>
                 ) : (
-                  <label className="mt-4 grid gap-1.5 text-sm font-semibold">
-                    {t.point}
-                    <select
-                      className="input min-w-0 font-normal"
-                      name="point"
-                      required
-                      value={values.point}
-                      onChange={(e) => update({ point: e.target.value })}
-                    >
-                      <option value="">{labels("point")}</option>
-                      {config.points.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <PickupPoint
+                    locale={locale}
+                    points={config.points}
+                    selected={point}
+                    onSelect={(point) => update({ point })}
+                  />
                 )}
               </fieldset>
               <fieldset className="min-w-0">

@@ -42,14 +42,39 @@ export async function findOrder(id: string) {
     return order as AcceptedOrder;
 }
 
-export async function accountOrder(id: string, user: Session["user"]) {
-  if (!user.verified || !user.id) return;
-  const order = await findOrder(id);
-  if (!order) return;
-  const owns = order.userId
+function accountOwns(
+  order: Pick<Order, "userId" | "email">,
+  user: Session["user"],
+) {
+  if (!user.verified || !user.id) return false;
+  return order.userId
     ? order.userId === user.id
     : order.email === user.email?.toLowerCase();
-  if (owns) return order;
+}
+
+export async function accountOrder(id: string, user: Session["user"]) {
+  const order = await findOrder(id);
+  if (order && accountOwns(order, user)) return order;
+}
+
+export async function personalPayment(id: string) {
+  const session = await buyer();
+  if (!session) return null;
+  const order = await getDb().query.orders.findFirst({
+    columns: {
+      userId: true,
+      email: true,
+      owner: true,
+      paid: true,
+      cancelledAt: true,
+    },
+    where: eq(orders.id, id),
+  });
+  if (!order || order.cancelledAt) return null;
+  const owns = session.user
+    ? accountOwns(order, session.user)
+    : !order.userId && order.owner === session.owner;
+  return owns ? order.paid : null;
 }
 
 export async function personalOrder(id: string) {

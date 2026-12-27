@@ -49,8 +49,7 @@ export const copy = {
     order: "Order",
     reference: "Variable symbol",
     payee: "Beneficiary",
-    instructions:
-      "Scan the code with your banking app. If you’re on your phone, copy the details below.",
+    instructions: "Copy the details or scan the QR code in your banking app.",
     saveCode: "Save QR code",
     status: {
       new: "Awaiting review",
@@ -121,7 +120,7 @@ export const copy = {
     reference: "Variabilný symbol",
     payee: "Príjemca",
     instructions:
-      "Naskenujte kód v bankovej aplikácii. Ak ste na telefóne, skopírujte si údaje nižšie.",
+      "Skopírujte si údaje alebo načítajte QR kód v bankovej aplikácii.",
     saveCode: "Uložiť QR kód",
     status: {
       new: "Čaká na kontrolu",
