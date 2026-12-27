@@ -140,6 +140,7 @@
 /* Every size and surface in one small display, all to the same scale. */
 .range {
   display: grid;
+  overflow: clip;
   gap: 1.75rem;
   padding: 1.5rem;
   border-radius: 1.5rem;
