@@ -127,6 +127,11 @@ test("ambiguous inbound mail is held by provider ID only and loops are ignored",
   );
   const ambiguous = [
     { from: "other@example.invalid" },
+    {
+      from: "Other <other@example.invalid>, Customer <customer@example.invalid>",
+    },
+    { from: "other@example.invalid <customer@example.invalid>" },
+    { from: "Other\r\nBcc: <customer@example.invalid>" },
     { text: null },
     { text: "https://pixea.sk/en/auth?order=private#token" },
     { text: "Code: ABCD-1234" },
@@ -158,6 +163,28 @@ test("a preview never handles inbound email", async (t) => {
   assert.equal(retrieved.length, 0);
 });
 
+test("single named mailboxes match the provider copy and issued order", async (t) => {
+  const { db, receive, send, address } = await startInbox(t);
+  const event = receive({ to: [`Pixea <${address}>`] });
+  event.data.to = [address];
+  event.data.from = "Ľubo Šimek <Customer@example.invalid>";
+  assert.equal(await send(event), 204);
+  assert.equal(
+    await db.prepare("SELECT orderId FROM orderReply").first("orderId"),
+    "target",
+  );
+  const forged = receive();
+  forged.data.from = "Customer <other@example.invalid>";
+  assert.equal(await send(forged), 204);
+  assert.deepEqual(
+    await db
+      .prepare("SELECT body,orderId FROM orderReply WHERE id=?")
+      .bind("resend-" + forged.data.email_id)
+      .first(),
+    { body: null, orderId: null },
+  );
+});
+
 test("the public support inbox is opt-in and does not ingest staff, mixed or unknown root recipients", async (t) => {
   const { db, receive, send, retrieved } = await startInbox(t, { route: true });
   assert.equal(await send(receive({ to: ["info@pixea.sk"] })), 204);
@@ -176,6 +203,8 @@ test("only the approved root inbox and exact issued routes can receive support r
   for (const to of [
     ["staff@pixea.sk"],
     ["info@pixea.sk", "staff@pixea.sk"],
+    ["staff@pixea.sk, Pixea <info@pixea.sk>"],
+    ["info@pixea.sk <staff@pixea.sk>"],
     ["info+private@pixea.sk"],
     ["info@reply.pixea.sk"],
     ["s-" + "a".repeat(48) + "@pixea.sk"],
@@ -190,6 +219,7 @@ test("only the approved root inbox and exact issued routes can receive support r
   assert.equal(retrieved.length, 0);
   const original = receive({
     to,
+    from: '"Šimek, Ľubo" <customer@example.invalid>',
     subject: "Re: Objednávka #2601234567",
     text: "Pozdravujem vás!\n> https://pixea.sk/sk/auth?order=old#private",
   });
@@ -250,6 +280,15 @@ test("only the approved root inbox and exact issued routes can receive support r
     to,
     headers: { ...auth, "Auto-Submitted": "auto-generated" },
   });
+  const robot = receive({ to, from: "Alerts <no-reply@example.invalid>" });
+  assert.equal(await send(robot), 204);
+  assert.equal(
+    await db
+      .prepare("SELECT 1 FROM supportMessage WHERE id=?")
+      .bind(robot.data.email_id)
+      .first(),
+    null,
+  );
   assert.equal(await send(loop), 204);
   assert.equal(
     await db
