@@ -131,7 +131,7 @@ export default async function Accounting({
         )}
       </nav>
       {older && (
-        <p className="mt-4 rounded-3 bg-amber-3 p-3">
+        <p className="mt-4 rounded-3 bg-yellow-3 p-3">
           {sk ? "Uložená verzia. " : "Saved version. "}
           <Link className="text-link" href={url(period)}>
             {sk ? "Aktuálny prehľad" : "Latest figures"}
@@ -173,7 +173,7 @@ export default async function Accounting({
       {exceptions.length > 0 && (
         <Link
           href="/orders/attention"
-          className="mb-4 block font-medium text-amber-11 underline underline-offset-4"
+          className="mb-4 block font-medium text-yellow-11 underline underline-offset-4"
         >
           {sk ? "Prevody na kontrolu" : "Transfers for review"} ·{" "}
           {exceptions.length}
