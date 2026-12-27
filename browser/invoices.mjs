@@ -32,7 +32,12 @@ for (const locale of ["sk", "en"])
     locale + " private invoices, checkout, payment, supply, credit and resend",
     async (t) => {
       const sk = locale === "sk";
+      const imports = [];
       const { db, origin, mail, close } = await startShop({
+        fio: async (xml) => {
+          imports.push(xml);
+          return "<responseImport><result><errorCode>0</errorCode><idInstruction>123</idInstruction><status>ok</status></result></responseImport>";
+        },
         invoices: true,
         checkout: true,
       });
@@ -242,6 +247,44 @@ for (const locale of ["sk", "en"])
         .first()
         .click();
       await review.getByRole("status").waitFor();
+      const refund = review.locator("[data-refund]");
+      if (!sk) {
+        assert.equal(await refund.count(), 0);
+      } else {
+        await db
+          .prepare(
+            "INSERT INTO bankSync(source,cursor,lastSync) VALUES ('fio:complete','ok',?)",
+          )
+          .bind(new Date().toISOString())
+          .run();
+        await refund.locator("summary").click();
+        await refund.locator("input[name=beneficiary]").fill("Júlia Testová");
+        await refund
+          .locator("input[name=iban]")
+          .fill("SK31 1200 0000 1987 4263 7541");
+        await button(refund, "Skontrolovať návrh").click();
+        assert.equal(imports.length, 0);
+        await refund.getByRole("checkbox").check();
+        await capture(staff, "sk-refund", refund);
+        await button(refund, "Skontrolovať návrh").click();
+        const submit = button(refund, "Odoslať do Fio na podpis");
+        await submit.waitFor();
+        await capture(staff, "sk-refund-confirm", refund);
+        await staff.reload();
+        await submit.waitFor();
+        assert.deepEqual(imports, []);
+        await submit.click();
+        await review.getByText(/Čaká na podpis/).waitFor();
+        assert.equal(imports.length, 1);
+        assert.match(imports[0], /<amount>1.00<\/amount>/);
+        await capture(
+          staff,
+          "sk-refund-pending",
+          review.getByText(/Čaká na podpis/),
+        );
+        await staff.reload();
+        assert.equal(await submit.count(), 0);
+      }
       const all = await issued();
       assert.equal(all.length, before.length + 1);
       assert.equal(all.at(-1).originalId, final.id);
@@ -269,6 +312,11 @@ for (const locale of ["sk", "en"])
       const history = customer.locator("#documents");
       await history.getByText(/PX-D-/).waitFor();
       await capture(customer, locale + "-documents", history);
+      assert.equal(await customer.locator("[data-refund]").count(), 0);
+      assert.doesNotMatch(
+        await customer.content(),
+        /SK311200|SK31 1200|4263 7541/,
+      );
       assert.equal(await history.locator("a").count(), all.length);
       const href = await history
         .locator('a[href$="' + final.id + '"]')

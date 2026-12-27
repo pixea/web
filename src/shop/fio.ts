@@ -48,7 +48,9 @@ const statement = z.object({
   }),
 });
 
-export function fioCredentials(env: Omit<Config, "DB">) {
+export function fioCredentials(
+  env: Omit<Config, "DB"> & Record<string, unknown>,
+) {
   const token = env.PIXEA_FIO_TOKEN;
   const iban = env.PIXEA_IBAN?.replace(/\s/g, "").toUpperCase();
   if (
