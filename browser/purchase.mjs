@@ -5,7 +5,7 @@ import { startShop } from "./local.mjs";
 export async function purchase(
   t,
   screenshots,
-  { pricingTests = false, points, hasTouch = false } = {},
+  { pricingTests = false, points, hasTouch = false, locale } = {},
 ) {
   const { db, origin, mf, mail, close } = await startShop({
     checkout: true,
@@ -15,6 +15,15 @@ export async function purchase(
   t.after(close);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
+    ...(locale && {
+      args: ["--lang=" + locale],
+      env: {
+        ...process.env,
+        LANG: locale.replace("-", "_") + ".UTF-8",
+        LC_ALL: locale.replace("-", "_") + ".UTF-8",
+        LANGUAGE: locale.replace("-", "_"),
+      },
+    }),
   });
   t.after(() => browser.close());
   const errors = [];
@@ -39,6 +48,7 @@ export async function purchase(
     const context = await browser.newContext({
       baseURL: origin,
       hasTouch,
+      locale,
       viewport: { width: 1280, height: 940 },
     });
     await context.addCookies([

@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { purchase } from "./purchase.mjs";
+import { day } from "../src/shop/invoices/model.ts";
+import {
+  job,
+  print as samplePrint,
+  cost,
+  credit,
+} from "../tests/fixtures/margin.mjs";
 
 test("private material prices, quote coverage, actual costs and margin", async (t) => {
   const { db, origin, mf, mail, admin, customer, errors, shot } =
@@ -353,6 +360,19 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await admin.goto("/en/orders");
   await capture("queue");
   await main.getByRole("link", { name: "Margin after materials" }).click();
+  await main.getByText("No supply invoices match these filters.").waitFor();
+  const supplied = {
+    supplyDate: day(Date.now()),
+    created: new Date().toISOString(),
+  };
+  const selection = [samplePrint("sample", 5000, "print-line")];
+  await job(db, "confirmed", selection, {
+    ...supplied,
+    reference: "2600000511",
+    estimates,
+    actuals: estimates,
+  });
+  await admin.reload();
   await main.getByRole("combobox", { name: "Product" }).selectOption("sample");
   await click("Apply");
   await admin.waitForURL((url) => url.searchParams.get("product") === "sample");
@@ -376,13 +396,41 @@ test("private material prices, quote coverage, actual costs and margin", async (
     0,
   );
   await capture("usage-corrected", 390);
-  await db
-    .prepare(
-      `INSERT INTO "order" (id,reference,email,total,snapshot)
-    SELECT 'legacy','1234567890',email,total,snapshot FROM "order" WHERE id=?`,
-    )
-    .bind(order.id)
-    .run();
+  await print.getByLabel("Quantity").fill("0.6");
+  await print.getByRole("button", { name: "Save usage" }).click();
+  await print.getByText("Saved", { exact: true }).waitFor();
+  assert.equal(
+    (await actuals()).find((r) => r.itemId === "print-line").cents,
+    240,
+  );
+  await panel.locator("summary").click();
+  for (const [name, value] of [
+    ["Material", estimates[0].entries[0].name],
+    ["Unit", estimates[0].entries[0].unit],
+    ["Quantity", "0.4"],
+    ["€ per unit", "4"],
+  ])
+    await panel.getByLabel(name, { exact: true }).fill(value);
+  await panel.getByRole("button", { name: "Save usage" }).click();
+  await panel.getByText("Saved", { exact: true }).waitFor();
+  await admin.reload();
+  for (const [section, value] of [
+    [print, "0.6"],
+    [panel, "0.4"],
+  ]) {
+    await section.locator("summary").click();
+    assert.equal(await section.getByLabel("Quantity").inputValue(), value);
+  }
+  const split = await actuals();
+  assert.equal(
+    split.reduce((sum, line) => sum + line.cents, 0),
+    400,
+  );
+  assert.equal(split.find((r) => r.itemId === "print-line").cents, 240);
+  assert.equal(split.find((r) => r.itemId === "panel-line").cents, 160);
+  await capture("usage-shares", 390);
+  await capture("usage-shares", 1280);
+  await job(db, "legacy", selection, { ...supplied, reference: "2600000512" });
   await admin.goto("/en/orders/legacy");
   await main.getByText("This order predates material estimates.").waitFor();
   await print.locator("summary").click();
@@ -505,5 +553,133 @@ test("review opens a gap beyond the first page without turning free text into a 
     await main.getByRole("button", { name: /Review costs/ }).count(),
     0,
   );
+  assert.deepEqual(errors, []);
+});
+
+test("staff compare supplied products, see credits and open recorded waste independently", async (t) => {
+  const { db, admin, customer, shot, errors } = await purchase(
+    t,
+    process.env.MARGIN_SHOTS,
+    { locale: "sk-SK" },
+  );
+  const main = admin.locator("main");
+  const path = (lang) =>
+    (lang === "sk" ? "/sk/marza" : "/en/margin") +
+    "?from=2026-03-01&to=2026-03-31";
+  const jobs = main.locator('a[href$="#materials"]');
+  const total = main.locator("dl").first();
+  const first = await job(
+    db,
+    "first",
+    [
+      { ...samplePrint("print", 5000), beforeReward: 5500 },
+      samplePrint("fine", 2500),
+    ],
+    {
+      supplyDate: "2026-03-23",
+      reference: "2600000512",
+      estimates: [cost("print", 1800), cost("fine", 850)],
+      actuals: [cost("print", 2000), cost("fine", 800)],
+      deliveryFee: 300,
+      paymentFee: 100,
+    },
+  );
+  await credit(db, first, 7250, first, {
+    version: 1,
+    products: [{ itemId: "fine", productId: "fine", cents: 500 }],
+    deliveryCents: 100,
+    paymentCents: 50,
+  });
+  await job(db, "second", [samplePrint("fine", 3000)], {
+    supplyDate: "2026-03-12",
+    reference: "2600000509",
+    estimates: [cost("fine", 950)],
+    actuals: [cost("fine", 1100)],
+  });
+  await job(db, "waste", [samplePrint("print", 700)], {
+    reference: "2600000508",
+    cancelledAt: Date.parse("2026-03-11T09:00:00Z"),
+    actuals: [cost("print", 350)],
+  });
+  await job(db, "not-supplied", [samplePrint("print", 700)], {
+    reference: "2600000507",
+    paid: true,
+    advance: true,
+    actuals: [cost("print", 870)],
+  });
+  for (const lang of ["en", "sk"]) {
+    const sk = lang === "sk";
+    const url = path(lang);
+    assert.equal(
+      (await customer.request.get(url, { maxRedirects: 0 })).status(),
+      307,
+    );
+    await admin.goto(url);
+    assert.equal(await jobs.count(), 2);
+    if (sk) {
+      assert.equal(await admin.evaluate(() => navigator.language), "sk-SK");
+      assert.match(
+        await main.locator("time").first().innerText(),
+        /23\.\s*3\.\s*2026/,
+      );
+      assert.equal(
+        await main.locator("input[name=from]").inputValue(),
+        "2026-03-01",
+      );
+      assert.equal(
+        await main.locator("input[name=to]").inputValue(),
+        "2026-03-31",
+      );
+    }
+    assert.match(await total.innerText(), /100[.,]00/);
+    assert.match(await total.innerText(), /61[.,]00/);
+    assert.match(await total.innerText(), /61\s*%/);
+    assert.match(await main.innerText(), /3[.,]50/);
+    assert.match(await main.innerText(), /(?:Credit|Oprava).*5[.,]00/);
+    assert.doesNotMatch(await main.innerText(), /(?:Credit|Oprava).*6[.,]50/);
+    assert.doesNotMatch(
+      await main.innerText(),
+      /2600000507|2600000508|8[.,]70/,
+    );
+    await shot(admin, lang + "-sales", 1280);
+    await shot(admin, lang + "-sales", 390);
+    await admin.emulateMedia({ colorScheme: "dark" });
+    await shot(admin, lang + "-dark", 320);
+    await admin.emulateMedia({ colorScheme: "light" });
+    await main.locator('a[href*="waste=1"]').click();
+    await main
+      .getByRole("heading", {
+        name: sk ? "Zrušené objednávky" : "Cancelled orders",
+      })
+      .waitFor();
+    assert.equal(await jobs.count(), 1);
+    assert.match(await jobs.first().innerText(), /2600000508/);
+    assert.match(await total.innerText(), /61[.,]00/);
+    await shot(admin, lang + "-waste", sk ? 390 : 1280);
+    await main
+      .getByRole("link", { name: sk ? "Všetky objednávky" : "All orders" })
+      .click();
+    await admin.waitForURL((u) => !u.searchParams.has("waste"));
+    await main.locator("select[name=product]").selectOption("print");
+    await main.getByRole("button", { name: sk ? "Použiť" : "Apply" }).click();
+    await admin.waitForURL((u) => u.searchParams.get("product") === "print");
+    assert.match(await total.innerText(), /50[.,]00/);
+    assert.match(await total.innerText(), /30[.,]00/);
+    assert.match(await total.innerText(), /60\s*%/);
+    await shot(admin, lang + "-print", sk ? 390 : 1280);
+  }
+  const old = await job(db, "unsplit", [samplePrint("print", 5000)], {
+    supplyDate: "2026-03-24",
+    reference: "2600000513",
+    deliveryFee: 500,
+    actuals: [cost("print", 1200)],
+  });
+  await credit(db, old, 5300);
+  await admin.goto(path("en"));
+  assert.match(await total.innerText(), /Unallocated/);
+  assert.doesNotMatch(await total.innerText(), /%/);
+  await shot(admin, "en-legacy", 1280);
+  await admin.goto(path("sk"));
+  await shot(admin, "sk-legacy", 390);
   assert.deepEqual(errors, []);
 });

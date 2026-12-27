@@ -8,7 +8,15 @@ In Products → Materials, enter the units consumed per print or complete set. E
 
 Quantities and unit costs in EUR accept four decimal places. Multiply expected units by the physical print or set count, multiply that result by the unit cost and round each material amount to the nearest cent, half up. Sum those cents per item. The formula receives this line cost in EUR. The existing quote engine rounds the final selling price once per line.
 
-The staff order page keeps the accepted estimate alongside the actual entries. If several items share a material, staff allocate its quantity between those items and confirm each item separately. The margin report uses confirmed costs only. It displays the recorded portion when some costs are missing and withholds the margin until every selected item has actuals. It includes accepted orders by Bratislava calendar date, paid or unpaid. It takes accepted line amounts after discounts, excludes delivery and payment fees, and makes no adjustment for subsequent refunds.
+The staff order page keeps the accepted estimate alongside the actual entries. If several items share a material, staff allocate its quantity between those items and confirm each item separately.
+
+## Material margin
+
+Select the supply date in Bratislava. A supply invoice records the sale even if payment is outstanding. Open orders, advance invoices and orders with no recorded supply stay outside the report. Product sales include VAT and reflect discounts. Delivery and payment fees are separate.
+
+A credit note adjusts the original supply period. Only reductions assigned to products lower product sales. Where an older credit has no breakdown, the report shows only amounts that can be determined exactly. A cash refund alone does not change sales a second time.
+
+Margin equals VAT-inclusive product sales less confirmed material costs. Enter material costs including VAT for a consistent comparison. Pixea uses the recorded cost without converting its VAT basis. A shared €4 sheet recorded as 0.6 and 0.4 on two items contributes €2.40 and €1.60 respectively. Missing costs keep the margin open, while a confirmed zero counts. The percentage uses total sales across the selection. A fully credited job keeps its costs and has no percentage. Waste shows confirmed usage on orders cancelled before supply, by cancellation date in Bratislava.
 
 ## Decision pending for separate base cost and markup
 
@@ -24,4 +32,4 @@ The calendar base includes twelve sheets and one binding per set. Adding markup 
 
 The proposed rule would require an explicit choice per product between the existing total formula, estimated material cost plus markup, and an explicit base plus markup. Only the selected rule would apply. Base and markup would each be line amounts in EUR rounded to cents before addition. An unknown required input would block sale without falling back to another rule.
 
-The shop still needs to choose whether to introduce that rule, which costs belong in the base, and how to apply quantity discounts. Confirm the shared-material allocation and the treatment of uncollected or refunded orders before using the report for accounting.
+The shop still needs to choose whether to introduce that rule, which costs belong in the base, and how to apply quantity discounts.
