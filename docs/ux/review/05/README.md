@@ -19,11 +19,23 @@ A verified buyer can reply on the receipt. Staff see [web and email replies](sk-
 
 ### Optional email replies
 
-1. Keep the existing shop inbox and its MX records. Set up receiving on `reply.pixea.sk` in Resend, and subscribe to `email.received` at `https://pixea.sk/api/order-replies`.
-2. Set `PIXEA_INBOUND_WEBHOOK_SECRET` and a dedicated Resend full-access `PIXEA_INBOUND_RESEND_KEY` as production runtime secrets only. Keep the sending key unchanged. Check signed delivery and unsigned rejection before turning on new reply addresses.
-3. Set `PIXEA_REPLY_DOMAIN` to `reply.pixea.sk` in production to issue private per-order reply addresses. Leave this unset for normal replies to the shop inbox. To stop issuing addresses, unset only this value and keep the inbound webhook, keys and MX active for previous emails.
+Resend receives mail for `pixea.sk`. All settings below belong in the production Worker runtime only. This feature needs no new subdomain, MX change, message import or extra permissions for the sending key.
 
-Only issued addresses are processed. Incoming messages require a signed event, matching provider copy, one recipient, matching checkout sender and an authentication header reporting a DMARC pass. Treat all email as untrusted correspondence. A webhook signature verifies Resend, and mail headers alone cannot verify the buyer. No reply changes order status or payment. Plain text only is shown. Inspect ambiguous replies in Resend using the provider ID under **Needs attention**. Their content stays out of Pixea.
+1. Subscribe to `email.received` at `https://pixea.sk/api/order-replies`. Set `PIXEA_INBOUND_WEBHOOK_SECRET` and a dedicated Resend full-access `PIXEA_INBOUND_RESEND_KEY`. Verify signed delivery and unsigned rejection.
+2. Set `PIXEA_SUPPORT_INBOXES` to exactly `info@pixea.sk` for staff access to new support mail. Unset, invalid or broader lists keep intake off. No other staff addresses are included.
+3. Set `PIXEA_REPLY_DOMAIN` to `pixea.sk` to issue random private reply addresses. To stop issuing new addresses, unset only this value. Keep the receiving webhook, inbox setting and keys active so existing addresses continue to receive replies.
+
+Incoming messages require a signed event, matching provider copy, one recipient and an authentication header reporting a DMARC pass. Treat all email as untrusted correspondence. A webhook signature verifies Resend, and mail headers alone cannot verify the buyer. An order requires both the issued address and the original checkout sender. No reply changes order status or payment.
+
+### Support inbox
+
+In **Orders → Messages**, the inbox is visible to admins with intake enabled. Messages to the shop inbox start separate conversations, even if a subject mentions an order. **Reply** locks the recipient and keeps the original subject and safe message references. Check the email before sending. **Mark resolved** handles messages through the last one shown without sending an email.
+
+- Only plain text appears in a conversation. Check links, attachments, unsupported content or uncertain senders in Resend using the provider ID. Pixea retains only the ID and review timestamps for those messages. Order-related exceptions appear in **Needs attention**.
+- A support reply joins an existing conversation only when it reaches the issued support address from the same contact. Other team addresses and mixed-recipient mail remain in Resend.
+- **Sent** links support replies back to the conversation. The count on **Inbox** tracks unresolved conversations and items awaiting manual review.
+
+[Slovak inbox](staff/sk-inbox.png) · [Slovak conversation](staff/sk-thread.png) · [English inbox](staff/en-inbox.png) · [English conversation](staff/en-thread.png)
 
 ## Staff messages
 
@@ -67,5 +79,5 @@ After the local build and browser setup, run the following from the repository r
 ```sh
 node --test --test-concurrency=1 tests/outbox.test.mjs tests/order-replies.test.mjs tests/staff-messages.test.mjs tests/retention.test.mjs tests/preview-retention.test.mjs
 MESSAGE_SHOTS=docs/ux/review/05 node --test browser/messages.mjs
-MESSAGE_SHOTS=docs/ux/review/05/staff node --test browser/mailbox.mjs
+MESSAGE_SHOTS=docs/ux/review/05/staff node --test browser/mailbox.mjs browser/support-inbox.mjs
 ```

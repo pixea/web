@@ -60,7 +60,8 @@ export async function startShop({
         ...(inbound && {
           PIXEA_INBOUND_RESEND_KEY: "local-inbound",
           PIXEA_INBOUND_WEBHOOK_SECRET: inbound.secret,
-          ...(inbound.route && { PIXEA_REPLY_DOMAIN: "reply.pixea.sk" }),
+          ...(inbound.inbox && { PIXEA_SUPPORT_INBOXES: inbound.inbox }),
+          ...(inbound.route && { PIXEA_REPLY_DOMAIN: "pixea.sk" }),
         }),
         ...(interpret && {
           OPENAI_API_KEY: "local-stub",

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Webhook } from "standardwebhooks";
 import { startShop } from "../browser/local.mjs";
 
-async function startInbox(t, { preview = false, route = false } = {}) {
+async function startInbox(t, { preview = false, route = false, support } = {}) {
   const secret = "whsec_" + randomBytes(32).toString("base64");
   const inbox = new Map(),
     retrieved = [];
@@ -14,6 +14,7 @@ async function startInbox(t, { preview = false, route = false } = {}) {
     inbound: {
       secret,
       route,
+      inbox: support,
       get(id) {
         retrieved.push(id);
         return inbox.get(id);
@@ -22,7 +23,7 @@ async function startInbox(t, { preview = false, route = false } = {}) {
   });
   t.after(close);
   const from = "customer@example.invalid",
-    address = randomBytes(24).toString("hex") + "@reply.pixea.sk";
+    address = randomBytes(24).toString("hex") + "@pixea.sk";
   await db
     .prepare(
       `INSERT INTO "order"(id,email,status,revision,reference,total,snapshot)
@@ -93,7 +94,7 @@ test("a signed reply is stored once and alerts only staff, including when outgoi
   assert.equal(await send(reply, { tamper: " " }), 401);
   assert.equal(await send(reply, { at: new Date(Date.now() - 600000) }), 401);
   assert.equal(await send(receive({ to: ["info@example.invalid"] })), 204);
-  assert.equal(await send(receive({ to: ["unknown@reply.pixea.sk"] })), 204);
+  assert.equal(await send(receive({ to: ["unknown@pixea.sk"] })), 204);
   assert.equal(retrieved.length, 0);
   assert.deepEqual(await Promise.all([send(reply), send(reply)]), [204, 204]);
   assert.equal(await send(reply), 204);
@@ -155,4 +156,111 @@ test("a preview never handles inbound email", async (t) => {
   });
   assert.equal(await send(receive()), 404);
   assert.equal(retrieved.length, 0);
+});
+
+test("the public support inbox is opt-in and does not ingest staff, mixed or unknown root recipients", async (t) => {
+  const { db, receive, send, retrieved } = await startInbox(t, { route: true });
+  assert.equal(await send(receive({ to: ["info@pixea.sk"] })), 204);
+  assert.equal(retrieved.length, 0);
+  assert.equal(
+    (await db.prepare("SELECT count(*) n FROM supportMessage").first()).n,
+    0,
+  );
+});
+
+test("only the approved root inbox and exact issued routes can receive support replies", async (t) => {
+  const { db, mail, receive, send, retrieved, auth } = await startInbox(t, {
+    support: "info@pixea.sk",
+    route: true,
+  });
+  for (const to of [
+    ["staff@pixea.sk"],
+    ["info@pixea.sk", "staff@pixea.sk"],
+    ["info+private@pixea.sk"],
+    ["info@reply.pixea.sk"],
+    ["s-" + "a".repeat(48) + "@pixea.sk"],
+    ["a".repeat(48) + "@pixea.sk"],
+  ]) {
+    assert.equal(await send(receive({ to })), 204);
+  }
+  const to = ["info@pixea.sk"];
+  const cc = receive({ to });
+  cc.data.cc = ["staff@pixea.sk"];
+  assert.equal(await send(cc), 204);
+  assert.equal(retrieved.length, 0);
+  const original = receive({
+    to,
+    subject: "Re: Objednávka #2601234567",
+    text: "Pozdravujem vás!\n> https://pixea.sk/sk/auth?order=old#private",
+  });
+  assert.deepEqual(
+    await Promise.all([send(original), send(original)]),
+    [204, 204],
+  );
+  assert.equal(await send(original), 204);
+  const thread = await db.prepare("SELECT * FROM supportThread").first();
+  assert.equal(thread.contact, "customer@example.invalid");
+  assert.match(thread.address, /^s-[a-f0-9]{48}@pixea\.sk$/);
+  assert.equal(thread.id, original.data.email_id);
+  const followup = receive({
+    to: [thread.address],
+    text: "Ešte prosím jednu sadu.",
+  });
+  assert.equal(await send(followup), 204);
+  assert.deepEqual(
+    (
+      await db
+        .prepare(
+          "SELECT body FROM supportMessage WHERE threadId=? ORDER BY rowid",
+        )
+        .bind(thread.id)
+        .all()
+    ).results,
+    [{ body: "Pozdravujem vás!" }, { body: "Ešte prosím jednu sadu." }],
+  );
+  const other = receive({ to, subject: "Re: Objednávka #2601234567" });
+  assert.equal(await send(other), 204);
+  assert.equal(
+    (await db.prepare("SELECT count(*) n FROM supportThread").first()).n,
+    2,
+  );
+  for (const change of [
+    { to: [thread.address], from: "stranger@example.invalid" },
+    { text: "https://shop.example.invalid/account/#private" },
+    { attachments: [{ id: "private" }] },
+    { headers: null },
+    { text: null },
+    { subject: "Overovací kód ABCD-1234" },
+    { from: "staff@pixea.sk" },
+    { text: "Your verification code is 000000." },
+  ]) {
+    const event = receive({ to, ...change });
+    assert.equal(await send(event), 204);
+    assert.deepEqual(
+      await db
+        .prepare(
+          "SELECT threadId,body,messageId FROM supportMessage WHERE id=?",
+        )
+        .bind(event.data.email_id)
+        .first(),
+      { threadId: null, body: null, messageId: null },
+    );
+  }
+  const loop = receive({
+    to,
+    headers: { ...auth, "Auto-Submitted": "auto-generated" },
+  });
+  assert.equal(await send(loop), 204);
+  assert.equal(
+    await db
+      .prepare("SELECT 1 FROM supportMessage WHERE id=?")
+      .bind(loop.data.email_id)
+      .first(),
+    null,
+  );
+  assert.equal(
+    (await db.prepare("SELECT count(*) n FROM orderReply").first()).n,
+    0,
+  );
+  assert.equal(mail.length, 0);
 });

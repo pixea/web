@@ -171,6 +171,7 @@ export function checkBuild(env, vars, trusted = false) {
     vars.PIXEA_INBOUND_RESEND_KEY ||
     vars.PIXEA_INBOUND_WEBHOOK_SECRET ||
     vars.PIXEA_SENT_WEBHOOK_SECRET ||
+    vars.PIXEA_SUPPORT_INBOXES ||
     vars.PIXEA_REPLY_DOMAIN ||
     vars[production ? "PIXEA_PREVIEW_D1_ID" : "PIXEA_PRODUCTION_D1_ID"]
   ) {

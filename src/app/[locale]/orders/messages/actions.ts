@@ -5,6 +5,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { EMAIL, whole } from "@/shop/contact";
+import { canReply, replyMetadata, markHandled } from "@/shop/support-mail";
 import { flush } from "@/shop/mail";
 import { messageHistory, privateText } from "@/shop/message-history";
 
@@ -20,6 +21,7 @@ export async function history(input: string, page: number) {
 
 const draft = z.object({
   nonce: z.uuid(),
+  replyId: z.uuid().optional(),
   orderId: z.string().min(1).max(64).nullable(),
   email: z.string().trim().max(254).regex(whole(EMAIL)).toLowerCase(),
   locale: z.enum(["sk", "en"]),
@@ -41,9 +43,15 @@ export async function send(input: z.input<typeof draft>) {
     return "invalid";
   const parsed = draft.safeParse(input);
   if (!parsed.success) return "invalid";
-  const { nonce, email, locale, orderId, subject, body } = parsed.data;
+  const { nonce, email, locale, orderId, subject, body, replyId } = parsed.data;
   if (privateText(subject) || privateText(body)) return "private";
   const db = getDb().$client;
+  if (replyId) {
+    if (orderId || !canReply()) return "invalid";
+    const target = await replyMetadata(db, replyId);
+    if (!target || target.contact !== email || target.subject !== subject)
+      return "invalid";
+  }
   const id = (orderId ? "note-" : "direct-") + nonce;
   const created = new Date().toISOString();
   const result = await (
@@ -58,11 +66,14 @@ export async function send(input: z.input<typeof draft>) {
           .bind(id, body, subject, locale, created, orderId, email)
       : db
           .prepare(
-            "INSERT INTO directMail(id,recipient,locale,subject,note,created) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+            "INSERT INTO directMail(id,recipient,locale,subject,note,created,replyId) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
           )
-          .bind(id, email, locale, subject, body, created)
+          .bind(id, email, locale, subject, body, created, replyId ?? null)
   ).run();
-  if (result.meta.changes) await flush(orderId ?? id);
+  if (result.meta.changes) {
+    if (replyId) await markHandled(db, replyId).run();
+    await flush(orderId ?? id);
+  }
   const saved = await (
     orderId
       ? db
@@ -72,9 +83,9 @@ export async function send(input: z.input<typeof draft>) {
           .bind(id, orderId, email, body, subject, locale)
       : db
           .prepare(
-            "SELECT sent FROM directMail WHERE id=? AND recipient=? AND note=? AND subject=? AND locale=?",
+            "SELECT sent FROM directMail WHERE id=? AND recipient=? AND note=? AND subject=? AND locale=? AND replyId IS ?",
           )
-          .bind(id, email, body, subject, locale)
+          .bind(id, email, body, subject, locale, replyId ?? null)
   ).first<{ sent: string | null }>();
   if (!saved) return "invalid";
   revalidatePath("/[locale]/orders", "layout");
