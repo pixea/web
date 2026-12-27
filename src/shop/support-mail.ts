@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { replyDomain } from "./reply-address";
+import { webhookSecret } from "./resend-event";
 
 export const supportInbox = "info@pixea.sk";
 
@@ -8,7 +9,7 @@ export function inboxEnabled() {
     process.env.PIXEA_ENVIRONMENT === "production" &&
     process.env.PIXEA_SUPPORT_INBOXES === supportInbox &&
     !!process.env.PIXEA_INBOUND_RESEND_KEY &&
-    !!process.env.PIXEA_INBOUND_WEBHOOK_SECRET
+    !!webhookSecret()
   );
 }
 

@@ -21,7 +21,7 @@ A verified buyer can reply on the receipt. Staff see [web and email replies](sk-
 
 Resend receives mail for `pixea.sk`. All settings below belong in the production Worker runtime only. This feature needs no new subdomain, MX change, message import or extra permissions for the sending key.
 
-1. Subscribe to `email.received` at `https://pixea.sk/api/order-replies`. Set `PIXEA_INBOUND_WEBHOOK_SECRET` and a dedicated Resend full-access `PIXEA_INBOUND_RESEND_KEY`. Verify signed delivery and unsigned rejection.
+1. Use the [single Resend webhook](#resend-webhook) and a dedicated Resend full-access `PIXEA_INBOUND_RESEND_KEY`. Verify signed delivery and unsigned rejection.
 2. Set `PIXEA_SUPPORT_INBOXES` to exactly `info@pixea.sk` for staff access to new support mail. Unset, invalid or broader lists keep intake off. No other staff addresses are included.
 3. Set `PIXEA_REPLY_DOMAIN` to `pixea.sk` to issue random private reply addresses. To stop issuing new addresses, unset only this value. Keep the receiving webhook, inbox setting and keys active so existing addresses continue to receive replies.
 
@@ -54,11 +54,29 @@ History shows recorded subjects and staff notes where available. Older entries m
 | Sent             | [History](staff/sk-sent.png) · [320 px](staff/sk-compact.png) | [History](staff/en-sent.png)             |
 | Direct email     | [Light](staff/sk-direct-email.png)                            | [Dark](staff/en-direct-email.png)        |
 
-### Automatic confirmation
+### Resend webhook
 
-For production, subscribe to `email.sent` at `https://pixea.sk/api/order-mail` and store the signing secret in `PIXEA_SENT_WEBHOOK_SECRET`. This webhook works independently of incoming replies. For automatic lookup on opening a pending email, configure the dedicated full-access `PIXEA_INBOUND_RESEND_KEY` in production. Keep the existing sending key unchanged. Neither setting belongs in a preview or build.
+Use one production endpoint for all [Resend email events](https://resend.com/docs/webhooks/event-types). Keep signing secrets, API keys and the mail origin out of builds and previews. Order and invoice links use the production Worker secret `PIXEA_MAIL_ORIGIN` set to `https://pixea.sk`.
 
-Pixea adds a random `pixea` tag to each new send and saves the provider ID after acceptance. A signed event can confirm a timed-out request and release the next email. When staff open a pending email, Pixea can also check the newest 100 sends and retrieve up to three candidate records. Only a unique matching tag, sender, single recipient, subject and proof of acceptance can resolve a message. Missing evidence, ambiguous results and untagged legacy emails still require manual review.
+1. Deploy the receiver. While the storefront is private, allow the exact path `/api/webhooks/resend` on `pixea.sk`. During cutover also keep `/api/order-replies` reachable.
+2. Keep the existing signing secret in the production Worker. The new URL uses `PIXEA_INBOUND_WEBHOOK_SECRET` only while `PIXEA_RESEND_WEBHOOK_SECRET` is absent. For a new or rotated secret, set `PIXEA_RESEND_WEBHOOK_SECRET`. Once set, only that value works on the new URL. Verify that an unsigned POST returns 401.
+3. In [Resend Webhooks](https://resend.com/webhooks), [edit the existing webhook](https://resend.com/docs/api-reference/webhooks/update-webhook). Change its URL to `https://pixea.sk/api/webhooks/resend`, keep `email.received` selected, add the other email events below and save. Leave separate tracking preferences unchanged.
+4. Verify a successful signed delivery in Resend before removing the old public path. A [replay](https://resend.com/docs/webhooks/retries-and-replays) of a previously handled event should return 200 without repeating the action. Keep only the exact new path public. The old inbound handler accepts only incoming mail with its original secret. The legacy `/api/order-mail` route stays private and requires its own distinct `PIXEA_SENT_WEBHOOK_SECRET`.
+
+| Events | Pixea behavior |
+| --- | --- |
+| `email.received` | Check the recipient, then fetch the provider copy for incoming mail. Missing receiving credentials return 503 for retry. A reply can never confirm an outbound message. |
+| `email.sent` | Confirm provider acceptance of a matching pending message and release the next one. |
+| `email.delivered`, `email.delivery_delayed`, `email.opened`, `email.clicked`, `email.complained`, `email.bounced` | Recover the same acceptance if the original event was missed. A delay or bounce still means Resend accepted the send. Pixea records no tracking data or delivery verdict. |
+| `email.failed`, `email.scheduled`, `email.suppressed` and other event types | Acknowledge with 200 and leave the queue unchanged. |
+
+Pixea saves the provider ID only when the unique random `pixea` tag, sender, single recipient and subject match one pending message. A replay cannot release a second message. Outgoing events work without the receiving key. No raw webhook payload is stored.
+
+Check failures, suppressions, bounces and delivery details in [Resend Emails](https://resend.com/emails). Pixea keeps pending sends visible for staff review when acceptance is uncertain. Failed, scheduled and suppressed events leave those entries pending and never trigger a resend. Check the recipient, subject and time before making a manual decision.
+
+### Checking a pending email
+
+Opening a pending message with a previous send attempt also checks Resend automatically when `PIXEA_INBOUND_RESEND_KEY` is configured. This works without outgoing webhook events. Pixea checks the [newest 100 sends](https://resend.com/docs/api-reference/emails/list-emails) and [retrieves](https://resend.com/docs/api-reference/emails/retrieve-email) up to three matching candidates to verify their tags and acceptance. Older, ambiguous or untagged messages can require manual review. This check does not import historical mail.
 
 ## Reviewing a paused email
 
