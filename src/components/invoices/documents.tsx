@@ -9,6 +9,7 @@ import { fioCredentials } from "@/shop/fio";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
+import { remaining } from "@/shop/invoices/allocation";
 import { documents, enabled } from "@/shop/invoices/ledger";
 import {
   day,
@@ -48,6 +49,16 @@ export default async function Documents({
   const last = current.at(-1);
   const total =
     last?.snapshot.original?.revisedCents ?? issued?.grossCents ?? order.total;
+  const targets =
+    active && issued && total > 0
+      ? (() => {
+          try {
+            return remaining(order.snapshot, issued, current);
+          } catch {
+            return [];
+          }
+        })()
+      : undefined;
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeZone: "UTC",
@@ -168,7 +179,7 @@ export default async function Documents({
                   ? "Vyžaduje sa eFaktúra. Pred vystavením overte spôsob doručenia."
                   : "A structured invoice is required. Review delivery before issuing."}
               </p>
-            ) : !supported(order.snapshot) ? (
+            ) : !supported(order.snapshot) || targets?.length === 0 ? (
               <p role="status" className="text-sm text-gray-11">
                 {sk
                   ? "Doklady si vyžadujú individuálnu kontrolu."
@@ -187,8 +198,9 @@ export default async function Documents({
                   min={deposit?.supplyDate ?? day(order.created)}
                   max={today}
                   credit={
-                    issued && last
+                    issued && last && targets
                       ? {
+                          targets,
                           originalId: issued.id,
                           number: issued.number,
                           previousId: last.id,

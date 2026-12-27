@@ -216,7 +216,7 @@ for (const locale of ["sk", "en"])
       await review
         .getByText(sk ? "Znížiť sumu faktúry" : "Reduce invoice total")
         .click();
-      const revised = review.locator('input[inputmode="decimal"]');
+      const revised = review.locator('input[name="revised"]');
       await revised.fill((total / 100).toFixed(2));
       assert.ok(
         await review
@@ -225,12 +225,50 @@ for (const locale of ["sk", "en"])
           })
           .isDisabled(),
       );
-      await revised.fill(
-        ((total - 100) / 100).toFixed(2).replace(".", sk ? "," : "."),
+      const editTotal = (credit) =>
+        revised.fill(
+          ((total - credit) / 100).toFixed(2).replace(".", sk ? "," : "."),
+        );
+      const adjust = button(review, sk ? "Upraviť" : "Adjust");
+      const postCredit = review.getByRole("button", {
+        name: sk ? "Vystaviť opravnú faktúru" : "Issue corrective invoice",
+      });
+      const line = (index) =>
+        review.locator('input[name="amount-' + index + '"]');
+      await editTotal(10);
+      await adjust.waitFor();
+      assert.equal(await line(0).count(), 0);
+      assert.equal(await postCredit.isEnabled(), true);
+      await capture(
+        staff,
+        locale + "-default",
+        review.locator("details[open]"),
       );
+      if (sk) await editTotal(snapshot.lines[0].cents + 1);
+      else {
+        await adjust.click();
+        await editTotal(100);
+      }
+      assert.equal(await line(0).count(), 1);
+      assert.equal(await line(2).count(), Number(!sk));
+      assert.equal(await postCredit.isEnabled(), false);
+      await line(0).fill("10");
+      assert.equal(await line(0).getAttribute("aria-invalid"), "true");
+      if (sk) await editTotal(100);
+      await line(0).fill(sk ? "0,10" : "0.10");
+      await line(1).fill("1.00");
+      await review.getByText(sk ? /Navyše/ : /Over by/).waitFor();
+      assert.equal(await postCredit.isEnabled(), false);
+      await line(1).fill(sk ? "0,90" : "0.50");
+      if (!sk) await line(2).fill("0.40");
+      assert.equal(await postCredit.isEnabled(), true);
       await review
         .locator("input[name=reason]")
-        .fill(sk ? "Úprava ceny fotografií" : "Print price adjustment");
+        .fill(
+          sk
+            ? "Úprava ceny fotografií a dopravy"
+            : "Print, shipping and fee adjustment",
+        );
       await capture(
         staff,
         locale + "-correction",
@@ -286,6 +324,21 @@ for (const locale of ["sk", "en"])
       assert.equal(all.length, before.length + 1);
       assert.equal(all.at(-1).originalId, final.id);
       assert.equal(all.at(-1).grossCents, -100);
+      const { id: itemId, productId } = snapshot.lines[0].item;
+      assert.deepEqual(all.at(-1).snapshot.allocation, {
+        version: 1,
+        products: [{ itemId, productId, cents: 10 }],
+        deliveryCents: sk ? 90 : 50,
+        paymentCents: sk ? 0 : 40,
+      });
+      const creditPath = "/api/invoices/" + id + "/" + all.at(-1).id;
+      const creditPDF = await staff.request.get(creditPath);
+      assert.equal(creditPDF.status(), 200);
+      if (shots)
+        writeFileSync(
+          shots + "/" + locale + "-credit.pdf",
+          await creditPDF.body(),
+        );
       assert.equal(
         await db.prepare('SELECT paid FROM "order"').first("paid"),
         Number(sk),
@@ -361,6 +414,12 @@ for (const locale of ["sk", "en"])
             originalId: supply.id,
             previousId: supply.id,
             total: total - 50,
+            allocation: {
+              version: 1,
+              products: [],
+              deliveryCents: 50,
+              paymentCents: 0,
+            },
             reason: "Oprava ceny",
           },
           "staff",
