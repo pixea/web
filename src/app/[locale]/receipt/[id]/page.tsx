@@ -118,6 +118,10 @@ export default async function Receipt({
     navigate(getPathname({ locale, href: "/order" }));
   }
   const complete = !order.cancelledAt && status === "delivered";
+  const method =
+    complete && checkout.payment === "collection" && locale === "en"
+      ? "Cash on delivery"
+      : t[checkout.payment];
   const corrections = enabled() ? await requests(id) : [];
   const pending =
     !order.cancelledAt &&
@@ -253,9 +257,9 @@ export default async function Receipt({
           )}
           {paid
             ? t.received
-            : checkout.payment === "collection"
+            : !complete && checkout.payment === "collection"
               ? t.due
-              : t.transfer}
+              : method}
           <span className="ml-auto whitespace-nowrap tabular-nums">
             {amount}
           </span>
@@ -344,7 +348,13 @@ export default async function Receipt({
                 price={money(snapshot.deliveryFee, locale)}
               />
               <SummaryRow
-                label={t[checkout.payment]}
+                label={
+                  !snapshot.paymentFee || checkout.payment === "transfer"
+                    ? method
+                    : locale === "sk"
+                      ? "Poplatok za dobierku"
+                      : "Cash on delivery fee"
+                }
                 price={money(snapshot.paymentFee, locale)}
               />
             </>
@@ -352,7 +362,7 @@ export default async function Receipt({
           total={[t.total, amount]}
         />
       </div>
-      {expired ? (
+      {expired && (
         <section className="panel flex flex-wrap items-center gap-4">
           <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">
             <PhotoIcon aria-hidden className="size-7" />
@@ -367,19 +377,6 @@ export default async function Receipt({
             </button>
           </form>
         </section>
-      ) : (
-        <p className="text-sm text-[var(--muted)]">
-          {order.photoHold
-            ? photos("open")
-            : order.photoExpires
-              ? photos(order.cancelledAt ? "cancelled" : "completed", {
-                  date: new Date(order.photoExpires).toLocaleDateString(
-                    locale,
-                    { dateStyle: "long", timeZone: "Europe/Bratislava" },
-                  ),
-                })
-              : photos("active", { days: 60 })}
-        </p>
       )}
       <MadeForYou className="max-w-[40rem]" />
       <p className="flex flex-wrap items-center gap-x-3 border-t border-gray-5 pt-5 text-sm text-gray-11">
