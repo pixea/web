@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Session } from "next-auth";
 import {
   getLocale,
@@ -7,13 +7,21 @@ import {
   getTranslations,
 } from "next-intl/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import { sizeLabel, toSize } from "@/components/shop/print";
 import getDb from "@/db";
 import { orders } from "@/db/schema";
 import { Link } from "@/i18n/navigation";
 
+type HistoryLine = {
+  quantity: number;
+  perPhoto: 0 | 1 | null;
+  name: string | null;
+  dimensions: number[] | null;
+};
+
 export default async function History({ user }: { user: Session["user"] }) {
   const t = await getTranslations("Auth.orders");
-  const sk = (await getLocale()) === "sk";
+  const locale = await getLocale();
   const format = await getFormatter();
   const purchases =
     user.verified && user.id && user.email
@@ -27,6 +35,15 @@ export default async function History({ user }: { user: Session["user"] }) {
             photoHold: orders.photoHold,
             status: orders.status,
             total: orders.total,
+            lines: sql<string>`(
+              SELECT json_group_array(json_object(
+                'quantity', json_extract(value, '$.quantity'),
+                'perPhoto', json_extract(value, '$.perPhoto'),
+                'name', json_extract(value, ${"$.name." + locale}),
+                'dimensions', json_extract(value, '$.item.size.dimensions')
+              ))
+              FROM json_each(${orders.snapshot}, '$.lines')
+            )`.mapWith((value: string): HistoryLine[] => JSON.parse(value)),
           })
           .from(orders)
           .where(
@@ -57,64 +74,100 @@ export default async function History({ user }: { user: Session["user"] }) {
 
   const photos = await getTranslations("Retention.history");
   const now = await getNow();
+  const date = (value: string | number) =>
+    format.dateTime(new Date(value), {
+      dateStyle: "medium",
+      timeZone: "Europe/Bratislava",
+    });
+
+  function summary(lines: HistoryLine[]) {
+    let prints = 0;
+    let sets = 0;
+    const sizes = new Set<string>();
+    for (const { quantity, perPhoto, dimensions } of lines) {
+      if (!Number.isSafeInteger(quantity) || quantity <= 0 || perPhoto == null)
+        return;
+      if (perPhoto) prints += quantity;
+      else sets += quantity;
+      if (
+        !Array.isArray(dimensions) ||
+        dimensions.length !== 2 ||
+        !dimensions.every((n) => Number.isFinite(n) && n > 0)
+      )
+        return;
+      sizes.add(sizeLabel(toSize(dimensions), locale));
+    }
+    if (!sizes.size) return;
+    if (prints && sets)
+      return [t("prints", { count: prints }), t("sets", { count: sets })].join(
+        " · ",
+      );
+
+    const name = lines[0].name;
+    let label = t("prints", { count: prints });
+    if (sets) {
+      label =
+        name && lines.every((line) => line.name === name)
+          ? `${format.number(sets)} × ${name}`
+          : t("sets", { count: sets });
+    }
+    const size =
+      sizes.size === 1
+        ? `${[...sizes][0]} cm`.replaceAll(" ", "\u00a0")
+        : t("sizes", { count: sizes.size });
+    return `${label} · ${size}`;
+  }
+
   return (
     <ul className="divide-y divide-[var(--line)]">
-      {purchases.map(
-        ({
-          id,
-          reference,
-          total,
-          status,
-          cancelledAt,
-          created,
-          photoExpires,
-          photoHold,
-        }) => (
+      {purchases.map((order) => {
+        const { id, reference, status, cancelledAt, photoExpires, photoHold } =
+          order;
+        const title = summary(order.lines);
+        const active = !cancelledAt && status !== "delivered";
+        return (
           <li key={id}>
             <Link
               href={{ pathname: "/receipt/[id]", params: { id } }}
               className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 py-5 hover:text-[var(--link)] sm:gap-x-5"
             >
               <span className="font-semibold [overflow-wrap:anywhere]">
-                {t("number", { reference: reference! })}
+                {title ?? t("number", { reference: reference! })}
               </span>
-              <span className="col-start-1 row-start-2 text-sm text-[var(--muted)]">
-                <time dateTime={created}>
-                  {format.dateTime(new Date(created), {
-                    dateStyle: "medium",
-                    timeZone: "Europe/Bratislava",
-                  })}
-                </time>
-                {" · "}
-                {cancelledAt
-                  ? sk
-                    ? "Zrušená"
-                    : "Cancelled"
-                  : t(`status.${status}`)}
-                {photoExpires && !photoHold && (
-                  <span className="block">
-                    {photoExpires <= now.getTime()
-                      ? photos("gone")
-                      : photos("until", {
-                          date: format.dateTime(new Date(photoExpires), {
-                            dateStyle: "medium",
-                            timeZone: "Europe/Bratislava",
-                          }),
-                        })}
-                  </span>
-                )}
-              </span>
-              <span className="col-start-2 row-start-1 row-span-2 font-semibold tabular-nums">
-                {format.number(total! / 100, {
+              <span className="font-semibold tabular-nums">
+                {format.number(order.total! / 100, {
                   style: "currency",
                   currency: "EUR",
                 })}
               </span>
-              <ChevronRightIcon className="row-start-1 col-start-3 row-span-2 size-4 text-[var(--muted)]" />
+              <ChevronRightIcon className="size-4 text-[var(--muted)]" />
+              <span className="col-span-full text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
+                <time dateTime={order.created}>{date(order.created)}</time>
+                {title && ` · #${reference}`}
+              </span>
+              <span className="col-span-full flex flex-wrap items-baseline gap-x-1.5 text-sm">
+                <span
+                  className={
+                    active
+                      ? "inline-flex items-center gap-1.5 font-semibold text-[var(--link)] before:size-[7px] before:rounded-full before:bg-current"
+                      : "font-semibold"
+                  }
+                >
+                  {t(cancelledAt ? "status.cancelled" : `status.${status}`)}
+                </span>
+                {photoExpires != null && !photoHold && (
+                  <span className="text-[var(--muted)]">
+                    {"· "}
+                    {photoExpires <= now.getTime()
+                      ? photos("gone")
+                      : photos("until", { date: date(photoExpires) })}
+                  </span>
+                )}
+              </span>
             </Link>
           </li>
-        ),
-      )}
+        );
+      })}
     </ul>
   );
 }

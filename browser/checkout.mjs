@@ -415,7 +415,15 @@ for (const locale of ["en", "sk"]) {
           animations: "disabled",
         });
       await viaMail.goto("/" + locale + "/auth?tab=orders");
-      await viaMail.locator('main a[href*="' + accepted.id + '"]').waitFor();
+      const purchase = viaMail.locator('main a[href*="' + accepted.id + '"]');
+      await purchase.waitFor();
+      const summary = (await purchase.innerText()).replace(/\s+/g, " ");
+      assert.ok(
+        summary.includes(
+          guest ? "7 prints · 10 × 15 cm" : "7 fotiek · 10 × 15 cm",
+        ),
+      );
+      assert.ok(summary.includes("#" + accepted.reference));
       if (process.env.CHECKOUT_SHOTS)
         await viaMail.screenshot({
           path: process.env.CHECKOUT_SHOTS + "/" + locale + "-history.jpg",
@@ -423,7 +431,7 @@ for (const locale of ["en", "sk"]) {
           animations: "disabled",
           fullPage: true,
         });
-      await viaMail.locator('main a[href*="' + accepted.id + '"]').click();
+      await purchase.click();
       await viaMail.waitForURL(origin + receipt);
       reject = false;
       const staff = await client("admin");

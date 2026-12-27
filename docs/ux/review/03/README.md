@@ -25,3 +25,11 @@ For the live check, open [Pixea](https://pixea.sk/sk/auth) while signed out and 
 - Signed-out customers with an old link can use an email code or Google. Compare [Slovak on a phone](order-links/sk-391-light.png), [320 px in dark mode](order-links/sk-320-dark.png), [English on desktop](order-links/en-1280-light.png) and [English in dark mode](order-links/en-393-dark.png).
 
 Run `node --test browser/identity.mjs browser/google.mjs browser/checkout.mjs` after the Worker build. The checkout test checks the default 24-hour lifetime and follows a local email twice. Recovery tests use an isolated mailbox and synthetic Google identities. The screenshots show the official Google button on a simulated shop origin.
+
+## Order history · #83
+
+[Slovak mobile](history-sk.png) · [320 px in dark mode](history-sk-dark.png) · [English desktop](history-en.png) · [Mixed sizes, calendars and older orders](history-mixed.png)
+
+Two guest purchases and a later account purchase appear once each, newest first. The first row combines four landscape and three portrait prints at the same size. The order number stays beside the date. If an older purchase lacks usable print details, its number remains the heading.
+
+The examples use local test orders. Run `IDENTITY_SHOTS=/tmp/history node --test browser/identity.mjs` after the Worker build to capture the list. The checkout tests also compare the saved quantity, dimensions and reference to an actual test purchase in both languages.

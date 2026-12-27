@@ -469,6 +469,146 @@ test("order links open once, reject the wrong account and preserve the receipt t
     .waitFor();
 });
 
+test("history groups saved print sizes, keeps old orders and separates sets", async (t) => {
+  const shop = await fixture(t);
+  const { db } = shop;
+  const { page, context } = await shop.visit("/sk/auth");
+  const now = Date.now();
+  const day = 86400000;
+  const print = (quantity, dimensions) => ({
+    quantity,
+    perPhoto: true,
+    item: {
+      size: { dimensions },
+      files: { items: [{ name: "private-example.jpg" }] },
+    },
+  });
+  const calendar = {
+    ...print(2, [210, 297]),
+    name: { sk: "Kalendár", en: "Calendar" },
+    perPhoto: false,
+  };
+  async function purchase(reference, total, lines, days, userId = null) {
+    const id = crypto.randomUUID();
+    await db
+      .prepare(
+        'INSERT INTO "order" (id,reference,email,userId,created,status,snapshot,total,photoExpires) VALUES (?,?,?,?,?,?,?,?,?)',
+      )
+      .bind(
+        id,
+        reference,
+        customer,
+        userId,
+        new Date(now - days * day).toISOString(),
+        days ? "delivered" : "new",
+        JSON.stringify({ lines }),
+        total,
+        days ? now + (63 - days) * day : null,
+      )
+      .run();
+    return id;
+  }
+  const oldest = await purchase("2604120127", 1290, [print(3, [150, 210])], 89);
+  const earlier = await purchase(
+    "2604120856",
+    2410,
+    [print(12, [130, 180])],
+    9,
+  );
+  const signIn = await verify(shop, context);
+  await signIn();
+  const userId = await db
+    .prepare("SELECT id FROM user WHERE email=?")
+    .bind(customer)
+    .first("id");
+  assert.ok(userId);
+  const newest = await purchase(
+    "2604120874",
+    1870,
+    [print(4, [100, 150]), print(3, [150, 100])],
+    0,
+    userId,
+  );
+  const rows = page.locator("main li a");
+  const read = async (row) => (await row.innerText()).replace(/\s+/g, " ");
+  async function open(locale, width, colorScheme = "light") {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/" + locale + "/auth?tab=orders");
+    await rows.first().waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  async function capture(name) {
+    if (!process.env.IDENTITY_SHOTS) return;
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: process.env.IDENTITY_SHOTS + "/" + name + ".png",
+      fullPage: name === "history-mixed",
+      animations: "disabled",
+    });
+  }
+  await open("sk", 390);
+  assert.deepEqual(
+    await rows.evaluateAll((links) =>
+      links.map((a) => a.pathname.split("/").pop()),
+    ),
+    [newest, earlier, oldest],
+  );
+  assert.match(
+    await read(rows.first()),
+    /7 fotiek · 10 × 15 cm.*18,70 €.*#2604120874.*Prijatá/,
+  );
+  assert.match(
+    await read(rows.nth(1)),
+    /12 fotiek · 13 × 18 cm.*Doručená.*Fotky do/,
+  );
+  assert.match(
+    await read(rows.last()),
+    /3 fotky · 15 × 21 cm.*Fotky už nie sú dostupné/,
+  );
+  assert.doesNotMatch(await page.content(), /private-example.jpg/);
+  await capture("history-sk");
+  await open("sk", 320, "dark");
+  await capture("history-sk-dark");
+  await open("en", 1280);
+  assert.match(await read(rows.first()), /7 prints · 10 × 15 cm.*Received/);
+  await capture("history-en");
+
+  await db
+    .prepare('UPDATE "order" SET photoHold=1 WHERE id=?')
+    .bind(earlier)
+    .run();
+  await db
+    .prepare('UPDATE "order" SET cancelledAt=? WHERE id=?')
+    .bind(now, newest)
+    .run();
+  await purchase(
+    "2604110001",
+    1600,
+    [print(1, [100, 150]), print(3, [130, 180])],
+    96,
+  );
+  await purchase("2604110002", 4800, [calendar], 97);
+  await purchase("2604110003", 5100, [calendar, print(1, [90, 130])], 98);
+  await purchase("2604110004", 1200, [print(1, null)], 99);
+  await open("en", 390);
+  assert.match(await read(rows.first()), /Cancelled/);
+  assert.doesNotMatch(await read(rows.nth(1)), /Photos/);
+  assert.match(await read(rows.nth(3)), /4 prints · 2 sizes/);
+  assert.match(await read(rows.nth(4)), /2 × Calendar · 21 × 29.7 cm/);
+  assert.match(await read(rows.nth(5)), /1 print · 2 sets/);
+  assert.match(await read(rows.last()), /^Order 2604110004/);
+  await open("sk", 320);
+  assert.match(await read(rows.nth(3)), /4 fotky · 2 rozmery/);
+  assert.match(await read(rows.nth(4)), /2 × Kalendár · 21 × 29,7 cm/);
+  assert.match(await read(rows.nth(5)), /1 fotka · 2 sady/);
+  await capture("history-mixed");
+});
+
 test("code email, account edits and keyboard tabs work at phone width", async (t) => {
   const shop = await fixture(t);
   const { page, context } = await shop.visit("/en/auth");
