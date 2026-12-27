@@ -67,6 +67,51 @@ export function materialRecord(
   return { itemId, entries: values.data, cents };
 }
 
+function matches(rule: MaterialRule, item: Options) {
+  return (
+    !rule.dimensions?.some((n, i) => n !== item.size.dimensions[i]) &&
+    rule.choices.every((choice) =>
+      item.configuration.some(
+        (c) => c.id === choice.id && c.value === choice.value,
+      ),
+    )
+  );
+}
+
+export function materialVariants(
+  product: Pick<ProductPayload, "size" | "configuration">,
+  rules: MaterialRule[],
+) {
+  const options = product.configuration.map((field) =>
+    field.type === "textarea"
+      ? [field.default || "…"]
+      : [...field.options.map((o) => o.id), ...(!field.required ? [""] : [])],
+  );
+  const perSize = options.reduce((total, list) => total * list.length, 1);
+  const total = product.size.options.length * perSize;
+  function variant(index: number) {
+    const dimensions = product.size.options[Math.floor(index / perSize)]
+      .dimensions as [number, number];
+    const configuration = product.configuration.map(({ id }, j) => {
+      const value = options[j][index % options[j].length];
+      index = Math.floor(index / options[j].length);
+      return { id, value };
+    });
+    return { size: { dimensions }, configuration };
+  }
+
+  // Keep the editor responsive for large Cartesian products. Every page
+  // can still be checked individually when a full scan would be expensive.
+  const covered = (item: Options) => rules.some((rule) => matches(rule, item));
+  const missing: number[] | undefined = total <= 4096 ? [] : undefined;
+  if (missing) {
+    for (let i = 0; i < total; i++) {
+      if (!covered(variant(i))) missing.push(i);
+    }
+  }
+  return { total, variant, missing, covered };
+}
+
 export function estimateMaterials(
   rules: MaterialRule[] | null | undefined,
   item: Options & { id: string },
@@ -76,15 +121,7 @@ export function estimateMaterials(
   const parsed = rulesSchema.safeParse(rules);
   if (!parsed.success) return null;
   const entries = parsed.data.flatMap((rule) => {
-    if (
-      rule.dimensions?.some((n, i) => n !== item.size.dimensions[i]) ||
-      !rule.choices.every((choice) =>
-        item.configuration.some(
-          (c) => c.id === choice.id && c.value === choice.value,
-        ),
-      )
-    )
-      return [];
+    if (!matches(rule, item)) return [];
     return [
       {
         name: rule.name,

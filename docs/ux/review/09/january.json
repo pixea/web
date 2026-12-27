@@ -1,0 +1,89 @@
+{
+  "period": "2026-01",
+  "currency": "EUR",
+  "unit": "cent",
+  "totals": {
+    "opening": 0,
+    "supply": 3000,
+    "correction": 0,
+    "bank": 1200,
+    "collection": 0,
+    "refund": 0,
+    "closing": 1800
+  },
+  "orders": [
+    {
+      "order": "ORDER-101",
+      "documents": [
+        "TEST-000001",
+        "TEST-000002"
+      ],
+      "opening": 0,
+      "change": 1800,
+      "closing": 1800
+    }
+  ],
+  "entries": [
+    {
+      "order": "ORDER-101",
+      "kind": "proforma",
+      "date": "2026-01-15",
+      "eventDate": "2026-01-15",
+      "recordedAt": "2026-01-15T10:00:00.000Z",
+      "reference": "request",
+      "applied": [],
+      "net": 2500,
+      "vat": 500,
+      "cents": 3000,
+      "change": 0
+    },
+    {
+      "order": "ORDER-101",
+      "kind": "bank",
+      "date": "2026-01-20",
+      "eventDate": "2026-01-20",
+      "recordedAt": "2026-01-20T09:00:00.000Z",
+      "reference": "BANK-7",
+      "cents": 1200,
+      "change": -1200
+    },
+    {
+      "order": "ORDER-101",
+      "kind": "advance",
+      "date": "2026-01-20",
+      "eventDate": "2026-01-20",
+      "recordedAt": "2026-01-20T10:00:00.000Z",
+      "reference": "TEST-000001",
+      "applied": [
+        {
+          "transaction": "BANK-7",
+          "cents": 1200
+        }
+      ],
+      "net": 1000,
+      "vat": 200,
+      "cents": 1200,
+      "change": 0
+    },
+    {
+      "order": "ORDER-101",
+      "kind": "supply",
+      "date": "2026-01-31",
+      "eventDate": "2026-01-30",
+      "recordedAt": "2026-01-31T12:00:00.000Z",
+      "reference": "TEST-000002",
+      "applied": [
+        {
+          "transaction": "BANK-7",
+          "cents": 1200,
+          "advance": "TEST-000001"
+        }
+      ],
+      "net": 2500,
+      "vat": 500,
+      "cents": 3000,
+      "change": 3000
+    }
+  ],
+  "unmatched": []
+}

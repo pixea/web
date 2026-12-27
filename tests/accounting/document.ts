@@ -1,6 +1,15 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 export const reference = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_./-]{0,79}$/);
+export const timestamp = z.iso
+  .datetime()
+  .refine(
+    (value) => !/\.\d{4,}Z$/.test(value),
+    "Expected UTC with millisecond precision or less",
+  )
+  .transform((value) => new Date(value).toISOString());
+
 const party = z.object({
   name: z.string().trim().min(1),
   address: z.string().trim().min(1),
@@ -12,6 +21,7 @@ const draft = z.object({
   order: reference,
   kind: z.enum(["proforma", "advance", "supply", "correction"]),
   original: reference.optional(),
+  recordedAt: timestamp,
   issueDate: z.iso.date(),
   eventDate: z.iso.date(),
   currency: z.literal("EUR"),
@@ -30,7 +40,11 @@ const draft = z.object({
     )
     .min(1),
   applied: z.array(
-    z.object({ transaction: reference, cents: cents.positive() }),
+    z.object({
+      transaction: reference,
+      cents: cents.positive(),
+      advance: reference.optional(),
+    }),
   ),
 });
 
@@ -77,6 +91,61 @@ export function calculate(input: unknown) {
 
 export type Document = ReturnType<typeof calculate> & { number: string | null };
 
+export function checkedDocument(doc: Document): Document {
+  const { number, ...data } = doc;
+  const record = calculate(data);
+  if (!isDeepStrictEqual(record, data))
+    throw Error("Inconsistent document totals or fields");
+  if (
+    record.kind === "proforma"
+      ? number !== null
+      : !number || !/^TEST[A-Z0-9-]*-\d{6,}$/.test(number)
+  )
+    throw Error("Invalid synthetic document number");
+  return { ...record, number };
+}
+
+type RecordData = ReturnType<typeof calculate>;
+
+function references(record: RecordData) {
+  return [
+    ...(record.original ? [record.original] : []),
+    ...record.applied.flatMap((a) => (a.advance ? [a.advance] : [])),
+  ];
+}
+
+export function checkReferences(
+  record: RecordData,
+  lookup: (number: string) => RecordData | undefined,
+) {
+  for (const number of references(record)) {
+    const linked = lookup(number);
+    if (
+      !linked ||
+      linked.seller.id !== record.seller.id ||
+      linked.buyer.id !== record.buyer.id ||
+      linked.buyer.type !== record.buyer.type ||
+      linked.order !== record.order ||
+      linked.issueDate > record.issueDate ||
+      linked.recordedAt > record.recordedAt ||
+      linked.event === record.event
+    )
+      throw Error("Unknown original document " + number);
+  }
+  for (const a of record.applied) {
+    if (!a.advance) continue;
+    const advance = lookup(a.advance);
+    if (
+      record.kind !== "supply" ||
+      advance?.kind !== "advance" ||
+      !advance.applied.some(
+        (p) => p.transaction === a.transaction && p.cents >= a.cents,
+      )
+    )
+      throw Error("Invalid advance reference");
+  }
+}
+
 export async function saveFixture(
   db: D1Database,
   input: unknown,
@@ -87,20 +156,19 @@ export async function saveFixture(
   if (!/^TEST[A-Z0-9-]*$/.test(series))
     throw Error("Synthetic series required");
   const { seller, event } = record;
-  if (record.original) {
-    const original = await db
+  const linked = new Map<string, RecordData>();
+  for (const number of references(record)) {
+    const data = await db
       .prepare(
-        `
-      SELECT 1 FROM testDocument WHERE seller=? AND series || '-' || printf('%06d',serial)=?
-      AND json_extract(data,'$.order')=? AND json_extract(data,'$.buyer.id')=?
-    `,
+        "SELECT data FROM testDocument WHERE seller=? AND series || '-' || printf('%06d',serial)=?",
       )
-      .bind(seller.id, record.original, record.order, record.buyer.id)
-      .first();
-    if (!original) throw Error("Unknown original document");
+      .bind(seller.id, number)
+      .first<string>("data");
+    if (data) linked.set(number, JSON.parse(data));
   }
+  checkReferences(record, (number) => linked.get(number));
   const data = JSON.stringify(record);
-  const result = await db
+  await db
     .prepare(
       `
     INSERT INTO testDocument(seller,series,serial,event,data)
@@ -117,7 +185,7 @@ export async function saveFixture(
     )
     .bind(seller.id, event)
     .first<{ series: string; serial: number; data: string }>();
-  if (!saved || (!result.meta.changes && saved.data !== data))
+  if (!saved || saved.series !== series || saved.data !== data)
     throw Error("Conflicting document event");
   return {
     ...JSON.parse(saved.data),

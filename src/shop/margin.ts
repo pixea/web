@@ -4,7 +4,13 @@ import type { Locales } from "@/i18n/locales";
 const zone = "Europe/Bratislava";
 export const pageSize = 40;
 
-type Filter = { from?: string; to?: string; product?: string; page?: string };
+type Filter = {
+  from?: string;
+  to?: string;
+  product?: string;
+  missing?: string;
+  page?: string;
+};
 export type MarginRow = {
   kind: "product" | "order" | "total";
   id: string;
@@ -41,6 +47,7 @@ export async function marginReport(
     filter.from === undefined ? today.startOf("month") : day(filter.from);
   const to = filter.to === undefined ? today.startOf("day") : day(filter.to);
   const product = typeof filter.product === "string" ? filter.product : "";
+  const missing = filter.missing === "1";
   const page =
     typeof filter.page === "string" && /^[1-9]\d{0,6}$/.test(filter.page)
       ? Number(filter.page)
@@ -71,7 +78,9 @@ export async function marginReport(
       SELECT * FROM lines WHERE ?='' OR product=?
     ), jobs AS (
       SELECT 'order' kind,id, reference label, created, ${totals}
-      FROM selection GROUP BY id ORDER BY created DESC,id DESC LIMIT ? OFFSET ?
+      FROM selection GROUP BY id
+      HAVING ?=0 OR count(actual)<count(*)
+      ORDER BY created DESC,id DESC LIMIT ? OFFSET ?
     )
     SELECT 'product' kind,product id,max(name) label,max(created) created, ${totals}
       FROM lines GROUP BY product
@@ -85,6 +94,7 @@ export async function marginReport(
       to.plus({ days: 1 }).toUTC().toISO(),
       product,
       product,
+      Number(missing),
       pageSize + 1,
       (page - 1) * pageSize,
     )
@@ -94,6 +104,7 @@ export async function marginReport(
     .sort((a, b) => a.label.localeCompare(b.label, locale));
   return {
     filter: { from: from.toISODate()!, to: to.toISODate()!, product },
+    missing,
     page,
     products,
     total: results.find((row) => row.kind === "total")!,

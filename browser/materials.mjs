@@ -10,7 +10,26 @@ test("private material prices, quote coverage, actual costs and margin", async (
   const label = (name) => main.getByLabel(name, { exact: true });
   const click = (name) =>
     main.getByRole("button", { name, exact: true }).click();
-  const capture = (name, width) => shot(admin, name, width);
+  const capture = async (name, width) => {
+    await shot(admin, name, width);
+    if (name.startsWith("usage-") && process.env.MATERIAL_SHOTS) {
+      const usage = main.locator("#materials");
+      const { height } = await usage.boundingBox();
+      await admin.setViewportSize({ width, height: Math.ceil(height) + 120 });
+      await usage.evaluate((el) =>
+        el.scrollIntoView({ block: "start", behavior: "instant" }),
+      );
+      assert.ok(
+        await usage.evaluate(
+          (el) => el.getBoundingClientRect().bottom <= innerHeight,
+        ),
+      );
+      await admin.screenshot({
+        path: `${process.env.MATERIAL_SHOTS}/${name}-section-${width}.png`,
+        animations: "disabled",
+      });
+    }
+  };
   const lookup = () =>
     db.prepare("SELECT * FROM product WHERE id='sample'").first();
   const configuration = [
@@ -76,20 +95,110 @@ test("private material prices, quote coverage, actual costs and margin", async (
     await main.locator("tbody tr").first().innerText(),
     /20\.00.*50\.00/,
   );
+  const rows = main.locator("tbody tr");
+  await label("Prints").fill("0");
+  assert.equal(await rows.count(), 0);
+  await main.getByRole("alert").filter({ hasText: "whole number" }).waitFor();
+  await label("Prints").fill("5");
+  await main.getByRole("radio", { name: "Settings" }).click();
+  await capture("gaps", 390);
+  await main.getByRole("button", { name: /Review costs/ }).click();
+  const gaps = main.getByRole("checkbox", { name: /Only missing rules/ });
+  assert.equal(await gaps.isChecked(), true);
+  assert.equal(await rows.count(), 3);
+  assert.equal(
+    await main
+      .locator("#price-preview")
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await label("Prints").fill("5");
+  await click("Add material for 100 × 150 mm · Gloss");
+  assert.equal(await main.locator("select").nth(2).inputValue(), "0");
+  assert.equal(await main.locator("select").nth(3).inputValue(), "1");
+  assert.equal(
+    await label("Material")
+      .last()
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await label("Material").last().fill("Gloss 015");
+  await label("Unit").last().fill("sheets");
+  await label("Per print").last().fill("1");
+  await click("Save");
+  assert.equal(
+    await label("€ per unit")
+      .last()
+      .evaluate((el) => el.validity.valueMissing),
+    true,
+  );
+  assert.equal((await lookup()).materialRules, null);
+  await label("€ per unit").last().fill("0");
+  assert.equal(await label("Prints").inputValue(), "5");
+  assert.equal(await gaps.isChecked(), false);
+  assert.match(await rows.nth(1).innerText(), /0\.00.*30\.00/);
+  assert.equal(await main.getByText("Unavailable", { exact: true }).count(), 2);
   await click("Save");
   await main.getByText("Saved", { exact: true }).waitFor();
   await capture("coverage");
   const saved = await lookup();
-  const rule = JSON.parse(saved.materialRules)[0];
+  const [rule, free] = JSON.parse(saved.materialRules);
   assert.deepEqual(rule.choices, [{ id: "finish", value: "matte" }]);
   assert.deepEqual(rule.dimensions, [100, 150]);
+  assert.deepEqual(free.choices, [{ id: "finish", value: "gloss" }]);
+  assert.deepEqual(free.dimensions, [100, 150]);
+  assert.equal(free.unitCost, 0);
+  await main.getByRole("radio", { name: "Settings" }).click();
+  await label("Width (mm)").first().fill("105");
+  await main
+    .getByRole("button", { name: /missing or outdated settings/ })
+    .click();
+  const removed = main.locator('select[aria-invalid="true"]');
+  assert.equal(await removed.count(), 2);
+  assert.equal(
+    await main.getByRole("combobox", { name: "Size · 100 × 150 mm" }).count(),
+    2,
+  );
+  await capture("removed", 390);
+  await click("Save");
+  await main
+    .getByRole("alert")
+    .filter({ hasText: "Check Materials" })
+    .waitFor();
+  assert.deepEqual(await lookup(), saved);
+  for (let n = 0; n < 2; n++)
+    await removed.first().selectOption({ label: "105 × 150 mm" });
+  assert.equal(await removed.count(), 0);
+  assert.equal(await rows.count(), 4);
   await admin.goto("/sk/produkty/sample");
+  await capture("gaps-sk", 390);
+  await capture("settings-sk", 320);
   await main.getByRole("radio", { name: "Materiály" }).click();
   await label("Výtlačky").fill("5");
   await capture("coverage-sk", 390);
+  await admin.emulateMedia({ colorScheme: "dark" });
+  await main.getByRole("checkbox", { name: /Len bez pravidla/ }).check();
+  assert.equal(await rows.count(), 2);
+  await capture("missing-sk-dark", 320);
+  const unit = await label("Jednotka").first().boundingBox();
+  const remove = await main
+    .getByRole("button", { name: "Odstrániť materiál" })
+    .first()
+    .boundingBox();
+  assert.ok(unit.x + unit.width < remove.x);
+  assert.ok(remove.width >= 40 && remove.height >= 40);
+  await admin.emulateMedia({ colorScheme: "light" });
+  await admin.goto("/en/products/panel");
+  assert.equal(
+    await main.getByRole("button", { name: /Review costs/ }).count(),
+    0,
+  );
+  await main.getByRole("radio", { name: "Materials" }).click();
+  await label("Sets").fill("2");
+  assert.match(await rows.first().innerText(), /Missing.*6\.00/);
   await admin.setViewportSize({ width: 1280, height: 940 });
   const privacy =
-    /Cotton 025|materialCost|unitCost\\?":\d|materialRules|materialEstimates|materialActuals|Binding wire/;
+    /Gloss 015|Cotton 025|materialCost|unitCost\\?":\d|materialRules|materialEstimates|materialActuals|Binding wire/;
   const photos = await mf.getR2Bucket("PHOTOS");
   const files = [];
   for (const pieces of [2, 3]) {
@@ -235,7 +344,8 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await panel.getByLabel("Unit", { exact: true }).fill("m");
   await panel.getByLabel("Quantity", { exact: true }).fill("2");
   await panel.getByLabel("€ per unit").fill("0");
-  await capture("usage-partial");
+  await capture("usage-partial", 390);
+  await capture("usage-partial-narrow", 320);
   await click("Save usage");
   await panel.getByText("Saved", { exact: true }).waitFor();
   await admin.goto("/sk/objednavky");
@@ -274,13 +384,35 @@ test("private material prices, quote coverage, actual costs and margin", async (
     .bind(order.id)
     .run();
   await admin.goto("/en/orders/legacy");
+  await main.getByText("This order predates material estimates.").waitFor();
   await print.locator("summary").click();
   assert.equal(await print.getByLabel("Quantity").inputValue(), "");
   await admin.goto("/en/margin");
   assert.match(await main.innerText(), /before estimates/);
   await capture("incomplete");
+  const orders = main.locator('a[href$="#materials"]');
+  assert.equal(await orders.count(), 2);
+  const totals = await main.locator("dl").first().innerText();
+  await main.getByRole("link", { name: "Orders missing actual costs" }).click();
+  await admin.waitForURL((url) => url.searchParams.get("missing") === "1");
+  assert.equal(await orders.count(), 1);
+  assert.equal(await main.locator("dl").first().innerText(), totals);
+  await capture("missing-costs");
+  await orders.first().click();
+  await admin.waitForURL("**/en/orders/legacy#materials");
+  await main.locator("#materials").waitFor();
   await admin.goto("/sk/marza");
   await capture("incomplete-sk", 390);
+  await main.getByRole("link", { name: "Chýbajúce skutočné náklady" }).click();
+  await admin.waitForURL((url) => url.searchParams.get("missing") === "1");
+  await capture("missing-costs-sk", 390);
+  assert.equal(
+    await orders.first().getAttribute("href"),
+    "/sk/objednavky/legacy#materials",
+  );
+  await main.getByRole("link", { name: "Všetky objednávky" }).click();
+  await admin.waitForURL((url) => !url.searchParams.has("missing"));
+  assert.equal(await orders.count(), 2);
   for (const path of [route, "/en/margin", "/sk/marza"])
     assert.equal(
       (await customer.request.get(path, { maxRedirects: 0 })).status(),
@@ -289,5 +421,89 @@ test("private material prices, quote coverage, actual costs and margin", async (
   const receipt = await customer.request.get("/en/receipt/" + order.id);
   assert.doesNotMatch(await receipt.text(), privacy);
   assert.doesNotMatch(JSON.stringify(mail), privacy);
+  assert.deepEqual(errors, []);
+});
+
+test("review opens a gap beyond the first page without turning free text into a rule", async (t) => {
+  const { db, admin, errors } = await purchase(t);
+  const main = admin.locator("main");
+  const options = Array.from({ length: 13 }, (_, i) => ({
+    dimensions: [100 + i, 150],
+  }));
+  const configuration = [
+    {
+      type: "textarea",
+      id: "note",
+      name: { sk: "Poznámka", en: "Note" },
+      required: true,
+    },
+    {
+      type: "radio-card",
+      id: "finish",
+      name: { sk: "Povrch", en: "Finish" },
+      options: [
+        {
+          id: "matte",
+          name: { sk: "Matný", en: "Matte" },
+          price: { type: "fixed", cost: 0, margin: 0 },
+        },
+      ],
+    },
+  ];
+  const rules = options.map(({ dimensions }, i) => ({
+    name: "Matte",
+    unit: "sheets",
+    quantity: 1,
+    unitCost: 1,
+    dimensions,
+    choices: i === 12 ? [{ id: "finish", value: "matte" }] : [],
+  }));
+  await db
+    .prepare(
+      "UPDATE product SET size=?,configuration=?,pricing=?,materialRules=? WHERE id='sample'",
+    )
+    .bind(
+      JSON.stringify({ options }),
+      JSON.stringify(configuration),
+      JSON.stringify({ formula: "materialCost + files.totalPieces" }),
+      JSON.stringify(rules),
+    )
+    .run();
+  await admin.setViewportSize({ width: 390, height: 900 });
+  await admin.goto("/en/products/sample");
+  await main.getByRole("button", { name: /Review costs/ }).click();
+  assert.equal(await main.locator("tbody tr").count(), 1);
+  await main
+    .getByRole("button", {
+      name: "Add material for 112 × 150 mm · No selection",
+    })
+    .click();
+  for (const [label, value] of [
+    ["Material", "Plain"],
+    ["Unit", "sheets"],
+    ["Per print", "1"],
+    ["€ per unit", "0.25"],
+  ]) {
+    await main.getByLabel(label, { exact: true }).last().fill(value);
+  }
+  await main.getByText("25–26 / 26").waitFor();
+  assert.match(
+    await main.locator("tbody tr").last().innerText(),
+    /0\.25.*1\.25/,
+  );
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  await main.getByText("Saved", { exact: true }).waitFor();
+  const saved = JSON.parse(
+    await db
+      .prepare("SELECT materialRules FROM product WHERE id='sample'")
+      .first("materialRules"),
+  );
+  assert.deepEqual(saved.at(-1).choices, [{ id: "finish", value: "" }]);
+  assert.deepEqual(saved.at(-1).dimensions, [112, 150]);
+  await admin.reload();
+  assert.equal(
+    await main.getByRole("button", { name: /Review costs/ }).count(),
+    0,
+  );
   assert.deepEqual(errors, []);
 });

@@ -1,0 +1,55 @@
+{
+  "fixture": true,
+  "event": "supply-1",
+  "order": "ORDER-101",
+  "kind": "supply",
+  "recordedAt": "2026-01-31T12:00:00.000Z",
+  "issueDate": "2026-01-31",
+  "eventDate": "2026-01-30",
+  "currency": "EUR",
+  "seller": {
+    "name": "Sample Print Lab",
+    "address": "Testovacia 1, Bratislava",
+    "id": "TEST-LAB"
+  },
+  "buyer": {
+    "name": "Demo Studio",
+    "address": "Skúšobná 2, Košice",
+    "id": "TEST-STUDIO",
+    "type": "business"
+  },
+  "lines": [
+    {
+      "description": "Photo print",
+      "quantity": 5,
+      "unitCents": 500,
+      "discountCents": 300,
+      "vatCents": 440,
+      "treatment": "Fixture-A",
+      "netCents": 2200
+    },
+    {
+      "description": "Delivery",
+      "quantity": 1,
+      "unitCents": 300,
+      "discountCents": 0,
+      "vatCents": 60,
+      "treatment": "Fixture-A",
+      "netCents": 300
+    }
+  ],
+  "applied": [
+    {
+      "transaction": "BANK-7",
+      "cents": 1200,
+      "advance": "TEST-000001"
+    }
+  ],
+  "netCents": 2500,
+  "vatCents": 500,
+  "grossCents": 3000,
+  "appliedCents": 1200,
+  "balanceCents": 1800,
+  "deliveryReview": "pending",
+  "number": "TEST-000002"
+}

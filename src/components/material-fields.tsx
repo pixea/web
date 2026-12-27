@@ -25,8 +25,8 @@ export function readMaterial<T extends MaterialDraft>({
 }: T) {
   return {
     ...rest,
-    quantity: quantity ? Number(quantity) : NaN,
-    unitCost: unitCost ? Number(unitCost) : NaN,
+    quantity: quantity.trim() ? Number(quantity) : NaN,
+    unitCost: unitCost.trim() ? Number(unitCost) : NaN,
   };
 }
 
@@ -35,24 +35,27 @@ export default function MaterialFields<T extends MaterialDraft>({
   onChange,
   remove,
   usage,
+  autoFocus,
 }: {
   draft: T;
   onChange: (next: T) => void;
   remove: () => void;
   usage: string;
+  autoFocus?: boolean;
 }) {
   const t = useTranslations("Materials");
   return (
-    <div className="flex items-start gap-2 sm:items-end">
-      <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
+    <div className="relative min-w-0">
+      <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr] sm:pr-12">
         {(["name", "unit", "quantity", "unitCost"] as const).map((key) => (
           <label
             key={key}
-            className="grid min-w-0 content-end gap-1 text-sm font-medium"
+            className={`grid min-w-0 content-end gap-1 text-sm font-medium ${key === "unit" ? "max-sm:pr-11" : ""}`}
           >
             <span>{key === "quantity" ? usage : t(key)}</span>
             <TextField.Root
               size="3"
+              autoFocus={autoFocus && key === "name"}
               required
               {...(key === "name" || key === "unit"
                 ? { maxLength: key === "name" ? 100 : 24 }
@@ -73,7 +76,7 @@ export default function MaterialFields<T extends MaterialDraft>({
       </div>
       <IconButton
         type="button"
-        className="!mx-0 !mb-0 !mt-6 sm:!mt-0"
+        className="!absolute right-0 top-6 !m-0 !box-border !size-10 sm:bottom-0 sm:top-auto"
         size="3"
         variant="ghost"
         color="red"
