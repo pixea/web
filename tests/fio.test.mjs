@@ -95,7 +95,7 @@ test("Fio checks the bound EUR account first, rejects redirects, ignores preview
   assert.deepEqual(paths[0], [
     "https://fioapi.fio.cz/v1/rest/periods/TOKEN/2026-03-30/2026-03-30/transactions.json",
     "GET",
-    "error",
+    "manual",
     "no-store",
   ]);
   assert.equal(
@@ -203,5 +203,79 @@ test("Fio replays a missed window once and discards unrelated bank activity", as
       .prepare('SELECT settledCents FROM "order" WHERE id=1')
       .first("settledCents"),
     1230,
+  );
+});
+
+test("the production minute trigger probes once and keeps payment and sweep jobs separate", async (t) => {
+  const { build } = await import("esbuild");
+  const {
+    Miniflare,
+    convertV4MiniflareOptions,
+    Response: WorkerResponse,
+  } = await import("miniflare");
+  const { migrations } = await import("../scripts/migrations.mjs");
+  const bundle = await build({
+    entryPoints: ["retention/worker.mjs"],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    plugins: [
+      {
+        name: "shop",
+        setup(b) {
+          b.onLoad({ filter: /streaming\/worker\.js$/ }, () => ({
+            contents: "export default {}",
+          }));
+        },
+      },
+    ],
+  });
+  let calls = 0;
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: bundle.outputFiles[0].text,
+      compatibilityDate: "2026-07-01",
+      compatibilityFlags: ["nodejs_compat"],
+      cf: false,
+      bindings: {
+        PIXEA_ENVIRONMENT: "production",
+        PIXEA_FIO_TOKEN: token,
+        PIXEA_IBAN: iban,
+        PIXEA_FIO_MODE: "match",
+      },
+      d1Databases: ["DB"],
+      outboundService: async (request) => {
+        calls++;
+        assert.equal(request.method, "GET");
+        assert.equal(new URL(request.url).hostname, "fioapi.fio.cz");
+        return WorkerResponse.json({
+          accountStatement: {
+            info: { iban, currency: "EUR" },
+            transactionList: { transaction: null },
+          },
+        });
+      },
+    }),
+  );
+  t.after(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  for (const file of migrations())
+    for (const sql of file.sql.split("--> statement-breakpoint"))
+      if (sql.trim()) await db.prepare(sql).run();
+  const worker = await mf.getWorker();
+  for (let n = 0; n < 2; n++)
+    await worker.scheduled({ scheduledTime: Date.now(), cron: "* * * * *" });
+  assert.equal(calls, 1);
+  assert.equal(
+    await db
+      .prepare("SELECT cursor FROM bankSync WHERE source='fio:verified'")
+      .first("cursor"),
+    "ok",
+  );
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM bankMovement").first("n"),
+    0,
   );
 });

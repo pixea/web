@@ -194,7 +194,7 @@ export async function syncFio(
       `https://fioapi.fio.cz/v1/rest/periods/${token}/${from}/${to}/transactions.json`,
       {
         method: "GET",
-        redirect: "error",
+        redirect: "manual",
         cache: "no-store",
         signal: AbortSignal.timeout(12000),
       },
@@ -209,7 +209,7 @@ export async function syncFio(
         db,
         (transactionList.transaction ?? []).map((r) => readEntry(r, from, to)),
       );
-      if (entries.length > 750) return "needs-review";
+      if (entries.length > 270) return "needs-review";
       let after =
         (await db
           .prepare("SELECT cursor FROM bankSync WHERE source='fio'")

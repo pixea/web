@@ -114,7 +114,7 @@ async function bankReview(
   if (
     !(await db
       .prepare(
-        "SELECT lastSync FROM bankSync WHERE source NOT LIKE 'fio:%' AND source!='fio' OR source='fio:complete' LIMIT 1",
+        "SELECT lastSync FROM bankSync WHERE source NOT IN ('fio:verified','fio:request','fio') LIMIT 1",
       )
       .first())
   )
