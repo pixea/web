@@ -13,16 +13,14 @@ const subject = "Správa k objednávke";
 const provider = crypto.randomUUID();
 
 const unified = "/api/webhooks/resend";
-const dedicated = "/api/order-mail";
 
-async function seed(t, { preview = false, sent, fallback = false } = {}) {
+async function seed(t, { preview = false, inbound } = {}) {
   const secret = "whsec_" + randomBytes(32).toString("base64");
   const { db, origin, mail, close } = await startShop({
     checkout: true,
     preview,
-    resendSecret: fallback ? undefined : secret,
-    inbound: fallback ? { secret } : undefined,
-    sent,
+    resendSecret: secret,
+    inbound,
   });
   t.after(close);
   for (const [id, reference, status, number] of [
@@ -67,6 +65,11 @@ async function seed(t, { preview = false, sent, fallback = false } = {}) {
       },
       body: payload + tamper,
     });
+    if (path !== unified) {
+      const output = await response.text();
+      for (const value of [address, tag, provider])
+        assert.ok(!output.includes(value));
+    }
     return response.status;
   }
   return { db, mail, webhook, origin };
@@ -164,7 +167,8 @@ test("signed sent receipts match unique tag and envelope, and advance a stalled 
     )
     .run();
   assert.equal(await webhook(tag, {}, { tamper: " " }), 401);
-  assert.equal(await webhook(tag, {}, { path: dedicated }), 404);
+  for (const path of ["/api/order-mail", "/api/order-replies"])
+    assert.equal(await webhook(tag, {}, { path }), 404);
   assert.equal(await webhook(tag, {}, { type: "email.received" }), 503);
   for (const type of [
     "email.failed",
@@ -204,7 +208,7 @@ test("signed sent receipts match unique tag and envelope, and advance a stalled 
 
 test("direct mail locks and keeps its provider tag across retries", async (t) => {
   const sign = "whsec_" + randomBytes(32).toString("base64");
-  const { db, webhook } = await seed(t, { sent: { secret: sign } });
+  const { db, webhook } = await seed(t);
   const id = "direct-" + crypto.randomUUID();
   await db
     .prepare(
@@ -233,13 +237,8 @@ test("direct mail locks and keeps its provider tag across retries", async (t) =>
   assert.equal((await pendingMail(db, id)).length, 1);
   const tag = copies[0].tags[0].value;
   assert.equal(await webhook(tag, {}, { sign }), 401);
-  assert.equal(await webhook(tag, {}, { path: dedicated }), 401);
-  assert.equal(
-    await webhook(tag, {}, { path: dedicated, sign, type: "email.received" }),
-    200,
-  );
   assert.equal((await pendingMail(db, id)).length, 1);
-  assert.equal(await webhook(tag, {}, { path: dedicated, sign }), 200);
+  assert.equal(await webhook(tag), 200);
   assert.equal(await webhook(tag), 200);
   assert.equal((await pendingMail(db, id)).length, 0);
   assert.equal((await messageHistory(db, address)).length, 1);
@@ -262,21 +261,16 @@ test("the webhook requires an isolated runtime secret and signed body", async (t
     await webhook(crypto.randomUUID(), { subject: "X".repeat(65536) }),
     413,
   );
-  const secret = "whsec_" + randomBytes(32).toString("base64");
-  const { origin: disabled, close } = await startShop({
-    resendSecret: secret,
-    sent: { secret },
-  });
+  const { origin: disabled, close } = await startShop({ inbound: {} });
   t.after(close);
-  for (const path of [unified, dedicated])
-    assert.equal(
-      (await fetch(disabled + path, { method: "POST" })).status,
-      404,
-    );
+  assert.equal(
+    (await fetch(disabled + unified, { method: "POST" })).status,
+    404,
+  );
 });
 
-test("the existing signing secret handles later evidence of acceptance without a second send", async (t) => {
-  const { db, mail, webhook } = await seed(t, { fallback: true });
+test("only outbound delivery events can confirm acceptance without a second send", async (t) => {
+  const { db, mail, webhook } = await seed(t, { inbound: {} });
   for (const type of [
     "email.delivered",
     "email.opened",
@@ -306,10 +300,6 @@ test("the existing signing secret handles later evidence of acceptance without a
         { email_id, message_id: "<reply@example.invalid>" },
         { type: "email.received" },
       ),
-      200,
-    );
-    assert.equal(
-      await webhook(tag, { email_id }, { path: "/api/order-replies" }),
       200,
     );
     assert.equal((await pendingMail(db, id)).length, 1);

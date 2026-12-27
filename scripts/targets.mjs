@@ -175,10 +175,8 @@ export function checkBuild(env, vars, trusted = false) {
     vars.AUTH_RESEND_KEY ||
     vars.PIXEA_PREVIEW_RESEND_KEY ||
     vars.PIXEA_INBOUND_RESEND_KEY ||
-    vars.PIXEA_INBOUND_WEBHOOK_SECRET ||
-    vars.PIXEA_RESEND_WEBHOOK_SECRET ||
+    Object.keys(vars).some((name) => /^PIXEA_.+_WEBHOOK_SECRET$/.test(name)) ||
     vars.PIXEA_MAIL_ORIGIN ||
-    vars.PIXEA_SENT_WEBHOOK_SECRET ||
     vars.PIXEA_SUPPORT_INBOXES ||
     vars.PIXEA_REPLY_DOMAIN ||
     vars[production ? "PIXEA_PREVIEW_D1_ID" : "PIXEA_PRODUCTION_D1_ID"]

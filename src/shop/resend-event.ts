@@ -1,12 +1,5 @@
 import type { Resend } from "resend";
 
-export function webhookSecret() {
-  return (
-    process.env.PIXEA_RESEND_WEBHOOK_SECRET ??
-    process.env.PIXEA_INBOUND_WEBHOOK_SECRET
-  );
-}
-
 export async function verifyEvent(
   request: Request,
   resend: Resend,
