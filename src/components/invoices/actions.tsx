@@ -12,7 +12,12 @@ import type { Instruction } from "@/shop/invoices/model";
 
 type Context = { orderId: string; locale: Locales };
 
-export function Resend({ orderId, id, locale }: Context & { id: string }) {
+export function Resend({
+  orderId,
+  id,
+  locale,
+  structured,
+}: Context & { id: string; structured?: boolean }) {
   const [pending, start] = useTransition();
   const [queued, setQueued] = useState<boolean>();
   const sk = locale === "sk";
@@ -36,7 +41,13 @@ export function Resend({ orderId, id, locale }: Context & { id: string }) {
             )
           }
         >
-          {sk ? "Poslať znova" : "Resend"}
+          {structured
+            ? sk
+              ? "Poslať e-mail znova"
+              : "Resend email"
+            : sk
+              ? "Poslať znova"
+              : "Resend"}
         </button>
       )}
       {queued === false && (
@@ -56,6 +67,7 @@ export function Issue({
   min,
   max,
   advance,
+  structured,
   credit,
 }: Context & {
   revision: number;
@@ -63,6 +75,7 @@ export function Issue({
   min: string;
   max: string;
   advance: boolean;
+  structured: boolean;
   credit?: {
     originalId: string;
     number: string;
@@ -71,7 +84,7 @@ export function Issue({
   };
 }) {
   const [pending, start] = useTransition();
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
   const sk = locale === "sk";
   const { fields, updated, allocation } = useCredit(
     credit?.targets ?? [],
@@ -116,13 +129,44 @@ export function Issue({
             request = advance
               ? { kind: "advance" }
               : { kind: "supply", supplyDate: String(data.get("supplyDate")) };
-          start(async () =>
-            setFailed(
-              !(await confirmIssue(orderId, revision, request).catch(
-                () => false,
-              )),
-            ),
-          );
+          start(async () => {
+            const result = await confirmIssue(
+              orderId,
+              revision,
+              request,
+              structured,
+            ).catch(() => false);
+            if (result === true) return setError("");
+            if (result === "seller")
+              return setError(
+                sk
+                  ? "Overte registráciu D.MEDIA vo Verteco."
+                  : "Check D.MEDIA’s registration in Verteco.",
+              );
+            if (result === "recipient")
+              return setError(
+                sk
+                  ? "Overte DIČ a registráciu odberateľa v sieti Peppol."
+                  : "Check the buyer’s tax ID and Peppol registration.",
+              );
+            if (result === "invalid")
+              return setError(
+                sk
+                  ? "Verteco nepotvrdilo údaje faktúry."
+                  : "Verteco could not validate the invoice.",
+              );
+            if (result === "unavailable")
+              return setError(
+                sk
+                  ? "Verteco je nedostupné. Skúste to neskôr."
+                  : "Verteco is unavailable. Try again later.",
+              );
+            setError(
+              sk
+                ? "Skontrolujte údaje a obnovte objednávku."
+                : "Check the details and reload the order.",
+            );
+          });
         }}
       >
         {credit ? (
@@ -162,6 +206,18 @@ export function Issue({
             </label>
           )
         )}
+        {structured && !credit && (
+          <p className="flex justify-between gap-2 text-sm tabular-nums">
+            {advance
+              ? sk
+                ? "Prijatá platba"
+                : "Advance received"
+              : sk
+                ? "Spolu s DPH"
+                : "Total incl. VAT"}
+            <strong>{money(total, locale)}</strong>
+          </p>
+        )}
         <Button
           size="3"
           type="submit"
@@ -169,19 +225,21 @@ export function Issue({
           loading={pending}
           disabled={!!credit && !allocation}
         >
-          {credit
+          {structured
             ? sk
-              ? "Vystaviť opravnú faktúru"
-              : "Issue corrective invoice"
-            : (sk ? "Vystaviť faktúru" : "Issue invoice") +
-              " · " +
-              money(total, locale)}
+              ? "Vystaviť a poslať cez Verteco"
+              : "Issue and send via Verteco"
+            : credit
+              ? sk
+                ? "Vystaviť opravnú faktúru"
+                : "Issue corrective invoice"
+              : (sk ? "Vystaviť faktúru" : "Issue invoice") +
+                " · " +
+                money(total, locale)}
         </Button>
-        {failed && (
+        {error && (
           <p role="alert" className="text-sm text-red-11">
-            {sk
-              ? "Skontrolujte údaje a obnovte objednávku."
-              : "Check the details and reload the order."}
+            {error}
           </p>
         )}
       </form>

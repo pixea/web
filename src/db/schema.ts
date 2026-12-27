@@ -633,3 +633,37 @@ export const refundDrafts = sqliteTable(
     ),
   ],
 );
+
+export const invoiceDeliveries = sqliteTable(
+  "invoiceDelivery",
+  {
+    invoiceId: text()
+      .primaryKey()
+      .references(() => invoices.id),
+    idempotencyKey: text().notNull().unique(),
+    sender: text().notNull(),
+    receiver: text().notNull(),
+    payload: text().notNull(),
+    checksum: text().notNull().unique(),
+    state: text().notNull(),
+    providerId: text().unique(),
+    messageId: text(),
+    attemptedAt: text(),
+    checkedAt: text(),
+    sentAt: text(),
+    deliveredAt: text(),
+    report: json(),
+    reason: text(),
+  },
+  (t) => [
+    index("invoice_delivery_state").on(t.state, t.checkedAt),
+    check(
+      "invoice_delivery_state_valid",
+      sql`${t.state} IN ('ready','sending','unknown','pending','delivered','failed') AND (${t.state} NOT IN ('pending','delivered') OR ${t.providerId} IS NOT NULL) AND (${t.state}<>'delivered' OR ${t.deliveredAt} IS NOT NULL)`,
+    ),
+    check(
+      "invoice_delivery_payload",
+      sql`length(${t.payload}) > 0 AND length(${t.checksum}) = 64 AND ${t.checksum} NOT GLOB '*[^0-9a-f]*' AND ${t.sender} <> ${t.receiver}`,
+    ),
+  ],
+);

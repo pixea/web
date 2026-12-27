@@ -17,7 +17,7 @@ The issuer is D.MEDIA, s.r.o. Domestic photo printing, delivery and collection f
 
 Series restart at 000001 on January 1 in Europe/Bratislava. `PX-Z` records advances, `PX-F` records supply and `PX-D` records reductions. D1 allocates the next number per seller, series and year inside the insert. The same transaction queues the notice. Retries reuse the original event. Keep issued records, linked originals and the versioned fonts and logo intact. PDF rendering reads the saved data. Never modify an issued snapshot, reuse a number or delete records to undo issuance.
 
-Business records carry a structured-delivery review flag. Check the applicable eFaktúra obligation separately. This workflow does not send anything to a structured-delivery provider. Photo expiry does not remove accounting records. Confirm any accounting retention or export procedure before deleting data.
+For business and public-sector purchases, review the [Verteco workflow](verteco.md). Photo expiry does not remove accounting records. Confirm any accounting retention or export procedure before deleting data.
 
 ## Operations
 
@@ -29,7 +29,7 @@ Apply migration `0012_private_invoices` after `0011_support_inbox`. Before activ
 
 The standard checkout agreement records the time, the hash of the terms and privacy notice, and `pdf-and-paper-v1`. The invoice snapshot copies that agreement. Send the private order link by email. At packing, use **Open to print** on the supply invoice and include the paper copy with the shipment. Use the actual supply date. Where packing precedes the legal supply event, confirm timing with accounting before issuing.
 
-For a domestic business purchase with an issue date from 1 January 2027 in Bratislava, route advances, supplies and corrections to staff for structured delivery. The PDF workflow cannot complete those cases. Keep earlier documents available. Confirm applicability, exceptions and any transitional cases with accounting before connecting the structured provider.
+From 1 January 2027 in Bratislava, domestic business advances, supplies and credits require staff issuance via Verteco. If delivery is unavailable, the order stays on hold for accounting review. Previous documents remain available.
 
 Version 2 records a minimum retention date of 31 December ten years after the issue year. No expiry job deletes invoices. Preserve original data and renderers across release changes. The v1 and v2 examples in `tests/accounting` must continue rendering byte for byte. Version 3 corrections record positive credits in cents per accepted item and separately for delivery and payment fees. Their PDF lists the signed changes. If an earlier credit lacks that breakdown, refer further corrections to accounting. The linked invoice, acceptance, price breakdown, issuer, dates, number, order reference and payment evidence are part of the audit trail.
 

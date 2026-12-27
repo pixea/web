@@ -168,6 +168,9 @@ export function checkBuild(env, vars, trusted = false) {
     vars.PIXEA_FIO_TOKEN ||
     vars.PIXEA_FIO_MODE ||
     vars.PIXEA_INVOICES ||
+    vars.PIXEA_VERTECO_MODE ||
+    vars.PIXEA_VERTECO_CLIENT_ID ||
+    vars.PIXEA_VERTECO_CLIENT_SECRET ||
     vars.PIXEA_INVOICE_SAMPLE ||
     vars.PIXEA_IBAN ||
     vars.PIXEA_BENEFICIARY ||
