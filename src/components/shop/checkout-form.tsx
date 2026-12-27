@@ -75,6 +75,7 @@ type Props = {
   revision: string;
   bankRevision: string;
   email: string;
+  reminder?: boolean;
   phone: string;
   saved?: Partial<Address>;
   items: ReactNode;
@@ -90,7 +91,7 @@ type Props = {
     terms: string,
   ) => Promise<{
     id?: string;
-    error?: "changed" | "invalid" | "missing" | "retry";
+    error?: "changed" | "invalid" | "missing" | "retry" | "recipient";
   }>;
   recover?: (
     revision: string,
@@ -118,6 +119,7 @@ function Fields({
   firstItem,
   revision,
   bankRevision,
+  reminder,
   email,
   phone,
   saved,
@@ -326,6 +328,16 @@ function Fields({
         if (result.id) return openReceipt(result.id);
         const reason = result.error ?? "retry";
         if (reason === "retry") return checkReceipt();
+        if (reason === "recipient") {
+          mark("recipient", true);
+          setReview(false);
+          requestAnimationFrame(() =>
+            details.current
+              ?.querySelector<HTMLInputElement>("input[name=email]")
+              ?.focus(),
+          );
+          return;
+        }
         setError(reason);
         if (reason === "invalid") {
           moveFocus.current = true;
@@ -365,13 +377,22 @@ function Fields({
   function field(key: keyof Address | "email" | "phone", autoComplete: string) {
     const contact = key === "email" || key === "phone";
     const value = contact ? values[key] : address[key];
+    const recipient =
+      reminder && key === "email"
+        ? locale === "sk"
+          ? "Použite e-mail, na ktorý vám prišla pripomienka."
+          : "Use the address that received your reminder."
+        : undefined;
     return (
       <Field
         label={t[key]}
+        hint={recipient}
         error={
           contact && wrong.includes(key)
             ? order(key === "email" ? "invalidEmail" : "invalidPhone")
-            : undefined
+            : wrong.includes("recipient")
+              ? recipient
+              : undefined
         }
         name={key}
         type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
@@ -393,6 +414,7 @@ function Fields({
         }}
         onChange={(event) => {
           mark(key, false);
+          if (recipient) mark("recipient", false);
           const next = event.target.value;
           const match =
             key === "street" &&

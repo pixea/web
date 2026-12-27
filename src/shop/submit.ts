@@ -23,12 +23,23 @@ export async function commitOrder(
     crypto.getRandomValues(new Uint32Array(1))[0],
   ).padStart(10, "0");
   const user = cart.source === "user";
+  const resume = cart.access?.resume;
+  if (
+    cart.access &&
+    (!user ||
+      !resume ||
+      award ||
+      resume.email.toLowerCase() !== snapshot.checkout.email)
+  )
+    return null;
+  const cartOwner = resume && user ? cart.userId : account;
   if (award && !rewardTestsEnabled()) return null;
   if (snapshot.reward && (!user || award?.percent !== snapshot.reward.percent))
     return null;
   const { email, phone, delivery, address } = snapshot.checkout;
   const matches = user
-    ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?'
+    ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?' +
+      (resume ? " AND email=? AND emailVerified IS NOT NULL" : "")
     : 'SELECT 1 FROM "guest-cart" WHERE id=? AND content=?';
   const insert = db
     .prepare(
@@ -53,7 +64,7 @@ export async function commitOrder(
       snapshot.total,
       email,
       phone,
-      user ? account : null,
+      user && !resume ? account : null,
       JSON.stringify(snapshot.lines.map((line) => line.item)),
       JSON.stringify({
         type: delivery === "zbox" ? "pickup" : "courier",
@@ -61,9 +72,10 @@ export async function commitOrder(
       }),
       JSON.stringify({ ...address, country: "SK" }),
       JSON.stringify(estimates),
-      account,
+      cartOwner,
       JSON.stringify(cart.content),
-      user && rewardTestsEnabled() ? account : null,
+      ...(resume ? [resume.email] : []),
+      user && !resume && rewardTestsEnabled() ? account : null,
       award ? JSON.stringify([award.orderId, award.percent]) : null,
       JSON.stringify(
         products.map(
@@ -92,7 +104,7 @@ export async function commitOrder(
         .prepare(
           'UPDATE "user" SET cart=NULL WHERE id=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)',
         )
-        .bind(account, id)
+        .bind(cartOwner, id)
     : db
         .prepare(
           'UPDATE "guest-cart" SET content=? WHERE id=? AND EXISTS (SELECT 1 FROM "order" WHERE id=?)',

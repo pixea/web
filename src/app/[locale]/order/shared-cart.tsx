@@ -91,6 +91,21 @@ export function LiveCart({
   ) : null;
 }
 
+export function PreviousCart() {
+  const locale = useLocale() as Locales;
+  return (
+    <button
+      className="text-link mb-4 text-sm"
+      onClick={async () => {
+        await leaveSharedCartAction();
+        location.replace(getPathname({ locale, href: "/order" }));
+      }}
+    >
+      {locale === "sk" ? "Späť k pôvodnému košíku" : "Back to previous cart"}
+    </button>
+  );
+}
+
 export function AccessControl({
   share,
   shared,

@@ -2,6 +2,7 @@ import { decode, encode } from "next-auth/jwt";
 import { z } from "zod";
 
 export const shareCookie = "pixea-cart";
+export const resumeSeconds = 2 * 60 * 60;
 export const inviteSeconds = 600;
 export const accessSeconds = 24 * 60 * 60;
 
@@ -10,6 +11,7 @@ const grant = z.object({
   account: z.string().min(1),
   cart: z.string(),
   id: z.uuid(),
+  resume: z.object({ email: z.email(), previous: z.boolean() }).optional(),
 });
 
 export type Grant = z.infer<typeof grant>;
@@ -20,7 +22,12 @@ export function sealGrant(data: Grant, purpose: "invite" | "access") {
   return encode({
     secret,
     salt: "pixea:cart:" + purpose,
-    maxAge: purpose === "invite" ? inviteSeconds : accessSeconds,
+    maxAge:
+      purpose === "invite"
+        ? inviteSeconds
+        : data.resume
+          ? resumeSeconds
+          : accessSeconds,
     token: data,
   });
 }

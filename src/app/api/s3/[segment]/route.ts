@@ -27,7 +27,7 @@ async function attach(
     !pending ||
     !item?.id ||
     !item.productId ||
-    (cart.access && cart.content.share?.item !== item.id)
+    (cart.access && !cart.access.resume && cart.content.share?.item !== item.id)
   )
     return;
   await addFileToCartItemAction(item.id, item.productId, {
