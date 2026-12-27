@@ -26,12 +26,13 @@ test("only staff can inspect and resolve an unmatched movement without collectin
       },
     ],
   });
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     baseURL: origin,
     viewport: { width: 1280, height: 840 },
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  await page.route("**/*", (route) =>
+  await context.route("**/*", (route) =>
     new URL(route.request().url()).origin === origin
       ? route.continue()
       : route.abort(),
@@ -81,8 +82,64 @@ test("only staff can inspect and resolve an unmatched movement without collectin
       animations: "disabled",
       fullPage: true,
     });
-  await page.locator("main button[type=submit]").click();
+  const older = await page.context().newPage();
+  await older.goto("/en/orders/transfers?id=sample:1740");
+  await older.getByRole("button", { name: "Close review" }).click();
+  await older.locator("textarea").fill("Stale decision");
+  await page.getByRole("button", { name: "Uložiť poznámku" }).click();
+  const note = page
+    .locator("main li")
+    .getByText("Odovzdané na kontrolu účtovníčke.");
+  await note.waitFor();
+  await older.getByRole("button", { name: "Confirm closure" }).click();
+  await older.locator("main [role=alert]").waitFor();
+  await older.close();
+  assert.equal(
+    await db.prepare("SELECT reviewed FROM bankMovement").first("reviewed"),
+    null,
+  );
+  await page.goto("/en/orders/attention");
+  await link.click();
+  await note.waitFor();
+  await page.setViewportSize({ width: 1280, height: 840 });
+  if (process.env.BANK_SHOTS)
+    await page.screenshot({
+      path: process.env.BANK_SHOTS + "/note-1280.png",
+      fullPage: true,
+      animations: "disabled",
+    });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/sk/objednavky/prevody?id=sample:1740");
+  await page.getByRole("button", { name: "Uzavrieť kontrolu" }).click();
+  await decision.fill(
+    "Účtovníčka potvrdila, že platba nepatrí k objednávke Pixea.",
+  );
+  if (process.env.BANK_SHOTS)
+    await page.screenshot({
+      path: process.env.BANK_SHOTS + "/close.png",
+      fullPage: true,
+      animations: "disabled",
+    });
+  await page.getByRole("button", { name: "Potvrdiť uzavretie" }).click();
   await page.locator("main [role=status]").waitFor();
+  await note.waitFor();
+  if (process.env.BANK_SHOTS)
+    await page.screenshot({
+      path: process.env.BANK_SHOTS + "/closed.png",
+      fullPage: true,
+      animations: "disabled",
+    });
+  const decisions = JSON.parse(
+    await db.prepare("SELECT decision FROM bankMovement").first("decision"),
+  );
+  assert.deepEqual(
+    decisions.entries.map((x) => [x.kind, x.actor]),
+    [
+      ["note", "staff"],
+      ["close", "staff"],
+    ],
+  );
   await page.goto("/en/orders/attention");
   assert.equal(await link.count(), 0);
   assert.equal(
