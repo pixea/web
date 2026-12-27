@@ -1,9 +1,16 @@
 import {
+  applyDiscount,
   catalogMatches,
   catalogSnapshot,
   reminderDiscount,
   reminderLifetime,
 } from "./discounts.ts";
+import {
+  priceSnapshot,
+  priceKey,
+  productIds,
+  type CustomerPrice,
+} from "./customer-prices.ts";
 import { estimateMaterials } from "./materials.ts";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
@@ -19,6 +26,7 @@ export async function commitOrder(
   snapshot: Snapshot,
   products: Product[],
   award: Reward | null = null,
+  prices: CustomerPrice[] = [],
 ) {
   const estimates = snapshot.lines.flatMap(({ item, quantity }) => {
     const product = products.find((p) => p.id === item.productId);
@@ -39,9 +47,29 @@ export async function commitOrder(
   )
     return null;
   const cartOwner = resume && user ? cart.userId : account;
-  if (award && (!user || cart.userId !== account)) return null;
+  if (
+    (award || prices.length) &&
+    (!user || cart.userId !== account || cart.access)
+  )
+    return null;
   const { email, phone, delivery, address } = snapshot.checkout;
   const reward = snapshot.reward;
+  const original = snapshot.lines.map(
+    ({ beforeReward, customerPercent, ...line }) => ({
+      ...line,
+      cents: beforeReward ?? line.cents,
+      ...(customerPercent !== undefined && {
+        item: { ...line.item, price: (beforeReward ?? line.cents) / 100 },
+      }),
+    }),
+  );
+  const agreed = applyDiscount(
+    original,
+    prices.length
+      ? { source: "customer", reason: "agreed-price", prices }
+      : null,
+  );
+  if (agreed.reward && (award || reward?.source !== "customer")) return null;
   const offer =
     reward?.source === "reminder" && reward.expiresAt
       ? reminderDiscount(
@@ -78,14 +106,12 @@ export async function commitOrder(
     )
       return null;
   } else if (reward) {
-    if (!user || !award || reward.source !== "feedback") return null;
-    const original = snapshot.lines.map(({ beforeReward, ...line }) => ({
-      ...line,
-      cents: beforeReward ?? line.cents,
-    }));
-    const priced = applyReward(original, award);
+    if (!user || (reward.source !== "feedback" && reward.source !== "customer"))
+      return null;
+    const priced = agreed.reward ? agreed : applyReward(original, award);
     if (
       !priced.reward ||
+      reward.source !== priced.reward.source ||
       reward.percent !== priced.reward.percent ||
       reward.reason !== priced.reward.reason ||
       reward.eligible !== priced.reward.eligible ||
@@ -94,7 +120,8 @@ export async function commitOrder(
       priced.lines.some(
         (line, i) =>
           line.cents !== snapshot.lines[i].cents ||
-          line.beforeReward !== snapshot.lines[i].beforeReward,
+          line.beforeReward !== snapshot.lines[i].beforeReward ||
+          line.customerPercent !== snapshot.lines[i].customerPercent,
       ) ||
       snapshot.total !==
         priced.lines.reduce(
@@ -103,7 +130,12 @@ export async function commitOrder(
         )
     )
       return null;
-  } else if (snapshot.lines.some((line) => line.beforeReward !== undefined))
+  } else if (
+    snapshot.lines.some(
+      (line) =>
+        line.beforeReward !== undefined || line.customerPercent !== undefined,
+    )
+  )
     return null;
   const matches = user
     ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?' +
@@ -114,6 +146,7 @@ export async function commitOrder(
       `
     INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress,materialEstimates)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
+    AND (${priceSnapshot})=?
     AND (SELECT json_array(orderId,percent) FROM (${checkoutReward()})) IS ?
     AND ${catalogMatches}
     ${
@@ -147,6 +180,9 @@ export async function commitOrder(
       JSON.stringify(cart.content),
       ...(resume ? [resume.email] : []),
       user && !resume ? account : null,
+      productIds(cart.content.items),
+      priceKey(prices),
+      user && !resume && !agreed.reward ? account : null,
       award ? JSON.stringify([award.orderId, award.percent]) : null,
       catalogSnapshot(products),
       ...(offer

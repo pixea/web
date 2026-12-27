@@ -360,6 +360,29 @@ export const orderReplies = sqliteTable(
   ],
 );
 
+export const customerPrices = sqliteTable(
+  "customerPrice",
+  {
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    percent: integer().notNull(),
+    revision: text().notNull(),
+    changedBy: text().notNull(),
+    changedAt: text().notNull().default(now),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.productId] }),
+    check(
+      "customer_percentage",
+      sql`typeof(${table.percent})='integer' AND ${table.percent} BETWEEN 1 AND 99`,
+    ),
+  ],
+);
+
 export const feedback = sqliteTable(
   "feedback",
   {

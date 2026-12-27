@@ -11,15 +11,16 @@ import CheckoutForm from "@/components/shop/checkout-form";
 import { Steps } from "@/components/shop/steps";
 import { delivery as sampleDelivery } from "../design/sample";
 import { placeOrder, recoverOrder } from "./actions";
+import OrderItems, { type OrderItem } from "./items";
 
 export default async function Checkout({
   header,
   liveCart,
-  children,
+  lines,
 }: {
   header: React.ReactNode;
   liveCart: React.ReactNode;
-  children: React.ReactNode;
+  lines: OrderItem[];
 }) {
   const cart = await readCart();
   const waiting = (note?: React.ReactNode) => (
@@ -28,7 +29,7 @@ export default async function Checkout({
       <Steps current={0} />
       {header}
       <div className="grid gap-6">
-        {children}
+        <OrderItems lines={lines} />
         {note}
       </div>
     </>
@@ -61,7 +62,7 @@ export default async function Checkout({
       liveCart={liveCart}
       place={sample ? undefined : placeOrder}
       recover={sample ? undefined : recoverOrder}
-      items={children}
+      items={<OrderItems lines={lines} priced={quote.lines} />}
       locale={locale}
       config={config}
       bankRevision={digest([config, merchant()])}

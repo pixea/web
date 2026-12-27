@@ -35,7 +35,7 @@ export type SizeQuote =
       before: number;
       saved?: string;
       undo?: string;
-      view?: ReturnType<typeof editorView>;
+      view?: Awaited<ReturnType<typeof editorView>>;
     }
   | { ok: false; error: Extract<Quote, { ok: false }>["error"] | "changed" };
 
@@ -177,10 +177,14 @@ export async function batchCopiesAction(
   if (confirmed && quote.ok && quote.saved)
     return {
       ...quote,
-      view: editorView({ ...active.content, saved: quote.saved }, product, {
-        ...next.item,
-        needsConfirmation: line.needsConfirmation,
-      }),
+      view: await editorView(
+        { ...active.content, saved: quote.saved },
+        product,
+        {
+          ...next.item,
+          needsConfirmation: line.needsConfirmation,
+        },
+      ),
     };
   return quote;
 }

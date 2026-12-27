@@ -13,5 +13,6 @@
   "0012_private_invoices.sql": "257fb1bdcf7db6b09a31f83de18f394bbe409a28b293931d9fb4c762f221d871",
   "0013_fio_refunds.sql": "a506ca4547df138c0de867efdb69efc34dc750d98f778a6bcfc3d01d703c4370",
   "0014_feedback_publication.sql": "c67b56683a9b36bf1bcd66428c1530891e0e39f0f18accd4e248cfad59162557",
-  "0015_verteco_outbound.sql": "5367ce0332d04ec946cb0fc78238ab602dbfb9e13c8c759b1d5a101e6f1e3e97"
+  "0015_verteco_outbound.sql": "5367ce0332d04ec946cb0fc78238ab602dbfb9e13c8c759b1d5a101e6f1e3e97",
+  "0016_customer_prices.sql": "5a3daac929756712d05d51db50c06bf59dff0bdfa282e45f9a1c3b197a5bd490"
 }

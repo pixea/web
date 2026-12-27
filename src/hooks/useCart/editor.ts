@@ -1,5 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import getDb from "@/db";
+import { auth } from "@/auth";
+import { hasSharedCart } from "@/db/cart";
+import { customerPrices, agreementLine } from "@/shop/customer-prices";
 import { hasListing } from "@/lib/catalog";
 import { products, type Product } from "@/db/schema";
 import type { ShoppingCartItem, ShoppingCart } from "@/db/validation";
@@ -48,7 +51,16 @@ export function printOptions(product: Product) {
 
 export type PrintOptions = ReturnType<typeof printOptions>;
 
-export function editorView(
+export async function accountRate(productId: string) {
+  const user = (await auth())?.user;
+  if (!user?.verified || !user.id || (await hasSharedCart())) return;
+  const [price] = await customerPrices(getDb().$client, user.id, [
+    { productId },
+  ]);
+  return price?.percent;
+}
+
+export async function editorView(
   cart: ShoppingCart,
   product: Product,
   item: ShoppingCartItem,
@@ -69,24 +81,33 @@ export function editorView(
     ...draft,
     pendingUploads: [],
   });
+  const percent = await accountRate(product.id);
+  const cents =
+    quote.ok && percent
+      ? agreementLine(product, item, cart.items ?? [], quote.cents, percent)
+      : quote.ok
+        ? quote.cents
+        : null;
   return {
     saved: cart.saved,
     cartId: cart.id,
     stored: !!cart.items?.some((line) => line.id === item.id),
     share: shareView(cart),
     item: draft,
-    cents: quote.ok ? quote.cents : null,
+    cents,
+    percent: quote.ok && cents !== quote.cents ? percent : undefined,
     error: quote.ok ? null : quote.error,
     each: Object.fromEntries(
-      product.size.options.map(({ dimensions }) => [
-        dimensions.join("x"),
-        pricePerPrint(product, dimensions, configuration),
-      ]),
+      product.size.options.map(({ dimensions }) => {
+        const each = pricePerPrint(product, dimensions, configuration);
+        const net = each && percent ? (each * (100 - percent)) / 100 : each;
+        return [dimensions.join("x"), Number.isInteger(net) ? net : null];
+      }),
     ),
   };
 }
 
-export type EditorView = ReturnType<typeof editorView>;
+export type EditorView = Awaited<ReturnType<typeof editorView>>;
 
 export function shareView(cart: ShoppingCart) {
   const grant = cart.share;

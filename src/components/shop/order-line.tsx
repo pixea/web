@@ -27,7 +27,7 @@ export function OrderLine({
   /** Something to know before ordering. It doesn't stop the order. */
   note?: string;
   photos: LinePhoto[];
-  price?: string;
+  price?: ReactNode;
   actions: ReactNode;
 }) {
   const t = useTranslations("OrderItem");
