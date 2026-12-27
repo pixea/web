@@ -1,3 +1,4 @@
+import type { Billing } from "./invoices/model";
 import type { OrderItemPayload } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 
@@ -17,8 +18,10 @@ export type Shipping = {
   points: Destination[];
   suggestions: Address[];
   transfer: boolean;
+  billing?: boolean;
 };
 export type Details = {
+  billing?: Billing;
   email: string;
   phone: string;
   delivery: Delivery;
@@ -46,6 +49,7 @@ export type Line = {
 };
 export type Bank = { name: string; iban: string };
 export type Snapshot = {
+  invoicePolicy?: "PX-SK-1";
   locale: Locales;
   lines: Line[];
   reward?: Saving;
@@ -56,5 +60,9 @@ export type Snapshot = {
   total: number;
   bank?: Bank;
   /** Which terms and privacy texts the customer agreed to, and when. */
-  terms?: { version: string; accepted: string };
+  terms?: {
+    version: string;
+    accepted: string;
+    invoiceDelivery?: "pdf-and-paper-v1";
+  };
 };

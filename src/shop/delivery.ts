@@ -1,3 +1,5 @@
+import { billing } from "./invoices/model.ts";
+import { enabled } from "./invoices/ledger.ts";
 import { z } from "zod";
 import { EMAIL, PHONE, POSTCODE, whole } from "./contact.ts";
 import type { Details, Shipping } from "./model";
@@ -18,6 +20,7 @@ const settings = z.object({
   suggestions: z.array(address).catch([]),
 });
 const contact = z.object({
+  billing: billing.optional(),
   email: z
     .email({ pattern: whole(EMAIL) })
     .max(254)
@@ -52,7 +55,12 @@ export function shipping(): Shipping | undefined {
       if (data.courier?.collection === undefined) delete data.courier;
       if (data.zbox?.collection === undefined) delete data.zbox;
     }
-    if (data.zbox || data.courier) return { ...data, transfer };
+    if (data.zbox || data.courier)
+      return {
+        ...data,
+        transfer,
+        ...(enabled(process.env) && { billing: true }),
+      };
   } catch {
     return;
   }
@@ -74,6 +82,7 @@ export function shippingQuote(config: Shipping, raw: unknown) {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return;
   const d = parsed.data;
+  if (Boolean(config.billing) !== Boolean(d.billing)) return;
   const fees = deliveryFees(config, d.delivery, d.payment);
   if (!fees) return;
   const bank = d.payment === "transfer" ? merchant() : undefined;
@@ -94,5 +103,11 @@ export function shippingQuote(config: Shipping, raw: unknown) {
     d.delivery === "zbox"
       ? { ...d, address: { street: "", city: "", zip: "", additional: "" } }
       : { ...d, point: "" };
-  return { checkout, destination, ...fees, bank };
+  return {
+    checkout,
+    destination,
+    ...fees,
+    bank,
+    ...(config.billing && { invoicePolicy: "PX-SK-1" as const }),
+  };
 }

@@ -132,7 +132,12 @@ export async function reviewCorrection(
   if (!items.success || !replies.success) return { error: "invalid" } as const;
   const original = order.snapshot;
   const config = shipping();
-  const delivery = config && shippingQuote(config, proposal?.checkout);
+  const delivery =
+    config &&
+    shippingQuote(
+      { ...config, billing: !!original.checkout.billing },
+      { ...proposal?.checkout, billing: original.checkout.billing },
+    );
   if (
     !delivery ||
     (order.paid && delivery.checkout.payment !== original.checkout.payment)

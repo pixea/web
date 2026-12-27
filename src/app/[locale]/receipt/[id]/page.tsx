@@ -1,3 +1,5 @@
+import { credited } from "@/shop/invoices/ledger";
+import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
 import { readCart, startCart, editCart } from "@/db/cart";
@@ -31,7 +33,8 @@ import Reply from "./reply";
 
 async function checkPayment(id: string) {
   "use server";
-  return personalPayment(id);
+  const paid = await personalPayment(id);
+  return paid === false && (await credited(getDb().$client, id)) ? null : paid;
 }
 
 async function respond(id: string, form: FormData) {
@@ -80,8 +83,13 @@ export default async function Receipt({
   const { snapshot, reference, status, paid } = order;
   const { lines, bank, checkout } = snapshot;
   const amount = money(order.total, locale);
+  const adjusted = !paid && (await credited(getDb().$client, id));
   const qr =
-    !order.cancelledAt && !paid && bank && checkout.payment === "transfer"
+    !order.cancelledAt &&
+    !paid &&
+    !adjusted &&
+    bank &&
+    checkout.payment === "transfer"
       ? await QRCode.toDataURL(payCode(bank, order.total, reference), {
           margin: 4,
           width: 320,
@@ -209,7 +217,17 @@ export default async function Receipt({
             {t.signIn}
           </Link>
         ))}
-      {order.cancelledAt ? null : qr && bank ? (
+      {order.cancelledAt ? null : adjusted ? (
+        <section className="panel">
+          <h2>{sk ? "Sumu sme upravili" : "We updated the total"}</h2>
+          <p className="mt-2">
+            {sk
+              ? "Pred úhradou sa nám ozvite."
+              : "Please contact us before paying."}
+          </p>
+          <SupportLinks orderId={reference} />
+        </section>
+      ) : qr && bank ? (
         <section className="panel !bg-[var(--tint)]">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <h2>{t.transfer}</h2>
@@ -270,7 +288,9 @@ export default async function Receipt({
               ? t.due
               : method}
           <span className="ml-auto whitespace-nowrap tabular-nums">
-            {amount}
+            {paid && order.settledCents
+              ? money(order.settledCents, locale)
+              : amount}
           </span>
         </h2>
       )}
@@ -371,6 +391,24 @@ export default async function Receipt({
           total={[t.total, amount]}
         />
       </div>
+      {verified ? (
+        <Documents order={order} locale={locale} />
+      ) : (
+        checkout.billing && (
+          <Link
+            id="documents"
+            className="text-link"
+            href={{
+              pathname: "/auth",
+              query: { redirect: redirect + "#documents" },
+            }}
+          >
+            {sk
+              ? "Overiť e-mail a zobraziť doklady"
+              : "Verify your email to view documents"}
+          </Link>
+        )
+      )}
       {expired && (
         <section className="panel flex flex-wrap items-center gap-4">
           <span className="grid size-16 shrink-0 place-items-center rounded-lg border border-dashed border-[var(--line)] text-[var(--muted)]">

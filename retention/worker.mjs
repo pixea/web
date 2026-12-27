@@ -1,3 +1,4 @@
+import { runInvoices } from "../src/shop/invoices/run.ts";
 import { fioCron, pollFio } from "../src/shop/fio.ts";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
@@ -15,6 +16,7 @@ export default {
     if (env.PIXEA_ENVIRONMENT !== "production") return;
     if (event.cron === fioCron) {
       const result = await pollFio(env);
+      if (result === "synced") await runInvoices(env);
       if (
         ["configuration", "mismatch", "unavailable", "needs-review"].includes(
           result,
@@ -23,6 +25,7 @@ export default {
         console.warn("Fio", result);
       return;
     }
+    if (event.cron === "0 * * * *") await runInvoices(env);
     const now = event.scheduledTime;
     const summary = await sweep(env, now, env.PIXEA_RETENTION === "apply");
     console.log("Photo retention", summary);

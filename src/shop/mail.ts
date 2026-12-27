@@ -1,3 +1,5 @@
+import { documentById, credited } from "./invoices/ledger";
+import { invoiceNotice } from "./invoices/notice";
 import { render } from "@react-email/render";
 import { OrderEmail } from "../../emails/_order";
 import getDb from "@/db";
@@ -55,6 +57,19 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   const to = staff ? process.env.PIXEA_STAFF_EMAIL : order.email;
   if (!origin || !to || !/^https:\/\/[a-z0-9.-]+$/i.test(origin))
     throw Error("Missing mail settings");
+  if (!staff && message.id.startsWith("invoice-")) {
+    const invoice = await documentById(
+      getDb().$client,
+      order.id,
+      message.id.slice(8, 44),
+    );
+    if (
+      invoice?.snapshot.email !== order.email ||
+      order.email !== order.snapshot.checkout.email
+    )
+      throw Error("Check buyer");
+    return invoiceNotice(origin, order, message);
+  }
   const { snapshot, reference } = order;
   const locale = staff ? "sk" : (message.locale ?? snapshot.locale);
   const t = copy[locale];
@@ -74,6 +89,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     !staff && !cancelled ? await replyAddress(order.id) : undefined;
   const address = replyTo ?? support.email ?? undefined;
   const payment = snapshot.checkout.payment;
+  const adjusted = !order.paid && (await credited(getDb().$client, order.id));
   let title: string = t.status[status];
   let intro: string = t.progress[status];
   let action: string = t.view;
@@ -107,7 +123,8 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     } else if (first) {
       title = letter.confirmed;
       intro = t.next;
-      if (!order.paid && payment === "transfer") intro += " " + letter.transfer;
+      if (!adjusted && !order.paid && payment === "transfer")
+        intro += " " + letter.transfer;
       details.push(
         ...snapshot.lines.map(
           (line) => `${describe(line)} · ${money(line.cents, locale)}`,
@@ -142,7 +159,9 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
         : payment === "collection"
           ? t.due
           : t.transfer;
-      amount = label + " · " + money(order.total, locale);
+      if (!adjusted)
+        amount =
+          label + " · " + money(order.settledCents ?? order.total, locale);
     }
   }
 

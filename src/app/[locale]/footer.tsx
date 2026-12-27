@@ -1,3 +1,5 @@
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import { seller } from "@/lib/seller";
 import Image from "next/image";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -76,10 +78,37 @@ export default async function Footer() {
             <SupportLinks />
           </div>
         </div>
-        <div className="mt-8 flex items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
-          <p className="text-sm">
-            © 2025–{new Date().getFullYear()} D.MEDIA, s.r.o.
-          </p>
+        <div className="mt-8 flex items-start justify-between gap-4 border-t border-[var(--line)] pt-4">
+          <details className="group min-w-0 text-sm">
+            <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 hover:underline">
+              <span>
+                © 2025–{new Date().getFullYear()} {seller.name}
+              </span>
+              <ChevronDownIcon
+                aria-hidden
+                className="size-4 shrink-0 group-open:rotate-180"
+              />
+            </summary>
+            <div className="mt-2 grid gap-1 pb-2 [overflow-wrap:anywhere]">
+              <strong className="text-gray-12">
+                {locale === "sk" ? "Predávajúci" : "Seller"} · {seller.name}
+              </strong>
+              <p>
+                {seller.street}, {seller.zip} {seller.city},{" "}
+                {locale === "sk" ? "Slovensko" : "Slovakia"}
+              </p>
+              <p>
+                IČO {seller.companyId} · DIČ {seller.taxId} · IČ DPH{" "}
+                {seller.vatId}
+              </p>
+              <a
+                className="w-fit underline underline-offset-4"
+                href="https://www.orsr.sk/vypis.asp?ID=11006&SID=8&P=0"
+              >
+                {seller.register}
+              </a>
+            </div>
+          </details>
           <ThemeSwitch />
         </div>
       </Container>

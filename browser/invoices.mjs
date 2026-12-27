@@ -1,0 +1,336 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+import { day } from "../src/shop/invoices/model.ts";
+import { documents, issue } from "../src/shop/invoices/ledger.ts";
+
+const shots = process.env.INVOICE_SHOTS;
+async function capture(page, name, anchor) {
+  await page.evaluate(() => document.fonts.ready);
+  await anchor.evaluate((el) =>
+    window.scrollBy(0, el.getBoundingClientRect().top - 98),
+  );
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    name,
+  );
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    await page.screenshot({
+      path: shots + "/" + name + ".png",
+      animations: "disabled",
+    });
+  }
+}
+
+for (const locale of ["sk", "en"])
+  test(
+    locale + " private invoices, checkout, payment, supply, credit and resend",
+    async (t) => {
+      const sk = locale === "sk";
+      const { db, origin, mail, close } = await startShop({
+        invoices: true,
+        checkout: true,
+      });
+      t.after(close);
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH,
+      });
+      t.after(() => browser.close());
+      async function client(user, role = "customer") {
+        const context = await browser.newContext({
+          baseURL: origin,
+          locale: sk ? "sk-SK" : "en-GB",
+          viewport: sk
+            ? { width: 390, height: 844 }
+            : { width: 1280, height: 940 },
+          colorScheme: sk ? "dark" : "light",
+        });
+        await context.route("**/*", (route) =>
+          new URL(route.request().url()).origin === origin
+            ? route.continue()
+            : route.abort(),
+        );
+        if (user) {
+          const token = crypto.randomUUID();
+          await db
+            .prepare(
+              "INSERT INTO user(id,email,emailVerified,role,phone) VALUES(?,?,?,?,?)",
+            )
+            .bind(
+              user,
+              user + "@example.invalid",
+              Date.now(),
+              role,
+              "+421 900 000 000",
+            )
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
+            )
+            .bind(token, user, Date.now() + 300000)
+            .run();
+          await context.addCookies([
+            { name: "authjs.session-token", value: token, url: origin },
+          ]);
+        }
+        const page = await context.newPage();
+        page.setDefaultTimeout(16000);
+        return page;
+      }
+      const guest = await client();
+      const customer = await client("buyer");
+      const other = await client("other");
+      const staff = await client("staff", "admin");
+      const main = customer.locator("main");
+      await customer.goto(sk ? "/sk/objednavka" : "/en/order");
+      await main.locator("input[type=file]").setInputFiles({
+        name: "family.jpg",
+        mimeType: "image/jpeg",
+        buffer: readFileSync("public/family.jpg"),
+      });
+      const button = (page, name) =>
+        page.getByRole("button", { name, disabled: false });
+      const field = (name) => main.locator("input[name=" + name + "]");
+      await button(main, sk ? "Pokračovať" : "Continue").click();
+      await field("buyer").waitFor();
+      await main.locator("select[name=point]").selectOption("Z001");
+      await field("buyer").fill("Júlia Testová");
+      assert.equal(await field("companyId").count(), 0);
+      await field("billingStreet").fill("Skúšobná 3");
+      await field("billingZip").fill("080 01");
+      await field("billingCity").fill("Prešov");
+      const section = main.locator(
+        "fieldset:has(>legend:text-is('" +
+          (sk ? "Fakturačné údaje" : "Billing details") +
+          "'))",
+      );
+      await capture(customer, locale + "-private", section);
+      await main.locator("input[value=courier]").check();
+      await field("street").fill("Testovacia 1");
+      await field("zip").fill("811 01");
+      await field("city").fill("Bratislava");
+      assert.equal(await field("billingCity").count(), 0);
+      const separate = main.getByRole("checkbox", {
+        name: sk ? "Iná fakturačná adresa" : "Different billing address",
+      });
+      await separate.check();
+      assert.equal(await field("billingCity").inputValue(), "Prešov");
+      const business = main.getByRole("checkbox", {
+        name: sk ? "Nakupujem na firmu" : "Buying for a business",
+      });
+      await business.check();
+      await field("buyer").fill("Ukážková spoločnosť, s. r. o.");
+      await field("companyId").fill("00000000");
+      await field("taxId").fill("0000000000");
+      await field("vatId").fill("SK0000000000");
+      await capture(customer, locale + "-company", section);
+      await business.uncheck();
+      await field("buyer").fill("Júlia Testová");
+      if (sk) {
+        await main.locator("input[value=zbox]").check();
+        await main.locator("select[name=point]").selectOption("Z001");
+      } else {
+        await separate.uncheck();
+        await main.locator("input[value=collection]").check();
+      }
+      await button(
+        main,
+        sk ? "Skontrolovať objednávku" : "Review order",
+      ).click();
+      await field("terms").check();
+      await main.getByText("Júlia Testová").waitFor();
+      assert.equal(await field("terms").count(), 1);
+      await main
+        .getByText(
+          sk ? /Faktúru dostanete aj/ : /also receive a printed copy/,
+        )
+        .waitFor();
+      await capture(
+        customer,
+        locale + "-agreement",
+        main.locator("section:has(input[name=terms])").last(),
+      );
+      const footer = customer.locator("footer").last();
+      await footer.locator("summary").click();
+      await footer.getByText(/14342\/P/).waitFor();
+      await capture(customer, locale + "-seller", footer);
+      await footer.locator("summary").click();
+      await button(
+        main,
+        sk ? "Objednať s povinnosťou platby" : "Order with obligation to pay",
+      ).click();
+      await customer.waitForURL(sk ? "**/sk/potvrdenie/*" : "**/en/receipt/*");
+      const accepted = await db
+        .prepare('SELECT id,snapshot,total FROM "order"')
+        .first();
+      const { id, total } = accepted;
+      const { billing } = JSON.parse(accepted.snapshot).checkout;
+      assert.equal(billing.city, sk ? "Prešov" : "Bratislava");
+      assert.equal(billing.type, "private");
+      assert.equal(billing.taxId, undefined);
+      const snapshot = JSON.parse(accepted.snapshot);
+      assert.equal(snapshot.terms.invoiceDelivery, "pdf-and-paper-v1");
+      assert.equal(snapshot.invoicePolicy, "PX-SK-1");
+      const issued = () => documents(db, id);
+      assert.deepEqual(await issued(), []);
+      await staff.goto((sk ? "/sk/objednavky/" : "/en/orders/") + id);
+      const review = staff.locator("#documents");
+      if (sk) {
+        await staff.getByText("Zaznamenať platbu", { exact: true }).click();
+        await button(staff, /Potvrdiť prijatie prevodu/).click();
+        await review.getByText(/PX-Z-/).waitFor();
+      }
+      await review
+        .getByText(sk ? "Potvrdiť dodanie" : "Confirm supply")
+        .click();
+      await review.locator("input[type=date]").fill(day(Date.now()));
+      await capture(staff, locale + "-supply", review);
+      await button(review, sk ? /Vystaviť faktúru/ : /Issue invoice/).click();
+      await review.getByRole("link", { name: /PX-F-/ }).waitFor();
+      const before = await issued();
+      assert.equal(before.length, sk ? 2 : 1);
+      const final = before.at(-1);
+      assert.equal(final.balanceCents, sk ? 0 : total);
+      const printLink = review.getByRole("link", {
+        name: sk ? "Otvoriť na tlač" : "Open to print",
+      });
+      await printLink.waitFor();
+      await review
+        .getByText(sk ? /priložte vytlačenú/ : /Include the printed invoice/)
+        .waitFor();
+      await capture(staff, locale + "-print", review);
+      const printURL = await printLink.getAttribute("href");
+      assert.equal((await customer.request.get(printURL)).status(), 404);
+      const printable = await staff.request.get(printURL);
+      assert.equal(printable.status(), 200);
+      assert.match(printable.headers()["content-disposition"], /^inline;/);
+      await review
+        .getByText(sk ? "Znížiť sumu faktúry" : "Reduce invoice total")
+        .click();
+      const revised = review.locator('input[inputmode="decimal"]');
+      await revised.fill((total / 100).toFixed(2));
+      assert.ok(
+        await review
+          .getByRole("button", {
+            name: sk ? "Vystaviť opravnú faktúru" : "Issue corrective invoice",
+          })
+          .isDisabled(),
+      );
+      await revised.fill(
+        ((total - 100) / 100).toFixed(2).replace(".", sk ? "," : "."),
+      );
+      await review
+        .locator("input[name=reason]")
+        .fill(sk ? "Úprava ceny fotografií" : "Print price adjustment");
+      await capture(
+        staff,
+        locale + "-correction",
+        review.locator("details[open]"),
+      );
+      await button(
+        review,
+        sk ? "Vystaviť opravnú faktúru" : "Issue corrective invoice",
+      ).click();
+      await review.getByText(/PX-D-/).waitFor();
+      await button(review, sk ? "Poslať znova" : "Resend")
+        .first()
+        .click();
+      await review.getByRole("status").waitFor();
+      const all = await issued();
+      assert.equal(all.length, before.length + 1);
+      assert.equal(all.at(-1).originalId, final.id);
+      assert.equal(all.at(-1).grossCents, -100);
+      assert.equal(
+        await db.prepare('SELECT paid FROM "order"').first("paid"),
+        Number(sk),
+      );
+      const invoices = mail.filter((m) => m.subject.includes("PX-"));
+      assert.equal(invoices.length, all.length + 1);
+      assert.ok(
+        invoices.every(
+          (m) =>
+            JSON.stringify(m.to).includes("buyer@example.invalid") &&
+            !m.attachments,
+        ),
+      );
+      assert.match(invoices[0].html, /#documents/);
+      assert.doesNotMatch(invoices[0].html, /family.jpg|Júlia|0000000000|IBAN/);
+      await db.prepare('UPDATE "order" SET photoExpires=1').run();
+      const orderLink = invoices[0].text.match(/https:\/\/[^\s]+#documents/)[0];
+      const path = new URL(orderLink);
+      await customer.goto("about:blank");
+      await customer.goto(path.pathname + path.hash);
+      const history = customer.locator("#documents");
+      await history.getByText(/PX-D-/).waitFor();
+      await capture(customer, locale + "-documents", history);
+      assert.equal(await history.locator("a").count(), all.length);
+      const href = await history
+        .locator('a[href$="' + final.id + '"]')
+        .getAttribute("href");
+      for (const page of [guest, other])
+        assert.equal((await page.request.get(href)).status(), 404);
+      assert.equal(
+        (await staff.request.get(href.replace(id, "other-order"))).status(),
+        404,
+      );
+      const download = await customer.request.get(href);
+      assert.equal(download.status(), 200);
+      assert.match(download.headers()["cache-control"], /private, no-store/);
+      assert.equal(
+        download.headers()["content-disposition"],
+        'attachment; filename="' + final.number + '.pdf"',
+      );
+      const bytes = await download.body();
+      assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+      assert.deepEqual(await printable.body(), bytes);
+      assert.deepEqual(await (await staff.request.get(href)).body(), bytes);
+      assert.deepEqual(await issued(), all);
+      if (shots) writeFileSync(shots + "/" + locale + "-download.pdf", bytes);
+      if (sk) {
+        const changed = crypto.randomUUID();
+        await db
+          .prepare(
+            `INSERT INTO "order"(id,reference,snapshot,total,email,userId) SELECT ?,'0000099999',snapshot,total,email,userId FROM "order" WHERE id=?`,
+          )
+          .bind(changed, id)
+          .run();
+        const supply = await issue(
+          db,
+          changed,
+          { kind: "supply", supplyDate: day(Date.now()) },
+          "staff",
+        );
+        await customer.goto("/sk/potvrdenie/" + changed);
+        await customer.locator("main img[alt='PAY by square']").waitFor();
+        await issue(
+          db,
+          changed,
+          {
+            kind: "correction",
+            originalId: supply.id,
+            previousId: supply.id,
+            total: total - 50,
+            reason: "Oprava ceny",
+          },
+          "staff",
+        );
+        await button(customer, "Skontrolovať platbu").click();
+        await customer.getByText("Sumu sme upravili").waitFor();
+        assert.equal(await main.locator("img[alt='PAY by square']").count(), 0);
+        await staff.goto("/sk/objednavky/" + changed);
+        await staff
+          .getByText("Po oprave faktúry overte sumu platby.")
+          .waitFor();
+        assert.equal(
+          await staff.getByText("Zaznamenať platbu", { exact: true }).count(),
+          0,
+        );
+      }
+    },
+  );

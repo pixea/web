@@ -516,6 +516,8 @@
     "morePoints": "Ďalšie miesta",
     "pointRemoved": "Vybraný Z-BOX už nie je dostupný. Vyberte iné miesto alebo spôsob doručenia.",
     "address": "Doručenie a platba",
+    "agreeInvoice": "Súhlasím s <terms>obchodnými podmienkami</terms> a elektronickým doručením faktúry. Oboznámil(a) som sa s <privacy>ochranou osobných údajov</privacy> a potvrdzujem povinnosť zaplatiť.",
+    "printedInvoice": "Faktúru dostanete aj v tlačenej podobe.",
     "agree": "Súhlasím s <terms>obchodnými podmienkami</terms>, oboznámil(a) som sa s <privacy>ochranou osobných údajov</privacy> a potvrdzujem, že objednávka je spojená s povinnosťou platby.",
     "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
     "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať."

@@ -167,6 +167,8 @@ export function checkBuild(env, vars, trusted = false) {
     vars.OPENAI_API_KEY ||
     vars.PIXEA_FIO_TOKEN ||
     vars.PIXEA_FIO_MODE ||
+    vars.PIXEA_INVOICES ||
+    vars.PIXEA_INVOICE_SAMPLE ||
     vars.PIXEA_IBAN ||
     vars.PIXEA_BENEFICIARY ||
     vars.AUTH_SECRET ||

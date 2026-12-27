@@ -17,6 +17,11 @@ import RewardLine from "@/components/reward-line";
 import { GuaranteeNotice } from "@/components/shop/guarantee";
 import { EMAIL, PHONE, POSTCODE, whole } from "@/shop/contact";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
+import BillingFields, {
+  BillingSummary,
+  buyerFor,
+  type Draft,
+} from "@/components/invoices/billing";
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
 import PickupPoint from "./pickup-point";
@@ -138,7 +143,7 @@ function Fields({
   const [agreed, setAgreed] = useState(false);
   const t = copy[locale];
   const labels = useTranslations("Checkout");
-  const [values, setValues] = useState<Details>({
+  const [values, setValues] = useState<Draft>({
     email,
     phone,
     delivery: config.zbox ? "zbox" : "courier",
@@ -207,6 +212,7 @@ function Fields({
     .filter(Boolean)
     .join(" ");
   const courier = values.delivery === "courier";
+  const billing = config.billing ? buyerFor(values) : undefined;
   const point = config.points.find((p) => p.id === values.point);
   const currency = (n: number) => money(n, locale);
 
@@ -275,7 +281,7 @@ function Fields({
       return;
     }
   });
-  function update(patch: Partial<Details>) {
+  function update(patch: Partial<Draft>) {
     if ("point" in patch) setPointRemoved(false);
     const next = { ...values, ...patch };
     setValues(next);
@@ -331,7 +337,12 @@ function Fields({
     setError(undefined);
     start(async () => {
       try {
-        const result = await place(values, revision, bankRevision, terms);
+        const result = await place(
+          { ...values, billing },
+          revision,
+          bankRevision,
+          terms,
+        );
         if (result.id) return openReceipt(result.id);
         const reason = result.error ?? "retry";
         if (reason === "retry") return checkReceipt();
@@ -519,6 +530,14 @@ function Fields({
                     : point?.label}
                 </p>
               </div>
+              {billing && (
+                <div>
+                  <p className="mb-1 font-semibold">
+                    {locale === "sk" ? "Fakturačné údaje" : "Billing details"}
+                  </p>
+                  <BillingSummary buy={billing} locale={locale} />
+                </div>
+              )}
               <p>{t[values.payment]}</p>
               <button
                 type="button"
@@ -631,6 +650,13 @@ function Fields({
                   />
                 )}
               </fieldset>
+              {config.billing && (
+                <BillingFields
+                  locale={locale}
+                  values={values}
+                  update={update}
+                />
+              )}
               <fieldset className="min-w-0">
                 <legend className={heading}>{t.payment}</legend>
                 <div className={options}>
@@ -699,7 +725,7 @@ function Fields({
                   }}
                 />
                 <span>
-                  {labels.rich("agree", {
+                  {labels.rich(config.billing ? "agreeInvoice" : "agree", {
                     terms: (text) => (
                       <Link href="/terms" target="_blank" className={policy}>
                         {text}
@@ -713,6 +739,11 @@ function Fields({
                   })}
                 </span>
               </label>
+              {config.billing && (
+                <p className="ml-8 text-[var(--muted)]">
+                  {labels("printedInvoice")}
+                </p>
+              )}
               {wrong.includes("terms") && (
                 <p
                   id="terms-note"
