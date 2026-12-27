@@ -55,6 +55,8 @@ async function credit(t) {
           quantity: 100,
           cents: 2850,
           item: {
+            id: "print-a",
+            productId: "photos",
             size: { dimensions: [100, 150] },
             files: { items: [{ pieces: 100 }] },
           },
@@ -71,15 +73,29 @@ async function credit(t) {
   const doc = (cmd) => issue(db, "1", cmd, "staff", now);
   const first = await doc({ kind: "advance" });
   const supply = await doc({ kind: "supply", supplyDate: "2026-03-30" });
-  const reduce = (id, total) =>
+  const reduce = (previous, total) =>
     doc({
       kind: "correction",
       originalId: supply.id,
-      previousId: id,
+      previousId: previous.id,
       total,
+      allocation: {
+        version: 1,
+        products: [
+          {
+            itemId: "print-a",
+            productId: "photos",
+            cents:
+              (previous.snapshot.original?.revisedCents ?? previous.grossCents) -
+              total,
+          },
+        ],
+        deliveryCents: 0,
+        paymentCents: 0,
+      },
       reason: "Price reduction",
     });
-  const correction = await reduce(supply.id, 2500);
+  const correction = await reduce(supply, 2500);
   const prep = (input = payee, id = correction.id) =>
     prepareRefund(db, "1", id, "admin", input, bank);
   const state = async () => (await refunds(db, "1"))[0];
@@ -117,7 +133,7 @@ test("A signed-off payment and issued reduction set the refund ceiling even on r
   assert.deepEqual((await Promise.all([prep(), prep()])).sort(), [false, true]);
   const { id } = await state();
   assert.notEqual(old.id, id);
-  const later = await reduce(correction.id, 2400);
+  const later = await reduce(correction, 2400);
   assert.equal(await prep(payee, later.id), true);
   assert.deepEqual(
     (await refunds(db, "1")).map((r) => r.cents),

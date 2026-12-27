@@ -10,6 +10,7 @@ import {
   resendInvoice,
 } from "../src/shop/invoices/ledger.ts";
 import { readFile } from "node:fs/promises";
+import { remaining } from "../src/shop/invoices/allocation.ts";
 import { renderInvoice } from "../src/shop/invoices/pdf.ts";
 import { notifyInvoices } from "../src/shop/invoices/notice.ts";
 import { shippingQuote } from "../src/shop/delivery.ts";
@@ -47,6 +48,8 @@ const purchase = {
       cents: 2850,
       beforeReward: 3000,
       item: {
+        id: "print-a",
+        productId: "photos",
         size: { dimensions: [100, 150] },
         files: {
           items: [{ pieces: 100, name: "secret.jpg", s3Key: "private-key" }],
@@ -55,6 +58,18 @@ const purchase = {
     },
   ],
 };
+
+const product = (cents, itemId = "print-a", productId = "photos") => ({
+  itemId,
+  productId,
+  cents,
+});
+const split = (products, deliveryCents = 0, paymentCents = 0) => ({
+  version: 1,
+  products,
+  deliveryCents,
+  paymentCents,
+});
 
 async function insert(db, id, snapshot = purchase) {
   await db
@@ -163,6 +178,7 @@ test("a confirmed Fio advance funds a single supply, credit notes do not settle 
     originalId: final.id,
     previousId: final.id,
     total: 2600,
+    allocation: split([product(400)]),
     reason: "Vrátená časť objednávky",
   };
   await assert.rejects(issue(db, "2", correction, staff, now));
@@ -188,7 +204,12 @@ test("a confirmed Fio advance funds a single supply, credit notes do not settle 
     issue(
       db,
       "1",
-      { ...correction, previousId: credit.id, total: 2400 },
+      {
+        ...correction,
+        previousId: credit.id,
+        total: 2400,
+        allocation: split([product(200)]),
+      },
       staff,
       now,
     ),
@@ -406,6 +427,7 @@ test("an unpaid correction blocks stale bank instructions and sends incoming mon
     originalId: original.id,
     previousId: original.id,
     total: 2800,
+    allocation: split([product(200)]),
     reason: "Oprava ceny",
   };
   await assert.rejects(issue(db, "4", correction, staff, now));
@@ -502,6 +524,7 @@ test("brief and multi-page invoices keep price, order details, agreed delivery a
     ...purchase,
     lines: Array.from({ length: count }, (_, index) => ({
       ...purchase.lines[0],
+      item: { ...purchase.lines[0].item, id: "print-" + index },
       name: { sk: "Fotografie " + (index + 1), en: "Photos " + (index + 1) },
     })),
     total: count * 2850 + 150,
@@ -517,8 +540,22 @@ test("brief and multi-page invoices keep price, order details, agreed delivery a
   assert.equal(advance.snapshot.orderLines.length, count + 1);
   assert.equal(advance.snapshot.orderLines[81].quantity, 100);
   assert.match(advance.snapshot.orderLines[81].label, /100 × 150 mm/);
-  for (const doc of [advance, final]) {
-    assert.equal(doc.snapshot.version, 2);
+  const credit = await issue(
+    db,
+    "1",
+    {
+      kind: "correction",
+      originalId: final.id,
+      previousId: final.id,
+      total: snapshot.total - count,
+      reason: "Úprava ceny fotografií",
+      allocation: split(snapshot.lines.map((line) => product(1, line.item.id))),
+    },
+    staff,
+    now,
+  );
+  for (const doc of [advance, final, credit]) {
+    assert.equal(doc.snapshot.version, doc.kind === "correction" ? 3 : 2);
     assert.equal(doc.snapshot.archiveThrough, "2036-12-31");
     assert.deepEqual(doc.snapshot.agreement, purchase.terms);
     assert.match(
@@ -583,6 +620,7 @@ test("the 2027 Bratislava cutoff holds business advances, supply and credits for
         originalId: issued.id,
         previousId: issued.id,
         total: 2800,
+        allocation: split([product(200)]),
         reason: "Oprava ceny",
       },
       staff,
@@ -598,4 +636,122 @@ test("the 2027 Bratislava cutoff holds business advances, supply and credits for
     1,
   );
   assert.deepEqual(await documents(db, "1"), [issued]);
+});
+
+test("credits split exact discounted line amounts, delivery and payment fees without reopening older balances", async (t) => {
+  const { db, close } = await startShop();
+  t.after(close);
+  const a = purchase.lines[0];
+  const b = {
+    ...a,
+    item: { ...a.item, id: "print-b" },
+    cents: 1000,
+    beforeReward: 1100,
+  };
+  const mixed = {
+    ...purchase,
+    checkout: { ...purchase.checkout, payment: "collection" },
+    lines: [a, b],
+    paymentFee: 120,
+    total: 4120,
+  };
+  await insert(db, "1", mixed);
+  const original = await issue(db, "1", supply, staff, now);
+  const request = {
+    kind: "correction",
+    originalId: original.id,
+    previousId: original.id,
+    total: 2720,
+    reason: "Úprava cien",
+    allocation: split([product(200), product(1000, "print-b")], 100, 100),
+  };
+  const credit = (command) => issue(db, "1", command, staff, now);
+  for (const allocation of [
+    undefined,
+    split([product(1399)]),
+    split([product(1401)]),
+    split([product(700), product(700)]),
+    split([product(1400, "print-b")]),
+    split([product(1400, "wrong")]),
+    split([product(1400, "print-a", "elsewhere")]),
+    split([product(1249)], 151),
+    split([product(1279)], 0, 121),
+    split([product(1400)], 1, -1),
+    split([product(1399.5)], 0.5),
+  ])
+    await assert.rejects(credit({ ...request, allocation }));
+  const [first, retry] = await Promise.all([credit(request), credit(request)]);
+  assert.deepEqual(first, retry);
+  assert.deepEqual(first.snapshot.allocation, request.allocation);
+  assert.deepEqual(
+    first.snapshot.lines.map((row) => row.grossCents),
+    [-200, -1000, -100, -100],
+  );
+  assert.match(first.snapshot.lines[0].label, /^1\. Fotografie/);
+  assert.match(first.snapshot.lines[1].label, /^2\. Fotografie/);
+  assert.equal(first.snapshot.lines[2].label, "Doprava");
+  assert.equal(first.snapshot.lines[3].label, "Dobierka");
+  await assert.rejects(
+    credit({ ...request, allocation: split([product(1400)]) }),
+  );
+  for (const allocation of [
+    split([product(1, "print-b")]),
+    split([], 51),
+    split([], 0, 21),
+    split([product(2651)]),
+  ]) {
+    const reduction =
+      allocation.deliveryCents +
+      allocation.paymentCents +
+      (allocation.products[0]?.cents ?? 0);
+    await assert.rejects(
+      credit({
+        ...request,
+        previousId: first.id,
+        total: 2720 - reduction,
+        allocation,
+      }),
+    );
+  }
+  const last = await credit({
+    ...request,
+    previousId: first.id,
+    total: 0,
+    allocation: split([product(2650)], 50, 20),
+  });
+  assert.equal(last.snapshot.original.revisedCents, 0);
+  assert.equal(first.vatCents + last.vatCents + original.vatCents, 0);
+  await assert.rejects(credit(request));
+  assert.deepEqual(await documents(db, "1"), [original, first, last]);
+  assert.equal(await db.prepare("SELECT count(*) n FROM outbox").first("n"), 3);
+});
+
+test("legacy unallocated credits keep the original PDF and block further automatic splits", async (t) => {
+  const doc = JSON.parse(
+    await readFile("tests/accounting/credit-v2.json", "utf8"),
+  );
+  const bytes = await renderInvoice(
+    doc,
+    (file) => readFile("public" + file),
+    true,
+  );
+  assert.deepEqual(
+    Buffer.from(bytes),
+    await readFile("docs/ux/review/09/issued/correction-sk.pdf"),
+  );
+  const { db, close } = await startShop();
+  t.after(close);
+  await insert(db, "1");
+  const original = await issue(db, "1", supply, staff, now);
+  const request = {
+    kind: "correction",
+    originalId: original.id,
+    previousId: original.id,
+    total: 2600,
+    reason: "Oprava ceny",
+    allocation: split([product(400)]),
+  };
+  const first = await issue(db, "1", request, staff, now);
+  const legacy = { ...first, snapshot: doc.snapshot };
+  assert.throws(() => remaining(purchase, original, [original, legacy]));
 });

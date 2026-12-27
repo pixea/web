@@ -109,6 +109,9 @@ export async function issue(
   if (retry >= 0) {
     const original = history[retry];
     if (
+      (command.kind === "correction" && retry !== history.length - 1) ||
+      JSON.stringify(item.snapshot.allocation) !==
+        JSON.stringify(original.snapshot.allocation) ||
       item.event !== original.event ||
       item.originalId !== original.originalId ||
       item.grossCents !== original.grossCents ||
