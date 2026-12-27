@@ -16,6 +16,7 @@ import {
 
 /** Shows what will be cut off and whether the photo is sharp enough. */
 export default function PhotoCheck({
+  picture,
   file,
   fit,
   dimensions,
@@ -23,6 +24,7 @@ export default function PhotoCheck({
   onKeep,
   onCrop,
 }: {
+  picture: React.ReactNode;
   file: OrderItemFilePayload;
   fit?: PhotoFit;
   dimensions?: number[];
@@ -57,19 +59,15 @@ export default function PhotoCheck({
       }}
     >
       <Dialog.Trigger>
-        <button
-          type="button"
-          className="text-link -my-1.5 self-start text-left text-sm"
-        >
-          <span>
-            {t("open")}
-            <span className="sr-only"> {file.name}</span>
-            {warnings.length > 0 && (
-              <span className={fit?.soft ? "text-[var(--danger)]" : undefined}>
-                {" · " + warnings.join(" · ")}
-              </span>
-            )}
-          </span>
+        <button type="button" className="block w-full rounded-[0.875rem]">
+          <span className="sr-only">{t("open") + " " + file.name}</span>
+          {picture}
+          {warnings.length > 0 && (
+            <span className="absolute inset-x-1.5 bottom-1.5 rounded-lg bg-[var(--photo-label)] px-2 py-1 text-left text-xs font-semibold leading-snug text-white">
+              <span className="sr-only"> · </span>
+              {warnings.join(" · ")}
+            </span>
+          )}
         </button>
       </Dialog.Trigger>
 

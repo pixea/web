@@ -132,6 +132,9 @@ for (const locale of ["en", "sk"]) {
         disabled: false,
       });
       await proceed.waitFor();
+      await main
+        .getByRole("button", { name: guest ? "Edit photos" : "Upraviť fotky" })
+        .click();
       for (const [name, value] of [
         ["family.jpg", "2"],
         ["studio.jpg", "3"],
@@ -140,6 +143,9 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(guest ? "5 prints" : "5 výtlačkov").waitFor();
       await main.getByRole("textbox", { name: /family.jpg/ }).fill("4");
       await main.getByText(guest ? "7 prints" : "7 výtlačkov").waitFor();
+      await main
+        .getByRole("button", { name: guest ? "Done" : "Hotovo" })
+        .click();
       await proceed.click();
       const form = main.locator("form").filter({
         has: page.locator("input[name=delivery], input[name=terms]"),
@@ -255,6 +261,12 @@ for (const locale of ["en", "sk"]) {
         await form.locator("input[name=phone]").fill("0900/123 456");
       }
       await review.click();
+      await main
+        .getByRole("heading", {
+          name: guest ? "Check your order" : "Skontrolujte objednávku",
+        })
+        .waitFor();
+      assert.equal(await page.evaluate(() => scrollY), 0);
       const place = main.getByRole("button", {
         name: guest
           ? "Order with obligation to pay"

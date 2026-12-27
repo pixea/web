@@ -42,15 +42,18 @@ export function Instructions({
   timing,
   photos,
   add,
+  onEdit,
   product,
   errors,
 }: Props & {
   timing: ReturnType<typeof orderTiming>;
-  manual: (fallback?: boolean, section?: string) => void;
+  manual: (fallback?: boolean) => void;
   onApplied: () => void;
   photos: { id: string; src?: string; thumb?: string; name: string }[];
   /** The button for adding more photos. */
   add: ReactNode;
+  /** Opens the photos with their copies. */
+  onEdit: () => void;
   product: PrintOptions;
   errors: boolean;
 }) {
@@ -142,10 +145,10 @@ export function Instructions({
     setReason(undefined);
     requestAnimationFrame(() => field.current?.focus());
   }
-  function leave(section?: string) {
+  function leave() {
     controller.current?.abort();
     timing.manual();
-    manual(false, section);
+    manual();
   }
   async function submit() {
     if (!message.trim() || pending) return;
@@ -349,7 +352,7 @@ export function Instructions({
             type="button"
             className="text-link"
             disabled={applying}
-            onClick={() => leave("photos")}
+            onClick={onEdit}
           >
             {t("photos")}
           </button>
@@ -358,7 +361,7 @@ export function Instructions({
           <button
             type="button"
             className="text-link justify-self-start"
-            onClick={() => leave()}
+            onClick={leave}
           >
             {t("failedUploads")}
           </button>
@@ -580,7 +583,7 @@ export function Instructions({
           type="button"
           className="text-link min-h-11 justify-self-center"
           disabled={applying}
-          onClick={() => leave()}
+          onClick={leave}
         >
           {t("manual")}
         </button>

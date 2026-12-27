@@ -508,8 +508,8 @@ for (const [locale, order, contact, empty, retry] of [
       });
     };
     await file.waitFor({ state: "attached" });
+    // An empty bag is the photo picker, with nothing to click in between.
     await page.goto(order + "?bag=1");
-    await target(order).click();
     await file.waitFor({ state: "attached" });
 
     const signIn = await verify(shop, context);

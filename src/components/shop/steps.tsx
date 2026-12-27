@@ -10,7 +10,7 @@ export type Target = ComponentProps<typeof Link>["href"] | (() => void);
 export type Back = {
   to: Target;
   /** What Back opens. Without it, Back opens the step before this one. */
-  place?: "home" | "bag";
+  place?: "home" | "bag" | "settings";
 };
 
 /** The progress of an order, with a way back on every step. */

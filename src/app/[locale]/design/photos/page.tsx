@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { PrintEditor } from "@/components/shop/print-editor";
+import { PrintEditor, type Panel } from "@/components/shop/print-editor";
 import { useRouter } from "@/i18n/navigation";
 import {
   linePrice,
@@ -39,12 +39,12 @@ async function readPhoto(file: File): Promise<Photo> {
 export default function PhotosScreen() {
   const { t, money } = useCopy();
   const print = useTranslations("Print");
-  const order = useTranslations("Order");
   const item = useTranslations("OrderItem");
   const { draft, setDraft, saveDraft } = useDesign();
   const router = useRouter();
   const [failed, setFailed] = useState<string[]>([]);
   const [opening, setOpening] = useState(0);
+  const [panel, setPanel] = useState<Panel>("settings");
 
   const addFiles = async (files: File[]) => {
     setFailed([]);
@@ -55,7 +55,9 @@ export default function PhotosScreen() {
       r.status === "fulfilled" ? [r.value] : [],
     );
     setFailed(
-      files.filter((_, i) => results[i].status === "rejected").map((f) => f.name),
+      files
+        .filter((_, i) => results[i].status === "rejected")
+        .map((f) => f.name),
     );
     if (added.length) setDraft({ photos: [...draft.photos, ...added] });
   };
@@ -64,7 +66,9 @@ export default function PhotosScreen() {
 
   return (
     <PrintEditor
-      title={order("title")}
+      title={print("settings")}
+      panel={panel}
+      onPanel={setPanel}
       back={{ to: "/design/home", place: "home" }}
       hint={t.photos.hint}
       photos={draft.photos.map((photo) => ({
@@ -75,6 +79,9 @@ export default function PhotosScreen() {
       uploads={Array.from({ length: opening }, (_, index) => (
         <span key={index} className="skeleton h-14 rounded-[0.875rem]" />
       ))}
+      uploadStatus={
+        opening > 0 && <span className="skeleton h-14 rounded-[0.875rem]" />
+      }
       accept="image/*"
       problem={
         failed.length > 0 && (
@@ -127,7 +134,9 @@ export default function PhotosScreen() {
       }
       sizes={sizes.map((size) => ({
         ...size,
-        detail: print("each", { price: money(unitPrice(draft.product, size.id)) }),
+        detail: print("each", {
+          price: money(unitPrice(draft.product, size.id)),
+        }),
       }))}
       size={draft.size}
       onSize={(size) => setDraft({ size })}

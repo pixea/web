@@ -7,12 +7,17 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import { Alert } from "@/components/shop/alert";
 import { Copies } from "@/components/shop/copies";
 import { sizeLabel, toSize } from "@/components/shop/print";
-import { PrintEditor, type EditorPhoto } from "@/components/shop/print-editor";
-import type { OrderItemFilePayload } from "@/db/validation";
+import {
+  PrintEditor,
+  type EditorPhoto,
+  type Panel,
+} from "@/components/shop/print-editor";
+import type { OrderItemFilePayload, OrderItemPayload } from "@/db/validation";
 import {
   saveCartItemConfigurationAction,
   saveCartItemSizeAction,
@@ -41,7 +46,7 @@ import PhotoCheck from "./files/photo-check";
 import { useUploads } from "./files/use-uploads";
 import { BatchCopies, SharperSize } from "./changes";
 import MixSizes from "./mixSizes";
-import Options from "./options";
+import Options, { isRare } from "./options";
 import { Instructions, Note } from "./instructions";
 import { afterPaint, orderTiming } from "@/shop/instructions/timing";
 import { confirmSettings } from "@/hooks/useCart/instructions";
@@ -99,6 +104,7 @@ export default function Form({
   const [guided, setGuided] = useState(
     assisted && !initial.item.files.items.length && !initial.item.comment,
   );
+  const [panel, setPanel] = useState<Panel>("settings");
   const [editingNote, setEditingNote] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -249,12 +255,10 @@ export default function Form({
         .slice(0, 4)
         .flatMap((id) => thumbnails.find((photo) => photo.id === id) ?? [])
     : thumbnails;
-  const manual = (failed = false, section = "settings") => {
+  const manual = (failed = false) => {
     setFallback(failed);
     setGuided(false);
-    requestAnimationFrame(() =>
-      document.getElementById(section)?.scrollIntoView({ block: "start" }),
-    );
+    window.scrollTo(0, 0);
   };
   async function review() {
     if (item.needsConfirmation && cents !== null) {
@@ -295,6 +299,94 @@ export default function Form({
   const others = sizes.filter(
     (option) => option.dimensions.join() !== item.size?.dimensions.join(),
   );
+  const moving = (node: ReactNode) => ({ failed: false, node });
+  const arriving = pendingUploads.map(({ id: fileId, name, started }) => {
+    const upload = uploads[fileId];
+    if (
+      !upload &&
+      (view.share?.joined || authenticated) &&
+      started &&
+      started > cutoff
+    )
+      return moving(
+        <p key={fileId} className="truncate text-sm">
+          {name} · {phone("uploading")}
+        </p>,
+      );
+    const reason = upload ? upload.error : "interrupted";
+    if (!reason)
+      return moving(
+        <div key={fileId} className="flex flex-col gap-1.5">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <span
+            role="progressbar"
+            aria-label={name}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={upload!.progress}
+            className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]"
+          >
+            <span
+              className="block h-full origin-left bg-[var(--link)] transition-transform"
+              style={{ transform: `scaleX(${upload!.progress / 100})` }}
+            />
+          </span>
+        </div>,
+      );
+    return {
+      failed: true,
+      node: (
+        <div key={fileId}>
+          <Alert>
+            <strong className="break-all">{name}</strong>
+            <p>{t(`uploadErrors.${reason}`)}</p>
+          </Alert>
+          <div className="flex gap-5 px-4">
+            {reason !== "interrupted" && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => again(fileId)}
+              >
+                {t("retry")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="text-link !text-[var(--muted)]"
+              onClick={() => void remove(fileId)}
+            >
+              {order("remove")}
+            </button>
+          </div>
+        </div>
+      ),
+    };
+  });
+  // A note already written stays in sight. Adding one is a rare wish.
+  const pinned = hasSelection && (fallback || !!item.comment);
+  const note = (
+    <Note view={view} sync={sync} fallback={fallback} busy={setEditingNote} />
+  );
+  const otherDevice = !resumed && (
+    <Phone
+      view={view}
+      sync={sync}
+      shared={shared}
+      dimensions={dimensions}
+      authenticated={authenticated}
+      disabled={busy}
+      redirect={getPathname({ locale, href: "/order" })}
+    />
+  );
+  const options = {
+    options: product.configuration,
+    values: item.configuration,
+    onChange: (value: OrderItemPayload["configuration"][number]) =>
+      void save(
+        saveCartItemConfigurationAction(id, productId, value, view.cartId),
+      ),
+  };
   const chip = (kind: "soft" | "crop", list: typeof photos) =>
     list.length > 0 && (
       <button
@@ -321,7 +413,9 @@ export default function Form({
         authenticated={authenticated}
       />
       <PrintEditor
-        title={order("title")}
+        title={print("settings")}
+        panel={panel}
+        onPanel={setPanel}
         back={
           otherItems
             ? { to: { pathname: "/order", query: { bag: 1 } }, place: "bag" }
@@ -330,9 +424,10 @@ export default function Form({
         preparing={!hasSelection && saving}
         instructions={
           open &&
-          ((add) => (
+          ((add, edit) => (
             <Instructions
               add={add}
+              onEdit={edit}
               timing={timing}
               view={view}
               sync={sync}
@@ -347,12 +442,43 @@ export default function Form({
           ))
         }
         notes={
+          (pinned || changed || shared || view.share?.joined) && (
+            <>
+              {(shared || view.share?.joined) && otherDevice}
+              {pinned && note}
+              {changed && (
+                <p role="alert">
+                  {help("changed")}{" "}
+                  <a href={redirect} className="text-link">
+                    {t("reload")}
+                  </a>
+                </p>
+              )}
+            </>
+          )
+        }
+        more={
           hasSelection && (
             <>
+              {perPhoto &&
+                files.items.length > 0 &&
+                item.size &&
+                others.length > 0 && (
+                  <MixSizes
+                    view={view}
+                    sizes={others}
+                    bag={bag}
+                    disabled={busy || !!error || failed}
+                  />
+                )}
+              {!pinned && note}
+              {product.configuration.some(isRare) && (
+                <Options key={productId} rare {...options} />
+              )}
               {assisted && !fallback && !editingNote && (
                 <button
                   type="button"
-                  className="text-link self-start"
+                  className="text-link"
                   disabled={saving || waiting}
                   onClick={() => {
                     setGuided(true);
@@ -361,20 +487,6 @@ export default function Form({
                 >
                   {help("startAgain")}
                 </button>
-              )}
-              <Note
-                view={view}
-                sync={sync}
-                fallback={fallback}
-                busy={setEditingNote}
-              />
-              {changed && (
-                <p role="alert">
-                  {help("changed")}{" "}
-                  <a href={redirect} className="text-link">
-                    {t("reload")}
-                  </a>
-                </p>
               )}
             </>
           )
@@ -388,6 +500,7 @@ export default function Form({
         }))}
         accept={SUPPORTED_FILE_TYPES.join(",")}
         onAdd={(selected) => {
+          if (!hasSelection) setPanel("settings");
           if (!hasSelection && assisted && !item.comment) {
             setGuided(true);
             setFallback(false);
@@ -401,9 +514,9 @@ export default function Form({
             ? (fileId, value) => changeCopies(fileId, value, fileId)
             : undefined
         }
-        photoDetails={(fileId) => {
+        photoDetails={(fileId, picture) => {
           const entry = photos.find(({ file }) => file.id === fileId);
-          if (!entry) return null;
+          if (!entry) return picture;
           const { file, fit, key } = entry;
           const smaller =
             fit?.soft &&
@@ -412,6 +525,7 @@ export default function Form({
           return (
             <PhotoCheck
               key={key}
+              picture={picture}
               file={file}
               fit={fit}
               dimensions={printSize}
@@ -464,19 +578,7 @@ export default function Form({
             />
           )
         }
-        addExtra={
-          !resumed && (
-            <Phone
-              view={view}
-              sync={sync}
-              shared={shared}
-              dimensions={dimensions}
-              authenticated={authenticated}
-              disabled={busy}
-              redirect={getPathname({ locale, href: "/order" })}
-            />
-          )
-        }
+        addExtra={otherDevice}
         filters={
           (soft.length > 0 || cropped.length > 0) && (
             <div className="flex flex-wrap items-center gap-2">
@@ -494,66 +596,27 @@ export default function Form({
             </div>
           )
         }
-        uploads={pendingUploads.map(({ id: fileId, name, started }) => {
-          const upload = uploads[fileId];
-          if (
-            !upload &&
-            (view.share?.joined || authenticated) &&
-            started &&
-            started > cutoff
+        uploads={arriving.map(({ node }) => node)}
+        uploadStatus={
+          pendingUploads.length > 0 && (
+            <>
+              {arriving.some(({ failed }) => !failed) && (
+                <p role="status" className="text-sm">
+                  {help("upload", {
+                    done: files.items.length,
+                    total: originals,
+                  })}
+                </p>
+              )}
+              {arriving.map(({ failed, node }) => failed && node)}
+            </>
           )
-            return (
-              <p key={fileId} className="truncate text-sm">
-                {name} · {phone("uploading")}
-              </p>
-            );
-          const reason = upload ? upload.error : "interrupted";
-          if (!reason)
-            return (
-              <div key={fileId} className="flex flex-col gap-1.5">
-                <p className="truncate text-sm font-medium">{name}</p>
-                <span
-                  role="progressbar"
-                  aria-label={name}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={upload!.progress}
-                  className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]"
-                >
-                  <span
-                    className="block h-full origin-left bg-[var(--link)] transition-transform"
-                    style={{ transform: `scaleX(${upload!.progress / 100})` }}
-                  />
-                </span>
-              </div>
-            );
-          return (
-            <div key={fileId}>
-              <Alert>
-                <strong className="break-all">{name}</strong>
-                <p>{t(`uploadErrors.${reason}`)}</p>
-              </Alert>
-              <div className="flex gap-5 px-4">
-                {reason !== "interrupted" && (
-                  <button
-                    type="button"
-                    className="text-link"
-                    onClick={() => again(fileId)}
-                  >
-                    {t("retry")}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="text-link !text-[var(--muted)]"
-                  onClick={() => void remove(fileId)}
-                >
-                  {order("remove")}
-                </button>
-              </div>
-            </div>
-          );
-        })}
+        }
+        notice={
+          soft.length > 0
+            ? check("softPhotos", { count: soft.length })
+            : undefined
+        }
         problem={
           (failed || refused.length > 0) && (
             <>
@@ -636,56 +699,41 @@ export default function Form({
           if (!option) return;
           void pickSize(option.dimensions);
         }}
-        sizeExtra={
+        options={<Options key={productId} {...options} />}
+        photoTools={
           perPhoto &&
-          files.items.length > 0 &&
-          item.size &&
-          others.length > 0 && (
-            <MixSizes
+          files.items.length > 1 && (
+            <BatchCopies
               view={view}
-              sizes={others}
+              sync={sync}
               bag={bag}
               disabled={busy || !!error || failed}
             />
           )
         }
-        options={
-          <Options
-            key={productId}
-            options={product.configuration}
-            values={item.configuration}
-            onChange={(value) =>
-              void save(
-                saveCartItemConfigurationAction(
-                  id,
-                  productId,
-                  value,
-                  view.cartId,
-                ),
-              )
-            }
-          />
-        }
         copies={
-          perPhoto
-            ? files.items.length > 1 && (
-                <BatchCopies
-                  view={view}
-                  sync={sync}
-                  bag={bag}
-                  disabled={busy || !!error || failed}
+          files.items.length > 0 &&
+          (!perPhoto ||
+            (files.items.length === 1 && !pendingUploads.length)) && (
+            <section className="flex flex-col items-start gap-2.5">
+              <h2>{perPhoto ? print("copies") : t("sets")}</h2>
+              {perPhoto ? (
+                <Copies
+                  label={print("copiesOf", { name: photos[0].photo.name })}
+                  value={photos[0].photo.copies}
+                  onChange={(value) =>
+                    changeCopies(photos[0].file.id, value, photos[0].file.id)
+                  }
                 />
-              )
-            : files.items.length > 0 && (
-                <section className="flex flex-col items-start gap-2.5">
-                  <h2>{t("sets")}</h2>
-                  <Copies
-                    label={t("sets")}
-                    value={drafts.sets ?? files.pieces ?? 1}
-                    onChange={(value) => changeCopies("sets", value)}
-                  />
-                </section>
-              )
+              ) : (
+                <Copies
+                  label={t("sets")}
+                  value={drafts.sets ?? files.pieces ?? 1}
+                  onChange={(value) => changeCopies("sets", value)}
+                />
+              )}
+            </section>
+          )
         }
         count={
           t(perPhoto ? "printCount" : "setCount", { count }) +
