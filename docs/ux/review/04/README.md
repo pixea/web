@@ -13,9 +13,14 @@ These screenshots use the local Worker with synthetic customers and prices. Afte
 
 ## Interrupted checkout · #46
 
-[Offline](recovery/sk-offline.png) · [No accepted order](recovery/sk-unsent.png) · [Original receipt](recovery/sk-reopened.png) · [Price change](recovery/en-changed.jpg)
+| Connection | Slovak | English |
+| --- | --- | --- |
+| Waiting for connection | [Phone](recovery/sk-offline.png) · [Dark, 320 px](recovery/sk-offline-dark.png) | [Desktop](recovery/en-offline.png) · [Dark, 320 px](recovery/en-offline-dark.png) |
+| Order never arrived | [Phone](recovery/sk-unsent.png) | [Desktop](recovery/en-unsent.png) |
 
-After a lost response, Pixea checks the current customer's receipt for the reviewed bag. A connection failure leaves a status check and retries the lookup on reconnect. Only the customer can resubmit. If the order went through, the receipt opens immediately.
+[Original receipt](recovery/sk-reopened.png) · [Price change](recovery/en-changed.jpg)
+
+Pixea checks for a receipt as soon as the connection returns. The blue dot pulses twice, or stays still with reduced motion enabled. If Pixea finds the order, it opens the original receipt. Otherwise the customer can safely submit again.
 
 The browser tests disconnect a guest and an account holder before and after acceptance. They check the number of submissions and receipt lookups, order ownership, totals, messages and the original payment instructions. Run `node --test browser/checkout.mjs browser/rewards.mjs` to include single-use discount recovery.
 

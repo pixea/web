@@ -157,6 +157,7 @@ function Fields({
   const [error, setError] = useState<
     "changed" | "invalid" | "missing" | "retry" | "offline"
   >();
+  const recovering = error === "offline" || error === "retry";
   const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
@@ -447,7 +448,7 @@ function Fields({
       className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
       <div className="-mb-7 md:col-span-2">
-        {!pending && error !== "retry" && error !== "offline" && liveCart}
+        {!pending && !recovering && liveCart}
         <Steps current={review ? 2 : 1} />
         {header}
         {!place && (
@@ -700,7 +701,18 @@ function Fields({
           </div>
         )}
         {changed && !error && <p role="status">{t.changed}</p>}
-        {error && (
+        {recovering && (
+          <p role="status" className="flex gap-2 text-sm text-[var(--muted)]">
+            {error === "offline" && (
+              <span
+                aria-hidden="true"
+                className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--link)] motion-safe:animate-[pulse_1.8s_ease-in-out_2]"
+              />
+            )}
+            {t[error]}
+          </p>
+        )}
+        {error && !recovering && (
           <p role="alert" className="font-medium text-[var(--danger)]">
             {t[error]}
           </p>

@@ -40,9 +40,8 @@ export const copy = {
     checking: "Checking your order…",
     checkAgain: "Check order status",
     offline:
-      "We couldn’t check your order. Reconnect to see if it went through.",
-    retry:
-      "We haven’t found your order yet. You can try placing it again safely.",
+      "We’ll check if your order went through when you’re back online.",
+    retry: "We didn’t receive your order. You can safely place it again.",
     paused: "Ordering is unavailable. Your photos are still in the bag.",
     fix: "Check the items in your bag before ordering.",
     products: "Prints",
@@ -111,8 +110,8 @@ export const copy = {
     checking: "Overujeme objednávku…",
     checkAgain: "Overiť stav objednávky",
     offline:
-      "Stav objednávky sa nepodarilo overiť. Po obnovení pripojenia ho skontrolujeme znova.",
-    retry: "Objednávku sme zatiaľ nenašli. Môžete ju bezpečne odoslať znova.",
+      "Po obnovení spojenia automaticky overíme, či sme objednávku prijali.",
+    retry: "Objednávku sme neprijali. Môžete ju bezpečne odoslať znova.",
     paused: "Objednávanie nie je dostupné. Fotografie zostali v košíku.",
     fix: "Pred objednaním skontrolujte položky v košíku.",
     products: "Tlač",
