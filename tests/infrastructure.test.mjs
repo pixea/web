@@ -289,6 +289,7 @@ test("Previews Base rejects crossed resources or plaintext keys", () => {
     { PIXEA_INBOUND_RESEND_KEY: { type: "secret_text" } },
     { PIXEA_INBOUND_WEBHOOK_SECRET: { type: "secret_text" } },
     { PIXEA_SENT_WEBHOOK_SECRET: { type: "secret_text" } },
+    { PIXEA_SUPPORT_INBOXES: { type: "secret_text" } },
     { PIXEA_REPLY_DOMAIN: { type: "secret_text" } },
     { PIXEA_PREVIEW_RESEND_KEY: { type: "plain_text" } },
     { OPENAI_API_KEY: { type: "plain_text" } },

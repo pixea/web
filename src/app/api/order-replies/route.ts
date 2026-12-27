@@ -3,16 +3,20 @@ import { Resend, type GetReceivingEmailResponseSuccess } from "resend";
 import { z } from "zod";
 import getDb from "@/db";
 import { recordReply } from "@/shop/conversation";
-import { replyDomain } from "@/shop/reply-address";
+import { inboxEnabled, saveSupport, supportInbox } from "@/shop/support-mail";
+import { privateText } from "@/shop/message-history";
+import { EMAIL, whole } from "@/shop/contact";
 
 const inbound = z.object({
   email_id: z.uuid(),
   message_id: z.string().min(1),
   to: z.array(z.string()),
   from: z.string(),
+  cc: z.array(z.string()).nullish(),
+  bcc: z.array(z.string()).nullish(),
 });
 
-function messageText(text: string | null) {
+function messageText(text: string | null, limit: number) {
   if (!text) return;
   const lines = [];
   for (const line of text.split(/\r?\n/)) {
@@ -27,8 +31,9 @@ function messageText(text: string | null) {
   const body = lines.join("\n").trim();
   if (
     !body ||
-    body.length > 2000 ||
-    /[\u0000-\u0008]|https?:\/\/|\/auth\?|[A-Z0-9]{4}-[A-Z0-9]{4}|\b[A-Za-z0-9_-]{43,}\b/.test(
+    body.length > limit ||
+    privateText(body) ||
+    /[\u0000-\u0008\u202a-\u202e]|https?:\/\/|\b(?:verification code|one.time password|overovací kód|prihlasovací kód)\b/i.test(
       body,
     )
   )
@@ -62,7 +67,9 @@ function classify(mail: GetReceivingEmailResponseSuccess) {
     /^(bulk|list|junk)$/i.test(headers.get("precedence") ?? "") ||
     headers.has("list-id") ||
     headers.has("x-autoreply") ||
-    /^(mailer-daemon|postmaster|no-reply)@/i.test(mail.from) ||
+    /^(mailer-daemon|postmaster|(?:do[-_]?not|no)[-_]?reply)@/i.test(
+      mail.from,
+    ) ||
     /^(automatic reply|out of office|automatická odpoveď):/i.test(mail.subject)
   )
     return "ignore";
@@ -90,23 +97,38 @@ export async function POST(request: Request) {
   if (event.type !== "email.received") return response(204);
   const parsed = inbound.safeParse(event.data);
   if (!parsed.success) return response(400);
-  const { email_id, message_id, to, from } = parsed.data;
-  const address = to
-    .find((value) => value.toLowerCase().endsWith("@" + replyDomain))
-    ?.toLowerCase();
-  if (!address) return response(204);
-  const id = "resend-" + email_id;
-  const db = getDb().$client;
-  if (await db.prepare("SELECT 1 FROM orderReply WHERE id=?").bind(id).first())
+  const { email_id, message_id, to, from, cc, bcc } = parsed.data;
+  if (to.length !== 1 || cc?.length || bcc?.length) return response(204);
+  const address = to[0].toLowerCase();
+  const support =
+    inboxEnabled() &&
+    (address === supportInbox || /^s-[0-9a-f]{48}@pixea\.sk$/.test(address));
+  if (!support && !/^[0-9a-f]{48}@pixea\.sk$/.test(address))
     return response(204);
-  const order = await db
-    .prepare(
-      `SELECT o.id, o.email FROM orderReplyAddress r JOIN "order" o ON o.id=r.orderId
+  const db = getDb().$client;
+  const id = "resend-" + email_id;
+  if (
+    await db
+      .prepare(
+        "SELECT 1 FROM orderReply WHERE id=? UNION ALL SELECT 1 FROM supportMessage WHERE id=?",
+      )
+      .bind(id, email_id)
+      .first()
+  )
+    return response(204);
+  const target =
+    address === supportInbox
+      ? null
+      : await db
+          .prepare(
+            support
+              ? "SELECT id,contact email FROM supportThread WHERE address=? AND mailbox='info@pixea.sk'"
+              : `SELECT o.id, o.email FROM orderReplyAddress r JOIN "order" o ON o.id=r.orderId
     WHERE r.address=? AND o.snapshot IS NOT NULL`,
-    )
-    .bind(address)
-    .first<{ id: string; email: string }>();
-  if (!order) return response(204);
+          )
+          .bind(address)
+          .first<{ id: string; email: string }>();
+  if (address !== supportInbox && !target) return response(204);
   const { data: mail } = await resend.emails.receiving.get(
     email_id,
     { html_format: "cid" },
@@ -116,20 +138,56 @@ export async function POST(request: Request) {
     return response(503);
   const kind = classify(mail);
   if (kind === "ignore") return response(204);
-  const body = kind === "message" && messageText(mail.text);
-  if (
-    body &&
-    to.length === 1 &&
+  const body =
+    kind === "message" && messageText(mail.text, support ? 4000 : 2000);
+  const sender = mail.from.toLowerCase();
+  const valid =
     mail.to.length === 1 &&
     mail.to[0].toLowerCase() === address &&
-    mail.from.toLowerCase() === order.email.toLowerCase() &&
-    from.toLowerCase() === mail.from.toLowerCase() &&
-    (await recordReply(order.id, id, body))
+    from.toLowerCase() === sender &&
+    sender.length <= 254 &&
+    whole(EMAIL).test(sender) &&
+    (!target || target.email.toLowerCase() === sender);
+  if (support) {
+    const subject = mail.subject?.trim() ?? "";
+    if (
+      valid &&
+      body &&
+      !sender.endsWith("@pixea.sk") &&
+      !privateText(subject) &&
+      !/(?:verification code|one.time password|overovací kód|prihlasovací kód)/i.test(
+        subject,
+      ) &&
+      !/[\r\n\u202a-\u202e]|https?:\/\//i.test(subject) &&
+      subject.length <= 136
+    )
+      await saveSupport(
+        db,
+        email_id,
+        sender,
+        subject,
+        body,
+        message_id,
+        target?.id,
+      );
+    else
+      await db
+        .prepare(
+          "INSERT INTO supportMessage(id) VALUES(?) ON CONFLICT(id) DO NOTHING",
+        )
+        .bind(email_id)
+        .run();
+  } else if (
+    !target ||
+    !valid ||
+    !body ||
+    !(await recordReply(target.id, id, body))
   )
-    return response(204);
-  await db
-    .prepare("INSERT INTO orderReply(id) VALUES(?) ON CONFLICT(id) DO NOTHING")
-    .bind(id)
-    .run();
+    await db
+      .prepare(
+        "INSERT INTO orderReply(id) VALUES(?) ON CONFLICT(id) DO NOTHING",
+      )
+      .bind(id)
+      .run();
   return response(204);
 }

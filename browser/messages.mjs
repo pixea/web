@@ -324,7 +324,7 @@ for (const locale of ["en", "sk"]) {
       const letter = await buyer.newPage();
       for (const [i, msg] of letters.entries()) {
         if (sk) {
-          assert.match(msg.reply_to, /^[0-9a-f]{48}@reply\.pixea\.sk$/);
+          assert.match(msg.reply_to, /^[0-9a-f]{48}@pixea\.sk$/);
           assert.equal(msg.reply_to, letters[0].reply_to);
         } else assert.equal(msg.reply_to, "info@pixea.sk");
         assert.ok(msg.subject.includes(reference));

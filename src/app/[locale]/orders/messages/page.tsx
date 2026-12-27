@@ -1,4 +1,8 @@
-import { Container } from "@radix-ui/themes";
+import { Inbox, Thread } from "./inbox";
+import { Link } from "@/i18n/navigation";
+import { inboxEnabled } from "@/shop/support-mail";
+import { Button, Container } from "@radix-ui/themes";
+import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import { getLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -16,7 +20,13 @@ import Mailbox from "./mailbox";
 export default async function Messages({
   searchParams,
 }: {
-  searchParams: Promise<{ order?: string }>;
+  searchParams: Promise<{
+    order?: string;
+    thread?: string;
+    sent?: string;
+    page?: string;
+    write?: string;
+  }>;
 }) {
   const locale = (await getLocale()) as Locales;
   if ((await auth())?.user.role !== "admin") {
@@ -24,10 +34,78 @@ export default async function Messages({
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }
   const sk = locale === "sk";
-  const { order } = await searchParams;
+  const { order, thread, sent, page, write } = await searchParams;
   const query =
     typeof order === "string" && /^\d{1,10}$/.test(order) ? "#" + order : "";
   const db = getDb().$client;
+  const enabled = inboxEnabled();
+  const incoming = enabled && !query && sent !== "1" && write !== "1";
+  const count = enabled
+    ? await db
+        .prepare(
+          "SELECT count(DISTINCT coalesce(threadId,id)) n FROM supportMessage WHERE reviewed IS NULL",
+        )
+        .first<number>("n")
+    : 0;
+  const current = "border-b-2 border-blue-9 text-blue-11";
+  const header = (
+    <>
+      <StaffHeading
+        back={{ href: "/orders", label: staff[locale].title }}
+        title={sk ? "Správy" : "Messages"}
+      >
+        {incoming && !thread && (
+          <Button size="3" asChild>
+            <Link
+              prefetch={false}
+              href={{ pathname: "/orders/messages", query: { write: "1" } }}
+            >
+              <PencilSquareIcon className="size-5" />
+              {sk ? "Nová správa" : "New message"}
+            </Link>
+          </Button>
+        )}
+      </StaffHeading>
+      {enabled && (
+        <nav
+          aria-label={sk ? "Správy" : "Messages"}
+          className="mt-4 flex gap-6 border-b border-gray-6 font-medium text-gray-11 [&_a]:py-3"
+        >
+          <Link
+            prefetch={false}
+            href="/orders/messages"
+            className={incoming ? current : undefined}
+            aria-current={incoming ? "page" : undefined}
+          >
+            {sk ? "Doručené" : "Inbox"}
+            {count ? " · " + count : ""}
+          </Link>
+          <Link
+            prefetch={false}
+            href={{ pathname: "/orders/messages", query: { sent: "1" } }}
+            className={!incoming ? current : undefined}
+            aria-current={!incoming ? "page" : undefined}
+          >
+            {sk ? "Odoslané" : "Sent"}
+          </Link>
+        </nav>
+      )}
+    </>
+  );
+  if (incoming)
+    return (
+      <Container className="w-full" size="2" mt="5">
+        {header}
+        {typeof thread === "string" ? (
+          <Thread locale={locale} id={thread} />
+        ) : (
+          <Inbox
+            locale={locale}
+            page={page && /^\d{1,5}$/.test(page) ? Number(page) : 0}
+          />
+        )}
+      </Container>
+    );
   const [matches, items, waiting] = await Promise.all([
     lookup(db, query),
     messageHistory(db, query),
@@ -45,11 +123,10 @@ export default async function Messages({
   );
   return (
     <Container className="w-full" size="2" mt="5">
-      <StaffHeading
-        back={{ href: "/orders", label: staff[locale].title }}
-        title={sk ? "Správy" : "Messages"}
-      />
+      {header}
       <Mailbox
+        write={write === "1"}
+        tabbed={enabled}
         locale={locale}
         query={query}
         items={items}
