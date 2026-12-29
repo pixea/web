@@ -1157,32 +1157,37 @@ test("account controls keep their size and profile labels follow validation", as
   await page.getByText("Prihlásený").waitFor();
   await page.keyboard.press("Escape");
 
-  for (const [locale, required, optional] of [
-    ["sk", "povinné", "nepovinné"],
-    ["en", "required", "optional"],
+  for (const [locale, optional] of [
+    ["sk", "(nepovinné)"],
+    ["en", "(optional)"],
   ]) {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/" + locale + "/auth?tab=account");
     await page.getByRole("switch").click();
     await page.locator("input[name=company]").waitFor();
-    const flags = await page
-      .locator("main label [data-status]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const input = node.closest("label").control;
+    const flags = await page.locator("main label").evaluateAll((nodes) =>
+      nodes
+        .filter((label) => label.control)
+        .map((label) => {
+          const mark = label.querySelector("[data-status]");
           return [
-            input.name,
-            input.required,
-            node.offsetWidth,
-            getComputedStyle(node, "::after").content,
+            label.control.name,
+            label.control.required,
+            mark ? mark.offsetWidth : 0,
+            mark ? getComputedStyle(mark, "::after").content : "",
           ];
         }),
-      );
+    );
     assert.equal(flags.length, 12);
     for (const [name, mandatory, width, text] of flags) {
       assert.equal(mandatory, name === "name");
-      assert.ok(width > 0);
-      assert.equal(text, JSON.stringify(mandatory ? required : optional));
+      if (mandatory) {
+        assert.equal(width, 0);
+        assert.equal(text, "");
+      } else {
+        assert.ok(width > 0);
+        assert.equal(text, JSON.stringify(optional));
+      }
     }
     assert.ok(
       await page.evaluate(
