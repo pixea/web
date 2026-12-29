@@ -2,12 +2,11 @@ import { EmailUserConfig } from "next-auth/providers";
 import { randomBytes } from "node:crypto";
 import { CrockfordBase32 } from "crockford-base32";
 import { getLocale } from "next-intl/server";
-import { render } from "@react-email/render";
 
 import { Locales } from "@/i18n/locales";
 
-import VerificationEmail from "../../emails/verification";
 import { getResend } from ".";
+import { attached, code, imprint, letter, text } from "./template";
 import messages from "../../messages";
 
 const from = "Pixea <no-reply@pixea.sk>";
@@ -20,21 +19,37 @@ export const resendConfig: EmailUserConfig = {
   sendVerificationRequest: async (params) => {
     const locale = (await getLocale()) as Locales;
 
-    const title = messages[locale].VerificationEmail.subject;
+    const t = messages[locale].VerificationEmail;
+    const title = t.subject;
     const subject =
-      process.env.PIXEA_ENVIRONMENT === "preview" ? `[Preview] ${title}` : title;
+      process.env.PIXEA_ENVIRONMENT === "preview"
+        ? `[Preview] ${title}`
+        : title;
 
     const { identifier: to, token } = params;
 
-    const emailJSX = VerificationEmail({ code: token, locale });
+    const shown = token.slice(0, 4) + "-" + token.slice(4);
 
     const res = await getResend().emails.send({
       from,
       to,
       replyTo,
       subject,
-      html: await render(emailJSX, { pretty: true }),
-      text: await render(emailJSX, { plainText: true }),
+      html: letter({
+        locale,
+        title: t.title,
+        preview: t.preview,
+        content: text(t.description) + code(shown),
+        footer: t.warning,
+      }),
+      text: [
+        t.title,
+        t.description,
+        shown,
+        t.warning,
+        imprint(locale).join("\n"),
+      ].join("\n\n"),
+      attachments: attached,
     });
 
     if (res.error)

@@ -130,7 +130,7 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
       assert.ok(body.includes("15 × 21 cm"));
       assert.doesNotMatch(
         body,
-        /private-|family\.jpg|example\.invalid|<img|dev\.pixea\.sk/,
+        /private-|family\.jpg|example\.invalid|<img[^>]* src="http|dev\.pixea\.sk/,
       );
       assert.ok(!body.includes(s3Key));
       assert.equal(body.match(/\/api\/unsubscribe-bag/g)?.length, 1);
@@ -167,7 +167,7 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
       for (let i = 0; i < 2; i++) {
         const response = await mf.dispatchFetch(stop, post);
         assert.equal(response.status, 200);
-        assert.match(await response.text(), /Pripomienky sú vypnuté/);
+        assert.match(await response.text(), /Pripomienky a ponuky sú vypnuté/);
         assert.equal(await preference(), null);
       }
     }

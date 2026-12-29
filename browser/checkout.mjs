@@ -1,3 +1,4 @@
+import { onlyLogo } from "../tests/letter.mjs";
 import { sweep } from "../retention/storage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -539,7 +540,7 @@ for (const locale of ["en", "sk"]) {
       await eventually(() => mail.length === 1);
       assert.match(mail[0].text, new RegExp(accepted.reference));
       assert.ok(!JSON.stringify(mail[0]).includes("staff@"));
-      const [terms, guarantee] = mail[0].attachments;
+      const [, , terms, guarantee] = mail[0].attachments;
       assert.deepEqual(
         Buffer.from(guarantee.content, "base64"),
         readFileSync(`public/legal/guarantee-${guest ? "en" : "sk"}.pdf`),
@@ -571,7 +572,7 @@ for (const locale of ["en", "sk"]) {
         await letter.locator("a[href^='https:']").getAttribute("href"),
         link.href,
       );
-      assert.equal(await letter.locator("img, script").count(), 0);
+      onlyLogo(mail[0]);
       assert.ok(
         await letter.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -633,7 +634,7 @@ for (const locale of ["en", "sk"]) {
       );
       await eventually(() => mail.length === 2);
       assert.ok(JSON.stringify(mail[1].to).includes("staff@"));
-      assert.equal(mail[1].attachments, undefined);
+      assert.equal(mail[1].attachments.length, 2);
       const archive = "/api/staff/orders/" + accepted.id + "?archive=1";
       assert.equal((await viaMail.request.get(archive)).status(), 404);
       const job = await staff.request.get(archive);

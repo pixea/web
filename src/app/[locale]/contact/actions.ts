@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getResend } from "@/emails";
+import { attached, letter, link, quote } from "@/emails/template";
 import { support } from "@/lib/support";
 
 const inquiry = z.object({
@@ -26,15 +27,22 @@ export async function sendInquiry(data: FormData) {
     const ip = (await headers()).get("cf-connecting-ip") ?? "local";
     const limit = await CONTACT_LIMIT.limit({ key: ip });
     if (!limit.success) return "limited";
+    const title = order ? "Otázka k objednávke " + order : "Kontakt";
     const { data: sent } = await getResend().emails.send(
       {
         from: "Pixea <no-reply@pixea.sk>",
         to: support.email,
         replyTo: email,
-        subject: order
-          ? "Pixea · Otázka k objednávke " + order
-          : "Pixea · Kontakt",
+        subject: "Pixea · " + title,
         text: email + "\n\n" + message,
+        html: letter({
+          locale: "sk",
+          title,
+          preview: email,
+          content: link(email, "mailto:" + email) + quote(message),
+          footer: "Zákazníkovi odpíšete priamo odpoveďou na tento e-mail.",
+        }),
+        attachments: attached,
       },
       { idempotencyKey: "contact-" + id },
     );

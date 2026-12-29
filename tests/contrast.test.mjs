@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { themes } from "@pixea/brand";
-import { assets } from "../scripts/brand.mjs";
+import { assets, drawnFrom } from "../scripts/brand.mjs";
 import { contrast, pairs } from "../src/components/shop/contrast.ts";
 
 for (const [theme, colors] of Object.entries(themes))
@@ -26,4 +26,11 @@ test("logos and icons match the shared brand package", () => {
       ),
       to + " is out of date. Run node scripts/brand.mjs.",
     );
+});
+
+test("emails carry the logos of the installed brand package", () => {
+  assert.ok(
+    readFileSync("src/emails/logo.ts", "utf8").includes(drawnFrom()),
+    "Run node scripts/brand.mjs.",
+  );
 });

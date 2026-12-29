@@ -1,3 +1,4 @@
+import { onlyLogo, words } from "../tests/letter.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -54,7 +55,9 @@ async function seed(db, locale) {
   };
   if (account)
     await db
-      .prepare("INSERT INTO user(id,email,emailVerified) VALUES('buyer',?,1)")
+      .prepare(
+        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES('buyer',?,1,'auto')",
+      )
       .bind(email)
       .run();
   await db
@@ -103,7 +106,7 @@ for (const locale of ["en", "sk"]) {
       const incoming = new Map();
       const secret = "whsec_" + randomBytes(32).toString("base64");
       const completion = (msg) =>
-        fail && /Delivered|Doručená/.test(msg.subject);
+        fail && /delivered|doručená/.test(msg.subject);
       const { db, origin, mail, close } = await startShop({
         checkout: true,
         resendSecret: sk && secret,
@@ -291,7 +294,7 @@ for (const locale of ["en", "sk"]) {
         );
       }
       assert.match(letters[2].subject, sk ? /sú na ceste!/ : /on their way!/);
-      for (const body of [letters[2].text, letters[2].html]) {
+      for (const body of [letters[2].text, words(letters[2].html)]) {
         assert.doesNotMatch(
           body,
           /Aktuálny stav nájdete|check the latest update|Testovacia|12[.,]00/,
@@ -313,8 +316,14 @@ for (const locale of ["en", "sk"]) {
         assert.match(
           body,
           sk
-            ? /Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby\.[^]*anonymne[^]*5 %/
-            : /Your feedback is private and helps us improve our service\.[^]*anonymously[^]*5%/,
+            ? /Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby\.[^]*anonymne[^]*5 %[^]*obchodní sdělení[^]*Vypnúť ponuky/
+            : /Your feedback is private and helps us improve our service\./,
+        );
+      // Guests have no account the discount could go to.
+      if (!sk)
+        assert.doesNotMatch(
+          letters[3].text + letters[3].html,
+          /5% off|Commercial message|unsubscribe/,
         );
       assert.equal(
         letters.filter((m) =>
@@ -344,8 +353,10 @@ for (const locale of ["en", "sk"]) {
         await letter.setContent(msg.html);
         assert.equal(await letter.locator("a[href^='mailto:']").count(), 1);
         assert.equal(await letter.locator("a[href^='tel:']").count(), 1);
-        assert.equal(await letter.locator("script,img").count(), 0);
-        const orderLink = letter.locator("a[href^='https:']");
+        onlyLogo(msg);
+        const orderLink = letter.locator(
+          "a[href^='https:']:not([href*='unsubscribe'])",
+        );
         const href = await orderLink.getAttribute("href");
         assert.equal(
           await orderLink.evaluate((a) =>
@@ -372,7 +383,7 @@ for (const locale of ["en", "sk"]) {
       }
 
       const link = new URL(
-        await letter.locator("a[href^='https:']").getAttribute("href"),
+        await letter.locator("a.primary").getAttribute("href"),
       );
       const receipt = origin + (sk ? "/sk/potvrdenie/" : "/en/receipt/") + id;
       if (sk)
