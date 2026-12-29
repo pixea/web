@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import {
   useEffect,
   useEffectEvent,
@@ -585,7 +586,9 @@ function Fields({
                 </div>
               )}
               <fieldset className="min-w-0">
-                <legend className={heading}>{t.delivery}</legend>
+                <legend className={heading}>
+                  <FieldLabel required>{t.delivery}</FieldLabel>
+                </legend>
                 <div className={options}>
                   {(["zbox", "courier"] as const).map((method) => {
                     const shipping = config[method];
@@ -666,7 +669,9 @@ function Fields({
                 />
               )}
               <fieldset className="min-w-0">
-                <legend className={heading}>{t.payment}</legend>
+                <legend className={heading}>
+                  <FieldLabel required>{t.payment}</FieldLabel>
+                </legend>
                 <div className={options}>
                   {config.transfer &&
                     choice("payment", "transfer", 0, () =>
@@ -740,7 +745,7 @@ function Fields({
                     setAgreed(event.target.checked);
                   }}
                 />
-                <span>
+                <FieldLabel required>
                   {labels.rich(config.billing ? "agreeInvoice" : "agree", {
                     terms: (text) => (
                       <Link href="/terms" target="_blank" className={policy}>
@@ -753,7 +758,7 @@ function Fields({
                       </Link>
                     ),
                   })}
-                </span>
+                </FieldLabel>
               </label>
               {config.billing && (
                 <p className="ml-8 text-[var(--muted)]">

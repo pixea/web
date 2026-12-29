@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useState } from "react";
 import { TextField } from "@radix-ui/themes";
 import type { Locales } from "@/i18n/locales";
@@ -75,7 +76,9 @@ export function useCredit(targets: Target[], total: number, locale: Locales) {
   const fields = (
     <>
       <label className="grid gap-1 text-sm font-medium">
-        {sk ? "Nová suma s DPH (€)" : "New total incl. VAT (€)"}
+        <FieldLabel required>
+          {sk ? "Nová suma s DPH (€)" : "New total incl. VAT (€)"}
+        </FieldLabel>
         <TextField.Root
           required
           size="3"

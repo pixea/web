@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { Button, TextField } from "@radix-ui/themes";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
@@ -44,7 +45,7 @@ export default function PolicyForm({
         disabled={pending}
       >
         <label className="grid min-w-0 content-start gap-2 font-medium">
-          {t("mode")}
+          <FieldLabel required>{t("mode")}</FieldLabel>
           <select
             className="h-10 min-w-0 rounded-3 border border-gray-7 bg-panel-solid px-2 font-normal"
             name="mode"
@@ -64,7 +65,9 @@ export default function PolicyForm({
               key={mode}
               className="grid min-w-0 content-start gap-2 font-medium"
             >
-              {t(mode === "fixed" ? "rate" : "rates")}
+              <FieldLabel required>
+                {t(mode === "fixed" ? "rate" : "rates")}
+              </FieldLabel>
               <TextField.Root
                 size="3"
                 name="rates"
@@ -81,7 +84,7 @@ export default function PolicyForm({
               )}
             </label>
             <label className="grid min-w-0 content-start gap-2 font-medium">
-              {t("minimum")}
+              <FieldLabel required>{t("minimum")}</FieldLabel>
               <TextField.Root
                 name="minimum"
                 size="3"

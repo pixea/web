@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useId, useMemo, useRef, useState } from "react";
 import { ChevronRightIcon } from "@heroicons/react/20/solid";
 import { useTranslations } from "next-intl";
@@ -34,7 +35,7 @@ export default function PickupPoint({
   if (points.length <= 8)
     return (
       <label className="mt-4 grid gap-1.5 text-sm font-semibold">
-        {label}
+        <FieldLabel required>{label}</FieldLabel>
         <select
           className="input min-w-0 font-normal"
           name="point"
@@ -94,7 +95,9 @@ export default function PickupPoint({
       {(!selected || editing) && (
         <>
           <label className="grid gap-1.5 text-sm font-semibold">
-            <span className={selected ? "sr-only" : undefined}>{label}</span>
+            <span className={selected ? "sr-only" : undefined}>
+              <FieldLabel required>{label}</FieldLabel>
+            </span>
             <input
               type="search"
               autoFocus={editing}

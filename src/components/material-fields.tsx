@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { IconButton, TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
@@ -52,7 +53,9 @@ export default function MaterialFields<T extends MaterialDraft>({
             key={key}
             className={`grid min-w-0 content-end gap-1 text-sm font-medium ${key === "unit" ? "max-sm:pr-11" : ""}`}
           >
-            <span>{key === "quantity" ? usage : t(key)}</span>
+            <FieldLabel required>
+              <span>{key === "quantity" ? usage : t(key)}</span>
+            </FieldLabel>
             <TextField.Root
               size="3"
               autoFocus={autoFocus && key === "name"}

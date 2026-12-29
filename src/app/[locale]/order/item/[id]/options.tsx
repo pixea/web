@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { useState } from "react";
 import { RadioCards } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
@@ -44,7 +45,9 @@ export default function Options({
         : [];
     return (
       <section key={id} className="flex w-full flex-col gap-2.5">
-        <h2>{label}</h2>
+        <h2>
+          <FieldLabel required={!!option.required}>{label}</FieldLabel>
+        </h2>
         {option.type === "textarea" ? (
           <textarea
             className="input"

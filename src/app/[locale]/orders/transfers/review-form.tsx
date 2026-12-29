@@ -1,4 +1,5 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
 import { review } from "./actions";
@@ -35,13 +36,15 @@ export default function ReviewForm({
       }}
     >
       <label className="grid gap-2 font-medium">
-        {closing
-          ? sk
-            ? "Dôvod uzavretia"
-            : "Reason for closing"
-          : sk
-            ? "Interná poznámka"
-            : "Internal note"}
+        <FieldLabel required>
+          {closing
+            ? sk
+              ? "Dôvod uzavretia"
+              : "Reason for closing"
+            : sk
+              ? "Interná poznámka"
+              : "Internal note"}
+        </FieldLabel>
         <TextArea
           required
           maxLength={500}

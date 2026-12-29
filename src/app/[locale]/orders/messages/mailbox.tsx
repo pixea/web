@@ -1,4 +1,5 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition, type ReactNode } from "react";
 import { Button, TextField, TextArea } from "@radix-ui/themes";
 import {
@@ -176,7 +177,9 @@ export default function Mailbox({
               <>
                 <div className="flex flex-wrap items-end gap-3">
                   <label className="grid min-w-[12rem] flex-1 gap-1.5 text-sm font-medium">
-                    {sk ? "Predmet" : "Subject"}
+                    <FieldLabel required>
+                      {sk ? "Predmet" : "Subject"}
+                    </FieldLabel>
                     <TextField.Root
                       size="3"
                       value={subject}
@@ -187,7 +190,7 @@ export default function Mailbox({
                     />
                   </label>
                   <label className="grid gap-1.5 text-sm font-medium">
-                    {language}
+                    <FieldLabel required>{language}</FieldLabel>
                     <select
                       className="h-11 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base"
                       value={target.locale}
@@ -204,7 +207,7 @@ export default function Mailbox({
                   </label>
                 </div>
                 <label className="grid gap-1.5 text-sm font-medium">
-                  {sk ? "Správa" : "Message"}
+                  <FieldLabel required>{sk ? "Správa" : "Message"}</FieldLabel>
                   <TextArea
                     size="3"
                     rows={6}

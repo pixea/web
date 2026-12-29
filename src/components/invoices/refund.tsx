@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import {
@@ -161,7 +162,9 @@ export default function RefundForm({
         }}
       >
         <label className="grid gap-1 font-medium">
-          {sk ? "Majiteľ účtu" : "Account holder"}
+          <FieldLabel required>
+            {sk ? "Majiteľ účtu" : "Account holder"}
+          </FieldLabel>
           <TextField.Root
             size="3"
             maxLength={35}
@@ -171,7 +174,7 @@ export default function RefundForm({
           />
         </label>
         <label className="grid gap-1 font-medium">
-          IBAN
+          <FieldLabel required>IBAN</FieldLabel>
           <TextField.Root
             name="iban"
             maxLength={50}

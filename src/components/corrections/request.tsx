@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useState } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
@@ -97,6 +98,11 @@ export default function Request({
                     ))}
                   </select>
                 </div>
+                <span className="text-sm font-medium">
+                  <FieldLabel required>
+                    {t("why")} {index + 1}
+                  </FieldLabel>
+                </span>
                 <TextArea
                   name={"note-" + index}
                   required
