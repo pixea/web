@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PrintEditor, type Panel } from "@/components/shop/print-editor";
@@ -118,7 +119,7 @@ export default function PhotosScreen() {
         product={
           <label className="flex flex-col gap-2.5">
             <span className="text-xl font-bold leading-snug">
-              {item("product")}
+              <FieldLabel required>{item("product")}</FieldLabel>
             </span>
             <select
               className="input"

@@ -47,7 +47,7 @@ export function ProductsMenu({ products }: Pick<NavigationProps, "products">) {
                   prefetch={false}
                   onClick={close}
                   href={{ pathname: "/product/[slug]", params: { slug } }}
-                  className="group/item block rounded-2xl"
+                  className="group block rounded-2xl"
                 >
                   {image ? (
                     <Photo
@@ -55,7 +55,7 @@ export function ProductsMenu({ products }: Pick<NavigationProps, "products">) {
                       alt=""
                       sizes="280px"
                       className="aspect-[3/2] w-full rounded-2xl"
-                      imageClassName="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover/item:scale-105"
+                      imageClassName="tile-image"
                     />
                   ) : (
                     <span className="flex aspect-[3/2] items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--link)]">
@@ -71,7 +71,7 @@ export function ProductsMenu({ products }: Pick<NavigationProps, "products">) {
                       className="size-6 shrink-0 text-[var(--link)]"
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      <span className="block font-semibold underline-offset-4 group-hover/item:underline">
+                      <span className="block font-semibold underline-offset-4 group-hover:underline">
                         {name}
                       </span>
                       {description && (

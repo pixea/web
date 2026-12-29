@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { Tabs, Switch } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { useLocale, useTranslations } from "next-intl";
@@ -109,10 +110,7 @@ const Account = ({
       </Tabs.List>
       <Tabs.Content value="orders">
         {user.role === "admin" && (
-          <Link
-            href="/orders"
-            className="text-link mt-3"
-          >
+          <Link href="/orders" className="text-link mt-3">
             {t("orders.manage")} →
           </Link>
         )}
@@ -126,9 +124,7 @@ const Account = ({
           className="grid gap-8 py-7"
         >
           <fieldset>
-            <legend className="mb-3 text-xl font-bold">
-              {t("contact")}
-            </legend>
+            <legend className="mb-3 text-xl font-bold">{t("contact")}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {field("name", t("name"), user.name, "name")}
               {field("phone", t("phone"), user.phone, "tel")}
@@ -151,7 +147,7 @@ const Account = ({
                 address?.additional,
                 "address-line2",
               )}
-              <div className="grid grid-cols-[6rem_1fr] gap-3">
+              <div className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-3">
                 {field("zip", t("address.zip"), address?.zip, "postal-code")}
                 {field(
                   "city",
@@ -161,7 +157,9 @@ const Account = ({
                 )}
               </div>
               <label className="grid content-start gap-1.5 text-sm font-semibold">
-                {t("address.country.title")}
+                <FieldLabel required={false}>
+                  {t("address.country.title")}
+                </FieldLabel>
                 <select
                   className="input font-normal"
                   name="country"
@@ -229,8 +227,14 @@ const Account = ({
             )}
           </div>
         </form>
-        <form action={logoutAction} className="border-t border-[var(--line)] pt-4">
-          <button type="submit" className="text-link gap-1.5 !text-[var(--muted)]">
+        <form
+          action={logoutAction}
+          className="border-t border-[var(--line)] pt-4"
+        >
+          <button
+            type="submit"
+            className="text-link gap-1.5 !text-[var(--muted)]"
+          >
             <ArrowLeftEndOnRectangleIcon aria-hidden className="size-4" />
             {t("logout")}
           </button>

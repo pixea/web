@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
@@ -122,7 +123,9 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
             <input type="hidden" name="status" value="delivered" />
           ) : (
             <label className="grid gap-2 text-lg font-semibold">
-              {sk ? "Stav objednávky" : "Order status"}
+              <FieldLabel required>
+                {sk ? "Stav objednávky" : "Order status"}
+              </FieldLabel>
               <select
                 className="min-w-0 rounded-3 border border-gray-7 px-3 py-2 text-base font-normal bg-panel-solid"
                 name="status"
@@ -137,13 +140,15 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
             </label>
           )}
           <label className="grid gap-2 text-sm font-medium">
-            {complete
-              ? sk
-                ? "Odpoveď zákazníkovi"
-                : "Reply to customer"
-              : sk
-                ? "Správa pre zákazníka (nepovinné)"
-                : "Message to customer (optional)"}
+            <FieldLabel required={complete}>
+              {complete
+                ? sk
+                  ? "Odpoveď zákazníkovi"
+                  : "Reply to customer"
+                : sk
+                  ? "Správa pre zákazníka"
+                  : "Message to customer"}
+            </FieldLabel>
             <TextArea
               size="3"
               rows={3}

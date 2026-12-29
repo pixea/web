@@ -1,4 +1,5 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { Button, TextArea, TextField } from "@radix-ui/themes";
 import { useState } from "react";
 
@@ -46,7 +47,9 @@ export default function CopyLink({
       </Button>
       <details className="mt-3">
         <summary className="cursor-pointer text-blue-11">
-          {sk ? "Pridať správu" : "Add a message"}
+          <FieldLabel required={false}>
+            {sk ? "Pridať správu" : "Add a message"}
+          </FieldLabel>
         </summary>
         <TextArea
           rows={3}

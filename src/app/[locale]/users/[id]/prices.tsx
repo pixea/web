@@ -1,4 +1,5 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useActionState, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, TextField } from "@radix-ui/themes";
@@ -124,7 +125,7 @@ function PriceForm({
   return (
     <form className="space-y-4" action={action}>
       <label className="grid gap-1.5">
-        {t("discount")}
+        <FieldLabel required>{t("discount")}</FieldLabel>
         <TextField.Root
           size="3"
           type="number"
@@ -161,7 +162,9 @@ function PriceForm({
             (field, i) =>
               field.type === "radio-card" && (
                 <label key={field.id} className="grid min-w-0 gap-1.5">
-                  {field.name[locale]}
+                  <FieldLabel required={!!field.required}>
+                    {field.name[locale]}
+                  </FieldLabel>
                   <select
                     className={select}
                     value={options[i]}

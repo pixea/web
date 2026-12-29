@@ -1,7 +1,7 @@
 import { Link } from "@/i18n/navigation";
 import { ArrowLeftEndOnRectangleIcon } from "@heroicons/react/24/outline";
 import { UserCircleIcon } from "@heroicons/react/24/solid";
-import { Button, DropdownMenu, Tooltip } from "@radix-ui/themes";
+import { DropdownMenu, Tooltip } from "@radix-ui/themes";
 import { Session } from "next-auth";
 import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/[locale]/auth/actions";
@@ -13,17 +13,19 @@ const Personalized = ({ session }: { session?: Session | null }) => {
   const items = useAccountItems(session);
   const authUrl = useAuthUrl();
 
-  const name = session?.user?.name;
-  const firstLetter = name ? Array.from(name)[0].toUpperCase() : undefined;
-  const role = session?.user.role;
+  const accountLabel = (
+    <>
+      <UserCircleIcon className="size-5" aria-hidden />
+      <span aria-hidden className="hidden lg:inline">
+        {t("accountItems.account")}
+      </span>
+    </>
+  );
 
   const accountButton = (
     <Tooltip content={t("login")}>
       <Link href={authUrl} aria-label={t("login")} className="nav-item">
-        <UserCircleIcon className="size-5" />
-        <span aria-hidden className="hidden lg:inline">
-          {t("accountItems.account")}
-        </span>
+        {accountLabel}
       </Link>
     </Tooltip>
   );
@@ -31,20 +33,14 @@ const Personalized = ({ session }: { session?: Session | null }) => {
   const accountDropdown = (
     <DropdownMenu.Root>
       <Tooltip content={t("manageAccount")}>
-        <DropdownMenu.Trigger className="!size-11 !p-0">
-          <Button
+        <DropdownMenu.Trigger>
+          <button
+            type="button"
             aria-label={t("manageAccount")}
-            variant="solid"
-            color={role === "admin" ? "yellow" : "pink"}
-            size="3"
-            radius="full"
+            className="nav-item"
           >
-            {firstLetter ? (
-              firstLetter
-            ) : (
-              <UserCircleIcon className="size-5 shrink-0" />
-            )}
-          </Button>
+            {accountLabel}
+          </button>
         </DropdownMenu.Trigger>
       </Tooltip>
       <DropdownMenu.Content>

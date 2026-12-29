@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { Container } from "@radix-ui/themes";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
@@ -281,7 +282,7 @@ export default async function Receipt({
           ) : verified ? (
             <form className="grid gap-3" action={respond.bind(null, id)}>
               <label className="grid gap-2 font-semibold">
-                {t.progress.delivered}
+                <FieldLabel required>{t.progress.delivered}</FieldLabel>
                 <textarea
                   className="input font-normal"
                   name="response"
@@ -298,7 +299,9 @@ export default async function Receipt({
                   value={consentVersion()}
                 />
                 <span>
-                  {feedback("permission")}
+                  <FieldLabel required={false}>
+                    {feedback("permission")}
+                  </FieldLabel>
                   <span className="mt-1 block text-sm text-[var(--muted)]">
                     {!rewardTestsEnabled() && <>{feedback("offer")} </>}
                     {feedback("optional")}{" "}

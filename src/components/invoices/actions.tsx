@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
@@ -176,7 +177,9 @@ export function Issue({
             </p>
             {fields}
             <label className="grid gap-1 text-sm font-medium">
-              {sk ? "Dôvod opravy na doklade" : "Reason shown on the invoice"}
+              <FieldLabel required>
+                {sk ? "Dôvod opravy na doklade" : "Reason shown on the invoice"}
+              </FieldLabel>
               <TextField.Root
                 size="3"
                 required
@@ -194,7 +197,9 @@ export function Issue({
         ) : (
           !advance && (
             <label className="grid gap-1 text-sm font-medium">
-              {sk ? "Dátum dodania" : "Supply date"}
+              <FieldLabel required>
+                {sk ? "Dátum dodania" : "Supply date"}
+              </FieldLabel>
               <TextField.Root
                 size="3"
                 type="date"

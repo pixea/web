@@ -1,4 +1,5 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { saveStudio } from "./brand";
@@ -29,7 +30,9 @@ export default function Studio({
       </summary>
       <form action={submit} className="grid gap-4 mt-4">
         <label className="grid gap-1 min-w-0">
-          {sk ? "Názov štúdia" : "Studio name"}
+          <FieldLabel required>
+            {sk ? "Názov štúdia" : "Studio name"}
+          </FieldLabel>
           <TextField.Root
             name="name"
             required

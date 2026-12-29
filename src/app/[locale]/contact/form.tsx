@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { ArrowRightIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -140,13 +141,7 @@ export default function ContactForm({ preview }: { preview: boolean }) {
             className={name === "message" ? "sm:col-span-2" : undefined}
           >
             <label htmlFor={name} className="mb-1.5 block font-semibold">
-              {t(name)}
-              {name === "order" && (
-                <span className="font-normal text-sm text-gray-11">
-                  {" "}
-                  {t("optional")}
-                </span>
-              )}
+              <FieldLabel required={name !== "order"}>{t(name)}</FieldLabel>
             </label>
             {name === "message" ? (
               <textarea {...input(name)} maxLength={3000} rows={7} />
