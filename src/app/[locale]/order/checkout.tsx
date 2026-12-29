@@ -29,7 +29,7 @@ export default async function Checkout({
       {liveCart}
       <Steps current={0} />
       <h1 className="mb-6">{order("title")}</h1>
-      <div className="grid gap-6">
+      <div className="grid gap-4">
         <OrderItems lines={lines} />
         {addItem}
         {note}
