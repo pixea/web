@@ -44,7 +44,7 @@ export default function MobileMenu({
       <SheetContent
         closeLabel={t("close")}
         aria-describedby={undefined}
-        className="w-full xs:w-96 text-gray-12"
+        className="!w-full text-gray-12 xs:!w-96"
       >
         <SheetTitle className="text-2xl font-semibold">{t("menu")}</SheetTitle>
         <Theme {...themeConfig} hasBackground={false}>
@@ -106,9 +106,19 @@ export default function MobileMenu({
             {session ? (
               <MobileAccountMenu session={session} onInteraction={close} />
             ) : (
-              <Link href={authUrl} onClick={close}>
-                {t("login")}
-              </Link>
+              <div className="flex flex-col gap-3 py-1">
+                <p className="text-base font-semibold">{t("guestAccount")}</p>
+                <p className="text-[0.9375rem] font-normal text-[var(--muted)]">
+                  {t("guestAccountHint")}
+                </p>
+                <Link
+                  href={authUrl}
+                  onClick={close}
+                  className="btn btn-quiet w-full"
+                >
+                  {t("login")}
+                </Link>
+              </div>
             )}
           </nav>
         </Theme>

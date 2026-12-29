@@ -21,6 +21,9 @@
     },
     "login": "Log in",
     "manageAccount": "Manage account",
+    "signedIn": "Signed in",
+    "guestAccount": "You are not signed in.",
+    "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
       "account": "Account",
       "orders": "Orders",

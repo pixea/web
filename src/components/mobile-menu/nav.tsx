@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { NavigationProps } from "@/app/[locale]/header";
 import { Link } from "@/i18n/navigation";
+import Personalized from "../desktop-menu/personalized";
 import { LanguageMenu, OrderLink } from "../store-navigation";
 import MobileMenu from "./menu";
 
@@ -29,8 +30,9 @@ export default function MobileNavigation(props: NavigationProps) {
           className="hidden dark:block"
         />
       </Link>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-[359px]:gap-1">
         <LanguageMenu products={props.products} />
+        <Personalized session={props.session} compact />
         <OrderLink {...props} />
         <MobileMenu {...props} />
       </div>
