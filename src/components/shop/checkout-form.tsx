@@ -513,7 +513,7 @@ function Fields({
         )}
       </div>
       <div className="grid min-w-0 gap-8">
-        {review && <div className="grid gap-8">{items}</div>}
+        {review && <div className="grid gap-4">{items}</div>}
         <fieldset
           ref={details}
           disabled={!ready || pending}

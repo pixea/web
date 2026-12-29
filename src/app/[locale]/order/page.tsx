@@ -131,7 +131,7 @@ export default async function OrderPage({
             {liveCart}
             <Steps current={0} />
             <h1 className="mb-6">{t("title")}</h1>
-            <div className="grid gap-7">
+            <div className="grid gap-4">
               {!products.length && (
                 <Link className="text-link justify-self-start" href="/contact">
                   {t("contact")}
