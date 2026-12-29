@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import * as RadixToast from "@radix-ui/react-toast";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import {
@@ -76,6 +77,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       { id: crypto.randomUUID(), type: toast.type ?? "info", ...toast },
     ]);
   }, []);
+  const dismiss = React.useCallback((id: string) => {
+    setToasts((current) => current.filter((item) => item.id !== id));
+  }, []);
   const value = React.useMemo(() => ({ show }), [show]);
 
   return (
@@ -85,34 +89,54 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((toast) => (
           <Toast
             key={toast.id}
+            id={toast.id}
             type={toast.type}
             message={toast.message}
             close={t("close")}
-            onOpenChange={(open) => {
-              if (open) return;
-              setToasts((current) =>
-                current.filter((item) => item.id !== toast.id),
-              );
-            }}
+            onDismiss={dismiss}
           />
         ))}
-        <RadixToast.Viewport className="toast-viewport" />
+        <ToastViewport />
       </RadixToast.Provider>
     </ToastContext.Provider>
   );
 }
 
+function subscribe() {
+  return () => {};
+}
+
+function ToastViewport() {
+  const mounted = React.useSyncExternalStore(subscribe, () => true, () => false);
+  if (!mounted) return null;
+  return createPortal(
+    <RadixToast.Viewport className="toast-viewport" />,
+    document.body,
+  );
+}
+
 function Toast({
+  id,
   type = "info",
   message,
   close,
-  onOpenChange,
+  onDismiss,
 }: {
+  id: string;
   type?: ToastType;
   message: string;
   close: string;
-  onOpenChange?: (open: boolean) => void;
+  onDismiss: (id: string) => void;
 }) {
+  const [open, setOpen] = React.useState(true);
+  React.useEffect(() => {
+    if (open) return;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const timer = window.setTimeout(() => onDismiss(id), reduce ? 20 : 280);
+    return () => window.clearTimeout(timer);
+  }, [open, id, onDismiss]);
   const Icon =
     type === "error"
       ? XCircleIcon
@@ -127,7 +151,8 @@ function Toast({
       className="toast"
       data-type={type}
       duration={type === "error" ? 7000 : 5000}
-      onOpenChange={onOpenChange}
+      open={open}
+      onOpenChange={setOpen}
     >
       <Icon aria-hidden className="toast-icon" />
       <RadixToast.Description className="toast-message">

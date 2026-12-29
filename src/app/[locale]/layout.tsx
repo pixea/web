@@ -50,39 +50,43 @@ export default async function RootLayout({
       </Head>
 
       <body className="bg-[var(--page)] antialiased">
-        <PullGradient />
-        <LoadingBar />
         <ThemeProvider attribute="class">
           <Theme {...themeConfig} className="shop flex flex-col">
             <NextIntlClientProvider messages={messages}>
               <ToastProvider>
-                <a
-                  href="#main"
-                  className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
-                >
-                  {messages.Header.skip}
-                </a>
-                <Header />
-                <Studio locale={locale} />
-
-                <Flex
-                  direction="column"
-                  align="center"
-                  gap="4"
-                  m="4"
-                  className="flex-1"
-                  asChild
-                >
-                  <main
-                    id="main"
-                    tabIndex={-1}
-                    className="min-w-0 focus:outline-none"
+                {/* Pulling past the top moves this wrapper, not <body>, so
+                    fixed toasts and dialogs stay on the viewport. */}
+                <div className="page-shift">
+                  <PullGradient />
+                  <LoadingBar />
+                  <a
+                    href="#main"
+                    className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
                   >
-                    {children}
-                  </main>
-                </Flex>
+                    {messages.Header.skip}
+                  </a>
+                  <Header />
+                  <Studio locale={locale} />
 
-                <Footer />
+                  <Flex
+                    direction="column"
+                    align="center"
+                    gap="4"
+                    m="4"
+                    className="flex-1"
+                    asChild
+                  >
+                    <main
+                      id="main"
+                      tabIndex={-1}
+                      className="min-w-0 focus:outline-none"
+                    >
+                      {children}
+                    </main>
+                  </Flex>
+
+                  <Footer />
+                </div>
               </ToastProvider>
             </NextIntlClientProvider>
           </Theme>

@@ -27,6 +27,15 @@
   --heading-font-family: "Raleway Variable", var(--default-font-family);
 }
 
+/* The pull bounce moves this wrapper, so position:fixed chrome on <body>
+   stays put. See pull-gradient.tsx. */
+.page-shift {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex: 1;
+  flex-direction: column;
+}
 /* Sits above the page, out of reach of normal scrolling. The browser's own
    bounce reveals it. See pull-gradient.tsx for browsers without one. */
 .pull-gradient {
