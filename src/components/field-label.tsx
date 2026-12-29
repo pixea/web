@@ -12,13 +12,8 @@ export function FieldLabel({
   required: boolean;
 }) {
   const sk = useLocale() === "sk";
-  const status = required
-    ? sk
-      ? "povinné"
-      : "required"
-    : sk
-      ? "nepovinné"
-      : "optional";
+  if (required) return <span>{children}</span>;
+  const status = sk ? "(nepovinné)" : "(optional)";
   return (
     <span>
       {children}
