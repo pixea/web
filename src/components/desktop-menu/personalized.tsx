@@ -76,6 +76,7 @@ const Personalized = ({
             </span>
           )}
         </DropdownMenu.Label>
+        <DropdownMenu.Separator />
         {items.map((item) => (
           <DropdownMenu.Item
             key={item.name}

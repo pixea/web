@@ -854,7 +854,7 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
   assert.equal(await choice("quiet@example.invalid"), null);
   const [[state, proof]] = await consents();
   assert.equal(state, "withdrawn");
-  assert.match(proof.wording, /pripomienky a ponuky\n.*Vypnete/);
+  assert.match(proof.wording, /pripomienky a ponuky\n.*Viete to vypnúť/);
   assert.ok(proof.withdrawn >= proof.agreed);
   if (process.env.IDENTITY_SHOTS)
     await page.screenshot({

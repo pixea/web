@@ -145,7 +145,10 @@ export function CropEditor({
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            if (await onSave(position)) return onCancel();
+            if (await onSave(position)) {
+              setBusy(false);
+              return;
+            }
             setBusy(false);
             setError(true);
           }}
