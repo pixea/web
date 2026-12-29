@@ -5,6 +5,7 @@ import { Button, TextField } from "@radix-ui/themes";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { saveFeedbackPolicy } from "./actions";
+import { useToastAfter } from "@/components/toast/toast";
 
 export default function PolicyForm({
   revision,
@@ -22,6 +23,10 @@ export default function PolicyForm({
   const [pending, start] = useTransition();
   const [result, setResult] = useState("");
   const [version, setVersion] = useState(revision);
+  useToastAfter(pending, () => {
+    if (!result || result === "saved") return null;
+    return { type: "error", message: t(result) };
+  });
   return (
     <form
       className="mt-6 grid gap-5"
@@ -112,11 +117,6 @@ export default function PolicyForm({
       >
         {t(result === "saved" ? "saved" : "save")}
       </Button>
-      {result && result !== "saved" && (
-        <p role="alert" className="text-red-12">
-          {t(result)}
-        </p>
-      )}
     </form>
   );
 }

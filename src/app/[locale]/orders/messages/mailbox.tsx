@@ -1,6 +1,6 @@
 "use client";
 import { FieldLabel } from "@/components/field-label";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Button, TextField, TextArea } from "@radix-ui/themes";
 import {
   PaperAirplaneIcon,
@@ -12,6 +12,7 @@ import { copy } from "@/shop/copy";
 import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
 import { history, send } from "./actions";
+import { useToast } from "@/components/toast/toast";
 
 type Reply = { id: string; email: string; subject: string };
 type Props = {
@@ -38,6 +39,7 @@ export default function Mailbox({
   tabbed,
 }: Props) {
   const sk = locale === "sk";
+  const { show } = useToast();
   const [target, setTarget] = useState<Recipient>();
   const [compose, setCompose] = useState(!!write);
   const [subject, setSubject] = useState("");
@@ -54,6 +56,13 @@ export default function Mailbox({
       visible.some(
         (item) => item.id === (target?.order ? "note-" : "direct-") + nonce,
       ));
+  useEffect(() => {
+    if (!accepted) return;
+    show({
+      type: "success",
+      message: sk ? "E-mail odoslaný." : "Email sent.",
+    });
+  }, [accepted, show, sk]);
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -115,9 +124,6 @@ export default function Mailbox({
           {sk ? "Odpovedať" : "Reply"}
         </Button>
         {children}
-        {status === "sent" && (
-          <span role="status">{sk ? "E-mail odoslaný." : "Email sent."}</span>
-        )}
       </div>
     );
   const email = sk ? "Príjemca" : "Recipient";
@@ -301,11 +307,6 @@ export default function Mailbox({
           {title}
         </Button>
       </div>
-      {accepted && (
-        <p role="status" className="mt-3">
-          {sk ? "E-mail odoslaný." : "Email sent."}
-        </p>
-      )}
       {status === "pending" && !accepted && (
         <p role="status" className="mt-3">
           {sk

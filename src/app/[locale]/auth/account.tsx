@@ -11,6 +11,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useActionState, useState } from "react";
 import { Field } from "@/components/shop/field";
+import { useToastAfter } from "@/components/toast/toast";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import type { ActionState } from "@/lib/utils";
@@ -77,6 +78,12 @@ const Account = ({
     {} as ActionState,
   );
   const [edited, setEdited] = useState(false);
+  useToastAfter(pending, () => {
+    if (edited || !state.result) return null;
+    return state.result === "success"
+      ? { type: "success", message: t("saved") }
+      : { type: "error", message: t("saveFailed") };
+  });
   const options = countries
     .map((code) => ({ code, label: t(`address.country.${code}`) }))
     .sort((a, b) => a.label.localeCompare(b.label, locale));
@@ -225,16 +232,6 @@ const Account = ({
             >
               {t("save")}
             </button>
-            {!pending && !edited && state.result === "success" && (
-              <p role="status" className="text-[var(--ok)]">
-                {t("saved")}
-              </p>
-            )}
-            {!pending && !edited && state.result === "error" && (
-              <p role="alert" className="text-[var(--danger)]">
-                {t("saveFailed")}
-              </p>
-            )}
           </div>
         </form>
         <form
