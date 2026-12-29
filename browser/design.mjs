@@ -104,9 +104,15 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
   });
   t.after(() => browser.close());
   const offset = (page) =>
-    page.evaluate(() => document.body.getBoundingClientRect().top + scrollY);
+    page.evaluate(
+      () =>
+        document.querySelector(".page-shift").getBoundingClientRect().top +
+        scrollY,
+    );
   const settled = (page) =>
-    page.waitForFunction(() => document.body.style.transform === "");
+    page.waitForFunction(
+      () => document.querySelector(".page-shift").style.transform === "",
+    );
   for (const [touch, reducedMotion, vendor] of [
     [false, "no-preference", "Google Inc."],
     [true, "no-preference", "Google Inc."],
@@ -144,7 +150,9 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
       await send("touchStart", 200);
       for (let y = 220; y <= 460; y += 20) await send("touchMove", y);
       await page.waitForFunction(
-        () => document.body.getBoundingClientRect().top > 40,
+        () =>
+          document.querySelector(".page-shift").getBoundingClientRect().top >
+          40,
       );
       await send("touchEnd");
     } else {
@@ -160,7 +168,9 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
         assert.equal(await offset(page), 0);
       } else
         await page.waitForFunction(
-          () => document.body.getBoundingClientRect().top > 40,
+          () =>
+            document.querySelector(".page-shift").getBoundingClientRect().top >
+            40,
         );
     }
     if (process.env.DESIGN_SHOTS && !still)
