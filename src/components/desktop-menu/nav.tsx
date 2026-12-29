@@ -13,26 +13,6 @@ export default function DesktopNavigation(props: NavigationProps) {
   const t = useTranslations("Header");
   return (
     <Flex align="center" justify="between" className="hidden w-full md:flex">
-      <Link
-        href="/"
-        aria-label={t("home")}
-        className="flex min-h-11 items-center"
-      >
-        <Image
-          src="/brand/logo-light.svg"
-          alt="Pixea"
-          width={112}
-          height={44}
-          className="block dark:hidden"
-        />
-        <Image
-          src="/brand/logo-dark.svg"
-          alt="Pixea"
-          width={112}
-          height={44}
-          className="hidden dark:block"
-        />
-      </Link>
       <nav className="flex items-center gap-0.5 lg:gap-2">
         {!!props.products.length && (
           <>
@@ -51,6 +31,26 @@ export default function DesktopNavigation(props: NavigationProps) {
           {t("items.contact")}
         </Link>
       </nav>
+      <Link
+        href="/"
+        aria-label={t("home")}
+        className="flex min-h-11 shrink-0 items-center"
+      >
+        <Image
+          src="/brand/logo-light.svg"
+          alt="Pixea"
+          width={112}
+          height={44}
+          className="block dark:hidden"
+        />
+        <Image
+          src="/brand/logo-dark.svg"
+          alt="Pixea"
+          width={112}
+          height={44}
+          className="hidden dark:block"
+        />
+      </Link>
       <div className="flex items-center gap-0.5 lg:gap-2">
         <LanguageMenu products={props.products} />
         <Personalized session={props.session} />
