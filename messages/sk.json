@@ -375,6 +375,7 @@
     "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku."
   },
   "Auth": {
+    "emails": "E-maily od nás",
     "title": "Prihláste sa bez hesla",
     "description": "Zadajte e-mail a pošleme vám jednorazový kód. Ak účet ešte nemáte, vytvoríme vám ho.",
     "my": "Moja",
@@ -497,6 +498,10 @@
       "devices": "Rozpracovaná objednávka v mobile aj v počítači"
     },
     "backToOrder": "Späť k objednávke"
+  },
+  "Reminders": {
+    "agree": "Chcem dostávať e-mailom pripomienky a ponuky",
+    "note": "Pripomenieme vám nedokončenú objednávku, niekedy aj so zľavou. Vypnete to v každom e-maile alebo vo svojom účte."
   },
   "AuthVerify": {
     "linkGoogle": "Na <address>{email}</address> sme poslali kód. Zadajte ho a nabudúce sa prihlásite priamo cez Google.",

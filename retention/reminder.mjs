@@ -13,6 +13,7 @@ import {
 import { createHmac } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { deadline, money } from "../src/shop/copy.ts";
+import { withdraw } from "../src/shop/consent.ts";
 import { returnToken } from "./resume.mjs";
 import support from "../content/contact.json" with { type: "json" };
 
@@ -132,6 +133,28 @@ export async function reminder(
   return { subject: title, html, text };
 }
 
+/** The law asks us to confirm in writing that someone's consent has ended. */
+export function stopped(locale) {
+  const t = words[locale];
+  const help = contacts(locale);
+  return {
+    subject: "Pixea · " + t.done,
+    text: [
+      t.done,
+      t.detail,
+      help.map(({ label }) => label).join(" · "),
+      imprint(locale).join("\n"),
+    ].join("\n\n"),
+    html: letter({
+      locale,
+      title: t.done,
+      preview: t.detail,
+      content: paragraph(t.detail),
+      links: help,
+    }),
+  };
+}
+
 export async function stopReminders(request, env, params) {
   const locale = params.get("lang") === "en" ? "en" : "sk";
   const t = words[locale];
@@ -192,11 +215,7 @@ export async function stopReminders(request, env, params) {
   }
   if (account.reminderLocale) {
     if ((await request.text()) !== "action=stop") return invalid();
-    await env.DB.prepare(
-      "UPDATE user SET reminderLocale=NULL WHERE id=? AND email=?",
-    )
-      .bind(user.id, user.email)
-      .run();
+    await withdraw(env.DB, user.id);
   }
   return page(t.done, t.detail, home);
 }

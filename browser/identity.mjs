@@ -784,6 +784,99 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
 });
 
+test("reminders and offers need a tick, at sign-in or in the account", async (t) => {
+  const shop = await fixture(t);
+  const consents = async () =>
+    (
+      await shop.db
+        .prepare(
+          "SELECT state,reason FROM retentionLog WHERE key GLOB 'consent:*' ORDER BY since",
+        )
+        .all()
+    ).results.map(({ state, reason }) => [state, JSON.parse(reason)]);
+  const choice = (email) =>
+    shop.db
+      .prepare("SELECT reminderLocale FROM user WHERE email=?")
+      .bind(email)
+      .first("reminderLocale");
+  const enter = async (email, tick) => {
+    const { page } = await shop.visit("/sk/auth");
+    const main = page.locator("main");
+    await main.locator("input[type=email]").fill(email);
+    await page.keyboard.press("Enter");
+    const code = main.locator("input[name=token]");
+    await code.waitFor();
+    const box = main.getByRole("checkbox", { name: /pripomienky a ponuky/ });
+    assert.equal(await box.isChecked(), false);
+    if (tick) await box.check();
+    for (const [width, colorScheme] of [
+      [320, "dark"],
+      [1280, "light"],
+      [390, "light"],
+    ]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (process.env.IDENTITY_SHOTS)
+        await page.screenshot({
+          path: `${process.env.IDENTITY_SHOTS}/consent-${width}.png`,
+        });
+    }
+    await code.fill(lastCode(shop.mail));
+    await page.keyboard.press("Enter");
+    await main.getByRole("tab", { name: "Môj účet" }).waitFor();
+    return { page, main, box };
+  };
+
+  // Signing in without the tick agrees to nothing.
+  const { page, main, box } = await enter("quiet@example.invalid", false);
+  assert.equal(await choice("quiet@example.invalid"), null);
+  assert.deepEqual(await consents(), []);
+  assert.equal(await box.isChecked(), false);
+
+  const save = async () => {
+    await main.getByRole("button", { name: "Uložiť" }).click();
+    await main.getByText("Zmeny sme uložili.").waitFor();
+  };
+  await main.locator("input[name=name]").fill("Eva");
+  await save();
+  assert.equal(await choice("quiet@example.invalid"), null);
+  await box.check();
+  await save();
+  assert.equal(await choice("quiet@example.invalid"), "sk");
+  // Switching it off right away works without reloading the page.
+  await box.uncheck();
+  await save();
+  assert.equal(await choice("quiet@example.invalid"), null);
+  const [[state, proof]] = await consents();
+  assert.equal(state, "withdrawn");
+  assert.match(proof.wording, /pripomienky a ponuky\n.*Vypnete/);
+  assert.ok(proof.withdrawn >= proof.agreed);
+  if (process.env.IDENTITY_SHOTS)
+    await page.screenshot({
+      path: process.env.IDENTITY_SHOTS + "/consent-account.png",
+      fullPage: true,
+    });
+
+  const willing = await enter("willing@example.invalid", true);
+  assert.equal(await choice("willing@example.invalid"), "sk");
+  assert.equal(await willing.box.isChecked(), true);
+  // An old tab still showing the tick must not undo an opt-out made by email.
+  await shop.db
+    .prepare("UPDATE user SET reminderLocale=NULL WHERE email=?")
+    .bind("willing@example.invalid")
+    .run();
+  await willing.main.locator("input[name=name]").fill("Ján");
+  await willing.main.getByRole("button", { name: "Uložiť" }).click();
+  await willing.main.getByText("Zmeny sme uložili.").waitFor();
+  assert.equal(await choice("willing@example.invalid"), null);
+  assert.equal(await willing.box.isChecked(), false);
+});
+
 const line = (name) => ({
   id: name,
   productId: "sample",
@@ -1084,7 +1177,7 @@ test("account controls keep their size and profile labels follow validation", as
           ];
         }),
       );
-    assert.equal(flags.length, 11);
+    assert.equal(flags.length, 12);
     for (const [name, mandatory, width, text] of flags) {
       assert.equal(mandatory, name === "name");
       assert.ok(width > 0);

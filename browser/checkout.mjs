@@ -876,7 +876,7 @@ for (const locale of ["en", "sk"]) {
               "SELECT reminderLocale FROM user WHERE email='guest@example.invalid'",
             )
             .first("reminderLocale"),
-          "auto",
+          null,
         );
       assert.equal(mail.length, 4);
     },

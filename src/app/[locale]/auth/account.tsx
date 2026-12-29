@@ -14,6 +14,7 @@ import { Field } from "@/components/shop/field";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import type { ActionState } from "@/lib/utils";
+import { Reminders } from "./reminders";
 import { logoutAction, saveAccountAction } from "./actions";
 
 const countries = [
@@ -48,9 +49,11 @@ const countries = [
 
 const Account = ({
   session,
+  reminders,
   children,
 }: {
   session: Session;
+  reminders: boolean;
   children: React.ReactNode;
 }) => {
   const searchParams = useSearchParams();
@@ -206,6 +209,13 @@ const Account = ({
               </div>
             </fieldset>
           </div>
+          <fieldset>
+            <legend className="mb-1 text-xl font-bold">{t("emails")}</legend>
+            {reminders && (
+              <input type="hidden" name="remindersBefore" value="on" />
+            )}
+            <Reminders key={String(reminders)} agreed={reminders} />
+          </fieldset>
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="submit"
