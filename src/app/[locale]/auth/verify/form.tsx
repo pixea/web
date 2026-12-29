@@ -10,6 +10,7 @@ import { useState, useActionState } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Link } from "@/i18n/navigation";
 import ErrorAlert from "../error-alert";
+import { useToastAfter } from "@/components/toast/toast";
 
 const VerifyForm = ({
   email,
@@ -19,6 +20,7 @@ const VerifyForm = ({
   lastPath: string;
 }) => {
   const t = useTranslations("AuthVerify");
+  const auth = useTranslations("Auth");
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -26,6 +28,13 @@ const VerifyForm = ({
     resendCodeAction,
     {} as ActionState,
   );
+  useToastAfter(pending, () => {
+    if (resend.result === "success")
+      return { type: "success", message: t("sent") };
+    if (resend.result === "error")
+      return { type: "error", message: auth("error.Default") };
+    return null;
+  });
   return (
     <>
       <form
@@ -123,16 +132,6 @@ const VerifyForm = ({
           {t("resend")}
         </button>
         <p className="col-span-2 text-sm text-[var(--muted)]">{t("spam")}</p>
-        {!pending && !error && resend.result === "success" && (
-          <p className="col-span-2 text-[var(--ok)]" role="status">
-            {t("sent")}
-          </p>
-        )}
-        {resend.result === "error" && (
-          <div className="col-span-2">
-            <ErrorAlert code="Default" />
-          </div>
-        )}
       </form>
     </>
   );

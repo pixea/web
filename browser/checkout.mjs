@@ -499,7 +499,7 @@ for (const locale of ["en", "sk"]) {
           ["Variable symbol", accepted.reference],
         ]) {
           await main.getByRole("button", { name: "Copy " + label }).click();
-          await main.getByText("Copied").first().waitFor();
+          await page.getByText("Copied", { exact: true }).first().waitFor();
           await eventually(
             async () =>
               (await page.evaluate(() => navigator.clipboard.readText())) ===

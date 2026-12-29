@@ -10,6 +10,7 @@ import { confirmIssue, resend } from "@/shop/invoices/actions";
 import { useCredit } from "./credit";
 import type { Target } from "@/shop/invoices/allocation";
 import type { Instruction } from "@/shop/invoices/model";
+import { useToast } from "@/components/toast/toast";
 
 type Context = { orderId: string; locale: Locales };
 
@@ -21,41 +22,44 @@ export function Resend({
 }: Context & { id: string; structured?: boolean }) {
   const [pending, start] = useTransition();
   const [queued, setQueued] = useState<boolean>();
+  const { show } = useToast();
   const sk = locale === "sk";
+  if (queued) return null;
   return (
     <div className="flex items-center justify-between gap-2">
-      {queued ? (
-        <span role="status" className="text-sm text-green-11">
-          {sk ? "Pridané na odoslanie" : "Queued for delivery"}
-        </span>
-      ) : (
-        <button
-          className="min-h-11 cursor-pointer text-sm font-medium text-blue-11 hover:underline disabled:opacity-60"
-          disabled={pending}
-          onClick={() =>
-            start(async () =>
-              setQueued(
-                await resend(orderId, id, crypto.randomUUID()).catch(
-                  () => false,
-                ),
-              ),
-            )
-          }
-        >
-          {structured
-            ? sk
-              ? "Poslať e-mail znova"
-              : "Resend email"
-            : sk
-              ? "Poslať znova"
-              : "Resend"}
-        </button>
-      )}
-      {queued === false && (
-        <span role="alert" className="text-sm text-red-11">
-          {sk ? "Skúste znova" : "Try again"}
-        </span>
-      )}
+      <button
+        className="min-h-11 cursor-pointer text-sm font-medium text-blue-11 hover:underline disabled:opacity-60"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const ok = await resend(orderId, id, crypto.randomUUID()).catch(
+              () => false,
+            );
+            setQueued(ok);
+            show(
+              ok
+                ? {
+                    type: "success",
+                    message: sk
+                      ? "Pridané na odoslanie"
+                      : "Queued for delivery",
+                  }
+                : {
+                    type: "error",
+                    message: sk ? "Skúste znova" : "Try again",
+                  },
+            );
+          })
+        }
+      >
+        {structured
+          ? sk
+            ? "Poslať e-mail znova"
+            : "Resend email"
+          : sk
+            ? "Poslať znova"
+            : "Resend"}
+      </button>
     </div>
   );
 }

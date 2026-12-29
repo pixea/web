@@ -753,7 +753,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByRole("switch").click();
   await main.locator("input[name=company]").fill("Print Studio");
   await save.click();
-  await main.getByText("Changes saved.").waitFor();
+  await page.getByText("Changes saved.", { exact: true }).waitFor();
   await page.reload();
   await main.getByRole("heading", { name: "Alex Example" }).waitFor();
   assert.equal(
@@ -762,7 +762,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   );
   await main.getByRole("switch").click();
   await save.click();
-  await main.getByText("Changes saved.").waitFor();
+  await page.getByText("Changes saved.", { exact: true }).waitFor();
   await page.goto("/sk/auth");
   assert.equal(await main.locator("select[name=country]").inputValue(), "at");
   assert.ok(await main.locator("input[name=company]").isDisabled());
@@ -840,7 +840,7 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
 
   const save = async () => {
     await main.getByRole("button", { name: "Uložiť" }).click();
-    await main.getByText("Zmeny sme uložili.").waitFor();
+    await page.getByText("Zmeny sme uložili.", { exact: true }).waitFor();
   };
   await main.locator("input[name=name]").fill("Eva");
   await save();
@@ -872,7 +872,7 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
     .run();
   await willing.main.locator("input[name=name]").fill("Ján");
   await willing.main.getByRole("button", { name: "Uložiť" }).click();
-  await willing.main.getByText("Zmeny sme uložili.").waitFor();
+  await willing.page.getByText("Zmeny sme uložili.", { exact: true }).waitFor();
   assert.equal(await choice("willing@example.invalid"), null);
   assert.equal(await willing.box.isChecked(), false);
 });
@@ -1071,7 +1071,7 @@ for (const [bag, remove] of [
       const notice = bag.startsWith("/sk")
         ? "Položka bola odstránená."
         : "Item removed.";
-      await page.getByText(notice).waitFor();
+      await page.getByText(notice, { exact: true }).waitFor();
       await checkContact();
       await checkAddress();
       assert.ok(await page.locator("input[value=collection]").isChecked());

@@ -2,6 +2,7 @@
 import { FieldLabel } from "@/components/field-label";
 import { Button, TextArea, TextField } from "@radix-ui/themes";
 import { useState } from "react";
+import { useToast } from "@/components/toast/toast";
 
 export default function CopyLink({
   sk,
@@ -17,18 +18,19 @@ export default function CopyLink({
       ? "Vaše fotografie sú pripravené na stiahnutie."
       : "Your photographs are ready to download.",
   );
-  const [notice, setNotice] = useState("");
   const [includeDate, setIncludeDate] = useState(true);
+  const { show } = useToast();
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setNotice(sk ? "Skopírované" : "Copied");
+      show({ type: "success", message: sk ? "Skopírované" : "Copied" });
     } catch {
-      setNotice(
-        sk
+      show({
+        type: "error",
+        message: sk
           ? "Skopírujte odkaz ručne."
           : "Select the link and copy it manually.",
-      );
+      });
     }
   }
   return (
@@ -57,7 +59,6 @@ export default function CopyLink({
           value={text}
           aria-label={sk ? "Správa" : "Message"}
           onChange={(event) => {
-            setNotice("");
             setText(event.target.value);
           }}
         />
@@ -67,7 +68,6 @@ export default function CopyLink({
               type="checkbox"
               checked={includeDate}
               onChange={(event) => {
-                setNotice("");
                 setIncludeDate(event.target.checked);
               }}
             />
@@ -87,9 +87,6 @@ export default function CopyLink({
           {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
         </Button>
       </details>
-      <p role="status" className="text-sm">
-        {notice}
-      </p>
     </div>
   );
 }

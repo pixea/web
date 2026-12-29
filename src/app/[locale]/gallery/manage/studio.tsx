@@ -2,6 +2,7 @@
 import { FieldLabel } from "@/components/field-label";
 import { useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
+import { useToastAfter } from "@/components/toast/toast";
 import { saveStudio } from "./brand";
 
 export default function Studio({
@@ -23,6 +24,26 @@ export default function Studio({
   const [studio, setStudio] = useState(name ?? "");
   const [address, setAddress] = useState("");
   const [colour, setColour] = useState(accent ?? "#224db9");
+  useToastAfter(pending, () => {
+    if (!status) return null;
+    if (status === "saved")
+      return { type: "success", message: sk ? "Uložené" : "Saved" };
+    return {
+      type: "error",
+      message:
+        status === "taken"
+          ? sk
+            ? "Zvoľte inú adresu štúdia."
+            : "Choose a different studio address."
+          : status === "logo"
+            ? sk
+              ? "Skontrolujte veľkosť a formát loga."
+              : "Check the size and format of the logo."
+            : sk
+              ? "Skontrolujte zadané údaje."
+              : "Check the details and retry.",
+    };
+  });
   return (
     <details className="mt-8 border-t border-gray-6 pt-5">
       <summary className="cursor-pointer text-blue-11">
@@ -99,25 +120,6 @@ export default function Studio({
         <Button loading={pending} className="justify-self-start">
           {sk ? "Uložiť" : "Save"}
         </Button>
-        {!!status && (
-          <p role="status">
-            {status === "saved"
-              ? sk
-                ? "Uložené"
-                : "Saved"
-              : status === "taken"
-                ? sk
-                  ? "Zvoľte inú adresu štúdia."
-                  : "Choose a different studio address."
-                : status === "logo"
-                  ? sk
-                    ? "Skontrolujte veľkosť a formát loga."
-                    : "Check the size and format of the logo."
-                  : sk
-                    ? "Skontrolujte zadané údaje."
-                    : "Check the details and retry."}
-          </p>
-        )}
       </form>
     </details>
   );

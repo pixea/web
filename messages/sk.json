@@ -3,6 +3,7 @@
     "done": "Hotovo",
     "error": "Chyba",
     "noChanges": "Žiadne zmeny",
+    "close": "Zavrieť",
     "message": {
       "done": "Zmeny sme uložili.",
       "error": "Akciu sa nepodarilo dokončiť. Skúste to znova.",

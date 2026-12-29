@@ -14,6 +14,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { inviteAction } from "@/hooks/useCart/sharing";
 import type { EditorView } from "@/hooks/useCart/editor";
 import { AccessControl } from "../../../shared-cart";
+import { useToast } from "@/components/toast/toast";
 
 type Props = {
   view: Pick<EditorView, "cartId" | "share"> & {
@@ -39,6 +40,7 @@ export default function Phone({
   const t = useTranslations("Phone");
   const locale = useLocale();
   const router = useRouter();
+  const { show } = useToast();
   const [code, setCode] = useState(false);
   const {
     item: { id, productId },
@@ -50,7 +52,6 @@ export default function Phone({
     id: string;
   }>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   const [open, setOpen] = useState(false);
@@ -58,7 +59,6 @@ export default function Phone({
     if (invite && invite.id === share?.id && share.expires > Date.now())
       return setCode(true);
     setBusy(true);
-    setFailed(false);
     setCopied(false);
     setManual(false);
     try {
@@ -80,7 +80,7 @@ export default function Phone({
       setInvite({ url, qr, id: next.share!.id });
       setCode(true);
     } catch {
-      setFailed(true);
+      show({ type: "error", message: t("failed") });
     } finally {
       setBusy(false);
     }
@@ -95,7 +95,6 @@ export default function Phone({
           if (!busy) {
             setOpen(next);
             setCode(false);
-            setFailed(false);
           }
         }}
       >
@@ -133,8 +132,10 @@ export default function Phone({
                     try {
                       await navigator.clipboard.writeText(invite.url);
                       setCopied(true);
+                      show({ type: "success", message: t("copied") });
                     } catch {
                       setManual(true);
+                      show({ type: "error", message: t("failed") });
                     }
                   }}
                 >
@@ -182,7 +183,6 @@ export default function Phone({
                 <p className="text-center text-sm text-[var(--muted)]">
                   {t("qrHint")}
                 </p>
-                {failed && <p role="alert">{t("failed")}</p>}
                 <Dialog.Close>
                   <button className="text-link justify-self-center">
                     {t("close")}
