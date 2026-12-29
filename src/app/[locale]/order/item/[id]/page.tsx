@@ -10,10 +10,10 @@ export default async function OrderItemPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ productId?: string }>;
+  searchParams: Promise<{ productId?: string; bag?: string }>;
 }) {
   const { id } = await params;
-  const { productId } = await searchParams;
+  const { productId, bag } = await searchParams;
   const locale = (await getLocale()) as Locales;
   const current = await readCart();
   if (!current && (await hasSharedCart()))
@@ -29,6 +29,7 @@ export default async function OrderItemPage({
       cart={cart}
       products={await activeProducts(locale)}
       item={item ?? { id, productId }}
+      bag={bag === "1"}
     />
   );
 }

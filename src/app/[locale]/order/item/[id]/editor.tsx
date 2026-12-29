@@ -13,10 +13,13 @@ export default async function OrderEditor({
   cart,
   products,
   item,
+  bag,
 }: {
   cart: ActiveCart;
   products: Product[];
   item: ShoppingCartItem;
+  /** The customer opened this item from the bag. */
+  bag?: boolean;
 }) {
   const product = products.find((entry) => entry.id === item.productId);
   if (!product) {
@@ -60,7 +63,9 @@ export default async function OrderEditor({
         shared={!!cart.access}
         initial={await editorView(cart.content, product, item)}
         products={products.map(printOptions)}
-        others={!!cart.content.items?.some((line) => line.id !== item.id)}
+        others={
+          !!bag || !!cart.content.items?.some((line) => line.id !== item.id)
+        }
       />
     </Container>
   );

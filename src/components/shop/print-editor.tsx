@@ -126,7 +126,6 @@ export function PrintEditor({
 }) {
   const t = useTranslations("Print");
   const orderItem = useTranslations("OrderItem");
-  const order = useTranslations("Order");
   const locale = useLocale();
   const [selected, setSelected] = useState<string>();
   const [loaded, setLoaded] = useState<{
@@ -167,12 +166,27 @@ export function PrintEditor({
     heading.current?.focus({ preventScroll: true });
   }, [panel]);
   function editPhotos() {
-    window.history.pushState(null, "", "#photos");
+    const state = window.history.state;
+    window.history.pushState(
+      state && typeof state === "object"
+        ? { ...state, pixeaPhotos: true }
+        : { pixeaPhotos: true },
+      "",
+      "#photos",
+    );
     onPanel("photos");
   }
 
   function closePhotos() {
-    window.history.back();
+    // A reload or a shared #photos address has no earlier step in this tab.
+    // Going back then would leave the order, often for the home page.
+    if (window.history.state?.pixeaPhotos) {
+      window.history.back();
+      return;
+    }
+    const { pathname, search } = window.location;
+    window.history.replaceState(window.history.state, "", pathname + search);
+    onPanel("settings");
   }
   const photo = photos.find(({ id }) => id === selected) ?? photos.at(-1);
   const shownPhoto = photo ?? arriving.find(({ src }) => src);
@@ -225,7 +239,6 @@ export function PrintEditor({
     return (
       <>
         <Steps current={0} back={back} />
-        <h1 className="sr-only">{order("title")}</h1>
         <div className="flex flex-col items-center gap-4 md:mt-4">
           <label
             className={cn(
@@ -294,7 +307,13 @@ export function PrintEditor({
       <Steps
         current={editing ? 0 : 1}
         previous={editing ? undefined : editPhotos}
-        back={editing ? { to: closePhotos, place: "settings" } : back}
+        back={
+          editing
+            ? { to: closePhotos, place: "print" }
+            : back?.place === "bag"
+              ? back
+              : { to: editPhotos, place: "photos" }
+        }
       />
       {problem && <Alert>{problem}</Alert>}
       {instructions && (
@@ -307,9 +326,9 @@ export function PrintEditor({
         <section id="photos" className="flex flex-col gap-4">
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <h1 ref={heading} tabIndex={-1} className="outline-none">
+              <h2 ref={heading} tabIndex={-1} className="outline-none">
                 {t("editing")}
-              </h1>
+              </h2>
               <p className="text-lg font-semibold">
                 {t("photoCount", { count: total })}
               </p>
@@ -353,13 +372,13 @@ export function PrintEditor({
       ) : (
         !instructions && (
           <>
-            <h1
+            <h2
               ref={heading}
               tabIndex={-1}
               className="break-words outline-none"
             >
               {title}
-            </h1>
+            </h2>
             <div className="mt-4 flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-x-10">
               <div className="flex min-w-0 flex-col gap-3">
                 {shownPhoto && (

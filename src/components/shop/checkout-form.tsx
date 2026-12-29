@@ -505,9 +505,9 @@ function Fields({
               : { to: review ? editDetails : back }
           }
         />
-        <h1 ref={top} tabIndex={-1} className="mb-6 outline-none">
+        <h2 ref={top} tabIndex={-1} className="mb-6 outline-none">
           {labels(review ? "review" : "where")}
-        </h1>
+        </h2>
         {!place && (
           <p className="mb-5 text-sm text-[var(--muted)]">{labels("sample")}</p>
         )}

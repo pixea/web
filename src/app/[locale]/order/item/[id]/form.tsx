@@ -98,7 +98,7 @@ export default function Form({
   shared: boolean;
   initial: EditorView;
   products: PrintOptions[];
-  /** The bag holds more than this item. */
+  /** The bag holds this item among others, or the customer opened it from the bag. */
   others: boolean;
 }) {
   const t = useTranslations("OrderItem");
