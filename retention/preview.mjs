@@ -3,6 +3,7 @@ import { withPersonas } from "./personas.mjs";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
 import { day } from "./storage.mjs";
+import { attached, forApi } from "../src/emails/template.ts";
 import { runRetention, unsubscribe } from "./notifications.mjs";
 
 // Only the persistent dev preview exports this class. All feature previews
@@ -49,6 +50,7 @@ export class PreviewRetention extends DurableObject {
               subject: "[Preview] " + subject,
               text,
               html,
+              attachments: html && forApi(attached),
               headers,
             }),
           });

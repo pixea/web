@@ -9,6 +9,14 @@ import {
 import { day, sweep } from "./storage.mjs";
 import { selection } from "./cart-summary.mjs";
 import { reminder, stopReminders } from "./reminder.mjs";
+import { deadline } from "../src/shop/copy.ts";
+import {
+  imprint,
+  button,
+  contacts,
+  letter,
+  text,
+} from "../src/emails/template.ts";
 
 function signature(secret, id, email) {
   return createHmac("sha256", secret)
@@ -94,11 +102,19 @@ async function cleanupAlert(env, now, send, failed) {
   if (!pending) return;
   if (!env.PIXEA_STAFF_EMAIL) throw Error("Missing staff address");
   const date = new Date(pending.since).toISOString().slice(0, 10);
+  const detail = `Photo cleanup failed on ${date} UTC. Check the scheduled Worker and retentionLog.`;
   await send(
     pending.key,
     env.PIXEA_STAFF_EMAIL,
     "Pixea · Photo cleanup failed",
-    `Photo cleanup failed on ${date} UTC. Check the scheduled Worker and retentionLog.`,
+    detail,
+    undefined,
+    letter({
+      locale: "en",
+      title: "Photo cleanup failed",
+      preview: detail,
+      content: text(detail),
+    }),
   );
   await db
     .prepare(
@@ -169,18 +185,43 @@ export async function notify(env, now, send) {
       : sk
         ? "Platnosť galérie čoskoro skončí"
         : "Gallery expiring soon";
-    const action =
-      kind === "client"
-        ? sk
-          ? "Fotografie si stiahnite cez pôvodnú pozvánku."
-          : "Use your original invitation to download your photos."
-        : origin + (sk ? "/sk/galeria/sprava" : "/en/gallery/manage");
+    const until = deadline(expiresAt, locale);
+    const detail = expired
+      ? sk
+        ? "Fotografie boli dostupné do " + until + "."
+        : "The photos were available until " + until + "."
+      : sk
+        ? "Fotografie si môžete stiahnuť do " + until + "."
+        : "You can download the photos until " + until + ".";
+    // Clients open the gallery with their own invitation, which we don't keep.
+    const invited =
+      kind === "client" &&
+      (sk
+        ? "Otvorte ich cez pôvodnú pozvánku."
+        : "Open them with your original invitation.");
+    const manage = origin + (sk ? "/sk/galeria/sprava" : "/en/gallery/manage");
+    const label = sk ? "Spravovať galérie" : "Manage galleries";
+    const help = contacts(locale);
     await once(
       [kind, id, recipient, expiresAt, expired],
       email,
       () => ({
         subject: "Pixea · " + title,
-        text: title + " · " + new Date(expiresAt).toISOString() + "\n" + action,
+        text: [
+          title,
+          detail,
+          invited || label + "\n" + manage,
+          help.map((link) => link.label).join(" · "),
+          imprint(locale).join("\n"),
+        ].join("\n\n"),
+        html: letter({
+          locale,
+          title,
+          preview: detail,
+          content:
+            text(detail) + (invited ? text(invited) : button(label, manage)),
+          links: help,
+        }),
       }),
       () =>
         db

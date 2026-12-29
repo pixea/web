@@ -143,11 +143,18 @@
 .btn-quiet:hover {
   background: var(--surface);
 }
-/* Unavailable still has to be readable. */
+/* Unavailable: faded and flat, so nobody takes it for a button that works. */
+.btn:disabled,
+.text-link:disabled {
+  color: color-mix(in srgb, var(--muted) 58%, var(--surface));
+  cursor: not-allowed;
+}
 .btn:disabled {
   background: var(--surface);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
+}
+.text-link:disabled {
+  text-decoration-color: transparent;
 }
 /* Every plain button in the site header, so they share one shape. */
 .nav-item {

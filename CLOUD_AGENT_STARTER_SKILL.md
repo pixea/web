@@ -10,7 +10,6 @@ Use Node.js 24 and run `npm ci`. For interactive testing, follow [Run locally](R
 | `npm run dev` | Next.js at [localhost:3000](http://localhost:3000), using local bindings. |
 | `npm run cf:preview` | Builds the app and runs it in local Workers at [localhost:8787](http://localhost:8787). |
 | `npm start` | Starts the most recent Worker build without rebuilding. |
-| `npm run email:dev` | Opens the React Email development server for template work. |
 
 Use one app server at a time and keep cookies on `localhost`. Prefer the Worker preview for upload, proxy and authentication changes.
 

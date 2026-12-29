@@ -802,7 +802,25 @@ test("photos can be added after choosing and every step leads back", async (t) =
   // Looking at the photos keeps what was typed.
   await request.fill("Matte, please");
   await button("Edit photos").click();
-  await main.getByRole("heading", { name: "3 photos" }).waitFor();
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  await main
+    .locator("#photos")
+    .getByText("3 photos", { exact: true })
+    .waitFor();
+  // Every step reads the same: the progress, the way back, then the title.
+  const tops = await main.evaluate((el) =>
+    ["nav", ".text-link", "h1"].map((name) =>
+      Math.round(
+        [...el.querySelectorAll(name)]
+          .find((node) => node.checkVisibility())
+          .getBoundingClientRect().top,
+      ),
+    ),
+  );
+  assert.deepEqual(
+    tops,
+    tops.toSorted((a, b) => a - b),
+  );
   // Each one joins the grid as soon as its upload is done.
   await main.locator("#photos li").nth(2).waitFor();
   assert.equal(await main.locator("#photos li").count(), 3);
@@ -814,16 +832,28 @@ test("photos can be added after choosing and every step leads back", async (t) =
   await button("Use these settings").click();
   await main.locator("input[name=phone]:enabled").waitFor();
   assert.equal((await read()).files.items.length, 3);
-  await main.getByRole("link", { name: "Back to photos" }).click();
+  await main.getByRole("link", { name: "Back to print settings" }).click();
   await page.waitForURL("**/en/order/item/*");
   await main.getByText("3 photos", { exact: true }).waitFor();
   await button("Continue").click();
   await main.locator("input[name=phone]:enabled").waitFor();
   await main
     .getByRole("listitem")
-    .getByRole("link", { name: "Selection" })
+    .getByRole("link", { name: "Print", exact: true })
     .click();
   await page.waitForURL("**/en/order/item/*");
+  // The first step is where the photos are, and Done returns to the prints.
+  await main
+    .getByRole("listitem")
+    .getByRole("button", { name: "Photos", exact: true })
+    .click();
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  assert.equal(
+    await main.locator('[aria-current="step"]').innerText(),
+    "1\nPhotos",
+  );
+  await button("Done").click();
+  await main.locator("#settings").waitFor();
   await main.getByRole("link", { name: "Back to home" }).click();
   await page.waitForURL(origin + "/en");
   assert.equal((await read()).files.items.length, 3);

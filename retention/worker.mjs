@@ -3,6 +3,7 @@ import { runInvoices } from "../src/shop/invoices/run.ts";
 import { fioCron, pollFio } from "../src/shop/fio.ts";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
+import { attached, forApi } from "../src/emails/template.ts";
 import { runRetention, unsubscribe } from "./notifications.mjs";
 
 export default {
@@ -27,7 +28,9 @@ export default {
     }
     if (event.cron === "0 * * * *") {
       await runInvoices(env);
-      await reconcileDeliveries(env).catch(() => console.warn("Verteco status unavailable"));
+      await reconcileDeliveries(env).catch(() =>
+        console.warn("Verteco status unavailable"),
+      );
     }
     const now = event.scheduledTime;
     const summary = await runRetention(
@@ -50,6 +53,7 @@ export default {
               subject,
               text,
               html,
+              attachments: html && forApi(attached),
               headers,
             }),
           });

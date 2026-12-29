@@ -123,7 +123,7 @@ export default function LibraryScreen() {
           <OrderSteps
             label={print("progress")}
             steps={stepIds.map((id) => print(`steps.${id}`))}
-            current={1}
+            current={2}
           />
           <div className="flex flex-wrap items-center gap-8">
             <Copies value={copies} onChange={setCopies} />

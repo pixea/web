@@ -1,3 +1,4 @@
+import { onlyLogo } from "../tests/letter.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -709,7 +710,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   const code = message.text.match(/[A-Z0-9]{4}-[A-Z0-9]{4}/)[0];
   assert.ok(!message.subject.includes(code));
   assert.equal(message.html.split(code).length, 2);
-  assert.doesNotMatch(message.html, /<img|<script/i);
+  onlyLogo(message);
   const letter = await context.newPage();
   await letter.setContent(message.html);
   await letter.getByText(code).waitFor();
@@ -728,12 +729,13 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await letter.emulateMedia({ colorScheme: "dark" });
   const canvas = await background();
   assert.notEqual(canvas, light);
-  const cells = await letter
-    .locator("td")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => getComputedStyle(node).backgroundColor),
-    );
-  assert.ok(cells.length > 0 && cells.every((color) => color === canvas));
+  const card = letter.locator(".card");
+  assert.notEqual(
+    await card.evaluate((node) => getComputedStyle(node).backgroundColor),
+    "rgb(255, 255, 255)",
+  );
+  assert.equal(await letter.locator(".logo-light").isVisible(), false);
+  assert.equal(await letter.locator(".logo-dark").isVisible(), true);
   if (process.env.IDENTITY_SHOTS)
     await letter.screenshot({
       path: process.env.IDENTITY_SHOTS + "/en-code-email-dark.png",

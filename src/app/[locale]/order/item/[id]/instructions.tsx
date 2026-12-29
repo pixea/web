@@ -304,7 +304,13 @@ export function Instructions({
     </div>
   );
   return (
-    <section className="mt-5 grid w-full items-start gap-5 md:mt-12 md:grid-cols-[4fr_5fr] md:gap-12">
+    <section className="grid w-full items-start gap-5 md:grid-cols-[4fr_5fr] md:gap-x-12">
+      <div className="flex items-start justify-between gap-4 md:col-span-2">
+        <h1>{t(answer ? (idea ? "idea" : "details") : "title")}</h1>
+        {answer && current && !stale && (
+          <AiOrb state="done" className="mr-1 mt-1" />
+        )}
+      </div>
       <div className="grid gap-3">
         <div className="flex gap-2 md:grid md:grid-cols-2 md:gap-3">
           {photos.slice(0, 4).map((photo, i) => (
@@ -377,7 +383,6 @@ export function Instructions({
               void submit();
             }}
           >
-            <h1 className="text-2xl md:text-3xl">{t("title")}</h1>
             <label htmlFor="print-request" className="text-sm font-semibold">
               <FieldLabel required>{t("request")}</FieldLabel>
             </label>
@@ -474,14 +479,6 @@ export function Instructions({
           </form>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-4">
-              <h1 className="text-2xl md:text-3xl">
-                {t(idea ? "idea" : "details")}
-              </h1>
-              {current && !stale && (
-                <AiOrb state="done" className="mr-1 mt-1" />
-              )}
-            </div>
             <p className="break-words text-[var(--muted)]">{message}</p>
             {stale ? (
               <p role="alert">{t("inputChanged")}</p>

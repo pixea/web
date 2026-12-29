@@ -292,7 +292,8 @@ export function PrintEditor({
   return (
     <>
       <Steps
-        current={0}
+        current={editing ? 0 : 1}
+        previous={editing ? undefined : editPhotos}
         back={editing ? { to: closePhotos, place: "settings" } : back}
       />
       {problem && <Alert>{problem}</Alert>}
@@ -304,11 +305,19 @@ export function PrintEditor({
       )}
       {editing ? (
         <section id="photos" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-            <h1 ref={heading} tabIndex={-1} className="outline-none">
-              {t("photoCount", { count: total })}
-            </h1>
-            {photoTools}
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h1 ref={heading} tabIndex={-1} className="outline-none">
+                {t("editing")}
+              </h1>
+              <p className="text-lg font-semibold">
+                {t("photoCount", { count: total })}
+              </p>
+            </div>
+            {onPhotoCopies && (
+              <p className="mt-1 text-[var(--muted)]">{t("editingCopies")}</p>
+            )}
+            {photoTools && <div className="mt-1">{photoTools}</div>}
           </div>
           {filters}
           {visible.length > 0 && (
@@ -331,7 +340,6 @@ export function PrintEditor({
             {add}
             {addExtra}
           </div>
-          <p className="text-sm text-[var(--muted)]">{hint}</p>
           {bar(
             <button
               type="button"

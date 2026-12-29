@@ -219,6 +219,29 @@ test("a lost PUT reply reuses one original even after manual retry", async (t) =
   );
 });
 
+test("many photos can be narrowed down to the ones that need a look", async (t) => {
+  const { page, origin } = await setup(t);
+  await page.goto(origin + "/en/order");
+  const main = page.locator("main");
+  await upload(page, [
+    "one.jpg",
+    "two.jpg",
+    "three.jpg",
+    "four.jpg",
+    "five.jpg",
+    "wide.jpg",
+    "portrait.jpg",
+  ]);
+  await main.getByText("7 photos", { exact: true }).waitFor();
+  await showPhotos(main);
+  const filter = main.getByRole("group", { name: "Show photos:" });
+  await filter.getByRole("button", { name: "Cropped (1)" }).click();
+  assert.equal(await main.locator("#photos li").count(), 1);
+  await main.getByRole("button", { name: /Open wide.jpg/ }).waitFor();
+  await filter.getByRole("button", { name: "All (7)" }).click();
+  assert.equal(await main.locator("#photos li").count(), 7);
+});
+
 for (const locale of ["en", "sk"]) {
   const en = locale === "en";
   test(
@@ -234,10 +257,7 @@ for (const locale of ["en", "sk"]) {
       await upload(page, ["one.jpg", "wide.jpg", "portrait.jpg"]);
       const main = page.locator("main");
       const soft = main.getByRole("button", {
-        name: en ? "May look blurry · 1 of 3" : "Nižšia ostrosť · 1 z 3",
-      });
-      const cropped = main.getByRole("button", {
-        name: en ? "Cropped · 1 of 3" : "Orez · 1 z 3",
+        name: en ? /May look blurry/ : /Môže byť neostrá/,
       });
       await main
         .getByText(en ? "1 photo may look blurry" : "1 fotka môže byť neostrá")
@@ -246,9 +266,12 @@ for (const locale of ["en", "sk"]) {
       await soft.waitFor();
       await main.getByRole("textbox", { name: /one.jpg/ }).fill("4");
       await main.getByText(en ? "6 prints" : "6 výtlačkov").waitFor();
-      await soft.click();
-      assert.equal(await main.getByRole("textbox", { name: /jpg/ }).count(), 1);
-      await cropped.click();
+      assert.equal(await soft.count(), 1);
+      await main
+        .getByText(en ? /1 photo will lose its edges/ : /1 fotke sa pri tlači/)
+        .waitFor();
+      // Three photos are easy to look through without a filter.
+      assert.equal(await main.locator("#photo-filter").count(), 0);
       await main
         .getByRole("button", {
           name: en ? "Open wide.jpg" : "Otvoriť wide.jpg",
@@ -275,17 +298,10 @@ for (const locale of ["en", "sk"]) {
       await dialog
         .getByRole("button", { name: en ? "Close" : "Zavrieť" })
         .click();
-      await main
-        .getByRole("button", { name: en ? "Show all" : "Zobraziť všetky" })
-        .click();
       await hidePhotos(main);
       await main.getByRole("radio", { name: "20 × 30 cm" }).click();
       await showPhotos(main);
-      await main
-        .getByRole("button", {
-          name: en ? "May look blurry · 3 of 3" : "Nižšia ostrosť · 3 z 3",
-        })
-        .waitFor();
+      await soft.nth(2).waitFor();
       await main
         .getByRole("button", {
           name: en ? "Open portrait.jpg" : "Otvoriť portrait.jpg",
@@ -297,17 +313,11 @@ for (const locale of ["en", "sk"]) {
           name: en ? "Keep this size" : "Ponechať rozmer",
         })
         .click();
-      await main
-        .getByRole("button", {
-          name: en ? "May look blurry · 2 of 3" : "Nižšia ostrosť · 2 z 3",
-        })
-        .waitFor();
+      await soft.nth(1).waitFor();
+      await soft.nth(2).waitFor({ state: "detached" });
       await page.reload();
-      await main
-        .getByRole("button", {
-          name: en ? "May look blurry · 2 of 3" : "Nižšia ostrosť · 2 z 3",
-        })
-        .waitFor();
+      await soft.nth(1).waitFor();
+      await soft.nth(2).waitFor({ state: "detached" });
       await hidePhotos(main);
       await main.getByRole("radio", { name: "10 × 15 cm" }).click();
       await showPhotos(main);
@@ -679,8 +689,9 @@ test("the keyboard reaches the photos and changes copies on a narrow phone", asy
   await main.getByText("4 photos", { exact: true }).waitFor();
   assert.equal(await main.getByRole("textbox").count(), 0);
   await main.getByRole("button", { name: "Edit photos" }).press("Enter");
-  await main.getByRole("heading", { name: "4 photos" }).waitFor();
-  assert.equal(await focused(), "4 photos");
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  await main.getByText("4 photos", { exact: true }).waitFor();
+  assert.equal(await focused(), "Edit your photos");
   await main.getByRole("button", { name: "Done" }).press("Enter");
   await main.locator("#settings").waitFor();
   assert.equal(await focused(), "Print settings");

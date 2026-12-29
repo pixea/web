@@ -350,7 +350,7 @@ for (const locale of ["sk", "en"])
         invoices.every(
           (m) =>
             JSON.stringify(m.to).includes("buyer@example.invalid") &&
-            !m.attachments,
+            m.attachments.length === 2,
         ),
       );
       assert.match(invoices[0].html, /#documents/);

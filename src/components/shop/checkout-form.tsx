@@ -498,7 +498,7 @@ function Fields({
       <div className="-mb-7 md:col-span-2">
         {!pending && !recovering && liveCart}
         <Steps
-          current={review ? 2 : 1}
+          current={review ? 3 : 2}
           back={
             pending || recovering
               ? undefined

@@ -1,5 +1,6 @@
 "use client";
 
+import { ScissorsIcon } from "@heroicons/react/24/outline";
 import { FieldLabel } from "@/components/field-label";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
@@ -388,20 +389,24 @@ export default function Form({
         saveCartItemConfigurationAction(id, productId, value, view.cartId),
       ),
   };
-  const chip = (kind: "soft" | "crop", list: typeof photos) =>
+  const chip = (list: typeof photos, label: string, kind?: typeof filter) =>
     list.length > 0 && (
       <button
         type="button"
         aria-pressed={visible === list}
-        onClick={() => setFilter(visible === list ? undefined : kind)}
-        className="btn btn-quiet text-sm aria-pressed:bg-[var(--tint)] aria-pressed:shadow-[inset_0_0_0_2px_var(--link)]"
+        onClick={() => setFilter(kind)}
+        className="btn btn-quiet px-3 text-sm aria-pressed:bg-[var(--tint)] aria-pressed:shadow-[inset_0_0_0_2px_var(--link)]"
       >
-        {check(kind === "soft" ? "softCount" : "cropCount", {
-          count: list.length,
-          total: photos.length,
-        })}
+        {label} ({list.length})
       </button>
     );
+  // Only worth offering for many photos, and when it leaves some of them out.
+  const filterable =
+    visible !== photos ||
+    (photos.length > 6 &&
+      [soft, cropped].some(
+        ({ length }) => length > 0 && length < photos.length,
+      ));
 
   return (
     <>
@@ -581,21 +586,34 @@ export default function Form({
         }
         addExtra={otherDevice}
         filters={
-          (soft.length > 0 || cropped.length > 0) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {chip("soft", soft)}
-              {chip("crop", cropped)}
-              {visible !== photos && (
-                <button
-                  type="button"
-                  className="text-link mx-2 text-sm"
-                  onClick={() => setFilter(undefined)}
+          <>
+            {cropped.length > 0 && (
+              <p className="flex max-w-prose gap-2.5 rounded-[0.875rem] bg-[var(--tint)] px-4 py-3 text-sm">
+                <ScissorsIcon
+                  aria-hidden
+                  className="mt-0.5 size-5 shrink-0 text-[var(--link)]"
+                />
+                {check("cropNote", { count: cropped.length })}
+              </p>
+            )}
+            {filterable && (
+              <div
+                role="group"
+                aria-labelledby="photo-filter"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <span
+                  id="photo-filter"
+                  className="w-full text-sm font-semibold sm:mr-1 sm:w-auto"
                 >
-                  {check("all")}
-                </button>
-              )}
-            </div>
-          )
+                  {check("filter")}
+                </span>
+                {chip(photos, check("all"))}
+                {chip(soft, check("filterSoft"), "soft")}
+                {chip(cropped, check("filterCrop"), "crop")}
+              </div>
+            )}
+          </>
         }
         uploads={arriving.map(({ node }) => node)}
         uploadStatus={
