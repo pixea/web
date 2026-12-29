@@ -11,7 +11,9 @@ export async function site() {
   const local = host?.match(/^(?:[a-z0-9-]+\.)?(localhost(?::\d+)?)$/);
   const root =
     local?.[1] ??
-    new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host;
+    (process.env.PIXEA_ENVIRONMENT === "preview" && host === "dev.pixea.sk"
+      ? host
+      : new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host);
   return { host, root, protocol: local ? "http://" : "https://" };
 }
 
