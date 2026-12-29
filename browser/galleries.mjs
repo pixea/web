@@ -147,7 +147,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     .bind(JSON.stringify({ piecePerFile: true, min: 2, max: 4 }))
     .run();
   await admin.goto("/sk");
-  await admin.getByRole("button", { name: "Spravovať účet" }).click();
+  await admin.getByRole("button", { name: /Účet/ }).click();
   await admin.getByRole("menuitem", { name: "Používatelia" }).click();
   await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");

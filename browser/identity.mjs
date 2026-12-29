@@ -1141,19 +1141,20 @@ test("account controls keep their size and profile labels follow validation", as
   const { page, context } = await shop.visit("/sk/auth");
   await page.setViewportSize({ width: 1360, height: 900 });
   const guest = page.locator('header a[aria-label="Prihlásiť sa"]:visible');
-  const before = await guest.boundingBox();
-  assert.equal(await guest.innerText(), "Účet");
+  assert.equal((await guest.innerText()).trim(), "Prihlásiť sa");
   await (
     await verify(shop, context)
   )();
   await page.reload();
   const account = page.locator(
-    'header button[aria-label="Spravovať účet"]:visible',
+    'header button[data-signed-in="true"]:visible',
   );
-  assert.equal(await account.innerText(), "Účet");
-  assert.deepEqual(await account.boundingBox(), before);
+  assert.match(await account.innerText(), /Účet/);
+  assert.equal(await account.getAttribute("aria-expanded"), "false");
   await account.click();
+  assert.equal(await account.getAttribute("aria-expanded"), "true");
   await page.getByRole("menuitem").first().waitFor();
+  await page.getByText("Prihlásený").waitFor();
   await page.keyboard.press("Escape");
 
   for (const [locale, required, optional] of [

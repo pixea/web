@@ -52,6 +52,7 @@ export default async function Header() {
       expires: session.expires,
       user: {
         name: session.user.name,
+        email: session.user.email,
         role: session.user.role,
         verified: session.user.verified,
       },

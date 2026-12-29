@@ -175,6 +175,17 @@
 .nav-item[data-state="open"] {
   background: var(--surface);
 }
+/* Signed-in account control: tinted so it reads as “you”, without competing
+   with the Order button. */
+.nav-item[data-signed-in="true"] {
+  background: var(--tint);
+  color: var(--link);
+  font-weight: 600;
+}
+.nav-item[data-signed-in="true"]:hover,
+.nav-item[data-signed-in="true"][data-state="open"] {
+  background: color-mix(in srgb, var(--tint) 72%, var(--surface));
+}
 .text-link {
   display: inline-flex;
   min-width: 2.75rem;

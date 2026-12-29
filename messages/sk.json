@@ -21,6 +21,9 @@
     },
     "login": "Prihlásiť sa",
     "manageAccount": "Spravovať účet",
+    "signedIn": "Prihlásený",
+    "guestAccount": "Nie ste prihlásený.",
+    "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {
       "account": "Účet",
       "orders": "Objednávky",
