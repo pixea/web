@@ -807,9 +807,10 @@ test("photos can be added after choosing and every step leads back", async (t) =
     .locator("#photos")
     .getByText("3 photos", { exact: true })
     .waitFor();
-  // Every step reads the same: the progress, the way back, then the title.
+  // Every step reads the same: the order title, the progress, the way back,
+  // then the step title.
   const tops = await main.evaluate((el) =>
-    ["nav", ".text-link", "h1"].map((name) =>
+    ["h1", "nav", ".text-link", "h2"].map((name) =>
       Math.round(
         [...el.querySelectorAll(name)]
           .find((node) => node.checkVisibility())
@@ -854,7 +855,9 @@ test("photos can be added after choosing and every step leads back", async (t) =
   );
   await button("Done").click();
   await main.locator("#settings").waitFor();
-  await main.getByRole("link", { name: "Back to home" }).click();
-  await page.waitForURL(origin + "/en");
+  await main.getByRole("button", { name: "Back to photos" }).click();
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  await main.getByRole("button", { name: "Back to print settings" }).click();
+  await main.locator("#settings").waitFor();
   assert.equal((await read()).files.items.length, 3);
 });

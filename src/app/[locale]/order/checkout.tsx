@@ -1,4 +1,4 @@
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { readCart } from "@/db/cart";
 import { SupportLinks } from "@/components/shop-info";
@@ -23,12 +23,10 @@ export default async function Checkout({
   lines: OrderItem[];
 }) {
   const cart = await readCart();
-  const order = await getTranslations("Order");
   const waiting = (note?: React.ReactNode) => (
     <>
       {liveCart}
-      <Steps current={0} />
-      <h1 className="mb-6">{order("title")}</h1>
+      <Steps current={0} back={{ to: "/", place: "home" }} />
       <div className="grid gap-4">
         <OrderItems lines={lines} />
         {addItem}

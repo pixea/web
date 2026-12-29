@@ -10,11 +10,11 @@ export type Target = ComponentProps<typeof Link>["href"] | (() => void);
 export type Back = {
   to: Target;
   /** What Back opens. Without it, Back opens the step before this one. */
-  place?: "home" | "bag" | "settings";
+  place?: "home" | "bag" | "photos" | "print" | "settings";
 };
 
-/** The progress of an order in a panel of its own, then the way back. The
- *  page's title comes right after it, so every step starts the same way. */
+/** The order title, then the progress in a panel of its own, then the way
+ *  back. Every step starts the same way. */
 export function Steps({
   current,
   back,
@@ -26,8 +26,10 @@ export function Steps({
   previous?: Target;
 }) {
   const t = useTranslations("Print");
+  const order = useTranslations("Order");
   return (
-    <div className={back ? "mb-1" : "mb-6"}>
+    <div className="mb-5">
+      <h1 className="mb-5">{order("title")}</h1>
       <OrderSteps
         label={t("progress")}
         steps={stepIds.map((id) => t(`steps.${id}`))}

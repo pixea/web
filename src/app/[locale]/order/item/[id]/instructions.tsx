@@ -306,7 +306,7 @@ export function Instructions({
   return (
     <section className="grid w-full items-start gap-5 md:grid-cols-[4fr_5fr] md:gap-x-12">
       <div className="flex items-start justify-between gap-4 md:col-span-2">
-        <h1>{t(answer ? (idea ? "idea" : "details") : "title")}</h1>
+        <h2>{t(answer ? (idea ? "idea" : "details") : "title")}</h2>
         {answer && current && !stale && (
           <AiOrb state="done" className="mr-1 mt-1" />
         )}
