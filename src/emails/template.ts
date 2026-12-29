@@ -117,6 +117,26 @@ export const submit = (label: string, name: string, value: string) =>
 const anchor = ({ label, href }: Link) =>
   `<a class="link" href="${escape(href)}" style="color:${light.link};text-decoration:underline;white-space:nowrap">${escape(label)}</a>`;
 
+const reach = ({ label, href }: Link) =>
+  (href.startsWith("mailto:")
+    ? "e: "
+    : href.startsWith("tel:")
+      ? "tel.: "
+      : "") + anchor({ label, href });
+
+/** Plain-text form of the same contact links, with e: and tel.: in front. */
+export function contactLine(links: Link[]) {
+  return links
+    .map(({ label, href }) =>
+      href.startsWith("mailto:")
+        ? "e: " + label
+        : href.startsWith("tel:")
+          ? "tel.: " + label
+          : label,
+    )
+    .join(" · ");
+}
+
 export const link = (label: string, href: string) =>
   `<p style="margin:0 0 16px;font-size:16px;line-height:25px">${anchor({ label, href })}</p>`;
 
@@ -145,6 +165,14 @@ export function letter({
 }) {
   const logo = ({ id, png }: (typeof logos)[number], style: string) =>
     `<img class="${id}" src="${page ? "data:image/png;base64," + png : "cid:" + id}" width="98" height="38" alt="Pixea" style="border:0;${style}">`;
+  const heading =
+    footer ||
+    (links.some(({ href }) => /^(mailto|tel):/.test(href))
+      ? locale === "sk"
+        ? "Kontakt"
+        : "Contact"
+      : "");
+  const close = heading || links.length;
   const themed = `
 body,.back{background:${dark.page}!important;color:${dark.ink}!important}
 .card{background:${dark.surface}!important;color:${dark.ink}!important}
@@ -182,17 +210,23 @@ ${logo(logos[0], "display:block")}
 <!--[if !mso]><!-->${logo(logos[1], "display:none;width:0;height:0;max-height:0")}<!--<![endif]-->
 </td>${aside ? `<td align="right" class="muted" style="font-size:14px;line-height:20px;color:${light.muted}">${escape(aside)}</td>` : ""}</tr></table>
 </td></tr>
-<tr><td class="pad" style="padding:24px 32px 8px">
+<tr><td class="pad" style="padding:24px 32px ${close ? "8px" : "28px"}">
 <h1 style="margin:0 0 14px;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.4px;${wrap}">${escape(title)}</h1>
 ${content}
 </td></tr>
-<tr><td class="pad" style="padding:0 32px 28px">
+${
+  close
+    ? `<tr><td class="pad" style="padding:0 32px 28px">
 <${table} width="100%"><tr><td class="line muted" style="border-top:1px solid ${light.line};padding-top:18px;font-size:14px;line-height:22px;color:${light.muted}">
-${footer ? `<p style="margin:0 0 10px">${escape(footer)}</p>` : ""}
-${links.length ? `<p style="margin:0 0 10px">${links.map(anchor).join(" &nbsp; ")}</p>` : ""}
-${page ? "" : `<p style="margin:0;font-size:13px;line-height:20px">${imprint(locale).map(escape).join("<br>")}</p>`}
+${heading ? `<p style="margin:0${links.length ? " 0 10px" : ""}">${escape(heading)}</p>` : ""}
+${links.length ? `<p style="margin:0">${links.map(reach).join(" &nbsp; ")}</p>` : ""}
 </td></tr></table>
-</td></tr>
+</td></tr>`
+    : ""
+}
+</table>
+<${table} width="100%" class="legal" style="max-width:560px">
+<tr><td class="pad muted" align="center" style="padding:16px 32px 0;font-size:13px;line-height:20px;color:${light.muted};text-align:center">${imprint(locale).map(escape).join("<br>")}</td></tr>
 </table>
 </td></tr></table>
 </body>

@@ -14,6 +14,7 @@ import {
   imprint,
   attached,
   button,
+  contactLine,
   letter as compile,
   link,
   muted,
@@ -294,7 +295,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       action + " " + href,
       terms,
       stop && [advert[locale], letter.stop + " " + stop].join("\n"),
-      !staff && [t.help, ...help.map((link) => link.label)].join(" "),
+      !staff && [t.help, contactLine(help)].join(" "),
       imprint(locale).join("\n"),
     ]
       .filter(Boolean)
@@ -336,9 +337,7 @@ async function direct(message: Message) {
       subject,
       note,
       intro,
-      supportLinks(locale)
-        .map((link) => link.label)
-        .join(" "),
+      contactLine(supportLinks(locale)),
       imprint(locale).join("\n"),
     ]
       .filter(Boolean)

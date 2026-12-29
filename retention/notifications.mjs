@@ -14,6 +14,7 @@ import { consented, withdraw } from "../src/shop/consent.ts";
 import {
   imprint,
   button,
+  contactLine,
   contacts,
   letter,
   text,
@@ -243,7 +244,7 @@ export async function notify(env, now, send) {
           title,
           detail,
           invited || label + "\n" + manage,
-          help.map((link) => link.label).join(" · "),
+          contactLine(help),
           imprint(locale).join("\n"),
         ].join("\n\n"),
         html: letter({

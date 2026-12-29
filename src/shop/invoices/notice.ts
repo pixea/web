@@ -3,6 +3,7 @@ import {
   imprint,
   attached,
   button,
+  contactLine,
   contacts,
   letter,
 } from "../../emails/template.ts";
@@ -49,7 +50,7 @@ export function invoiceNotice(
       subject,
       summary,
       label + " " + href,
-      help.map((link) => link.label).join(" · "),
+      contactLine(help),
       imprint(locale).join("\n"),
     ].join("\n\n"),
     html,
