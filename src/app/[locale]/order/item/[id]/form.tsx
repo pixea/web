@@ -1,6 +1,7 @@
 "use client";
 
 import { ScissorsIcon } from "@heroicons/react/24/outline";
+import { FieldLabel } from "@/components/field-label";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   useEffect,
@@ -675,7 +676,7 @@ export default function Form({
             <div className="flex flex-col gap-2.5">
               <label className="flex flex-col gap-2.5">
                 <span className="text-xl font-bold leading-snug">
-                  {t("product")}
+                  <FieldLabel required>{t("product")}</FieldLabel>
                 </span>
                 <select
                   className="input"

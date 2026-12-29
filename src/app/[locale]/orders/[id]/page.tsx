@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
 import { revalidatePath } from "next/cache";
@@ -500,9 +501,11 @@ export default async function OrderPage({
                     className="size-5 shrink-0"
                   />
                   <span>
-                    {sk
-                      ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
-                      : "I confirm cancellation. Photo access ends in 14 days."}
+                    <FieldLabel required>
+                      {sk
+                        ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
+                        : "I confirm cancellation. Photo access ends in 14 days."}
+                    </FieldLabel>
                   </span>
                 </label>
                 <label className="grid w-full gap-2 text-sm font-medium">

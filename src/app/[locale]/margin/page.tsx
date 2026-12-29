@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import StaffHeading from "../orders/heading";
 import { Button, Container, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -181,7 +182,7 @@ export default async function MarginPage({
         {view !== "all" && <input type="hidden" name={view} value="1" />}
         {(["from", "to"] as const).map((key) => (
           <label key={key} className="grid min-w-0 gap-1.5">
-            {t(key)}
+            <FieldLabel required>{t(key)}</FieldLabel>
             <input
               type="date"
               lang={locale === "sk" ? "sk-SK" : "en-GB"}

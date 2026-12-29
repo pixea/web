@@ -642,7 +642,7 @@ textarea.input {
   max-height: calc(100dvh - 5.5rem);
   overflow-y: auto;
   padding-inline: 1rem;
-  border-bottom: 1px solid var(--line);
+  border-block: 1px solid var(--line);
   background: var(--page);
   box-shadow: 0 1.5rem 2.5rem -1.25rem rgb(0 0 0 / 0.28);
 }

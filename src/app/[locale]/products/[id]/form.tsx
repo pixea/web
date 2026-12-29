@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import {
   startTransition,
   useActionState,
@@ -157,7 +158,11 @@ const ProductForm = ({
           >
             <Flex direction="column" gap="3">
               <Text as="label" htmlFor="prompt" size="2" weight="medium">
-                {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
+                <FieldLabel required>
+                  {mode === "create"
+                    ? t("aiPromptCreate")
+                    : t("aiPromptUpdate")}
+                </FieldLabel>
               </Text>
 
               <TextArea

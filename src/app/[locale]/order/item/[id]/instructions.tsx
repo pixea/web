@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
@@ -382,6 +383,9 @@ export function Instructions({
               void submit();
             }}
           >
+            <label htmlFor="print-request" className="text-sm font-semibold">
+              <FieldLabel required>{t("request")}</FieldLabel>
+            </label>
             <div className="relative overflow-hidden rounded-[1.25rem] border border-[var(--edge)] bg-[var(--page)] shadow-sm focus-within:border-[var(--link)] focus-within:ring-2 focus-within:ring-[var(--link)]">
               {!pending && (
                 <AiOrb
@@ -391,6 +395,8 @@ export function Instructions({
               )}
               <textarea
                 ref={field}
+                id="print-request"
+                aria-required
                 rows={3}
                 aria-describedby="order-privacy"
                 className="block max-h-60 min-h-24 w-full resize-none bg-transparent pl-4 pr-14 pt-4 text-lg leading-snug outline-none [field-sizing:content] placeholder:text-[var(--muted)]"
@@ -644,7 +650,7 @@ export function Note({
       ) : (
         <>
           <label className="grid gap-2 font-semibold">
-            {t("note")}
+            <FieldLabel required={false}>{t("note")}</FieldLabel>
             <textarea
               autoFocus
               maxLength={3000}

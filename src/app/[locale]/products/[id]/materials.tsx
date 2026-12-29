@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { useEffect, useRef, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
@@ -155,7 +156,9 @@ export default function Materials({
                     key={field.id}
                     className="grid min-w-0 gap-1.5 [overflow-wrap:anywhere]"
                   >
-                    {field.name[locale]}
+                    <FieldLabel required={!!field.required}>
+                      {field.name[locale]}
+                    </FieldLabel>
                     <select
                       className={selectClass}
                       aria-invalid={index === -1}

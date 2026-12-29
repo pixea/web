@@ -1042,3 +1042,58 @@ for (const [bag, remove] of [
     },
   );
 }
+
+test("account controls keep their size and profile labels follow validation", async (t) => {
+  const shop = await fixture(t);
+  const { page, context } = await shop.visit("/sk/auth");
+  await page.setViewportSize({ width: 1360, height: 900 });
+  const guest = page.locator('header a[aria-label="Prihlásiť sa"]:visible');
+  const before = await guest.boundingBox();
+  assert.equal(await guest.innerText(), "Účet");
+  await (
+    await verify(shop, context)
+  )();
+  await page.reload();
+  const account = page.locator(
+    'header button[aria-label="Spravovať účet"]:visible',
+  );
+  assert.equal(await account.innerText(), "Účet");
+  assert.deepEqual(await account.boundingBox(), before);
+  await account.click();
+  await page.getByRole("menuitem").first().waitFor();
+  await page.keyboard.press("Escape");
+
+  for (const [locale, required, optional] of [
+    ["sk", "povinné", "nepovinné"],
+    ["en", "required", "optional"],
+  ]) {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/" + locale + "/auth?tab=account");
+    await page.getByRole("switch").click();
+    await page.locator("input[name=company]").waitFor();
+    const flags = await page
+      .locator("main label [data-status]")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const input = node.closest("label").control;
+          return [
+            input.name,
+            input.required,
+            node.offsetWidth,
+            getComputedStyle(node, "::after").content,
+          ];
+        }),
+      );
+    assert.equal(flags.length, 11);
+    for (const [name, mandatory, width, text] of flags) {
+      assert.equal(mandatory, name === "name");
+      assert.ok(width > 0);
+      assert.equal(text, JSON.stringify(mandatory ? required : optional));
+    }
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+});

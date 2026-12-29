@@ -1,4 +1,5 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition, useEffect } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
@@ -56,7 +57,9 @@ export default function LinkPayment({
       </summary>
       <div className="grid gap-3 pb-2">
         <label className="grid gap-1 font-medium">
-          {sk ? "Číslo objednávky" : "Order number"}
+          <FieldLabel required>
+            {sk ? "Číslo objednávky" : "Order number"}
+          </FieldLabel>
           <TextField.Root
             size="3"
             inputMode="numeric"

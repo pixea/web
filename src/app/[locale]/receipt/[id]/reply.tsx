@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useActionState } from "react";
 import { reply } from "./reply-action";
 
@@ -18,7 +19,9 @@ export default function Reply({
   return (
     <form action={send} className="grid gap-3">
       <label className="grid gap-2 font-semibold">
-        {sk ? "Správa pre Pixea" : "Message Pixea"}
+        <FieldLabel required>
+          {sk ? "Správa pre Pixea" : "Message Pixea"}
+        </FieldLabel>
         <textarea
           key={state.nonce}
           name="message"

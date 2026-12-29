@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { startTransition, useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
@@ -24,7 +25,7 @@ export default function UserForm({ user }: { user: Profile }) {
     type: "text" | "email" | "tel" = "text",
   ) => (
     <label className="grid min-w-0 gap-1.5">
-      {label}
+      <FieldLabel required={type === "email"}>{label}</FieldLabel>
       <TextField.Root
         size="3"
         name={name}
@@ -57,7 +58,7 @@ export default function UserForm({ user }: { user: Profile }) {
         <legend className="mb-3 text-lg font-semibold">{auth("basic")}</legend>
         {field("name", auth("name"), user.name)}
         <label className="grid gap-1.5">
-          {t("role")}
+          <FieldLabel required>{t("role")}</FieldLabel>
           <select
             name="role"
             defaultValue={user.role}
@@ -83,7 +84,9 @@ export default function UserForm({ user }: { user: Profile }) {
         {field("city", auth("address.city"), user.address?.city)}
         {field("zip", auth("address.zip"), user.address?.zip)}
         <label className="grid gap-1.5">
-          {auth("address.country.title")}
+          <FieldLabel required={false}>
+            {auth("address.country.title")}
+          </FieldLabel>
           <select
             name="country"
             defaultValue={user.address?.country ?? ""}

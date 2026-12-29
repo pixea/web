@@ -166,7 +166,7 @@ export default function BillingFields({
               }
             />
             <Field
-              label={sk ? "IČ DPH, ak máte" : "VAT ID, if held"}
+              label={sk ? "IČ DPH" : "VAT ID"}
               name="vatId"
               value={buyer.vatId ?? ""}
               pattern="SK[0-9]{10}"

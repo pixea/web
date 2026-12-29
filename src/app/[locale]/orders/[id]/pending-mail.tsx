@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { Button } from "@radix-ui/themes";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -141,7 +142,9 @@ export default function PendingMail({
               </p>
             </div>
             <label className="grid gap-2 font-medium">
-              {sk ? "Výsledok overenia" : "Provider result"}
+              <FieldLabel required>
+                {sk ? "Výsledok overenia" : "Provider result"}
+              </FieldLabel>
               <select
                 className="w-full min-w-0 rounded-3 border border-gray-7 px-2 py-2 text-base font-normal bg-panel-solid"
                 name="provider"

@@ -139,10 +139,31 @@ test("the public catalog follows availability, language and product identity", a
         await menu.evaluate((el) =>
           Promise.all(el.getAnimations().map((a) => a.finished)),
         );
+        assert.equal(
+          await menu.evaluate((el) => getComputedStyle(el).borderTopWidth),
+          "1px",
+        );
         const panel = await menu.boundingBox();
         const header = await page.locator("header").first().boundingBox();
         assert.deepEqual([panel.x, panel.width], [0, width]);
         assert.ok(Math.abs(panel.y - header.y - header.height) <= 1);
+        const picture = menu.locator("img").first();
+        await picture.hover();
+        await picture.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished)),
+        );
+        assert.equal(
+          await picture.evaluate(
+            (el) => new DOMMatrix(getComputedStyle(el).transform).a,
+          ),
+          1.04,
+        );
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        assert.equal(
+          await picture.evaluate((el) => getComputedStyle(el).transform),
+          "none",
+        );
+        await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       await page.getByRole("dialog").getByText(locale.item).click();
       await page.waitForURL(locale.product + locale.slug);
