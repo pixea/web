@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { withPersonas } from "./personas.mjs";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
 import { day } from "./storage.mjs";
@@ -34,6 +35,7 @@ export class PreviewRetention extends DurableObject {
       daily,
       env.PIXEA_PREVIEW_RESEND_KEY &&
         (async (key, to, subject, text, headers, html) => {
+          if (to.endsWith("@personas.example.invalid")) return;
           const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -75,6 +77,6 @@ export default {
         ctx.exports.PreviewRetention.getByName("shared-preview").start(),
       );
     }
-    return app.fetch(request, env, ctx);
+    return withPersonas(request, env, (req) => app.fetch(req, env, ctx));
   },
 };
