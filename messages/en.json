@@ -286,10 +286,8 @@
   },
   "PhotoCheck": {
     "soft": "May look blurry",
-    "crop": "See what gets cut off",
-    "softCount": "May look blurry · {count} of {total}",
-    "cropCount": "Cropped · {count} of {total}",
-    "all": "Show all",
+    "crop": "Edges will be cut off",
+    "all": "All",
     "noPreview": "No preview available.",
     "sides": "About {size} cm will be cut off the left and right edges.",
     "ends": "About {size} cm will be cut off the top and bottom.",
@@ -306,7 +304,11 @@
     "leftRight": "About {start} cm will be cut off the left and {end} cm off the right.",
     "topBottom": "About {start} cm will be cut off the top and {end} cm off the bottom.",
     "stale": "Could not save this crop. Check the photo and try again.",
-    "softPhotos": "{count, plural, one {# photo may look blurry} other {# photos may look blurry}}"
+    "softPhotos": "{count, plural, one {# photo may look blurry} other {# photos may look blurry}}",
+    "cropNote": "{count, plural, one {# photo will lose its edges in print.} other {# photos will lose their edges in print.}} Tap to adjust.",
+    "filter": "Show photos:",
+    "filterSoft": "Blurry",
+    "filterCrop": "Cropped"
   },
   "Records": {
     "search": "Search",
@@ -856,7 +858,8 @@
   "Print": {
     "progress": "Order progress",
     "steps": {
-      "photos": "Selection",
+      "photos": "Photos",
+      "print": "Print",
       "delivery": "Delivery",
       "check": "Review"
     },
@@ -894,12 +897,14 @@
     "back": {
       "home": "Back to home",
       "bag": "Back to your bag",
-      "photos": "Back to photos",
       "delivery": "Back to delivery",
-      "settings": "Back"
+      "settings": "Back",
+      "print": "Back to print settings"
     },
     "editPhotos": "Edit photos",
-    "done": "Done"
+    "done": "Done",
+    "editing": "Edit your photos",
+    "editingCopies": "Choose how many you want of each."
   },
   "Try": {
     "size": "Print size",

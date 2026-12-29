@@ -1,4 +1,8 @@
-import { ArrowDownTrayIcon } from "@heroicons/react/24/solid";
+import {
+  ArrowDownTrayIcon,
+  ExclamationTriangleIcon,
+  ScissorsIcon,
+} from "@heroicons/react/24/solid";
 import { Dialog } from "@radix-ui/themes";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
@@ -44,10 +48,14 @@ export default function PhotoCheck({
     !broken &&
     !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension);
   const download = "/api/s3/download?key=" + encodeURIComponent(file.s3Key);
-  const warnings = [
-    fit?.soft && check("soft"),
-    (fit?.trimX || fit?.trimY) && check("crop"),
-  ].filter(Boolean);
+  const cut = !!(fit?.trimX || fit?.trimY);
+  const labels = [
+    fit?.soft && { Icon: ExclamationTriangleIcon, text: check("soft") },
+    cut && {
+      Icon: ScissorsIcon,
+      text: check(canOpen ? "editCrop" : "crop"),
+    },
+  ].filter((label) => !!label);
   const area = preview && cropArea(preview, file.crop);
   const trim = preview && (preview.trimX || preview.trimY);
   const cm = (pixels: number) => format.number(toCm(pixels, preview));
@@ -62,10 +70,15 @@ export default function PhotoCheck({
         <button type="button" className="block w-full rounded-[0.875rem]">
           <span className="sr-only">{t("open") + " " + file.name}</span>
           {picture}
-          {warnings.length > 0 && (
-            <span className="absolute inset-x-1.5 bottom-1.5 rounded-lg bg-[var(--photo-label)] px-2 py-1 text-left text-xs font-semibold leading-snug text-white">
-              <span className="sr-only"> · </span>
-              {warnings.join(" · ")}
+          {labels.length > 0 && (
+            <span className="absolute inset-x-1.5 bottom-1.5 grid gap-0.5 rounded-lg bg-[var(--photo-label)] px-2 py-1 text-left text-xs font-semibold leading-snug text-white">
+              {labels.map(({ Icon, text }) => (
+                <span key={text} className="flex items-center gap-1.5">
+                  <Icon aria-hidden className="size-3.5 shrink-0" />
+                  <span className="sr-only"> · </span>
+                  {text}
+                </span>
+              ))}
             </span>
           )}
         </button>

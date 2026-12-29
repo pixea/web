@@ -286,10 +286,8 @@
   },
   "PhotoCheck": {
     "soft": "Môže byť neostrá",
-    "crop": "Čo sa odreže",
-    "softCount": "Nižšia ostrosť · {count} z {total}",
-    "cropCount": "Orez · {count} z {total}",
-    "all": "Zobraziť všetky",
+    "crop": "Okraje sa orežú",
+    "all": "Všetky",
     "noPreview": "Náhľad nie je k dispozícii.",
     "sides": "Zľava aj sprava sa odreže približne {size} cm.",
     "ends": "Zhora aj zdola sa odreže približne {size} cm.",
@@ -306,7 +304,11 @@
     "leftRight": "Zľava sa odreže približne {start} cm, sprava {end} cm.",
     "topBottom": "Zhora sa odreže približne {start} cm, zdola {end} cm.",
     "stale": "Orez sa nepodarilo uložiť. Skontrolujte fotku a skúste znova.",
-    "softPhotos": "{count, plural, one {# fotka môže byť neostrá} few {# fotky môžu byť neostré} other {# fotiek môže byť neostrých}}"
+    "softPhotos": "{count, plural, one {# fotka môže byť neostrá} few {# fotky môžu byť neostré} other {# fotiek môže byť neostrých}}",
+    "cropNote": "{count, plural, one {# fotke sa pri tlači orežú okraje.} other {# fotkám sa pri tlači orežú okraje.}} Klepnutím orez upravíte.",
+    "filter": "Zobraziť fotky:",
+    "filterSoft": "Neostré",
+    "filterCrop": "S orezom"
   },
   "Records": {
     "search": "Hľadať",
@@ -856,9 +858,10 @@
   "Print": {
     "progress": "Priebeh objednávky",
     "steps": {
-      "photos": "Výber",
+      "photos": "Fotky",
+      "print": "Tlač",
       "delivery": "Dodanie",
-      "check": "Dokončenie"
+      "check": "Kontrola"
     },
     "photos": "Vaše fotky",
     "add": "Pridať fotky",
@@ -894,12 +897,14 @@
     "back": {
       "home": "Späť na úvod",
       "bag": "Späť do košíka",
-      "photos": "Späť na výber fotiek",
       "delivery": "Späť na dodanie",
-      "settings": "Späť"
+      "settings": "Späť",
+      "print": "Späť na nastavenia tlače"
     },
     "editPhotos": "Upraviť fotky",
-    "done": "Hotovo"
+    "done": "Hotovo",
+    "editing": "Úprava fotiek",
+    "editingCopies": "Zvoľte počet kusov z každej fotky."
   },
   "Try": {
     "size": "Rozmer výtlačku",
