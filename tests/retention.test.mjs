@@ -363,7 +363,7 @@ test("a bag reminder reserves its interval once even if the provider response is
   sql.exec("UPDATE gallery SET share=NULL");
   const save = (when) =>
     sql
-      .prepare("UPDATE user SET reminderLocale='auto',cart=? WHERE id='a'")
+      .prepare("UPDATE user SET reminderLocale='sk',cart=? WHERE id='a'")
       .run(
         JSON.stringify({
           id: "bag",

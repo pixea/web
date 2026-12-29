@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
 import { userSchema } from "@/db/validation";
+import { withdraw } from "@/shop/consent";
 import { error, success } from "@/lib/utils";
 import { and, eq, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
@@ -53,8 +54,10 @@ export const saveUserAction = async (
         emailVerified: sql`case when ${users.email}=${parsed.data.email} then ${users.emailVerified} end`,
       })
       .where(and(eq(users.id, id), eq(users.updated, updated)))
-      .returning({ id: users.id });
+      .returning({ id: users.id, verified: users.emailVerified });
     if (!saved.length) return error("stale");
+    // Consent belongs to the address it was given for.
+    if (!saved[0].verified) await withdraw(getDb().$client, id);
   } catch {
     return error("failure");
   }
@@ -76,6 +79,7 @@ export const deleteUserAction = async (
   const id = formData.get("id") as string;
 
   try {
+    await withdraw(getDb().$client, id);
     await getDb().delete(users).where(eq(users.id, id));
   } catch (e) {
     return error("error", e);

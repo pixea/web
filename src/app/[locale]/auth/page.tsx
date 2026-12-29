@@ -5,6 +5,8 @@ import { Badge, Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
+import getDb from "@/db";
+import { consented } from "@/shop/consent";
 import { photographer } from "@/studios/server";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
@@ -57,7 +59,11 @@ const AuthPage = async ({
       </Access>
     );
 
-  const { name, email, role } = session.user;
+  const { id, name, email, role } = session.user;
+  const reminders = !!(await getDb()
+    .$client.prepare(`SELECT 1 FROM user WHERE id=? AND ${consented}`)
+    .bind(id)
+    .first());
 
   return (
     <Container className="w-full">
@@ -80,7 +86,7 @@ const AuthPage = async ({
             </Link>
           )}
         </header>
-        <Profile session={session}>
+        <Profile session={session} reminders={reminders}>
           {tab === "orders" && <History user={session.user} />}
         </Profile>
       </section>

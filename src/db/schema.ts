@@ -64,8 +64,8 @@ export const users = sqliteTable(
     emailVerified: integer({ mode: "timestamp_ms" }),
     phone: text(),
     address: json().$type<Partial<Address>>(),
-    // Preserve legacy null (including opt-outs). New accounts follow the bag language.
-    reminderLocale: text().$defaultFn(() => "auto"),
+    // The language someone agreed to reminders and offers in, see shop/consent.ts.
+    reminderLocale: text(),
     cart: json().$type<ShoppingCart>(),
     image: text(),
     ...timestamps(),

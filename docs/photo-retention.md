@@ -29,6 +29,12 @@ Production runs with both switches enabled. These deployment instructions also d
 
 With cleanup and notices enabled, a failed scan or deletion queues one staff alert per UTC day in `retentionLog`. A `cleanup:YYYY-MM-DD` row stays pending until the mail provider accepts it. The next scan retries the oldest pending alert with the same idempotency key even after cleanup succeeds. During a D1 outage the Worker can only attempt direct delivery. Check scheduled Worker failures separately if the database or mail provider is unavailable.
 
+## Consent for reminders and offers
+
+Bag reminders and the discount in the delivery email go only to verified accounts that ticked the box at sign-in or in their account. `user.reminderLocale` holds `sk` or `en` for them. `auto`, the former default, never counted as consent and sends nothing.
+
+Each consent is one `consent:*` row in `retentionLog` with the address, the exact wording and its times. It moves from `agreed` to `withdrawn` when the customer opts out, and to `confirmed` once the daily run has emailed the confirmation. Failed confirmations are retried daily. Confirmed rows are removed after four years, see § 116 of Act 452/2021. Don't clear them earlier. Restoring an older database can bring back a withdrawn consent, so reapply later opt-outs before enabling notices.
+
 ## Complaint records
 
 Keep the original filename, bytes, format, dimensions, print choices, crop and copy count in the order snapshot for the lifetime of the order. Staff can open **Technical details** after the files expire. Replacements belong to the correction record. The original accepted order stays intact.

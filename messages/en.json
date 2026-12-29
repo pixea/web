@@ -375,6 +375,7 @@
     "stale": "This account changed since you opened it. Reload before saving."
   },
   "Auth": {
+    "emails": "Emails from us",
     "title": "Sign in without a password",
     "description": "Enter your email and we’ll send you a one-time code. New here? We’ll create your account.",
     "my": "My",
@@ -497,6 +498,10 @@
       "devices": "Start an order on your phone, finish on a computer"
     },
     "backToOrder": "Back to your order"
+  },
+  "Reminders": {
+    "agree": "Email me reminders and offers",
+    "note": "We’ll remind you of an unfinished order, sometimes with a discount. Turn this off in any email or in your account."
   },
   "AuthVerify": {
     "linkGoogle": "Enter the code we sent to <address>{email}</address>. Next time you can sign in directly with Google.",

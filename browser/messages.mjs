@@ -56,7 +56,7 @@ async function seed(db, locale) {
   if (account)
     await db
       .prepare(
-        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES('buyer',?,1,'auto')",
+        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES('buyer',?,1,'sk')",
       )
       .bind(email)
       .run();

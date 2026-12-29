@@ -2,7 +2,8 @@
 
 import { Field } from "@/components/shop/field";
 import { useTranslations } from "next-intl";
-import { resendCodeAction } from "../actions";
+import { agreeAction, resendCodeAction } from "../actions";
+import { Reminders } from "../reminders";
 import { startLoading } from "@/lib/loading";
 import type { ActionState } from "@/lib/utils";
 import { useState, useActionState } from "react";
@@ -30,9 +31,8 @@ const VerifyForm = ({
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          const token = String(
-            new FormData(event.currentTarget).get("token") ?? "",
-          )
+          const data = new FormData(event.currentTarget);
+          const token = String(data.get("token") ?? "")
             .toUpperCase()
             .replace(/[-\s]/g, "");
           if (!/^[A-Z0-9]{8}$/.test(token)) {
@@ -58,6 +58,8 @@ const VerifyForm = ({
               result.url === window.location.origin + lastPath
             ) {
               startLoading();
+              // Signed in either way: a failed preference must not stop anyone.
+              if (data.has("reminders")) await agreeAction().catch(() => {});
               window.location.replace(lastPath);
               return;
             }
@@ -87,6 +89,9 @@ const VerifyForm = ({
             <ErrorAlert code={error} />
           </div>
         )}
+        <div className="mt-3">
+          <Reminders />
+        </div>
         <button
           type="submit"
           className="btn btn-main mt-4 w-full"

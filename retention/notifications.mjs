@@ -8,8 +8,9 @@ import {
 } from "../src/shop/discounts.ts";
 import { day, sweep } from "./storage.mjs";
 import { selection } from "./cart-summary.mjs";
-import { reminder, stopReminders } from "./reminder.mjs";
+import { reminder, stopped, stopReminders } from "./reminder.mjs";
 import { deadline } from "../src/shop/copy.ts";
+import { consented, withdraw } from "../src/shop/consent.ts";
 import {
   imprint,
   button,
@@ -45,11 +46,7 @@ export async function unsubscribe(request, env) {
     )
   )
     return new Response(null, { status: 403 });
-  await env.DB.prepare(
-    "UPDATE user SET reminderLocale=NULL WHERE id=? AND email=?",
-  )
-    .bind(id, account.email)
-    .run();
+  await withdraw(env.DB, id);
   return new Response(null, { status: 204 });
 }
 
@@ -140,8 +137,43 @@ export async function runRetention(env, now, apply, daily, send) {
   return summary;
 }
 
+async function confirmWithdrawals(db, now, send) {
+  await db
+    .prepare(
+      `DELETE FROM retentionLog
+       WHERE key GLOB 'consent:*' AND state='confirmed' AND since<?`,
+    )
+    .bind(now - 4 * 366 * day)
+    .run();
+  const { results } = await db
+    .prepare(
+      `SELECT key,reason FROM retentionLog
+       WHERE key GLOB 'consent:*' AND state='withdrawn' ORDER BY since LIMIT 50`,
+    )
+    .all();
+  for (const { key, reason } of results) {
+    const { email, locale } = JSON.parse(reason);
+    const { subject, text, html } = stopped(locale);
+    try {
+      await send(key, email, subject, text, undefined, html);
+    } catch {
+      // The next daily run tries again with the same key.
+      console.error("Pixea opt-out confirmation failed", key);
+      continue;
+    }
+    await db
+      .prepare(
+        `UPDATE retentionLog SET state='confirmed',since=?,
+         reason=json_set(reason,'$.confirmed',?) WHERE key=? AND state='withdrawn'`,
+      )
+      .bind(now, now, key)
+      .run();
+  }
+}
+
 export async function notify(env, now, send) {
   const db = env.DB;
+  await confirmWithdrawals(db, now, send);
   const origin =
     env.PIXEA_ENVIRONMENT === "preview"
       ? "https://dev.pixea.sk"
@@ -236,21 +268,16 @@ export async function notify(env, now, send) {
   }
   const bags = await db
     .prepare(
-      "SELECT id,email,cart,reminderLocale FROM user WHERE emailVerified IS NOT NULL AND reminderLocale IN ('sk','en','auto') AND cart IS NOT NULL",
+      `SELECT id,email,cart,reminderLocale locale FROM user
+       WHERE emailVerified IS NOT NULL AND ${consented} AND cart IS NOT NULL`,
     )
     .all();
-  for (const { id, email, cart, reminderLocale } of bags.results) {
+  for (const { id, email, cart, locale } of bags.results) {
     const bag = JSON.parse(cart);
     const stage = bagStage(bag.saved, now);
     const files = bag.items?.flatMap((i) => i.files?.items ?? []);
     if (!stage || !bag.id || !files?.length) continue;
     if (!email) continue;
-    const locale =
-      reminderLocale === "auto"
-        ? bag.locale === "en"
-          ? "en"
-          : "sk"
-        : reminderLocale;
     let offer, catalog;
     await once(
       ["bag", id, bag.id, bag.saved, stage],
@@ -324,7 +351,7 @@ export async function notify(env, now, send) {
             id,
             email,
             cart,
-            reminderLocale,
+            locale,
             ...(offer ? [id, id, productIds(bag.items), catalog] : []),
           );
         if (!offer) return reserve.first();

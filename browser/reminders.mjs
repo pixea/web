@@ -105,9 +105,9 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     const cart = sk ? "/sk/objednavka" : "/en/order";
     await db
       .prepare(
-        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES(?,?,1,'auto')",
+        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES(?,?,1,?)",
       )
-      .bind(id, email)
+      .bind(id, email, locale)
       .run();
     const preference = () =>
       db
@@ -219,7 +219,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     const optOut = await stop.getAttribute("href");
     await stop.click();
     await page.getByRole("button").waitFor();
-    assert.equal(await preference(), "auto");
+    assert.equal(await preference(), locale);
     await capture(page, locale + "-confirm");
     await page.getByRole("button").click();
     await page.getByRole("link").waitFor();
