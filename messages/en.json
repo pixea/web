@@ -504,7 +504,7 @@
   },
   "Reminders": {
     "agree": "Email me reminders and offers",
-    "note": "We’ll remind you of an unfinished order, sometimes with a discount. Turn this off in any email or in your account."
+    "note": "We’ll remind you of an unfinished order, sometimes with a discount. You can turn it off in any email or in your account."
   },
   "AuthVerify": {
     "linkGoogle": "Enter the code we sent to <address>{email}</address>. Next time you can sign in directly with Google.",

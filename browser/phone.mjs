@@ -264,7 +264,7 @@ for (const locale of ["en", "sk"]) {
           await page.getByRole("button", { name: /Open jeseň.jpg/ }).click();
         }
         const dialog = phone.getByRole("dialog");
-        await dialog.getByRole("button", { name: "Adjust crop" }).click();
+        await dialog.getByRole("slider").waitFor();
         await dialog.getByRole("slider").press("End");
         await dialog.getByRole("button", { name: "Save crop" }).click();
         await desktop

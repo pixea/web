@@ -6,7 +6,7 @@ import {
 import { Dialog } from "@radix-ui/themes";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OrderItemFilePayload } from "@/db/validation";
 import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
 import { CropEditor } from "./crop";
@@ -39,9 +39,17 @@ export default function PhotoCheck({
   const t = useTranslations("Order");
   const check = useTranslations("PhotoCheck");
   const format = useFormatter();
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [broken, setBroken] = useState(false);
   const [preview, setPreview] = useState(fit);
+  const cropKey = file.crop ? file.crop.x + "," + file.crop.y : "";
+  const seenCrop = useRef(cropKey);
+  useEffect(() => {
+    if (seenCrop.current === cropKey) return;
+    seenCrop.current = cropKey;
+    setEditing(false);
+  }, [cropKey]);
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   const canOpen =
     file.hasThumbnail &&
@@ -49,6 +57,8 @@ export default function PhotoCheck({
     !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(extension);
   const download = "/api/s3/download?key=" + encodeURIComponent(file.s3Key);
   const cut = !!(fit?.trimX || fit?.trimY);
+  const cropFit = preview ?? fit;
+  const canCrop = !!(cut && canOpen && cropFit);
   const labels = [
     fit?.soft && { Icon: ExclamationTriangleIcon, text: check("soft") },
     cut && {
@@ -59,11 +69,23 @@ export default function PhotoCheck({
   const area = preview && cropArea(preview, file.crop);
   const trim = preview && (preview.trimX || preview.trimY);
   const cm = (pixels: number) => format.number(toCm(pixels, preview));
+  const blur = fit?.soft && (
+    <div className="flex w-full flex-col items-start gap-2">
+      {smaller ?? <p>{check("replace")}</p>}
+      <Dialog.Close>
+        <button type="button" className="btn btn-quiet" onClick={onKeep}>
+          {check("keep")}
+        </button>
+      </Dialog.Close>
+    </div>
+  );
 
   return (
     <Dialog.Root
-      onOpenChange={(open) => {
-        if (!open) setEditing(false);
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setEditing(next && canCrop);
       }}
     >
       <Dialog.Trigger>
@@ -92,15 +114,23 @@ export default function PhotoCheck({
           <Dialog.Description className="text-sm text-[var(--muted)]">
             {formatFileSize(file.size)}
           </Dialog.Description>
-          {editing && preview && canOpen ? (
-            <CropEditor
-              fit={preview}
-              src={download}
-              name={file.name}
-              initial={file.crop}
-              onSave={onCrop}
-              onCancel={() => setEditing(false)}
-            />
+          {editing && canCrop && cropFit ? (
+            <>
+              <CropEditor
+                key={cropKey}
+                fit={cropFit}
+                src={download}
+                name={file.name}
+                initial={file.crop}
+                onSave={async (position) => {
+                  const saved = await onCrop(position);
+                  if (saved) setEditing(false);
+                  return saved;
+                }}
+                onCancel={() => setOpen(false)}
+              />
+              {blur}
+            </>
           ) : (
             <>
               {canOpen ? (
@@ -152,7 +182,7 @@ export default function PhotoCheck({
                           size: cm(trim),
                         })}
                   </p>
-                  {canOpen && fit && (
+                  {canCrop && (
                     <button
                       className="text-link"
                       type="button"
@@ -163,20 +193,7 @@ export default function PhotoCheck({
                   )}
                 </div>
               )}
-              {fit?.soft && (
-                <div className="flex w-full flex-col items-start gap-2">
-                  {smaller ?? <p>{check("replace")}</p>}
-                  <Dialog.Close>
-                    <button
-                      type="button"
-                      className="btn btn-quiet"
-                      onClick={onKeep}
-                    >
-                      {check("keep")}
-                    </button>
-                  </Dialog.Close>
-                </div>
-              )}
+              {blur}
               <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-3">
                 <a
                   href={download}

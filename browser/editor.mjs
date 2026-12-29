@@ -472,8 +472,7 @@ test("ten originals give eight small prints and three large prints through sign-
   await edit.last().click();
   await showPhotos(main);
   await main.getByRole("button", { name: "Open portrait.jpg" }).click();
-  await dialog.getByText(/About 5 cm will be cut off/).waitFor();
-  await dialog.getByRole("button", { name: "Adjust crop" }).click();
+  await dialog.getByRole("slider").waitFor();
   await dialog.getByRole("slider").press("End");
   await dialog.getByRole("button", { name: "Save crop" }).click();
   await dialog.getByText(/cut off the top and 0 cm off the bottom/).waitFor();
@@ -799,11 +798,11 @@ for (const locale of ["sk", "en"]) {
         main,
         en ? /Open butterfly.jpg/ : /Otvoriť butterfly.jpg/,
       );
-      const adjust = button(dialog, en ? "Adjust crop" : "Upraviť orez");
       const saveCrop = button(dialog, en ? "Save crop" : "Uložiť orez");
       const close = button(dialog, en ? "Close" : "Zavrieť");
       const slider = dialog.getByRole("slider");
       await openPhoto.click();
+      await slider.waitFor();
       await dialog.locator("img").evaluate((img) => img.decode());
       assert.doesNotMatch(await dialog.innerText(), /PPI|ostrá|sharp/i);
       if (process.env.PIXEA_REVIEW_EVIDENCE)
@@ -811,14 +810,14 @@ for (const locale of ["sk", "en"]) {
           path: "docs/ux/review/02/" + locale + "-crop.png",
           animations: "disabled",
         });
-      await adjust.click();
       await slider.press("End");
       await button(dialog, en ? "Center" : "Na stred").click();
       assert.equal(await slider.inputValue(), "50");
       await slider.press("Home");
       await button(dialog, en ? "Cancel" : "Zrušiť").click();
       assert.equal((await read()).files.items[0].crop, undefined);
-      await adjust.click();
+      await openPhoto.click();
+      await slider.waitFor();
       const img = dialog.locator("img");
       await img.evaluate((img) => img.decode());
       const box = await img.boundingBox();
@@ -834,16 +833,15 @@ for (const locale of ["sk", "en"]) {
       assert.ok(offset > 80 && offset < 90);
       await capture("reposition");
       await saveCrop.click();
-      await adjust.waitFor();
+      await close.waitFor();
       const cropped = (await read()).files.items[0];
       assert.deepEqual(cropped.crop, { x: offset, y: 50 });
       await close.click();
       await page.reload();
       await openPhoto.click();
-      await adjust.click();
+      await slider.waitFor();
       assert.equal(Number(await slider.inputValue()), offset);
       await button(dialog, en ? "Cancel" : "Zrušiť").click();
-      await close.click();
       await hidePhotos(main);
       await main.getByRole("radio", { name: "10 × 15 cm" }).click();
       await main
