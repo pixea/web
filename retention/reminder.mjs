@@ -2,6 +2,7 @@ import {
   advert,
   imprint,
   button,
+  contactLine,
   contacts,
   letter,
   link,
@@ -125,7 +126,7 @@ export async function reminder(
     t.private,
     t.stop + "\n" + stop,
     advert[locale],
-    help.map(({ label }) => label).join(" · "),
+    contactLine(help),
     imprint(locale).join("\n"),
   ]
     .filter(Boolean)
@@ -142,7 +143,7 @@ export function stopped(locale) {
     text: [
       t.done,
       t.detail,
-      help.map(({ label }) => label).join(" · "),
+      contactLine(help),
       imprint(locale).join("\n"),
     ].join("\n\n"),
     html: letter({

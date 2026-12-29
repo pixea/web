@@ -6,6 +6,8 @@ import {
   button,
   code,
   forApi,
+  contactLine,
+  contacts,
   letter,
   link,
   muted,
@@ -40,7 +42,60 @@ test("every part of an email escapes what people wrote", () => {
   // Slovak law wants the sender in every business email.
   for (const part of ["D.MEDIA, s.r.o.", "Nemcovce 27", "36487708", "14342/P"])
     assert.ok(html.includes(part), part);
+  const card = html.slice(html.indexOf('class="card"'), html.indexOf('class="legal"'));
+  assert.ok(card.includes("Tom &amp;"), "card still holds the message");
+  assert.doesNotMatch(card, /D\.MEDIA, s\.r\.o\.|Nemcovce 27|36487708|14342\/P/);
+  assert.ok(html.indexOf('class="legal"') > html.indexOf('class="card"'));
+  assert.match(html, /class="legal"[\s\S]*text-align:center/);
   onlyLogo({ html, attachments: forApi(attached) });
+});
+
+test("every letter keeps the centered imprint below the card", () => {
+  for (const options of [
+    { locale: "sk", title: "Code", content: text("Body"), footer: "Private" },
+    { locale: "en", title: "Order", content: text("Body"), links: [{ label: "Help", href: "https://pixea.sk" }] },
+    { locale: "sk", title: "Staff", content: text("Body") },
+    {
+      locale: "en",
+      title: "Reminders stopped",
+      content: text("You will not get more reminders."),
+      page: true,
+    },
+  ]) {
+    const html = letter(options);
+    const card = html.slice(html.indexOf('class="card"'), html.indexOf('class="legal"'));
+    for (const part of ["D.MEDIA, s.r.o.", "Nemcovce 27", "36487708", "14342/P"])
+      assert.ok(html.includes(part), options.title + " " + part);
+    assert.doesNotMatch(card, /D\.MEDIA, s\.r\.o\.|36487708/);
+    assert.ok(html.indexOf('class="legal"') > html.indexOf('class="card"'), options.title);
+    assert.match(html, /class="legal"[\s\S]*align="center"[\s\S]*text-align:center/);
+  }
+});
+
+test("contact links are labeled, and a bare contact block gets a heading", () => {
+  const help = contacts("sk");
+  const bare = letter({
+    locale: "sk",
+    title: "Faktúra",
+    content: text("Doklady sú pripravené."),
+    links: help,
+  });
+  assert.match(bare, /Kontakt/);
+  assert.match(bare, /e: <a class="link" href="mailto:info@pixea\.sk"/);
+  assert.match(bare, /tel\.: <a class="link" href="tel:\+421917689801"/);
+  assert.equal(contactLine(help), "e: info@pixea.sk · tel.: 0917 689 801");
+
+  const asked = letter({
+    locale: "en",
+    title: "Order",
+    content: text("Body"),
+    footer: "Questions about this order?",
+    links: contacts("en"),
+  });
+  assert.match(asked, /Questions about this order\?/);
+  assert.doesNotMatch(asked, />Contact</);
+  assert.match(asked, /e: <a class="link" href="mailto:info@pixea\.sk"/);
+  assert.match(asked, /tel\.: <a class="link" href="tel:\+421917689801"/);
 });
 
 test("every email is built from the one template", () => {
