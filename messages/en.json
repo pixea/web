@@ -509,6 +509,7 @@
     "backToOrder": "Back to your order"
   },
   "Reminders": {
+    "signUp": "We email reminders and offers to new accounts. You can turn them off at any time.",
     "agree": "Email me reminders and offers",
     "note": "We’ll remind you of an unfinished order, sometimes with a discount. You can turn it off in any email or in your account."
   },

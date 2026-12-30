@@ -509,6 +509,7 @@
     "backToOrder": "Späť k objednávke"
   },
   "Reminders": {
+    "signUp": "Do nových účtov posielame e-mailom pripomienky a ponuky. Môžete ich kedykoľvek vypnúť.",
     "agree": "Chcem dostávať e-mailom pripomienky a ponuky",
     "note": "Pripomenieme vám nedokončenú objednávku, niekedy aj so zľavou. Viete to vypnúť v každom e-maile alebo vo svojom účte."
   },

@@ -802,6 +802,13 @@ test("reminders and offers start on, leave no consent and stay off after an opt-
   const enter = async (email, locale = "sk") => {
     const { page } = await shop.visit(`/${locale}/auth`);
     const main = page.locator("main");
+    await main
+      .getByText(/posielame e-mailom pripomienky|We email reminders/)
+      .waitFor();
+    if (process.env.IDENTITY_SHOTS)
+      await page.screenshot({
+        path: `${process.env.IDENTITY_SHOTS}/login-${locale}.png`,
+      });
     await main.locator("input[type=email]").fill(email);
     await page.keyboard.press("Enter");
     const code = main.locator("input[name=token]");
