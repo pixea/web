@@ -23,6 +23,11 @@
     "login": "Prihlásiť sa",
     "manageAccount": "Spravovať účet",
     "signedIn": "Prihlásený",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Fotograf",
+      "customer": "Zákazník"
+    },
     "guestAccount": "Nie ste prihlásený.",
     "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {
@@ -504,6 +509,7 @@
     "backToOrder": "Späť k objednávke"
   },
   "Reminders": {
+    "signUp": "Novým zákazníkom posielame e-mailom pripomienky a ponuky. Môžete ich kedykoľvek vypnúť.",
     "agree": "Chcem dostávať e-mailom pripomienky a ponuky",
     "note": "Pripomenieme vám nedokončenú objednávku, niekedy aj so zľavou. Viete to vypnúť v každom e-maile alebo vo svojom účte."
   },

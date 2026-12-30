@@ -64,11 +64,6 @@ async function agreeToReminders(id: string) {
   );
 }
 
-export async function agreeAction() {
-  const session = await auth();
-  if (session?.user?.id) await agreeToReminders(session.user.id);
-}
-
 export const saveAccountAction = async (
   _prevState: unknown,
   formData: FormData,

@@ -784,7 +784,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
 });
 
-test("reminders and offers need a tick, at sign-in or in the account", async (t) => {
+test("reminders and offers start on, leave no consent and stay off after an opt-out", async (t) => {
   const shop = await fixture(t);
   const consents = async () =>
     (
@@ -799,16 +799,21 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
       .prepare("SELECT reminderLocale FROM user WHERE email=?")
       .bind(email)
       .first("reminderLocale");
-  const enter = async (email, tick) => {
-    const { page } = await shop.visit("/sk/auth");
+  const enter = async (email, locale = "sk") => {
+    const { page } = await shop.visit(`/${locale}/auth`);
     const main = page.locator("main");
+    await main
+      .getByText(/posielame e-mailom pripomienky|We email reminders/)
+      .waitFor();
+    if (process.env.IDENTITY_SHOTS)
+      await page.screenshot({
+        path: `${process.env.IDENTITY_SHOTS}/login-${locale}.png`,
+      });
     await main.locator("input[type=email]").fill(email);
     await page.keyboard.press("Enter");
     const code = main.locator("input[name=token]");
     await code.waitFor();
-    const box = main.getByRole("checkbox", { name: /pripomienky a ponuky/ });
-    assert.equal(await box.isChecked(), false);
-    if (tick) await box.check();
+    assert.equal(await main.getByRole("checkbox").count(), 0);
     for (const [width, colorScheme] of [
       [320, "dark"],
       [1280, "light"],
@@ -823,34 +828,54 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
       );
       if (process.env.IDENTITY_SHOTS)
         await page.screenshot({
-          path: `${process.env.IDENTITY_SHOTS}/consent-${width}.png`,
+          path: `${process.env.IDENTITY_SHOTS}/verify-${width}.png`,
         });
     }
     await code.fill(lastCode(shop.mail));
     await page.keyboard.press("Enter");
-    await main.getByRole("tab", { name: "Môj účet" }).waitFor();
+    await main.getByRole("tab", { name: /Môj účet|My account/ }).waitFor();
+    const box = main.getByRole("checkbox", {
+      name: /pripomienky a ponuky|reminders and offers/,
+    });
     return { page, main, box };
   };
 
-  // Signing in without the tick agrees to nothing.
-  const { page, main, box } = await enter("quiet@example.invalid", false);
-  assert.equal(await choice("quiet@example.invalid"), null);
+  // The default follows the language of the sign-up. It is not a consent.
+  await enter("english@example.invalid", "en");
+  assert.equal(await choice("english@example.invalid"), "en");
+  const quiet = await enter("quiet@example.invalid");
+  const { page, main, box } = quiet;
+  assert.equal(await choice("quiet@example.invalid"), "sk");
   assert.deepEqual(await consents(), []);
-  assert.equal(await box.isChecked(), false);
+  assert.equal(await box.isChecked(), true);
 
-  const save = async () => {
+  const save = async ({ page, main }) => {
     await main.getByRole("button", { name: "Uložiť" }).click();
-    await page.getByText("Zmeny sme uložili.", { exact: true }).waitFor();
+    const toast = page
+      .locator(".toast-viewport li")
+      .filter({ hasText: "Zmeny sme uložili." });
+    await toast.waitFor();
+    // Close it, so the next save can't be mistaken for this one.
+    await toast.getByRole("button").click();
+    await toast.waitFor({ state: "detached" });
   };
   await main.locator("input[name=name]").fill("Eva");
-  await save();
+  await save(quiet);
+  assert.equal(await choice("quiet@example.invalid"), "sk");
+  await box.uncheck();
+  await save(quiet);
+  assert.equal(await choice("quiet@example.invalid"), null);
+  assert.deepEqual(await consents(), []);
+  // Signing in again must not switch them back on.
+  const again = await enter("quiet@example.invalid");
+  assert.equal(await again.box.isChecked(), false);
   assert.equal(await choice("quiet@example.invalid"), null);
   await box.check();
-  await save();
+  await save(quiet);
   assert.equal(await choice("quiet@example.invalid"), "sk");
   // Switching it off right away works without reloading the page.
   await box.uncheck();
-  await save();
+  await save(quiet);
   assert.equal(await choice("quiet@example.invalid"), null);
   const [[state, proof]] = await consents();
   assert.equal(state, "withdrawn");
@@ -862,7 +887,7 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
       fullPage: true,
     });
 
-  const willing = await enter("willing@example.invalid", true);
+  const willing = await enter("willing@example.invalid");
   assert.equal(await choice("willing@example.invalid"), "sk");
   assert.equal(await willing.box.isChecked(), true);
   // An old tab still showing the tick must not undo an opt-out made by email.
@@ -871,8 +896,7 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
     .bind("willing@example.invalid")
     .run();
   await willing.main.locator("input[name=name]").fill("Ján");
-  await willing.main.getByRole("button", { name: "Uložiť" }).click();
-  await willing.page.getByText("Zmeny sme uložili.", { exact: true }).waitFor();
+  await save(willing);
   assert.equal(await choice("willing@example.invalid"), null);
   assert.equal(await willing.box.isChecked(), false);
 });
@@ -1194,5 +1218,87 @@ test("account controls keep their size and profile labels follow validation", as
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+  }
+});
+
+test("the account's role sits beside the name in the menus and on the account page", async (t) => {
+  const shop = await fixture(t);
+  const { page, context } = await shop.visit("/sk/auth");
+  await (
+    await verify(shop, context)
+  )();
+  const name = "Alžbeta Kováčová-Hviezdoslavová " + "Dlhomenná".repeat(5);
+  const { id } = await shop.db
+    .prepare("UPDATE user SET name=? WHERE email=? RETURNING id")
+    .bind(name, customer)
+    .first();
+  // A long name continues on the next line, whole and inside its box.
+  const fits = async (box, item) => {
+    const [outer, inner] = [await box.boundingBox(), await item.boundingBox()];
+    assert.ok(inner.x >= outer.x);
+    assert.ok(inner.x + inner.width <= outer.x + outer.width);
+    assert.ok(
+      await item.evaluate(
+        (node) => getComputedStyle(node).textOverflow !== "ellipsis",
+      ),
+    );
+  };
+  for (const [role, sk, en] of [
+    ["customer", "Zákazník", "Customer"],
+    ["photographer", "Fotograf", "Photographer"],
+    ["admin", "Admin", "Admin"],
+  ]) {
+    if (role === "photographer")
+      await shop.db
+        .prepare("INSERT INTO photographer (userId,enabled) VALUES (?,1)")
+        .bind(id)
+        .run();
+    // Staff who also have photographer access are still shown as staff.
+    if (role === "admin")
+      await shop.db
+        .prepare("UPDATE user SET role='admin' WHERE id=?")
+        .bind(id)
+        .run();
+    for (const [locale, label] of [
+      ["sk", sk],
+      ["en", en],
+    ]) {
+      const shot = async (name) => {
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        if (process.env.IDENTITY_SHOTS)
+          await page.screenshot({
+            path: `${process.env.IDENTITY_SHOTS}/role-${role}-${locale}-${name}.png`,
+          });
+      };
+      await page.setViewportSize({ width: 1280, height: 844 });
+      await page.goto(`/${locale}/auth`);
+      await page
+        .locator("main h1")
+        .getByText(label, { exact: true })
+        .waitFor();
+      await page.locator('header button[data-signed-in="true"]:visible').click();
+      const menu = page.getByRole("menu");
+      const badge = menu.getByText(label, { exact: true });
+      await badge.waitFor();
+      await fits(menu, badge);
+      await fits(menu, menu.getByText(name, { exact: true }));
+      await shot("desktop");
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width: 320, height: 844 });
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByText(label, { exact: true }).waitFor();
+      // The sheet slides in.
+      await sheet.evaluate((node) =>
+        Promise.all(node.getAnimations().map(({ finished }) => finished)),
+      );
+      await fits(sheet, sheet.getByText(label, { exact: true }));
+      await fits(sheet, sheet.getByText(name, { exact: true }));
+      await shot("phone");
+    }
   }
 });

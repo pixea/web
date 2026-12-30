@@ -167,7 +167,7 @@ export async function scenario({ page, context, browser }, options) {
             name:
               role === "admin"
                 ? /^Pixea test admin\s*Admin$/
-                : /^Pixea test customer$/,
+                : /^Pixea test customer\s*Customer$/,
             level: 1,
           })
           .waitFor();

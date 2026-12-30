@@ -541,6 +541,13 @@ test("new customers get one verified account without external redirects, retaine
   const user = await session();
   assert.ok(user.verified);
   assert.equal(user.role, "customer");
+  assert.equal(
+    await shop.db
+      .prepare("SELECT reminderLocale FROM user WHERE id=?")
+      .bind(user.id)
+      .first("reminderLocale"),
+    "en",
+  );
   const account = await shop.db
     .prepare("SELECT * FROM account WHERE userId=?")
     .bind(user.id)

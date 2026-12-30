@@ -85,9 +85,12 @@ export async function finishGoogle(credential: string, path: string) {
   jar.delete({ name: google.cookie, secure: google.secure, path: "/" });
 
   const { email, sub } = identity;
-  const user = await googleUser({ email, sub });
-  if (!user) return;
   const locale = await getLocale();
+  const user = await googleUser(
+    { email, sub },
+    locale === "en" ? "en" : "sk",
+  );
+  if (!user) return;
   const target = destination(path, locale);
   if (user.confirm) {
     await signIn("resend", { email, redirect: false, redirectTo: target });

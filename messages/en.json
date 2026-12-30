@@ -23,6 +23,11 @@
     "login": "Log in",
     "manageAccount": "Manage account",
     "signedIn": "Signed in",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Photographer",
+      "customer": "Customer"
+    },
     "guestAccount": "You are not signed in.",
     "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
@@ -504,6 +509,7 @@
     "backToOrder": "Back to your order"
   },
   "Reminders": {
+    "signUp": "We email reminders and offers to new accounts. You can turn them off at any time.",
     "agree": "Email me reminders and offers",
     "note": "We’ll remind you of an unfinished order, sometimes with a discount. You can turn it off in any email or in your account."
   },

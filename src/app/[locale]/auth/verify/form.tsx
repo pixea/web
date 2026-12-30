@@ -2,8 +2,7 @@
 
 import { Field } from "@/components/shop/field";
 import { useTranslations } from "next-intl";
-import { agreeAction, resendCodeAction } from "../actions";
-import { Reminders } from "../reminders";
+import { resendCodeAction } from "../actions";
 import { startLoading } from "@/lib/loading";
 import type { ActionState } from "@/lib/utils";
 import { useState, useActionState } from "react";
@@ -67,8 +66,6 @@ const VerifyForm = ({
               result.url === window.location.origin + lastPath
             ) {
               startLoading();
-              // Signed in either way: a failed preference must not stop anyone.
-              if (data.has("reminders")) await agreeAction().catch(() => {});
               window.location.replace(lastPath);
               return;
             }
@@ -98,9 +95,6 @@ const VerifyForm = ({
             <ErrorAlert code={error} />
           </div>
         )}
-        <div className="mt-3">
-          <Reminders />
-        </div>
         <button
           type="submit"
           className="btn btn-main mt-4 w-full"

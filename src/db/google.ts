@@ -34,7 +34,10 @@ export async function consumeChallenge(nonce: string) {
   return used.length === 1;
 }
 
-export async function googleUser({ email, sub }: Identity) {
+export async function googleUser(
+  { email, sub }: Identity,
+  reminderLocale: "sk" | "en",
+) {
   const db = getDb();
   const linked = await db
     .select({
@@ -74,7 +77,7 @@ export async function googleUser({ email, sub }: Identity) {
 
   const id = crypto.randomUUID();
   await db.batch([
-    db.insert(users).values({ id, email, emailVerified: new Date() }),
+    db.insert(users).values({ id, email, emailVerified: new Date(), reminderLocale }),
     db.insert(accounts).values({
       userId: id,
       type: "oidc",

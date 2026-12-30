@@ -21,6 +21,7 @@ import MobileAccountMenu from "./account";
 
 export default function MobileMenu({
   session,
+  accountRole,
   products,
   hasAbout,
 }: NavigationProps) {
@@ -104,7 +105,11 @@ export default function MobileMenu({
             </Link>
             <hr className="my-4 border-gray-6" />
             {session ? (
-              <MobileAccountMenu session={session} onInteraction={close} />
+              <MobileAccountMenu
+                session={session}
+                role={accountRole}
+                onInteraction={close}
+              />
             ) : (
               <div className="flex flex-col gap-3 py-1">
                 <p className="text-base font-semibold">{t("guestAccount")}</p>

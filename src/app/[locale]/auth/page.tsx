@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Badge, Container } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
+import { accountRole, RoleBadge } from "@/components/account-role";
 import getDb from "@/db";
-import { consented } from "@/shop/consent";
+import { subscribed } from "@/shop/consent";
 import { photographer } from "@/studios/server";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
@@ -61,9 +62,10 @@ const AuthPage = async ({
 
   const { id, name, email, role } = session.user;
   const reminders = !!(await getDb()
-    .$client.prepare(`SELECT 1 FROM user WHERE id=? AND ${consented}`)
+    .$client.prepare(`SELECT 1 FROM user WHERE id=? AND ${subscribed}`)
     .bind(id)
     .first());
+  const studio = !!(await photographer());
 
   return (
     <Container className="w-full">
@@ -72,15 +74,14 @@ const AuthPage = async ({
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <h1>
               {name || t("my") + " Pixea"}
-              {role === "admin" && (
-                <Badge color="yellow" className="ml-3 align-middle">
-                  Admin
-                </Badge>
-              )}
+              <RoleBadge
+                role={accountRole(role, studio)}
+                className="ml-3 align-middle"
+              />
             </h1>
             <p className="mt-1 text-[var(--muted)]">{email}</p>
           </div>
-          {(await photographer()) && (
+          {studio && (
             <Link href="/gallery/manage" className="text-link">
               {locale === "sk" ? "Moje galérie" : "My galleries"} →
             </Link>
