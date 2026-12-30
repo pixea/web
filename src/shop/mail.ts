@@ -1,4 +1,4 @@
-import { consented } from "./consent";
+import { subscribed } from "./consent";
 import { stopLink } from "../../retention/reminder.mjs";
 import { documentById, credited } from "./invoices/ledger";
 import { invoiceNotice } from "./invoices/notice";
@@ -178,10 +178,10 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     } else if (status === "delivered" && !standalone) {
       intro += " " + letter.privacy;
       // The discount belongs to an account, and it is advertising: only
-      // people who agreed to offers get it, with a way to do so.
+      // people who have offers switched on get it, with a way to stop them.
       const account = await getDb()
         .$client.prepare(
-          `SELECT id FROM user WHERE email=? AND emailVerified IS NOT NULL AND ${consented}`,
+          `SELECT id FROM user WHERE email=? AND emailVerified IS NOT NULL AND ${subscribed}`,
         )
         .bind(to)
         .first<{ id: string }>();

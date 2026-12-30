@@ -53,7 +53,7 @@ export default function DesktopNavigation(props: NavigationProps) {
       </Link>
       <div className="flex items-center gap-0.5 lg:gap-2">
         <LanguageMenu products={props.products} />
-        <Personalized session={props.session} />
+        <Personalized session={props.session} role={props.accountRole} />
         <OrderLink {...props} />
       </div>
     </Flex>

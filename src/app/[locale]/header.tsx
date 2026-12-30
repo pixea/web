@@ -2,6 +2,7 @@ import { Container } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
+import { accountRole, type AccountRole } from "@/components/account-role";
 import { readPage } from "@/components/shop-info";
 import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
@@ -9,6 +10,7 @@ import { getCurrentCartItemCountAction } from "@/hooks/useCart/actions";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, hasListing } from "@/lib/catalog";
 import { getTiles } from "@/lib/tiles";
+import { photographer } from "@/studios/server";
 
 export type NavigationProps = {
   products: {
@@ -21,13 +23,15 @@ export type NavigationProps = {
   }[];
   hasAbout: boolean;
   session: Session | null;
+  accountRole: AccountRole;
   cartItemCount: number;
 };
 
 export default async function Header() {
-  const [session, cartItemCount, catalog, tiles, about, locale] =
+  const [session, studio, cartItemCount, catalog, tiles, about, locale] =
     await Promise.all([
       auth(),
+      photographer(),
       getCurrentCartItemCountAction(),
       getCatalog(),
       // A broken product must not take the header down with it.
@@ -57,6 +61,7 @@ export default async function Header() {
         verified: session.user.verified,
       },
     },
+    accountRole: accountRole(session?.user.role, !!studio),
     cartItemCount,
   };
 

@@ -11,14 +11,17 @@ import { DropdownMenu } from "@radix-ui/themes";
 import { Session } from "next-auth";
 import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/[locale]/auth/actions";
+import { RoleBadge, type AccountRole } from "@/components/account-role";
 import useAccountItems from "@/hooks/useAccountItems";
 import useAuthUrl from "@/hooks/useAuthUrl";
 
 const Personalized = ({
   session,
+  role,
   compact = false,
 }: {
   session?: Session | null;
+  role: AccountRole;
   compact?: boolean;
 }) => {
   const t = useTranslations("Header");
@@ -62,13 +65,15 @@ const Personalized = ({
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" size="2" className="min-w-64 max-w-[min(20rem,calc(100vw-1.5rem))]">
-        <DropdownMenu.Label className="!flex !h-auto !flex-col !items-stretch !gap-0.5 !whitespace-normal !py-2">
+        <DropdownMenu.Label className="max-w-[min(18rem,calc(100vw-3.5rem))] !flex !h-auto !flex-col !items-stretch !gap-0.5 !whitespace-normal !py-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
             {t("signedIn")}
-            {session.user.role === "admin" ? " · Admin" : ""}
           </span>
-          <span className="truncate text-base font-semibold text-[var(--ink)]">
-            {identity}
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 truncate text-base font-semibold text-[var(--ink)]">
+              {identity}
+            </span>
+            <RoleBadge role={role} />
           </span>
           {name && email && (
             <span className="truncate text-sm font-normal text-[var(--muted)]">

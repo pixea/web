@@ -1,7 +1,8 @@
 /**
- * Reminders and offers are advertising. § 116 of Act 452/2021 asks for prior
- * consent that we can prove, and for keeping that proof and the confirmation
- * of a withdrawal for four years. Each consent is one retentionLog row:
+ * Reminders and offers are advertising. New accounts start with them on, which
+ * is not consent, so it leaves no record. Ticking the box in the account is:
+ * § 116 of Act 452/2021 asks us to keep that proof and the confirmation of a
+ * withdrawal for four years. Each consent is one retentionLog row:
  * agreed → withdrawn → confirmed (the customer has been told).
  */
 type Statement = { bind(...values: unknown[]): unknown };
@@ -10,8 +11,8 @@ type Database = {
   batch(statements: never[]): unknown;
 };
 
-/** Only an explicit choice counts. Older accounts hold an automatic "auto". */
-export const consented = "reminderLocale IN ('sk','en')";
+/** NULL is off, also after an opt-out. Older accounts may hold an unused "auto". */
+export const subscribed = "reminderLocale IN ('sk','en')";
 
 export async function agree(
   db: Database,
@@ -24,7 +25,7 @@ export async function agree(
     db
       .prepare(
         `UPDATE user SET reminderLocale=? WHERE id=? AND email IS NOT NULL
-         AND emailVerified IS NOT NULL AND (${consented}) IS NOT TRUE`,
+         AND emailVerified IS NOT NULL AND (${subscribed}) IS NOT TRUE`,
       )
       .bind(locale, id),
     db

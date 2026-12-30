@@ -12,8 +12,14 @@ import {
 } from "./db/schema";
 import { Address } from "./db/address";
 import { linkAfterCode } from "./db/google";
-import { createSession, sessionAge } from "./db/sign-in";
+import {
+  createSession,
+  createUser,
+  localeCookie,
+  sessionAge,
+} from "./db/sign-in";
 import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 
 declare module "next-auth" {
   interface Session {
@@ -51,6 +57,7 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
         verificationTokensTable: verificationTokens,
       }),
       createSession,
+      createUser,
     },
     session: { maxAge: sessionAge },
     providers: [Resend(resendConfig)],
@@ -65,12 +72,14 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth(
         if (!user.email) return false;
         const jar = await cookies();
         if (email?.verificationRequest) {
-          jar.set("email", user.email, {
+          const options = {
             httpOnly: true,
             sameSite: "lax",
             path: "/",
             maxAge: 3600,
-          });
+          } as const;
+          jar.set("email", user.email, options);
+          jar.set(localeCookie, await getLocale(), options);
           return true;
         }
         // Only a code requested here may transfer this browser's photos.

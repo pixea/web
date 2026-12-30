@@ -23,6 +23,11 @@
     "login": "Prihlásiť sa",
     "manageAccount": "Spravovať účet",
     "signedIn": "Prihlásený",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Fotograf",
+      "customer": "Zákazník"
+    },
     "guestAccount": "Nie ste prihlásený.",
     "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {

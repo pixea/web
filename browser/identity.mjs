@@ -784,7 +784,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
 });
 
-test("reminders and offers need a tick in the account, never at sign-in", async (t) => {
+test("reminders and offers start on, leave no consent and stay off after an opt-out", async (t) => {
   const shop = await fixture(t);
   const consents = async () =>
     (
@@ -799,8 +799,8 @@ test("reminders and offers need a tick in the account, never at sign-in", async 
       .prepare("SELECT reminderLocale FROM user WHERE email=?")
       .bind(email)
       .first("reminderLocale");
-  const enter = async (email) => {
-    const { page } = await shop.visit("/sk/auth");
+  const enter = async (email, locale = "sk") => {
+    const { page } = await shop.visit(`/${locale}/auth`);
     const main = page.locator("main");
     await main.locator("input[type=email]").fill(email);
     await page.keyboard.press("Enter");
@@ -826,17 +826,21 @@ test("reminders and offers need a tick in the account, never at sign-in", async 
     }
     await code.fill(lastCode(shop.mail));
     await page.keyboard.press("Enter");
-    await main.getByRole("tab", { name: "Môj účet" }).waitFor();
-    const box = main.getByRole("checkbox", { name: /pripomienky a ponuky/ });
+    await main.getByRole("tab", { name: /Môj účet|My account/ }).waitFor();
+    const box = main.getByRole("checkbox", {
+      name: /pripomienky a ponuky|reminders and offers/,
+    });
     return { page, main, box };
   };
 
-  // Signing in agrees to nothing.
+  // The default follows the language of the sign-up. It is not a consent.
+  await enter("english@example.invalid", "en");
+  assert.equal(await choice("english@example.invalid"), "en");
   const quiet = await enter("quiet@example.invalid");
   const { page, main, box } = quiet;
-  assert.equal(await choice("quiet@example.invalid"), null);
+  assert.equal(await choice("quiet@example.invalid"), "sk");
   assert.deepEqual(await consents(), []);
-  assert.equal(await box.isChecked(), false);
+  assert.equal(await box.isChecked(), true);
 
   const save = async ({ page, main }) => {
     await main.getByRole("button", { name: "Uložiť" }).click();
@@ -850,6 +854,14 @@ test("reminders and offers need a tick in the account, never at sign-in", async 
   };
   await main.locator("input[name=name]").fill("Eva");
   await save(quiet);
+  assert.equal(await choice("quiet@example.invalid"), "sk");
+  await box.uncheck();
+  await save(quiet);
+  assert.equal(await choice("quiet@example.invalid"), null);
+  assert.deepEqual(await consents(), []);
+  // Signing in again must not switch them back on.
+  const again = await enter("quiet@example.invalid");
+  assert.equal(await again.box.isChecked(), false);
   assert.equal(await choice("quiet@example.invalid"), null);
   await box.check();
   await save(quiet);
@@ -869,9 +881,6 @@ test("reminders and offers need a tick in the account, never at sign-in", async 
     });
 
   const willing = await enter("willing@example.invalid");
-  await willing.main.locator("input[name=name]").fill("Jana");
-  await willing.box.check();
-  await save(willing);
   assert.equal(await choice("willing@example.invalid"), "sk");
   assert.equal(await willing.box.isChecked(), true);
   // An old tab still showing the tick must not undo an opt-out made by email.
@@ -1202,5 +1211,72 @@ test("account controls keep their size and profile labels follow validation", as
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+  }
+});
+
+test("the account's role sits beside the name in the menus and on the account page", async (t) => {
+  const shop = await fixture(t);
+  const { page, context } = await shop.visit("/sk/auth");
+  await (
+    await verify(shop, context)
+  )();
+  const { id } = await shop.db
+    .prepare("UPDATE user SET name=? WHERE email=? RETURNING id")
+    .bind("Alžbeta Kováčová-Hviezdoslavová", customer)
+    .first();
+  for (const [role, sk, en] of [
+    ["customer", "Zákazník", "Customer"],
+    ["photographer", "Fotograf", "Photographer"],
+    ["admin", "Admin", "Admin"],
+  ]) {
+    if (role === "photographer")
+      await shop.db
+        .prepare("INSERT INTO photographer (userId,enabled) VALUES (?,1)")
+        .bind(id)
+        .run();
+    // Staff who also have photographer access are still shown as staff.
+    if (role === "admin")
+      await shop.db
+        .prepare("UPDATE user SET role='admin' WHERE id=?")
+        .bind(id)
+        .run();
+    for (const [locale, label] of [
+      ["sk", sk],
+      ["en", en],
+    ]) {
+      const shot = async (name) => {
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        if (process.env.IDENTITY_SHOTS)
+          await page.screenshot({
+            path: `${process.env.IDENTITY_SHOTS}/role-${role}-${locale}-${name}.png`,
+          });
+      };
+      await page.setViewportSize({ width: 1280, height: 844 });
+      await page.goto(`/${locale}/auth`);
+      await page
+        .locator("main h1")
+        .getByText(label, { exact: true })
+        .waitFor();
+      await page.locator('header button[data-signed-in="true"]:visible').click();
+      const menu = page.getByRole("menu");
+      const badge = menu.getByText(label, { exact: true });
+      await badge.waitFor();
+      // A long name gives way to the role.
+      const [outer, inner] = [await menu.boundingBox(), await badge.boundingBox()];
+      assert.ok(inner.x + inner.width <= outer.x + outer.width);
+      await shot("desktop");
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width: 320, height: 844 });
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(label, { exact: true })
+        .waitFor();
+      await shot("phone");
+    }
   }
 });

@@ -10,7 +10,7 @@ import { day, sweep } from "./storage.mjs";
 import { selection } from "./cart-summary.mjs";
 import { reminder, stopped, stopReminders } from "./reminder.mjs";
 import { deadline } from "../src/shop/copy.ts";
-import { consented, withdraw } from "../src/shop/consent.ts";
+import { subscribed, withdraw } from "../src/shop/consent.ts";
 import {
   imprint,
   button,
@@ -270,7 +270,7 @@ export async function notify(env, now, send) {
   const bags = await db
     .prepare(
       `SELECT id,email,cart,reminderLocale locale FROM user
-       WHERE emailVerified IS NOT NULL AND ${consented} AND cart IS NOT NULL`,
+       WHERE emailVerified IS NOT NULL AND ${subscribed} AND cart IS NOT NULL`,
     )
     .all();
   for (const { id, email, cart, locale } of bags.results) {

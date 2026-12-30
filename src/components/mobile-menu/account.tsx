@@ -8,15 +8,18 @@ import { logoutAction } from "@/app/[locale]/auth/actions";
 
 import { Link } from "@/i18n/navigation";
 import { ArrowLeftEndOnRectangleIcon } from "@heroicons/react/24/outline";
+import { RoleBadge, type AccountRole } from "@/components/account-role";
 import useAccountItems from "@/hooks/useAccountItems";
 import { Session } from "next-auth";
 
 const MobileAccountMenu = ({
   onInteraction,
   session,
+  role,
 }: {
   onInteraction: () => void;
   session: Session;
+  role: AccountRole;
 }) => {
   const t = useTranslations("Header");
   const [open, setOpen] = useState(true);
@@ -32,10 +35,12 @@ const MobileAccountMenu = ({
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold uppercase tracking-wide">
             {t("signedIn")}
-            {session.user.role === "admin" ? " · Admin" : ""}
           </span>
-          <span className="block break-words font-semibold text-[var(--ink)]">
-            {identity}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
+              {identity}
+            </span>
+            <RoleBadge role={role} />
           </span>
           {name && email && (
             <span className="block break-all text-sm font-normal text-[var(--muted)]">
