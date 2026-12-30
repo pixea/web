@@ -1,4 +1,4 @@
-import { seller } from "../../lib/seller.ts";
+import type { Seller } from "../../lib/shop-details.ts";
 import { z } from "zod";
 import {
   allocation,
@@ -112,7 +112,7 @@ export type Details = {
   agreement?: Snapshot["terms"];
   locale: Locales;
   reference: string;
-  seller: Omit<typeof seller, "register"> & { register?: string };
+  seller: Omit<Seller, "register"> & { register?: string };
   buyer: Billing;
   email: string;
   structuredDelivery: "outside" | "review" | "verteco";
@@ -248,6 +248,7 @@ export function prepare(
   command: Instruction,
   history: Issued[],
   now: number,
+  seller: Seller,
   mode?: "verteco",
 ) {
   const snapshot: Snapshot = JSON.parse(sale.snapshot);
@@ -266,13 +267,9 @@ export function prepare(
     history.some(
       (doc) =>
         doc.orderId !== sale.id ||
-        JSON.stringify({
-          ...doc.snapshot.seller,
-          register:
-            doc.snapshot.version === 1
-              ? seller.register
-              : doc.snapshot.seller.register,
-        }) !== JSON.stringify(seller) ||
+        // The company may move or change its name, but stays the same one.
+        doc.snapshot.seller.companyId !== seller.companyId ||
+        doc.snapshot.seller.taxId !== seller.taxId ||
         doc.snapshot.email !== sale.email ||
         doc.snapshot.reference !== sale.reference ||
         doc.snapshot.locale !== locale ||

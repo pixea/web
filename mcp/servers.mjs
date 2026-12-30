@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import contact from "../content/contact.json" with { type: "json" };
-import { contactDetails } from "../src/lib/shop-content.ts";
+import { defaults } from "../src/lib/shop-details.ts";
 import { deliveryFees } from "../src/shop/delivery.ts";
 import { indexPoints, matchPoints } from "../src/shop/locations.ts";
 import { quoteItem } from "../src/utils/pricing.ts";
@@ -24,6 +23,7 @@ const unavailable = (message) => ({
 export function customerServer(
   loadCatalog,
   loadShipping = async () => undefined,
+  loadDetails = async () => defaults,
 ) {
   const catalog = async (locale) =>
     (await loadCatalog(locale)).filter(
@@ -95,8 +95,9 @@ export function customerServer(
         }
       }
       const sk = locale === "sk";
+      const { email, phone } = await loadDetails();
       return result({
-        support: contactDetails(contact),
+        support: { email, phone },
         contactPath: sk ? "/sk/kontakt" : "/en/contact",
         orderPath: sk ? "/sk/objednavka" : "/en/order",
         currency: "EUR",

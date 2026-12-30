@@ -4,9 +4,13 @@ import {
   attached,
   button,
   contactLine,
-  contacts,
   letter,
 } from "../../emails/template.ts";
+import {
+  contactLinks,
+  loadShop,
+  type ShopDetails,
+} from "../../lib/shop-details.ts";
 
 type Recipient = { id: string; email: string; reference: string };
 
@@ -14,6 +18,7 @@ export function invoiceNotice(
   origin: string,
   order: Recipient,
   message: Message,
+  shop: ShopDetails,
 ) {
   const { locale, subject } = message;
   if (
@@ -32,9 +37,10 @@ export function invoiceNotice(
     encodeURIComponent(order.id) +
     "#documents";
   const href = origin + path;
-  const help = contacts(locale);
+  const help = contactLinks(shop, locale);
   const html = letter({
     locale,
+    shop,
     title: subject,
     preview: summary,
     aside: summary,
@@ -51,7 +57,7 @@ export function invoiceNotice(
       summary,
       label + " " + href,
       contactLine(help),
-      imprint(locale).join("\n"),
+      imprint(locale, shop).join("\n"),
     ].join("\n\n"),
     html,
     attachments: attached,
@@ -76,12 +82,14 @@ export async function notifyInvoices(
     ORDER BY q.tried,q.rowid LIMIT 8`,
     )
     .all<Recipient & { notice: string }>();
+  if (!results.length) return;
+  const shop = await loadShop(db);
   for (const order of results)
     await deliver(
       db,
       order.id,
       false,
-      async (message) => invoiceNotice(origin, order, message),
+      async (message) => invoiceNotice(origin, order, message, shop),
       send,
       order.notice,
     );

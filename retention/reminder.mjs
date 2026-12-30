@@ -3,7 +3,6 @@ import {
   imprint,
   button,
   contactLine,
-  contacts,
   letter,
   link,
   muted,
@@ -16,7 +15,7 @@ import { EncryptJWT, jwtDecrypt } from "jose";
 import { deadline, money } from "../src/shop/copy.ts";
 import { withdraw } from "../src/shop/consent.ts";
 import { returnToken } from "./resume.mjs";
-import support from "../content/contact.json" with { type: "json" };
+import { contactLinks, loadShop } from "../src/lib/shop-details.ts";
 
 const words = {
   sk: {
@@ -77,6 +76,7 @@ export async function stopLink(origin, locale, secret, id, email) {
 }
 
 export async function reminder(
+  shop,
   origin,
   locale,
   secret,
@@ -93,10 +93,11 @@ export async function reminder(
   const resume =
     origin + path + "#" + (await returnToken(secret, id, email, bag, now));
   const stop = await stopLink(origin, locale, secret, id, email);
-  const help = contacts(locale);
+  const help = contactLinks(shop, locale);
   const [promotion, deadline] = offer ? offerCopy(locale, offer) : [];
   const html = letter({
     locale,
+    shop,
     title,
     preview: intro || title,
     content:
@@ -127,7 +128,7 @@ export async function reminder(
     t.stop + "\n" + stop,
     advert[locale],
     contactLine(help),
-    imprint(locale).join("\n"),
+    imprint(locale, shop).join("\n"),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -135,19 +136,20 @@ export async function reminder(
 }
 
 /** The law asks us to confirm in writing that someone's consent has ended. */
-export function stopped(locale) {
+export function stopped(locale, shop) {
   const t = words[locale];
-  const help = contacts(locale);
+  const help = contactLinks(shop, locale);
   return {
     subject: "Pixea · " + t.done,
     text: [
       t.done,
       t.detail,
       contactLine(help),
-      imprint(locale).join("\n"),
+      imprint(locale, shop).join("\n"),
     ].join("\n\n"),
     html: letter({
       locale,
+      shop,
       title: t.done,
       preview: t.detail,
       content: paragraph(t.detail),
@@ -159,11 +161,13 @@ export function stopped(locale) {
 export async function stopReminders(request, env, params) {
   const locale = params.get("lang") === "en" ? "en" : "sk";
   const t = words[locale];
+  const shop = await loadShop(env.DB);
   const home = link(t.back, "/" + locale);
   function page(title, detail, action, status = 200) {
     return new Response(
       letter({
         locale,
+        shop,
         title,
         content: paragraph(detail) + action,
         page: true,
@@ -185,7 +189,7 @@ export async function stopReminders(request, env, params) {
     return page(
       t.error,
       t.help,
-      link(support.email, "mailto:" + support.email),
+      link(shop.email, "mailto:" + shop.email),
       400,
     );
   }

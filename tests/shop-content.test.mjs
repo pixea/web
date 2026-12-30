@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { approvedPage, contactDetails } from "../src/lib/shop-content.ts";
+import { approvedPage } from "../src/lib/shop-content.ts";
+import { defaults, fill } from "../src/lib/shop-details.ts";
 
 test("only approved, supported content is published", () => {
   assert.equal(approvedPage(), null);
@@ -28,20 +29,6 @@ test("only approved, supported content is published", () => {
   );
 });
 
-test("omit absent or invalid contact methods independently", () => {
-  assert.deepEqual(contactDetails({ email: "hello@example.com", phone: "" }), {
-    email: "hello@example.com",
-    phone: null,
-  });
-  assert.deepEqual(
-    contactDetails({ email: "a?b@example.com", phone: "+1 202 555 0142" }),
-    {
-      email: null,
-      phone: "+1 202 555 0142",
-    },
-  );
-});
-
 test("the terms and privacy texts are complete in both languages", async () => {
   const { default: en } = await import("../content/en.json", {
     with: { type: "json" },
@@ -50,7 +37,8 @@ test("the terms and privacy texts are complete in both languages", async () => {
     with: { type: "json" },
   });
   for (const page of ["terms", "privacy"]) {
-    const count = [en, sk].map(({ [page]: { markdown } }) => {
+    const count = [en, sk].map(({ [page]: text }) => {
+      const markdown = fill(text.markdown, defaults, "sk");
       assert.ok(approvedPage({ approved: true, markdown }), page);
       assert.match(markdown, /D\.MEDIA, s\.r\.o\.[^]*36487708/);
       return markdown.match(/^## /gm).length;

@@ -13,6 +13,7 @@ import { readFile } from "node:fs/promises";
 import { remaining } from "../src/shop/invoices/allocation.ts";
 import { renderInvoice } from "../src/shop/invoices/pdf.ts";
 import { notifyInvoices } from "../src/shop/invoices/notice.ts";
+import { defaults, saveShop } from "../src/lib/shop-details.ts";
 import { shippingQuote } from "../src/shop/delivery.ts";
 
 const now = Date.parse("2026-01-03T11:00:00Z");
@@ -215,6 +216,40 @@ test("a confirmed Fio advance funds a single supply, credit notes do not settle 
     ),
   );
   assert.deepEqual((await documents(db, "1"))[1], final);
+
+  // The company moves. New documents say so, issued ones stay as they were,
+  // and an older order can still be corrected.
+  await db
+    .prepare(
+      `UPDATE "order" SET snapshot=json_set(snapshot,'$.checkout.billing.name',?) WHERE id='1'`,
+    )
+    .bind(buyer.name)
+    .run();
+  const seller = { ...defaults.seller, street: "Nová 5" };
+  await db.prepare("INSERT INTO user(id) VALUES(?)").bind(staff).run();
+  assert.equal(await saveShop(db, { ...defaults, seller }, 0, staff), true);
+  const later = await issue(
+    db,
+    "1",
+    {
+      ...correction,
+      previousId: credit.id,
+      total: 2400,
+      allocation: split([product(200)]),
+    },
+    staff,
+    now,
+  );
+  assert.equal(later.snapshot.seller.street, "Nová 5");
+  assert.equal(later.number, "PX-D-2026-000002");
+  assert.deepEqual((await documents(db, "1"))[1], final);
+  assert.equal(final.snapshot.seller.street, defaults.seller.street);
+  // Another company can't take over its invoices.
+  const other = { ...seller, companyId: "00000019" };
+  assert.equal(
+    await saveShop(db, { ...defaults, seller: other }, 1, staff),
+    false,
+  );
 });
 
 test("partial advance and collection stay separate from the supply date and paid amount", async (t) => {

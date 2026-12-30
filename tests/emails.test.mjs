@@ -7,7 +7,6 @@ import {
   code,
   forApi,
   contactLine,
-  contacts,
   letter,
   link,
   muted,
@@ -15,12 +14,14 @@ import {
   rows,
   text,
 } from "../src/emails/template.ts";
+import { contactLinks, defaults } from "../src/lib/shop-details.ts";
 import { onlyLogo } from "./letter.mjs";
 
 const nasty = `<b onclick="x">Tom & "Eva"</b>`;
 
 test("every part of an email escapes what people wrote", () => {
   const html = letter({
+    shop: defaults,
     locale: "sk",
     title: nasty,
     preview: nasty,
@@ -62,7 +63,7 @@ test("every letter keeps the centered imprint below the card", () => {
       page: true,
     },
   ]) {
-    const html = letter(options);
+    const html = letter({ shop: defaults, ...options });
     const card = html.slice(html.indexOf('class="card"'), html.indexOf('class="legal"'));
     for (const part of ["D.MEDIA, s.r.o.", "Nemcovce 27", "36487708", "14342/P"])
       assert.ok(html.includes(part), options.title + " " + part);
@@ -73,8 +74,9 @@ test("every letter keeps the centered imprint below the card", () => {
 });
 
 test("contact links are labeled, and a bare contact block gets a heading", () => {
-  const help = contacts("sk");
+  const help = contactLinks(defaults, "sk");
   const bare = letter({
+    shop: defaults,
     locale: "sk",
     title: "Faktúra",
     content: text("Doklady sú pripravené."),
@@ -86,11 +88,12 @@ test("contact links are labeled, and a bare contact block gets a heading", () =>
   assert.equal(contactLine(help), "e: info@pixea.sk · tel.: 0917 689 801");
 
   const asked = letter({
+    shop: defaults,
     locale: "en",
     title: "Order",
     content: text("Body"),
     footer: "Questions about this order?",
-    links: contacts("en"),
+    links: contactLinks(defaults, "en"),
   });
   assert.match(asked, /Questions about this order\?/);
   assert.doesNotMatch(asked, />Contact</);

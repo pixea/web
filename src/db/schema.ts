@@ -1,5 +1,6 @@
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
+import type { ShopDetails } from "@/lib/shop-details";
 import type { Snapshot } from "@/shop/model";
 import { Locales } from "@/i18n/locales";
 import { InferSelectModel, sql } from "drizzle-orm";
@@ -573,6 +574,15 @@ export const retentionLog = sqliteTable("retentionLog", {
   reason: text().notNull(),
 });
 
+/** Every version of the shop's contact and company details, see
+ *  lib/shop-details.ts. The newest one is in use and none is ever edited. */
+export const shopDetails = sqliteTable("shopDetails", {
+  id: integer().primaryKey(),
+  details: json().$type<ShopDetails>().notNull(),
+  changedBy: text().references(() => users.id, { onDelete: "set null" }),
+  changedAt: integer().notNull(),
+});
+
 export const invoices = sqliteTable(
   "invoice",
   {
@@ -632,8 +642,7 @@ export const refundDrafts = sqliteTable(
     orderId: text()
       .notNull()
       .references(() => orders.id),
-    paymentId: text()
-      .references(() => bankMovements.id),
+    paymentId: text().references(() => bankMovements.id),
     cents: integer().notNull(),
     beneficiary: text().notNull(),
     iban: text().notNull(),
