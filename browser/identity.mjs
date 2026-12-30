@@ -784,7 +784,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByText("Zatiaľ nemáte žiadne objednávky.").waitFor();
 });
 
-test("reminders and offers need a tick, at sign-in or in the account", async (t) => {
+test("reminders and offers need a tick in the account, never at sign-in", async (t) => {
   const shop = await fixture(t);
   const consents = async () =>
     (
@@ -799,16 +799,14 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
       .prepare("SELECT reminderLocale FROM user WHERE email=?")
       .bind(email)
       .first("reminderLocale");
-  const enter = async (email, tick) => {
+  const enter = async (email) => {
     const { page } = await shop.visit("/sk/auth");
     const main = page.locator("main");
     await main.locator("input[type=email]").fill(email);
     await page.keyboard.press("Enter");
     const code = main.locator("input[name=token]");
     await code.waitFor();
-    const box = main.getByRole("checkbox", { name: /pripomienky a ponuky/ });
-    assert.equal(await box.isChecked(), false);
-    if (tick) await box.check();
+    assert.equal(await main.getByRole("checkbox").count(), 0);
     for (const [width, colorScheme] of [
       [320, "dark"],
       [1280, "light"],
@@ -823,34 +821,42 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
       );
       if (process.env.IDENTITY_SHOTS)
         await page.screenshot({
-          path: `${process.env.IDENTITY_SHOTS}/consent-${width}.png`,
+          path: `${process.env.IDENTITY_SHOTS}/verify-${width}.png`,
         });
     }
     await code.fill(lastCode(shop.mail));
     await page.keyboard.press("Enter");
     await main.getByRole("tab", { name: "Môj účet" }).waitFor();
+    const box = main.getByRole("checkbox", { name: /pripomienky a ponuky/ });
     return { page, main, box };
   };
 
-  // Signing in without the tick agrees to nothing.
-  const { page, main, box } = await enter("quiet@example.invalid", false);
+  // Signing in agrees to nothing.
+  const quiet = await enter("quiet@example.invalid");
+  const { page, main, box } = quiet;
   assert.equal(await choice("quiet@example.invalid"), null);
   assert.deepEqual(await consents(), []);
   assert.equal(await box.isChecked(), false);
 
-  const save = async () => {
+  const save = async ({ page, main }) => {
     await main.getByRole("button", { name: "Uložiť" }).click();
-    await page.getByText("Zmeny sme uložili.", { exact: true }).waitFor();
+    const toast = page
+      .locator(".toast-viewport li")
+      .filter({ hasText: "Zmeny sme uložili." });
+    await toast.waitFor();
+    // Close it, so the next save can't be mistaken for this one.
+    await toast.getByRole("button").click();
+    await toast.waitFor({ state: "detached" });
   };
   await main.locator("input[name=name]").fill("Eva");
-  await save();
+  await save(quiet);
   assert.equal(await choice("quiet@example.invalid"), null);
   await box.check();
-  await save();
+  await save(quiet);
   assert.equal(await choice("quiet@example.invalid"), "sk");
   // Switching it off right away works without reloading the page.
   await box.uncheck();
-  await save();
+  await save(quiet);
   assert.equal(await choice("quiet@example.invalid"), null);
   const [[state, proof]] = await consents();
   assert.equal(state, "withdrawn");
@@ -862,7 +868,10 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
       fullPage: true,
     });
 
-  const willing = await enter("willing@example.invalid", true);
+  const willing = await enter("willing@example.invalid");
+  await willing.main.locator("input[name=name]").fill("Jana");
+  await willing.box.check();
+  await save(willing);
   assert.equal(await choice("willing@example.invalid"), "sk");
   assert.equal(await willing.box.isChecked(), true);
   // An old tab still showing the tick must not undo an opt-out made by email.
@@ -871,8 +880,7 @@ test("reminders and offers need a tick, at sign-in or in the account", async (t)
     .bind("willing@example.invalid")
     .run();
   await willing.main.locator("input[name=name]").fill("Ján");
-  await willing.main.getByRole("button", { name: "Uložiť" }).click();
-  await willing.page.getByText("Zmeny sme uložili.", { exact: true }).waitFor();
+  await save(willing);
   assert.equal(await choice("willing@example.invalid"), null);
   assert.equal(await willing.box.isChecked(), false);
 });
