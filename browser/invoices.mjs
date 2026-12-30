@@ -283,7 +283,13 @@ for (const locale of ["sk", "en"])
       await button(review, sk ? "Poslať znova" : "Resend")
         .first()
         .click();
-      await review.getByRole("status").waitFor();
+      await review
+        .page()
+        .locator(".toast-viewport li")
+        .filter({
+          hasText: sk ? "Pridané na odoslanie" : "Queued for delivery",
+        })
+        .waitFor();
       const refund = review.locator("[data-refund]");
       if (!sk) {
         assert.equal(await refund.count(), 0);

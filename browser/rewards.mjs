@@ -59,7 +59,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   await mode.selectOption("random");
   await staff.locator("input[name=rates]").fill("5, 5");
   await staff.getByRole("button", { name: "Save" }).click();
-  await staff.getByRole("alert").waitFor();
+  await admin.locator('.toast-viewport li[data-type="error"]').waitFor();
   await staff.locator("input[name=rates]").fill("5, 10");
   await staff.locator("input[name=minimum]").fill("12.50");
   await save();

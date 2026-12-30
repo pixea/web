@@ -30,7 +30,7 @@ export default function MobileNavigation(props: NavigationProps) {
           className="hidden dark:block"
         />
       </Link>
-      <div className="flex items-center gap-2 max-[359px]:gap-1">
+      <div className="flex items-center gap-2 max-[419px]:gap-1">
         <LanguageMenu products={props.products} />
         <Personalized
           session={props.session}

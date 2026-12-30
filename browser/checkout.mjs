@@ -876,7 +876,9 @@ for (const locale of ["en", "sk"]) {
               "SELECT reminderLocale FROM user WHERE email='guest@example.invalid'",
             )
             .first("reminderLocale"),
-          null,
+          // New accounts get reminders. Opened from an email there is no
+          // language cookie, so they fall back to Slovak.
+          "sk",
         );
       assert.equal(mail.length, 4);
     },
