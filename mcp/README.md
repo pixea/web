@@ -8,14 +8,14 @@ The web app and MCP tools call the same TypeScript operations. The operations ow
 flowchart TD
   Web["Next.js pages and actions"] --> API["Shared Pixea operations"]
   Customer["Pixea customer MCP"] --> API
-  Partner["Pixea Galleries MCP"] --> API
+  Professionals["Pixea Professionals MCP"] --> API
   Staff["Private staff MCP"] --> API
   API --> D1["D1 records"]
   API --> R2["Private R2 photos"]
   API --> Mail["Mail queue"]
 ```
 
-For remote access, put three Streamable HTTP routes on the existing Worker. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses Galleries. Staff approve photographers through the private back office. A person with multiple roles can connect each independently.
+The proposed Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff approve photographers through the private back office. A person with multiple roles can connect each independently.
 
 ## Implemented reads
 
@@ -25,7 +25,7 @@ For remote access, put three Streamable HTTP routes on the existing Worker. Reso
 | Customer | `shop_information` | [contactDetails](../src/lib/shop-content.ts) and [deliveryFees](../src/shop/delivery.ts) supply public support and available delivery and payment pairs. |
 | Customer | `find_pickup_points` | [matchPoints](../src/shop/locations.ts) searches town, street and postcode. Results come in pages of 20. |
 | Customer | `quote_prints` | [quoteItem](../src/utils/pricing.ts) and deliveryFees calculate a single line in euro cents. A quote excludes other items, account prices and rewards. |
-| Galleries | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks photographer approval, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
+| Professionals | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks photographer approval, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
 | Staff | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history. |
 
 For individual prints use one copy count per photo. Four plus three yields seven prints. For a set, repeat the set count for each photo. Two photos with three copies each yield three sets. When checkout is paused, an item quote still works and there are no shipping options.
@@ -45,7 +45,7 @@ Connect a local MCP client over stdio with command `node` and the absolute path 
 | Argument | Try this request |
 | --- | --- |
 | `customer` | What would four copies of one 10 × 15 cm print and three of another cost? |
-| `partner` | Which of my galleries are shared, private or expired? |
+| `professionals` | Which of my galleries are shared, private or expired? |
 | `staff` | Show processed jobs, then check cancelled orders in history. |
 
 To verify the same records across surfaces, run `npm run cf:check`, follow the [browser setup](../browser/README.md#local-development) and run `node --test mcp/journey.mjs` with local Chromium. This check creates and renames a gallery in a browser while a connected MCP client reads from that Worker's disposable D1. The next tool call must see each change.
@@ -62,4 +62,4 @@ To verify the same records across surfaces, run `npm run cf:check`, follow the [
 - Use the existing upload and cart operations for client attachments. Scope transfers to the intended cart or gallery, validate file limits and stream bytes to private storage. Do not pass permanent file URLs, invitation secrets or binary data through chat. Respect proof and expiry restrictions.
 - Let a customer open a web cart in chat and vice versa. A checkout review must identify the exact cart revision, delivery, fees, terms and total. Require fresh approval on change. Reuse the web acceptance and retry mechanism. Apply equivalent review and audit rules to sharing, messages, fulfilment and refunds.
 - Complete [#74](https://github.com/pixea/web/issues/74) and measure requests, CPU, D1 and R2 usage under expected load before enabling any connection. The design assumes the existing plan and the client's model. Local tests cannot establish the cost of live traffic.
-- Prepare the customer listing first. Verify [ChatGPT submission](https://developers.openai.com/plugins/deploy/submission), [commerce and privacy](https://developers.openai.com/plugins/plugin-guidelines) and [Muse connector review](https://platform.muse.ai/) with a stable HTTPS endpoint and synthetic review accounts. Keep client-specific file and confirmation handoffs in adapters. Evaluate a separate Galleries listing. Keep staff access private.
+- Prepare the customer listing first. Verify [ChatGPT submission](https://developers.openai.com/plugins/deploy/submission), [commerce and privacy](https://developers.openai.com/plugins/plugin-guidelines) and [Muse connector review](https://platform.muse.ai/) with a stable HTTPS endpoint and synthetic review accounts. Keep client-specific file and confirmation handoffs in adapters. Evaluate a separate Professionals listing. Keep staff access private.

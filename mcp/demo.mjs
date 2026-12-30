@@ -1,16 +1,20 @@
 // Local, synthetic data only. No account or network credentials.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { customerServer, partnerServer, staffServer } from "./servers.mjs";
+import {
+  customerServer,
+  professionalsServer,
+  staffServer,
+} from "./servers.mjs";
 import { sampleShop, sampleGrant } from "./sample.mjs";
 
 const audience = process.argv[2];
 const servers = {
   customer: customerServer,
-  partner: partnerServer,
+  professionals: professionalsServer,
   staff: staffServer,
 };
 if (!Object.hasOwn(servers, audience)) {
-  console.error("Usage: node mcp/demo.mjs customer|partner|staff");
+  console.error("Usage: node mcp/demo.mjs customer|professionals|staff");
   process.exit(1);
 }
 const { db, close } = await sampleShop();

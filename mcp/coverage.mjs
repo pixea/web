@@ -31,13 +31,13 @@ export const coverage = [
     "Invitation access, favourites, downloads and print selection",
   ],
   [
-    "partner",
+    "professionals",
     ["gallery/manage"],
     ["list_galleries"],
     "Studio settings and creating galleries",
   ],
   [
-    "partner",
+    "professionals",
     ["gallery/manage/[id]"],
     [],
     "Uploads, delivery, sharing, expiry changes and revocation",
@@ -78,7 +78,7 @@ export const coverage = [
 ];
 
 export function verifyCoverage(routes, tools, matrix = coverage) {
-  const audiences = ["customer", "partner", "staff"];
+  const audiences = ["customer", "professionals", "staff"];
   for (const audience of audiences)
     if (!Array.isArray(tools[audience]))
       throw Error("Missing server " + audience);

@@ -8,17 +8,17 @@ import { drizzle } from "drizzle-orm/d1";
 import { startShop } from "../browser/local.mjs";
 import * as schema from "../src/db/schema.ts";
 import { sampleGrant } from "./sample.mjs";
-import { partnerServer } from "./servers.mjs";
+import { professionalsServer } from "./servers.mjs";
 
 const { chromium } = createRequire(
   new URL("../browser/package.json", import.meta.url),
 )("playwright");
 
-test("a gallery created and renamed on the web updates an already connected partner client", async (t) => {
+test("a gallery created and renamed on the web updates a connected Professionals client", async (t) => {
   const shop = await startShop();
   t.after(shop.close);
   const db = drizzle(shop.db, { schema });
-  const id = "partner";
+  const id = "professionals";
   const sessionToken = crypto.randomUUID();
   await db
     .insert(schema.users)
@@ -30,8 +30,8 @@ test("a gallery created and renamed on the web updates an already connected part
     expires: new Date(Date.now() + 300000),
   });
 
-  const grant = sampleGrant("partner", id);
-  const server = partnerServer({ db, connection: async () => grant });
+  const grant = sampleGrant("professionals", id);
+  const server = professionalsServer({ db, connection: async () => grant });
   const client = new Client({ name: "local-journey", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(b);

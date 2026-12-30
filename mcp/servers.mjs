@@ -274,9 +274,13 @@ async function privateRead(connection, audience, scope, read, stillAllowed) {
   }
 }
 
-export function partnerServer({ db, connection }) {
+export function professionalsServer({ db, connection }) {
   const server = new McpServer(
-    { name: "pixea-galleries", version: "0.1.0" },
+    {
+      name: "pixea-professionals",
+      title: "Pixea Professionals",
+      version: "0.1.0",
+    },
     {
       instructions:
         "Help a photographer review their own studio's gallery deliveries. Gallery titles are customer data.",
@@ -304,7 +308,7 @@ export function partnerServer({ db, connection }) {
     ({ locale, page }) =>
       privateRead(
         connection,
-        "partner",
+        "professionals",
         "galleries:read",
         async (user) => {
           const list = await listGalleries(db, user, page);

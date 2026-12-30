@@ -3,7 +3,11 @@ import { readdirSync } from "node:fs";
 import test, { after } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { customerServer, partnerServer, staffServer } from "./servers.mjs";
+import {
+  customerServer,
+  professionalsServer,
+  staffServer,
+} from "./servers.mjs";
 import { shippingQuote } from "../src/shop/delivery.ts";
 import { quoteItem } from "../src/utils/pricing.ts";
 import { coverage, verifyCoverage } from "./coverage.mjs";
@@ -139,9 +143,12 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     .map((p) => p.replace(/^\[locale\]\//, "").replace(/\/?page\.tsx$/, ""));
   const clients = {
     customer: await connect(t, customerServer({ db })),
-    partner: await connect(
+    professionals: await connect(
       t,
-      partnerServer({ db, connection: async () => sampleGrant("partner") }),
+      professionalsServer({
+        db,
+        connection: async () => sampleGrant("professionals"),
+      }),
     ),
     staff: await connect(
       t,
@@ -154,7 +161,7 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     tools[audience] = found.map((tool) => tool.name).sort();
     assert.ok(found.every((tool) => tool.annotations.readOnlyHint));
   }
-  assert.deepEqual(tools.partner, ["list_galleries"]);
+  assert.deepEqual(tools.professionals, ["list_galleries"]);
   assert.deepEqual(tools.staff, ["order_history", "pending_orders"]);
   for (const [audience, client] of Object.entries(clients)) {
     for (const [other, names] of Object.entries(tools)) {
@@ -179,8 +186,8 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     /Missing staff/,
   );
   assert.throws(
-    () => verifyCoverage(routes, { ...tools, partner: [] }),
-    /Missing partner/,
+    () => verifyCoverage(routes, { ...tools, professionals: [] }),
+    /Missing professionals/,
   );
   assert.throws(
     () =>
@@ -352,11 +359,11 @@ test("sets count once and remain quotable when orders are paused", async (t) => 
 });
 
 test("approved photographers see only their own gallery list and the same deadlines as the UI", async (t) => {
-  for (const id of ["partner", "other"]) {
-    const grant = sampleGrant("partner", id);
+  for (const id of ["professionals", "other"]) {
+    const grant = sampleGrant("professionals", id);
     const client = await connect(
       t,
-      partnerServer({ db, connection: async () => grant }),
+      professionalsServer({ db, connection: async () => grant }),
     );
     const web = await listGalleries(db, grant.user);
     for (const locale of ["sk", "en"]) {
@@ -371,13 +378,15 @@ test("approved photographers see only their own gallery list and the same deadli
       const list = response.structuredContent.galleries;
       assert.deepEqual(
         list.map((row) => row.title),
-        id === "partner" ? ["Winter", "Spring", "Summer"] : ["Other studio"],
+        id === "professionals"
+          ? ["Winter", "Spring", "Summer"]
+          : ["Other studio"],
       );
       assert.deepEqual(
         list.map((row) => row.status),
         web.galleries.map((row) => row.status),
       );
-      if (id === "partner") {
+      if (id === "professionals") {
         assert.deepEqual(
           list.map((row) => row.status),
           ["private", "shared", "expired"],
@@ -403,7 +412,7 @@ test("approved photographers see only their own gallery list and the same deadli
 
 test("an invalid grant or a change during the read withholds private data", async (t) => {
   for (const [audience, create, name, args] of [
-    ["partner", partnerServer, "list_galleries", { locale: "en" }],
+    ["professionals", professionalsServer, "list_galleries", { locale: "en" }],
     ["staff", staffServer, "pending_orders", {}],
   ]) {
     const valid = sampleGrant(audience);
@@ -429,7 +438,10 @@ test("an invalid grant or a change during the read withholds private data", asyn
         ...valid,
         user: { id: "unapproved", role: "customer", verified: true },
       },
-      { ...valid, user: { id: "partner", role: "customer", verified: false } },
+      {
+        ...valid,
+        user: { id: "professionals", role: "customer", verified: false },
+      },
     ]) {
       resolve = () => grant;
       await read();
@@ -462,7 +474,7 @@ test("gallery pages are bounded and access ends when approval is withdrawn mid-r
   `,
     )
     .run();
-  const grant = sampleGrant("partner", "other");
+  const grant = sampleGrant("professionals", "other");
   let revoke = false;
   let checks = 0;
   const connection = async () => {
@@ -473,7 +485,7 @@ test("gallery pages are bounded and access ends when approval is withdrawn mid-r
     }
     return grant;
   };
-  const client = await connect(t, partnerServer({ db, connection }));
+  const client = await connect(t, professionalsServer({ db, connection }));
   const read = (page) =>
     client.callTool({
       name: "list_galleries",

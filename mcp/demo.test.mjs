@@ -7,8 +7,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 for (const [audience, identity, name, args, key] of [
   ["customer", "pixea-customer", "list_products", { locale: "sk" }, "products"],
   [
-    "partner",
-    "pixea-galleries",
+    "professionals",
+    "pixea-professionals",
     "list_galleries",
     { locale: "en" },
     "galleries",
@@ -25,6 +25,9 @@ for (const [audience, identity, name, args, key] of [
       }),
     );
     assert.equal(client.getServerVersion().name, identity);
+    if (audience === "professionals") {
+      assert.equal(client.getServerVersion().title, "Pixea Professionals");
+    }
     const response = await client.callTool({ name, arguments: args });
     assert.ok(response.structuredContent[key].length);
   });

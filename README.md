@@ -66,7 +66,7 @@ Uppy uploads to the Worker on the same origin. The `/api/s3` routes validate the
 
 ## MCP servers
 
-[Run the local MCP demos and parity checks](mcp/README.md) for customers, Galleries partners and back-office staff. The demos use synthetic records. Live connections are disabled.
+[Run the local MCP demos and parity checks](mcp/README.md) for customers, professionals and back-office staff. The demos use synthetic records. Live connections are disabled.
 
 ## Verify a change
 
