@@ -34,13 +34,12 @@ export async function consumeChallenge(nonce: string) {
   return used.length === 1;
 }
 
-export async function googleCustomer({ email, sub }: Identity) {
+export async function googleUser({ email, sub }: Identity) {
   const db = getDb();
   const linked = await db
     .select({
       id: users.id,
       email: users.email,
-      role: users.role,
       verified: users.emailVerified,
     })
     .from(accounts)
@@ -50,16 +49,13 @@ export async function googleCustomer({ email, sub }: Identity) {
     )
     .get();
   if (linked)
-    return linked.email === email &&
-      linked.role === "customer" &&
-      linked.verified
-      ? { id: linked.id }
-      : null;
+    return linked.email === email && linked.verified ? { id: linked.id } : null;
 
-  const customer = await db
+  const existing = await db
     .select({
       id: users.id,
       role: users.role,
+      verified: users.emailVerified,
       subject: accounts.providerAccountId,
     })
     .from(users)
@@ -69,10 +65,12 @@ export async function googleCustomer({ email, sub }: Identity) {
     )
     .where(eq(users.email, email))
     .get();
-  if (customer)
-    return customer.role === "customer" && !customer.subject
-      ? { confirm: customer.id }
-      : null;
+  if (existing) {
+    if (existing.subject) return null;
+    // Staff must already have verified their Pixea address before linking.
+    if (existing.role === "admin" && !existing.verified) return null;
+    return { confirm: existing.id };
+  }
 
   const id = crypto.randomUUID();
   await db.batch([
@@ -126,7 +124,7 @@ export async function linkAfterCode(id: string, email: string) {
     .$client.prepare(
       `INSERT INTO account (userId, type, provider, providerAccountId)
      SELECT id, 'oidc', 'google', ? FROM user
-     WHERE id=? AND email=? AND role='customer'
+     WHERE id=? AND email=? AND (role='customer' OR (role='admin' AND emailVerified>0))
      AND NOT EXISTS (SELECT 1 FROM account WHERE provider='google' AND userId=?)
      ON CONFLICT DO NOTHING`,
     )
