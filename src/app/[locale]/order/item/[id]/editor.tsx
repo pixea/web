@@ -54,13 +54,12 @@ export default async function OrderEditor({
   }
   return (
     <Container className="w-full" mt="4">
-      {cart.access?.resume?.previous && <PreviousCart />}
+      {cart.access?.resume.previous && <PreviousCart />}
       <Form
-        resumed={!!cart.access?.resume}
+        resumed={!!cart.access}
         key={item.id}
         assisted={!!service()}
         authenticated={cart.source === "user" && !cart.access}
-        shared={!!cart.access}
         initial={await editorView(cart.content, product, item)}
         products={products.map(printOptions)}
         others={

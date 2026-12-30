@@ -43,7 +43,7 @@ import {
 import { photoFit, sharperSize } from "@/utils/photo-fit";
 import Example from "./files/example";
 import { LiveCart } from "../../shared-cart";
-import Phone from "./files/phone";
+import OtherDevice from "./files/other-device";
 import PhotoCheck from "./files/photo-check";
 import { useUploads } from "./files/use-uploads";
 import { BatchCopies, SharperSize } from "./changes";
@@ -87,15 +87,13 @@ export default function Form({
   assisted,
   resumed,
   authenticated,
-  shared,
   initial,
   products,
   others: otherItems,
 }: {
   assisted: boolean;
-  resumed?: boolean;
+  resumed: boolean;
   authenticated: boolean;
-  shared: boolean;
   initial: EditorView;
   products: PrintOptions[];
   /** The bag holds this item among others, or the customer opened it from the bag. */
@@ -128,15 +126,11 @@ export default function Form({
   const sizes = product.size.options;
   const [cutoff, setCutoff] = useState(0);
   useEffect(() => {
-    if (!(view.share?.joined || authenticated) || !pendingUploads.length)
-      return;
+    if (!authenticated || !pendingUploads.length) return;
     const interval = setInterval(() => setCutoff(Date.now() - 120000), 5000);
     return () => clearInterval(interval);
-  }, [pendingUploads, view.share?.joined, authenticated]);
-  const known =
-    (view.share && view.stored) ||
-    files.items.length > 0 ||
-    pendingUploads.length > 0;
+  }, [pendingUploads, authenticated]);
+  const known = files.items.length > 0 || pendingUploads.length > 0;
 
   // The bag gets the item with its first photo. Until then the size waits here.
   const [early, setEarly] = useState(() =>
@@ -156,7 +150,7 @@ export default function Form({
         view.cartId,
       ),
     );
-  // The first photo can also come from a phone, so this watches the item.
+  // The first photo can also come from another device, so this watches the item.
   const settle = useEffectEvent(async () => {
     if (early && (await pickSize(early))) setEarly(undefined);
   });
@@ -304,12 +298,7 @@ export default function Form({
   const moving = (node: ReactNode) => ({ failed: false, node });
   const arriving = pendingUploads.map(({ id: fileId, name, started }) => {
     const upload = uploads[fileId];
-    if (
-      !upload &&
-      (view.share?.joined || authenticated) &&
-      started &&
-      started > cutoff
-    )
+    if (!upload && authenticated && started && started > cutoff)
       return moving(
         <p key={fileId} className="truncate text-sm">
           {name} · {phone("uploading")}
@@ -371,13 +360,8 @@ export default function Form({
     <Note view={view} sync={sync} fallback={fallback} busy={setEditingNote} />
   );
   const otherDevice = !resumed && (
-    <Phone
-      view={view}
-      sync={sync}
-      shared={shared}
-      dimensions={dimensions}
+    <OtherDevice
       authenticated={authenticated}
-      disabled={busy}
       redirect={getPathname({ locale, href: "/order" })}
     />
   );
@@ -413,9 +397,9 @@ export default function Form({
       <LiveCart
         saved={view.saved}
         item={id}
+        fresh={!known}
         sync={sync}
-        shared={shared}
-        expires={view.share?.expires}
+        resumed={resumed}
         authenticated={authenticated}
       />
       <PrintEditor
@@ -448,9 +432,8 @@ export default function Form({
           ))
         }
         notes={
-          (pinned || changed || shared || view.share?.joined) && (
+          (pinned || changed) && (
             <>
-              {(shared || view.share?.joined) && otherDevice}
               {pinned && note}
               {changed && (
                 <p role="alert">

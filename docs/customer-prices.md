@@ -10,7 +10,7 @@ The preview runs the product’s pricing formula with the chosen size, finish, q
 
 ## Checkout
 
-Only the verified account receives these prices. An email address, shared cart or reminder link cannot grant access. Each product’s saving is rounded to cents across its lines. The line allocation is the difference of successive rounded savings. For two €1.05 lines at 10%, the savings are €0.11 and €0.10. Delivery and payment fees are unchanged.
+Only the verified account receives these prices. An email address or reminder link cannot grant access. Each product’s saving is rounded to cents across its lines. The line allocation is the difference of successive rounded savings. For two €1.05 lines at 10%, the savings are €0.11 and €0.10. Delivery and payment fees are unchanged.
 
 A customer rate with a positive saving takes precedence over feedback and reminder offers for the whole order. It never combines with a gallery discount. Unused feedback stays available. A reminder for a cart with matching rates omits the separate reminder offer.
 

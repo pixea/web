@@ -276,5 +276,4 @@ export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
     replaced: string[];
     before: { index: number; line: ShoppingCartItem }[];
   };
-  share?: { id: string; item: string; expires: number; device?: string };
 };

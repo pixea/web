@@ -35,7 +35,6 @@ export default async function Checkout({
     </>
   );
   if (
-    (cart?.access && !cart.access.resume) ||
     !cart?.content.items?.length ||
     cart.content.items.some((i) => i.needsConfirmation)
   )
@@ -78,8 +77,8 @@ export default async function Checkout({
         quote.lines[0].item.id,
         quote.lines[0].item.files.items[0]?.s3Key,
       ])}
-      reminder={!!cart.access?.resume}
-      storageKey={cart.access?.resume ? "pixea.checkout.resume" : undefined}
+      reminder={!!cart.access}
+      storageKey={cart.access ? "pixea.checkout.resume" : undefined}
       email={user?.email ?? ""}
       phone={user?.phone ?? ""}
       saved={!country || country === "sk" ? user?.address : undefined}

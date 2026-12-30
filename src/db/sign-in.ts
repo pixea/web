@@ -23,7 +23,6 @@ function combine(
   return {
     ...account,
     ...guest,
-    share: undefined,
     undo: undefined,
     id: account?.id ?? crypto.randomUUID(),
     saved: new Date(Math.max(Date.now(), previous + 1)).toISOString(),

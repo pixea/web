@@ -419,8 +419,10 @@ test("clarification and a failed interpretation keep words editable and out of p
   await page.waitForURL(/bag=1/);
   assert.equal((await read()).price, 4);
   assert.equal(requests, 2);
-  await button("Open on another device").click();
-  await page.getByRole("link", { name: "Sign in with email" }).click();
+  const bag = new URL(page.url());
+  await page.goto(
+    "/en/auth?redirect=" + encodeURIComponent(bag.pathname + bag.search),
+  );
   await page.waitForURL(/\/en\/auth\?/);
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",

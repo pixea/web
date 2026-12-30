@@ -1,13 +1,11 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
-import { getPathname } from "@/i18n/routing";
-import Phone from "./item/[id]/files/phone";
 import { Link } from "@/i18n/navigation";
 import { Container } from "@radix-ui/themes";
 import { getTranslations, getLocale } from "next-intl/server";
-import { AccessControl, LiveCart, PreviousCart } from "./shared-cart";
+import { EndedCart, LiveCart, PreviousCart } from "./shared-cart";
 import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
-import { activeProducts, shareView } from "@/hooks/useCart/editor";
+import { activeProducts } from "@/hooks/useCart/editor";
 import { quoteItem } from "@/utils/pricing";
 import { Steps } from "@/components/shop/steps";
 import OrderEditor from "./item/[id]/editor";
@@ -24,15 +22,8 @@ export default async function OrderPage({
   const t = await getTranslations("Order");
   const locale = (await getLocale()) as Locales;
   const current = await readCart();
-  if (!current && (await hasSharedCart()))
-    return (
-      <div className="mx-auto max-w-lg p-6">
-        <AccessControl shared />
-      </div>
-    );
+  if (!current && (await hasSharedCart())) return <EndedCart />;
   const cart = current ?? (await startCart());
-  const share = shareView(cart.content);
-  const sharing = await getTranslations("Phone");
   const items = cart.content.items ?? [];
   const products = await activeProducts(locale);
   const { bag } = await searchParams;
@@ -74,11 +65,6 @@ export default async function OrderPage({
     );
   }
 
-  const first = items.find(
-    (line) =>
-      line.id && products.some((product) => product.id === line.productId),
-  );
-  const otherDevice = !!first && !cart.access;
   const addItem = products.length > 0 && (
     <Link href="/order/selection" className="text-link gap-1.5">
       <PlusIcon aria-hidden className="size-5" />
@@ -88,43 +74,17 @@ export default async function OrderPage({
   const liveCart = (
     <LiveCart
       saved={cart.content.saved}
-      shared={!!cart.access}
-      expires={share?.expires}
+      resumed={!!cart.access}
       authenticated={cart.source === "user"}
     />
-  );
-  const device = otherDevice && !share?.joined && (
-    <div className="other-device mt-8 border-t border-[var(--line)] pt-4">
-      <Phone
-        view={{
-          cartId: cart.content.id,
-          share,
-          item: { id: first!.id!, productId: first!.productId! },
-        }}
-        authenticated={cart.source === "user"}
-        shared={false}
-        redirect={getPathname({
-          locale,
-          href: { pathname: "/order", query: { bag: 1 } },
-        })}
-      />
-    </div>
   );
   return (
     <>
       {notice}
       <Container className="w-full" mt="4">
-        {cart.access?.resume
-          ? cart.access.resume.previous && <PreviousCart />
-          : share &&
-            (!otherDevice || share.joined) && (
-              <AccessControl share={share} shared={!!cart.access} />
-            )}
-        {cart.access && !cart.access.resume && (
-          <p className="mb-4 text-sm">{sharing("owner")}</p>
-        )}
+        {cart.access?.resume.previous && <PreviousCart />}
         {undo}
-        {(!cart.access || cart.access.resume) && ready ? (
+        {ready ? (
           <Checkout addItem={addItem} liveCart={liveCart} lines={lines} />
         ) : (
           <>
@@ -141,7 +101,6 @@ export default async function OrderPage({
             </div>
           </>
         )}
-        {device}
       </Container>
     </>
   );

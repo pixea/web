@@ -148,12 +148,7 @@ export async function quoteCart(cart: ActiveCart) {
           .first<Reward>()
       : null;
   let priced = agreed.reward ? agreed : applyReward(lines, award);
-  if (
-    !agreed.reward &&
-    !award &&
-    cart.source === "user" &&
-    (!cart.access || cart.access.resume)
-  ) {
+  if (!agreed.reward && !award && cart.source === "user") {
     const row = await getDb()
       .$client.prepare(
         `
@@ -166,7 +161,7 @@ export async function quoteCart(cart: ActiveCart) {
         cart.userId,
         offerKey(cart.userId, cart.content),
         Date.now() - reminderLifetime,
-        cart.access?.resume ? null : cart.userId,
+        cart.access ? null : cart.userId,
       )
       .first<{ since: number; reason: string; email: string }>();
     if (row?.email) {

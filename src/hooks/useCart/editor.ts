@@ -92,8 +92,6 @@ export async function editorView(
   return {
     saved: cart.saved,
     cartId: cart.id,
-    stored: !!cart.items?.some((line) => line.id === item.id),
-    share: shareView(cart),
     item: {
       ...draft,
       files: { ...draft.files, items: draft.files.items.map(editorPhoto) },
@@ -112,10 +110,3 @@ export async function editorView(
 }
 
 export type EditorView = Awaited<ReturnType<typeof editorView>>;
-
-export function shareView(cart: ShoppingCart) {
-  const grant = cart.share;
-  return grant && grant.expires > Date.now()
-    ? { id: grant.id, expires: grant.expires, joined: !!grant.device }
-    : undefined;
-}

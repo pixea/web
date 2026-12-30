@@ -477,8 +477,7 @@ test("ten originals give eight small prints and three large prints through sign-
   await dialog.getByRole("button", { name: "Save crop" }).click();
   await dialog.getByText(/cut off the top and 0 cm off the bottom/).waitFor();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await main.getByRole("button", { name: "Open on another device" }).click();
-  await dialog.getByRole("link", { name: "Sign in with email" }).click();
+  await main.getByRole("link", { name: "Sign in", exact: true }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
