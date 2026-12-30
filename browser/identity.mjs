@@ -1227,10 +1227,22 @@ test("the account's role sits beside the name in the menus and on the account pa
   await (
     await verify(shop, context)
   )();
+  const name = "Alžbeta Kováčová-Hviezdoslavová " + "Dlhomenná".repeat(5);
   const { id } = await shop.db
     .prepare("UPDATE user SET name=? WHERE email=? RETURNING id")
-    .bind("Alžbeta Kováčová-Hviezdoslavová", customer)
+    .bind(name, customer)
     .first();
+  // A long name continues on the next line, whole and inside its box.
+  const fits = async (box, item) => {
+    const [outer, inner] = [await box.boundingBox(), await item.boundingBox()];
+    assert.ok(inner.x >= outer.x);
+    assert.ok(inner.x + inner.width <= outer.x + outer.width);
+    assert.ok(
+      await item.evaluate(
+        (node) => getComputedStyle(node).textOverflow !== "ellipsis",
+      ),
+    );
+  };
   for (const [role, sk, en] of [
     ["customer", "Zákazník", "Customer"],
     ["photographer", "Fotograf", "Photographer"],
@@ -1272,17 +1284,20 @@ test("the account's role sits beside the name in the menus and on the account pa
       const menu = page.getByRole("menu");
       const badge = menu.getByText(label, { exact: true });
       await badge.waitFor();
-      // A long name gives way to the role.
-      const [outer, inner] = [await menu.boundingBox(), await badge.boundingBox()];
-      assert.ok(inner.x + inner.width <= outer.x + outer.width);
+      await fits(menu, badge);
+      await fits(menu, menu.getByText(name, { exact: true }));
       await shot("desktop");
       await page.keyboard.press("Escape");
       await page.setViewportSize({ width: 320, height: 844 });
       await page.getByRole("button", { name: "Menu", exact: true }).click();
-      await page
-        .getByRole("dialog")
-        .getByText(label, { exact: true })
-        .waitFor();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByText(label, { exact: true }).waitFor();
+      // The sheet slides in.
+      await sheet.evaluate((node) =>
+        Promise.all(node.getAnimations().map(({ finished }) => finished)),
+      );
+      await fits(sheet, sheet.getByText(label, { exact: true }));
+      await fits(sheet, sheet.getByText(name, { exact: true }));
       await shot("phone");
     }
   }

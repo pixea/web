@@ -69,8 +69,8 @@ const Personalized = ({
           <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
             {t("signedIn")}
           </span>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 truncate text-base font-semibold text-[var(--ink)]">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 text-base font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
               {identity}
             </span>
             <RoleBadge role={role} />
