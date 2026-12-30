@@ -17,7 +17,7 @@ The sign-in screens show the local Worker at a simulated shop origin with Google
 
 Run `node --test browser/google.mjs browser/identity.mjs` after `npm run cf:check`. The browser tests substitute an isolated issuer, signing keys and Google callback. No customer accounts or inboxes are involved.
 
-For the live check, open [Pixea](https://pixea.sk/sk/auth) while signed out and choose Google with a customer account. Use the email code if the address already has a Pixea account. Sign out and choose the same account again. The second visit should open directly. Staff and addresses outside Gmail or Google Workspace can use email codes.
+For the live check, open [Pixea](https://pixea.sk/sk/auth) while signed out and choose Google with a Gmail or Google Workspace address. Customers and verified administrators can link an existing Pixea account by entering one emailed code. Sign out and choose the same account again. The second visit should open directly with the same role. A customer promoted to administrator keeps their Google link. New accounts always start as customers. Email codes remain available to everyone.
 
 ## Order links · #82
 

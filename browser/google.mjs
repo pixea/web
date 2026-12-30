@@ -423,7 +423,58 @@ test("Google recovers the original English receipt from an old link", async (t) 
   assert.equal(shop.mail.length, 0);
 });
 
-test("reject forged, mismatched and unverified identities, staff and changed links", async (t) => {
+test("verified admins link Google with one email code and keep their role on another device", async (t) => {
+  const shop = await fixture(t);
+  await shop.db
+    .prepare(
+      "INSERT INTO user(id,email,role,emailVerified) VALUES('staff',?,'admin',?)",
+    )
+    .bind(email, Date.now())
+    .run();
+  const first = await shop.visit("sk");
+  await first.attempt();
+  await first.page.locator("input[name=token]").waitFor();
+  assert.equal(await first.session(), undefined);
+  assert.equal(
+    await shop.db.prepare("SELECT count(*) n FROM account").first("n"),
+    0,
+  );
+  await confirmCode(shop, first.page);
+  await first.page.waitForURL(shop.origin + first.path);
+  assert.equal((await first.session()).id, "staff");
+
+  const other = await shop.visit("en");
+  await other.attempt();
+  await other.page.waitForURL(shop.origin + other.path);
+  const user = await other.session();
+  assert.equal(user.id, "staff");
+  assert.equal(user.role, "admin");
+  assert.equal(shop.mail.length, 1);
+});
+
+test("a promoted Gmail customer keeps the same Google login", async (t) => {
+  const shop = await fixture(t);
+  const gmail = { email: "fixture+staff@gmail.com", hd: undefined };
+  const first = await shop.visit("en");
+  await first.attempt(gmail);
+  await first.page.waitForURL(shop.origin + first.path);
+  const customer = await first.session();
+  assert.equal(customer.role, "customer");
+  await shop.db
+    .prepare("UPDATE user SET role='admin' WHERE id=?")
+    .bind(customer.id)
+    .run();
+
+  const other = await shop.visit("sk");
+  await other.attempt(gmail);
+  await other.page.waitForURL(shop.origin + other.path);
+  const admin = await other.session();
+  assert.equal(admin.id, customer.id);
+  assert.equal(admin.role, "admin");
+  assert.equal(shop.mail.length, 0);
+});
+
+test("reject forged or mismatched identities, unverified admins and changed links", async (t) => {
   const shop = await fixture(t);
   const { page, session, attempt, button } = await shop.visit(
     "en",
@@ -490,6 +541,13 @@ test("new customers get one verified account without external redirects, retaine
   const user = await session();
   assert.ok(user.verified);
   assert.equal(user.role, "customer");
+  assert.equal(
+    await shop.db
+      .prepare("SELECT reminderLocale FROM user WHERE id=?")
+      .bind(user.id)
+      .first("reminderLocale"),
+    "en",
+  );
   const account = await shop.db
     .prepare("SELECT * FROM account WHERE userId=?")
     .bind(user.id)
