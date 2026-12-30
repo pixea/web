@@ -8,10 +8,13 @@ import { shipping, merchant } from "@/shop/delivery";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 import CheckoutForm from "@/components/shop/checkout-form";
-import { Steps } from "@/components/shop/steps";
+import { StepBar, Steps } from "@/components/shop/steps";
 import { delivery as sampleDelivery } from "../design/sample";
 import { placeOrder, recoverOrder } from "./actions";
 import OrderItems, { type OrderItem } from "./items";
+
+const files = { pathname: "/order", query: { step: "files" } } as const;
+const print = { pathname: "/order", query: { step: "print" } } as const;
 
 export default async function Checkout({
   addItem,
@@ -26,12 +29,13 @@ export default async function Checkout({
   const waiting = (note?: React.ReactNode) => (
     <>
       {liveCart}
-      <Steps current={0} back={{ to: "/", place: "home" }} />
+      <Steps current={2} links={[files, print]} />
       <div className="grid gap-4">
         <OrderItems lines={lines} />
         {addItem}
         {note}
       </div>
+      <StepBar back={print}>{null}</StepBar>
     </>
   );
   if (
@@ -59,10 +63,7 @@ export default async function Checkout({
     <CheckoutForm
       addItem={addItem}
       liveCart={liveCart}
-      back={{
-        pathname: "/order/item/[id]",
-        params: { id: lines.at(-1)!.item.id! },
-      }}
+      steps={[files, print]}
       place={sample ? undefined : placeOrder}
       recover={sample ? undefined : recoverOrder}
       items={<OrderItems lines={lines} priced={quote.lines} />}

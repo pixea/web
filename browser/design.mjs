@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -231,6 +232,7 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   await page
     .locator("main input[type=file]")
     .setInputFiles("public/family.jpg");
+  await leaveFiles(page);
   await page
     .getByRole("button", { name: "Continue", disabled: false })
     .waitFor();

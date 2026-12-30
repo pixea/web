@@ -13,11 +13,12 @@ import { PrintPair } from "@/components/print-pair";
 import { Photo } from "./photo";
 import { cn } from "@/lib/utils";
 import { Alert } from "./alert";
+import { FileCard } from "./file-card";
 import { PhotoCard } from "./photo-card";
 import { printed, quality, sizeLabel } from "./print";
 import { PrintRoom } from "./print-room";
 import { SizePicker, type SizeOption } from "./size-picker";
-import { Steps, type Back } from "./steps";
+import { StepBar, Steps, type Target } from "./steps";
 
 export type EditorPhoto = {
   id: string;
@@ -33,21 +34,34 @@ export type EditorPhoto = {
   copies?: number;
   soft?: boolean;
   crop?: { x: number; y: number };
+  /** Its place in the whole order. */
+  number?: number;
+  /** Format and size of the file. */
+  detail?: string;
+  /** Percent, while it uploads. */
+  progress?: number;
 };
 
-export type Panel = "settings" | "photos";
+/** The files alone, then the print settings and the photos with their copies. */
+export type Panel = "files" | "settings" | "photos";
+const panels: Panel[] = ["files", "settings", "photos"];
 
 /** How many photos the settings show before "+3" opens them all. */
 const STRIP = 5;
 
-/** Choosing photos, size and copies, one question at a time: the print
- *  settings, and the photos with their copies behind one button. The shop and
- *  the design preview both render this, so they can't drift apart. */
+/** The first two steps: the files, then what to print from them. The photos
+ *  with their copies and crops wait behind one button. The shop and the design
+ *  preview both render this, so they can't drift apart. */
 export function PrintEditor({
   title,
   panel,
   onPanel,
+  home = "settings",
   back,
+  files,
+  earlier = [],
+  onRemoveEarlier,
+  onContinue,
   preparing,
   instructions,
   notes,
@@ -83,10 +97,20 @@ export function PrintEditor({
   title: string;
   panel: Panel;
   onPanel: (panel: Panel) => void;
-  back?: Back;
+  /** What the address opens without saying more. */
+  home?: Panel;
+  /** Where the order came from, such as the list of items. */
+  back?: Target;
+  /** Where the files are, when they aren't on this page. */
+  files?: Target;
+  /** Files that already belong to the order. */
+  earlier?: EditorPhoto[];
+  onRemoveEarlier?: (id: string) => void;
+  /** Moves on when there are only earlier files. */
+  onContinue?: () => void;
   preparing?: boolean;
-  /** Takes over the page. It gets a button for adding more photos. */
-  instructions?: false | ((add: ReactNode, edit: () => void) => ReactNode);
+  /** Takes the place of the settings. It can open the files. */
+  instructions?: false | ((openFiles: () => void) => ReactNode);
   notes?: ReactNode;
   hint: string;
   photos: EditorPhoto[];
@@ -150,9 +174,10 @@ export function PrintEditor({
   // Forward work and a reload, such as after an undo, stays in the same place.
   const heading = useRef<HTMLHeadingElement>(null);
   const last = useRef(panel);
-  const follow = useEffectEvent(() =>
-    onPanel(window.location.hash === "#photos" ? "photos" : "settings"),
-  );
+  const follow = useEffectEvent(() => {
+    const name = window.location.hash.slice(1).replace("print", "settings");
+    onPanel(panels.find((entry) => entry === name) ?? home);
+  });
   useEffect(() => {
     follow();
     const move = () => follow();
@@ -165,17 +190,18 @@ export function PrintEditor({
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, [panel]);
-  function editPhotos() {
-    const state = window.history.state;
+  function open(next: Panel) {
+    // Without the router's own state it takes over the new address. It would
+    // otherwise put the old one back with the next save.
     window.history.pushState(
-      state && typeof state === "object"
-        ? { ...state, pixeaPhotos: true }
-        : { pixeaPhotos: true },
+      { pixeaPhotos: next === "photos" },
       "",
-      "#photos",
+      "#" + (next === "settings" ? "print" : next),
     );
-    onPanel("photos");
+    onPanel(next);
   }
+  const editPhotos = () => open("photos");
+  const openFiles = () => open("files");
 
   function closePhotos() {
     // A reload or a shared #photos address has no earlier step in this tab.
@@ -184,8 +210,7 @@ export function PrintEditor({
       window.history.back();
       return;
     }
-    const { pathname, search } = window.location;
-    window.history.replaceState(window.history.state, "", pathname + search);
+    window.history.replaceState(null, "", "#print");
     onPanel("settings");
   }
   const photo = photos.find(({ id }) => id === selected) ?? photos.at(-1);
@@ -235,10 +260,10 @@ export function PrintEditor({
     </label>
   );
 
-  if (empty)
+  if (empty && !earlier.length)
     return (
       <>
-        <Steps current={0} back={back} />
+        <Steps current={0} />
         <div className="flex flex-col items-center gap-4 md:mt-4">
           <label
             className={cn(
@@ -277,49 +302,102 @@ export function PrintEditor({
           {problem && <Alert>{problem}</Alert>}
           {addExtra}
         </div>
+        {back && <StepBar back={back}>{null}</StepBar>}
       </>
     );
 
-  const bar = (button: ReactNode) => (
-    <div className="sticky bottom-0 z-[1] -mx-4 flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:mx-0 md:px-0">
-      <div aria-live="polite" className="min-w-0">
-        <p className="text-sm text-[var(--muted)]">{count}</p>
-        {priceError ? (
-          <p className="text-sm font-medium text-[var(--danger)]">
-            {priceError}
-          </p>
-        ) : (
-          price && (
-            <p className="text-2xl font-bold leading-tight tabular-nums">
-              {price}
-            </p>
-          )
-        )}
-      </div>
-      {button}
-    </div>
-  );
-  const editing = panel === "photos";
   const total = photos.length + arriving.length;
+  // With nothing new there is nothing to set either.
+  if (panel === "files" || empty) {
+    const all = [...earlier, ...photos, ...arriving];
+    return (
+      <>
+        <Steps current={0} />
+        {problem && <Alert>{problem}</Alert>}
+        <section id="files" className="flex flex-col gap-4">
+          <div>
+            <h2 ref={heading} tabIndex={-1} className="outline-none">
+              {t("files")}
+            </h2>
+            <p className="mt-1 text-[var(--muted)]">{t("filesNext")}</p>
+          </div>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5 md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] md:gap-x-5">
+            {all
+              .toSorted((a, b) => (a.number ?? 0) - (b.number ?? 0))
+              .map((item) => (
+                <FileCard
+                  key={item.id}
+                  file={item}
+                  onRemove={() =>
+                    (earlier.includes(item) ? onRemoveEarlier : onRemove)?.(
+                      item.id,
+                    )
+                  }
+                />
+              ))}
+          </ul>
+          {uploadStatus}
+          <div>{add}</div>
+          {addExtra}
+        </section>
+        <StepBar
+          back={back}
+          info={
+            <p className="text-sm text-[var(--muted)]">
+              {t("fileCount", { count: all.length })}
+            </p>
+          }
+        >
+          <button
+            type="button"
+            className="btn btn-main shrink-0"
+            onClick={empty ? onContinue : () => open("settings")}
+          >
+            {orderItem("continue")}
+          </button>
+        </StepBar>
+      </>
+    );
+  }
+
+  const editing = panel === "photos";
+  const bar = (back: Target, button: ReactNode) => (
+    <StepBar
+      back={back}
+      info={
+        <>
+          <p className="text-sm text-[var(--muted)]">{count}</p>
+          {priceError ? (
+            <p className="text-sm font-medium text-[var(--danger)]">
+              {priceError}
+            </p>
+          ) : (
+            price && (
+              <p className="text-2xl font-bold leading-tight tabular-nums">
+                {price}
+              </p>
+            )
+          )}
+        </>
+      }
+    >
+      {button}
+    </StepBar>
+  );
 
   return (
     <>
-      <Steps
-        current={editing ? 0 : 1}
-        previous={editing ? undefined : editPhotos}
-        back={
-          editing
-            ? { to: closePhotos, place: "print" }
-            : back?.place === "bag"
-              ? back
-              : { to: editPhotos, place: "photos" }
-        }
-      />
+      <Steps current={1} links={[files ?? openFiles]} />
       {problem && <Alert>{problem}</Alert>}
       {instructions && (
         // Stays in place while the photos are open, so nothing typed is lost.
         <div hidden={editing}>
-          {instructions(editing ? null : add, editPhotos)}
+          {instructions(openFiles)}
+          <StepBar back={back ?? openFiles}>
+            <button type="button" className="btn btn-main shrink-0" disabled>
+              {orderItem("continue")}
+            </button>
+          </StepBar>
         </div>
       )}
       {editing ? (
@@ -357,9 +435,9 @@ export function PrintEditor({
           {uploads}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {add}
-            {addExtra}
           </div>
           {bar(
+            closePhotos,
             <button
               type="button"
               className="btn btn-main shrink-0"
@@ -480,9 +558,7 @@ export function PrintEditor({
                 </div>
               </div>
 
-              {/* On a phone this box dissolves, so the bar below can stay in
-                  view from the first photo on. */}
-              <div className="contents min-w-0 md:flex md:flex-col md:gap-6">
+              <div className="min-w-0">
                 <div id="settings" className="flex min-w-0 flex-col gap-6">
                   {notes}
                   {product}
@@ -511,9 +587,9 @@ export function PrintEditor({
                     </details>
                   )}
                 </div>
-                {bar(action)}
               </div>
             </div>
+            {bar(back ?? files ?? openFiles, action)}
           </>
         )
       )}

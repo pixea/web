@@ -27,7 +27,8 @@ import {
   savePiecesAction,
   switchProductAction,
 } from "@/hooks/useCart/actions";
-import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
+import { removeNumberedFileAction } from "@/hooks/useCart/actions";
+import type { EditorView } from "@/hooks/useCart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
 import { percentage } from "@/shop/copy";
@@ -49,9 +50,10 @@ import { useUploads } from "./files/use-uploads";
 import { BatchCopies, SharperSize } from "./changes";
 import MixSizes from "./mixSizes";
 import Options, { isRare } from "./options";
-import { Instructions, Note } from "./instructions";
+import { Instructions, Note, type Offer } from "./instructions";
 import { afterPaint, orderTiming } from "@/shop/instructions/timing";
 import { confirmSettings } from "@/hooks/useCart/instructions";
+import type { NumberedFile } from "@/shop/request";
 
 /** Bigger originals would be slow to open just for a preview. */
 const PREVIEW_LIMIT = 8 * 1024 * 1024;
@@ -72,6 +74,9 @@ function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
     crop: file.crop,
     name: file.name,
     type: type.toUpperCase(),
+    detail: [type.toUpperCase(), formatFileSize(file.size)]
+      .filter(Boolean)
+      .join(" · "),
     thumb,
     src:
       localUrl ??
@@ -90,21 +95,41 @@ export default function Form({
   initial,
   products,
   others: otherItems,
+  planned,
+  request,
+  start,
 }: {
   assisted: boolean;
   resumed: boolean;
   authenticated: boolean;
   initial: EditorView;
-  products: PrintOptions[];
+  products: Offer[];
   /** The bag holds this item among others, or the customer opened it from the bag. */
   others: boolean;
+  /** Already part of the order as the customer described it. */
+  planned: boolean;
+  /** The files numbered so far. */
+  request: NumberedFile[];
+  /** Opens the files instead of the settings. */
+  start?: boolean;
 }) {
   const t = useTranslations("OrderItem");
   const help = useTranslations("Instructions");
   const [guided, setGuided] = useState(
-    assisted && !initial.item.files.items.length && !initial.item.comment,
+    assisted &&
+      !planned &&
+      !initial.item.comment &&
+      (!!initial.item.needsConfirmation || !initial.item.files.items.length),
   );
-  const [panel, setPanel] = useState<Panel>("settings");
+  const [home] = useState<Panel>(
+    start ||
+      (!initial.item.files.items.length && !initial.item.pendingUploads.length)
+      ? "files"
+      : "settings",
+  );
+  const [panel, setPanel] = useState<Panel>(home);
+  const [earlier, setEarlier] = useState(planned ? [] : request);
+  const [message, setMessage] = useState("");
   const [editingNote, setEditingNote] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -210,6 +235,15 @@ export default function Form({
     setKeptHere((all) => [...all, key]);
   }
 
+  // New files continue the numbering of the whole order.
+  const uploadOrder =
+    item.uploadOrder ??
+    [...files.items, ...pendingUploads].map((file) => file.id);
+  const last = Math.max(0, ...earlier.map((file) => file.number));
+  const numberOf = (fileId: string) =>
+    planned
+      ? request.find((file) => file.id === fileId)?.number
+      : last + uploadOrder.indexOf(fileId) + 1;
   const printSize = perPhoto ? dimensions : undefined;
   const photos = files.items.map((file) => {
     const key = [file.id, productId, printSize].join("-");
@@ -220,6 +254,7 @@ export default function Form({
       fit: fit && kept.includes(key) ? { ...fit, soft: false } : fit,
       photo: {
         ...toPhoto(file, urls[file.id]),
+        number: numberOf(file.id),
         soft: !!fit?.soft && !kept.includes(key),
         copies: drafts[file.id] ?? file.pieces ?? files.pieces ?? 1,
       },
@@ -242,22 +277,28 @@ export default function Form({
     timing.ready(originals, !!pendingUploads.length, open);
     if (fallback) return afterPaint(() => timing.visible("fallback"));
   }, [timing, originals, pendingUploads.length, open, fallback]);
-  const thumbnails = [
-    ...photos.map(({ photo }) => photo),
-    ...pendingUploads.map((f) => ({ ...f, src: urls[f.id] })),
-  ];
-  const strip = item.uploadOrder
-    ? item.uploadOrder
-        .slice(0, 4)
-        .flatMap((id) => thumbnails.find((photo) => photo.id === id) ?? [])
-    : thumbnails;
+  const incoming = pendingUploads.map((pending): EditorPhoto => {
+    const upload = uploads[pending.id];
+    return {
+      id: pending.id,
+      name: pending.name,
+      number: numberOf(pending.id),
+      src: upload?.error ? undefined : urls[pending.id],
+      type: pending.name.split(".").pop()?.toUpperCase(),
+      detail: upload && formatFileSize(upload.file.size),
+      progress: upload && !upload.error ? upload.progress : undefined,
+    };
+  });
+  const numbered = [...photos.map(({ photo }) => photo), ...incoming].sort(
+    (a, b) => (a.number ?? 0) - (b.number ?? 0),
+  );
   const manual = (failed = false) => {
     setFallback(failed);
     setGuided(false);
     window.scrollTo(0, 0);
   };
   async function review() {
-    if (item.needsConfirmation && cents !== null) {
+    if (!planned && item.needsConfirmation && cents !== null) {
       setConfirming(true);
       try {
         await confirmSettings(id, view.saved, cents);
@@ -271,7 +312,7 @@ export default function Form({
   }
   function proceed() {
     timing.finish(fallback);
-    leaveTo(bag);
+    leaveTo(planned ? list : bag);
   }
 
   const count = perPhoto
@@ -284,6 +325,11 @@ export default function Form({
     locale,
     href: { pathname: "/order", query: { bag: 1 } },
   });
+  const step = (step: string) => ({
+    pathname: "/order" as const,
+    query: { step },
+  });
+  const list = getPathname({ locale, href: step("print") });
   const redirect = getPathname({
     locale,
     href: {
@@ -406,25 +452,40 @@ export default function Form({
         title={print("settings")}
         panel={panel}
         onPanel={setPanel}
-        back={
-          otherItems
-            ? { to: { pathname: "/order", query: { bag: 1 } }, place: "bag" }
-            : { to: "/", place: "home" }
-        }
+        home={home}
+        back={otherItems ? step("print") : undefined}
+        files={planned ? step("files") : undefined}
+        earlier={earlier.map(({ number, ...file }) => ({
+          ...toPhoto(file),
+          number,
+        }))}
+        onRemoveEarlier={async (fileId) => {
+          if (
+            await save(
+              removeNumberedFileAction(fileId).then((saved) => ({
+                ...view,
+                saved,
+              })),
+            )
+          )
+            setEarlier((all) => all.filter(({ id }) => id !== fileId));
+        }}
+        onContinue={() => leaveTo(list)}
         preparing={!hasSelection && saving}
         instructions={
           open &&
-          ((add, edit) => (
+          ((openFiles) => (
             <Instructions
-              add={add}
-              onEdit={edit}
+              onFiles={openFiles}
+              message={message}
+              setMessage={setMessage}
               timing={timing}
               view={view}
               sync={sync}
-              photos={strip}
-              product={product}
+              photos={numbered}
+              products={products}
               manual={manual}
-              onApplied={proceed}
+              onApplied={() => leaveTo(list)}
               errors={pendingUploads.some(
                 (f) => !!uploads[f.id]?.error || !uploads[f.id],
               )}
@@ -464,7 +525,7 @@ export default function Form({
               {product.configuration.some(isRare) && (
                 <Options key={productId} rare {...options} />
               )}
-              {assisted && !fallback && !editingNote && (
+              {assisted && !planned && !fallback && !editingNote && (
                 <button
                   type="button"
                   className="text-link"
@@ -483,16 +544,16 @@ export default function Form({
         hint={print("limits", { size: formatFileSize(maxSize) })}
         photos={photos.map(({ photo }) => photo)}
         visible={visible.map(({ photo }) => photo)}
-        arriving={pendingUploads.map((pending) => ({
-          ...pending,
-          src: uploads[pending.id]?.error ? undefined : urls[pending.id],
-        }))}
+        arriving={incoming}
         accept={SUPPORTED_FILE_TYPES.join(",")}
         onAdd={(selected) => {
-          if (!hasSelection) setPanel("settings");
-          if (!hasSelection && assisted && !item.comment) {
+          if (!hasSelection && assisted && !planned && !item.comment) {
             setGuided(true);
             setFallback(false);
+          }
+          if (!hasSelection) {
+            setPanel("files");
+            window.history.replaceState(null, "", "#files");
           }
           timing.select(originals + selected.length);
           void add(selected);
@@ -758,7 +819,7 @@ export default function Form({
             disabled={busy || !!error || failed}
             onClick={review}
           >
-            {item.needsConfirmation ? help("confirm") : t("continue")}
+            {t("continue")}
           </button>
         }
       />

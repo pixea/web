@@ -6,6 +6,9 @@ import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
 import { service } from "@/shop/instructions/service";
+import { getStartingPrice } from "@/lib/tiles";
+import { planned } from "@/shop/request";
+import { editorPhoto } from "@/utils/photo-fit";
 import { PreviousCart } from "../../shared-cart";
 import Form from "./form";
 
@@ -14,12 +17,15 @@ export default async function OrderEditor({
   products,
   item,
   bag,
+  files,
 }: {
   cart: ActiveCart;
   products: Product[];
   item: ShoppingCartItem;
   /** The customer opened this item from the bag. */
   bag?: boolean;
+  /** Starts with the files rather than with what to print. */
+  files?: boolean;
 }) {
   const product = products.find((entry) => entry.id === item.productId);
   if (!product) {
@@ -61,7 +67,18 @@ export default async function OrderEditor({
         assisted={!!service()}
         authenticated={cart.source === "user" && !cart.access}
         initial={await editorView(cart.content, product, item)}
-        products={products.map(printOptions)}
+        products={await Promise.all(
+          products.map(async (product) => ({
+            ...printOptions(product),
+            price: await getStartingPrice(product),
+          })),
+        )}
+        planned={planned(cart.content, item.id)}
+        request={(cart.content.request?.files ?? []).map((file) => ({
+          ...editorPhoto(file),
+          number: file.number,
+        }))}
+        start={files}
         others={
           !!bag || !!cart.content.items?.some((line) => line.id !== item.id)
         }

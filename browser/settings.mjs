@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
@@ -215,6 +216,7 @@ test("staff settings persist for one print and feed the customer editor", async 
       mimeType: "image/jpeg",
       buffer: Buffer.from(photo, "base64"),
     });
+  await leaveFiles(page);
   await main.getByRole("button", { name: "Edit photos" }).click();
   await main
     .locator('img[src*="/api/s3/thumbnail/"]')

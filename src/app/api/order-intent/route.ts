@@ -4,14 +4,18 @@ import { z } from "zod";
 import { readCart } from "@/db/cart";
 import { activeProducts } from "@/hooks/useCart/editor";
 import { payload, readResult } from "@/shop/instructions/interpret";
-import { selection } from "@/shop/instructions/plan";
+import { isPrivate, requestLimit } from "@/shop/instructions/check";
+import { scope } from "@/shop/request";
 import { service, pause } from "@/shop/instructions/service";
 
 const input = z.object({
   locale: z.enum(["sk", "en"]),
   cart: z.string(),
-  item: z.string(),
-  text: z.string().min(1).max(1000),
+  /** New files. Without it, the request is about the order so far. */
+  item: z.string().optional(),
+  text: z.string().min(1).max(requestLimit),
+  /** Starts over, so the model must not see the current settings. */
+  replace: z.boolean().optional(),
   ids: z.array(z.string().max(128)).min(1).max(2000),
 });
 
@@ -28,9 +32,8 @@ export async function POST(request: Request) {
     return output(null, 403);
   const data = input.safeParse(await request.json().catch(() => null));
   if (!data.success || !data.data.text.trim()) return output(null, 400);
-  const { locale, text, ids, cart, item } = data.data;
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?\d[ -]?){9,}/.test(text))
-    return output(null, 400);
+  const { locale, text, ids, cart, item, replace } = data.data;
+  if (isPrivate(text)) return output(null, 400);
   const { ORDER_METRICS } = getCloudflareContext().env;
   const sample = { locale, count: ids.length };
   function blocked(outcome: "stale" | "paused" | "rate_limit", status: number) {
@@ -42,12 +45,12 @@ export async function POST(request: Request) {
     return output(null, status);
   }
   const active = await readCart();
-  const line = active?.content.items?.find((i) => i.id === item);
+  const source = active && scope(active.content, item);
   if (
     !active ||
     active.content.id !== cart ||
-    !line ||
-    JSON.stringify(selection(line)) !== JSON.stringify(ids)
+    !source ||
+    JSON.stringify(source.ids) !== JSON.stringify(ids)
   )
     return blocked("stale", 409);
   const config = service();
@@ -57,7 +60,15 @@ export async function POST(request: Request) {
   if (!(await limit.limit({ key: ip })).success)
     return blocked("rate_limit", 429);
   const products = await activeProducts(locale);
-  const body = JSON.stringify(payload(model, locale, text, line, products));
+  const body = JSON.stringify(
+    payload(
+      model,
+      locale,
+      text,
+      replace ? { ...source, draft: true } : source,
+      products,
+    ),
+  );
   const start = Date.now();
   function report(outcome: ProviderOutcome, ms = Date.now() - start) {
     record(ORDER_METRICS, request.url, {

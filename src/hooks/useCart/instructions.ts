@@ -5,57 +5,139 @@ import { z } from "zod";
 import { editCart, readCart } from "@/db/cart";
 import { agreementLine } from "@/shop/customer-prices";
 import { activeProducts, editorView, accountRate } from "./editor";
-import { plan, prepare, type Plan } from "@/shop/instructions/plan";
-import { options, digest } from "@/shop/orders";
+import {
+  orderPlan,
+  prepareOrder,
+  type OrderPlan,
+} from "@/shop/instructions/plan";
+import { requestLimit } from "@/shop/instructions/check";
+import { options, digest, quoteCart } from "@/shop/orders";
+import { planned, scope } from "@/shop/request";
 import { quoteItem } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
 
+/** Prices an interpreted order and, once told to, puts its items in the bag.
+ *  They still wait there for the customer to check them. */
 export async function suggest(
-  id: string,
-  saved: string,
-  input: Plan,
-  confirmation?: string,
+  input: {
+    /** New files. Without it, the request is about the order so far. */
+    draft?: string;
+    saved: string;
+    text: string;
+    order: OrderPlan;
+    /** Starts the description over instead of adding to it. */
+    replace?: boolean;
+  },
+  /** Applies at once, or only if the offer the customer saw still holds. */
+  apply?: true | { token: string },
 ) {
+  const { draft, saved, text, order, replace } = z
+    .object({
+      draft: z.string().max(128).optional(),
+      saved: z.string(),
+      text: z.string().max(requestLimit),
+      order: orderPlan,
+      replace: z.boolean().optional(),
+    })
+    .parse(input);
   const active = await readCart();
-  const item = active?.content.items?.find((i) => i.id === id);
-  const choice = plan.safeParse(input);
-  if (!active || active.content.saved !== saved || !item || !choice.success)
-    return null;
+  if (!active || active.content.saved !== saved)
+    return { error: "changed" as const };
+  const { content } = active;
+  const source = scope(content, draft);
+  if (!source) return { error: "changed" as const };
   const locale = (await getLocale()) as Locales;
-  const products = await activeProducts(locale);
-  const product = products.find((p) => p.id === choice.data.product);
-  if (!product) return null;
-  const result = prepare(product, item, choice.data);
-  if (!result) return null;
-  const { quote, soft } = result;
-  const percent = await accountRate(product.id);
-  const info = {
-    name: product.name[locale],
-    size: quote.item.size.dimensions,
-    options: options(product, quote.item, locale),
-    cents: percent
-      ? agreementLine(
-          product,
-          quote.item,
-          active.content.items ?? [],
-          quote.cents,
-          percent,
-        )
-      : quote.cents,
-    quantity: quote.quantity,
-    soft,
-    perPhoto: quote.perPhoto,
-  };
-  const token = digest([saved, quote.item, info]);
-  if (!confirmation) return { ...info, token, applied: false };
-  if (confirmation !== token) return null;
+  const result = prepareOrder(await activeProducts(locale), source, order);
+  if (!result) return { error: "unsupported" as const };
+  const replaced = new Set(source.lines.map((line) => line.id));
+  const at = Math.max(
+    0,
+    content.items!.findIndex((line) => replaced.has(line.id)),
+  );
+  const items = content.items!.filter((line) => !replaced.has(line.id));
+  items.splice(
+    at,
+    0,
+    ...result.lines.map(({ quote }) => ({
+      ...quote.item,
+      needsConfirmation: true,
+    })),
+  );
+  const rates = new Map<string, number | undefined>();
+  for (const { product } of result.lines)
+    if (!rates.has(product.id))
+      rates.set(product.id, await accountRate(product.id));
+  const numbers = new Map(source.files.map((file) => [file.id, file.number]));
+  const lines = result.lines.map(({ product, quote, soft }) => {
+    const percent = rates.get(product.id);
+    const { item } = quote;
+    return {
+      name: product.name[locale],
+      size: item.size.dimensions,
+      options: options(product, item, locale),
+      cents: percent
+        ? agreementLine(product, item, items, quote.cents, percent)
+        : quote.cents,
+      quantity: quote.quantity,
+      soft,
+      perPhoto: quote.perPhoto,
+      numbers: item.files.items.map((file) => numbers.get(file.id)!),
+    };
+  });
+  const cents = lines.reduce((sum, line) => sum + line.cents, 0);
+  // New ids are random, so the token covers what the customer sees.
+  const token = digest([saved, order, lines]);
+  if (!apply) return { lines, cents, token, applied: false };
+  if (apply !== true && apply.token !== token)
+    return { error: "changed" as const };
   await editCart((cart) => {
     if (cart.saved !== saved) throw Error("Cart changed");
-    const index = cart.items!.findIndex((i) => i.id === id);
-    if (index < 0) throw Error("Unknown item");
-    cart.items![index] = quote.item;
+    const { request } = cart;
+    cart.items = items;
+    cart.request = {
+      text:
+        replace || !request?.text
+          ? text
+          : (request.text + "\n" + text).slice(-requestLimit),
+      files: source.draft
+        ? [
+            ...(request?.files ?? []),
+            ...source.files.map(({ crop, pieces, ...file }) => {
+              void crop;
+              void pieces;
+              return file;
+            }),
+          ]
+        : source.files,
+      items: [
+        ...(request?.items ?? []).filter((id) => !replaced.has(id)),
+        ...result.lines.map(({ quote }) => quote.item.id),
+      ],
+    };
+  }, content.id);
+  return { lines, cents, token, applied: true };
+}
+export type Suggestion = Extract<
+  Awaited<ReturnType<typeof suggest>>,
+  { token: string }
+>;
+
+/** The customer has checked every item and its price. */
+export async function confirmOrder(saved: string, subtotal: number) {
+  const active = await readCart();
+  const quote = active && (await quoteCart(active));
+  if (!quote || active.content.saved !== saved || quote.subtotal !== subtotal)
+    throw Error("Order changed");
+  if (!active.content.items!.some((item) => item.needsConfirmation)) return;
+  await editCart((cart) => {
+    if (cart.saved !== saved) throw Error("Order changed");
+    for (const item of cart.items!) {
+      if (!item.needsConfirmation) continue;
+      // Anything never described still has to be opened and set.
+      if (!planned(cart, item.id)) throw Error("Item not checked");
+      delete item.needsConfirmation;
+    }
   }, active.content.id);
-  return { ...info, token, applied: true };
 }
 
 export async function saveNote(
@@ -80,7 +162,11 @@ export async function saveNote(
     item.needsConfirmation = true;
   }, cartId);
   const item = cart.items!.find((i) => i.id === id)!;
-  return editorView(cart, products.find((p) => p.id === item.productId)!, item);
+  return editorView(
+    cart,
+    products.find((p) => p.id === item.productId)!,
+    item,
+  );
 }
 
 export async function confirmSettings(

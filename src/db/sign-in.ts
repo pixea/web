@@ -4,6 +4,7 @@ import getDb from "@/db";
 import { sessions } from "./schema";
 import { guestCartId, storedCart } from "./cart";
 import type { ShoppingCart } from "./validation";
+import { mergeRequests } from "@/shop/request";
 
 export const sessionAge = 30 * 24 * 60 * 60;
 
@@ -13,8 +14,19 @@ function combine(
 ): ShoppingCart {
   const items = [...(guest.items ?? [])];
   const ids = new Set(items.map((item) => item.id));
+  const request = account?.request && {
+    ...account.request,
+    items: [...account.request.items],
+  };
   for (const item of account?.items ?? []) {
-    items.push(ids.has(item.id) ? { ...item, id: crypto.randomUUID() } : item);
+    if (!ids.has(item.id)) {
+      items.push(item);
+      continue;
+    }
+    const id = crypto.randomUUID();
+    items.push({ ...item, id });
+    if (request)
+      request.items = request.items.map((key) => (key === item.id ? id : key));
   }
   const previous = Math.max(
     Date.parse(guest.saved),
@@ -24,6 +36,7 @@ function combine(
     ...account,
     ...guest,
     undo: undefined,
+    request: mergeRequests(guest.request, request),
     id: account?.id ?? crypto.randomUUID(),
     saved: new Date(Math.max(Date.now(), previous + 1)).toISOString(),
     items,

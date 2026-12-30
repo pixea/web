@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { leaveFiles } from "./files.mjs";
 import { startShop } from "./local.mjs";
 
 test("the frame reuses the visible photo across reloads and never gates a print", async (t) => {
@@ -35,6 +36,7 @@ test("the frame reuses the visible photo across reloads and never gates a print"
     await main
       .locator('input[type="file"]')
       .setInputFiles(["public/design/butterfly.jpg", "public/family.jpg"]);
+    await leaveFiles(page);
     const select = (name) => main.locator(`button[title="${name}"]`);
     await select("butterfly.jpg").waitFor();
     await select("family.jpg").click();

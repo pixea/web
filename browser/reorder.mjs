@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -183,6 +184,7 @@ for (const locale of ["en", "sk"]) {
           buffer: readFileSync("public/" + path),
         })),
       );
+      await leaveFiles(customer);
       await main
         .getByText(sk ? "6 výtlačkov" : "6 prints", { exact: true })
         .waitFor();

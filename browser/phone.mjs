@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -122,6 +123,7 @@ for (const locale of ["en", "sk"]) {
           disabled: false,
         });
       await upload(desktop, desktopPhotos);
+      await leaveFiles(desktop);
       await ready(desktop).waitFor();
       await phone.goto(path);
       await ready(phone).waitFor();
@@ -325,6 +327,7 @@ test("signing in by email opens every item on both devices, with live edits", as
     const [file] = photos([entry]);
     if (entry === desktopPhotos[1]) file.buffer = tagged;
     await first.locator("main input[type=file]").setInputFiles(file);
+    await leaveFiles(first);
     await first
       .getByRole("button", { name: "Continue", disabled: false })
       .click();

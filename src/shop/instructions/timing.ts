@@ -79,11 +79,11 @@ export function orderTiming(locale: Timing["locale"]) {
       send("applied");
       accepted = true;
     },
-    finish(fallback: boolean) {
+    finish(fallback: boolean, assisted = accepted) {
       send(
         fallback
           ? "fallback_complete"
-          : accepted
+          : assisted
             ? "assisted_complete"
             : "manual_complete",
       );

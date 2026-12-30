@@ -129,7 +129,7 @@ export function OrderLink({
       >
         <ShoppingBagIcon aria-hidden className="size-5" />
         {cartItemCount ? (
-          <span className="max-[359px]:sr-only">{t("openOrder")}</span>
+          <span className="max-[429px]:sr-only">{t("openOrder")}</span>
         ) : (
           t("order")
         )}

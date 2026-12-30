@@ -7,9 +7,13 @@ import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
 import { activeProducts } from "@/hooks/useCart/editor";
 import { quoteItem } from "@/utils/pricing";
-import { Steps } from "@/components/shop/steps";
+import { editorPhoto } from "@/utils/photo-fit";
+import { quoteCart } from "@/shop/orders";
+import { service } from "@/shop/instructions/service";
+import { draftOf, planned, unusedFiles } from "@/shop/request";
 import OrderEditor from "./item/[id]/editor";
-import OrderItems from "./items";
+import { reviewItems } from "./items";
+import Review from "./review";
 import { Undo } from "./item/[id]/changes";
 import { RemovalNotice } from "./remove";
 import Checkout from "./checkout";
@@ -17,7 +21,7 @@ import Checkout from "./checkout";
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bag?: string }>;
+  searchParams: Promise<{ bag?: string; step?: string }>;
 }) {
   const t = await getTranslations("Order");
   const locale = (await getLocale()) as Locales;
@@ -26,7 +30,8 @@ export default async function OrderPage({
   const cart = current ?? (await startCart());
   const items = cart.content.items ?? [];
   const products = await activeProducts(locale);
-  const { bag } = await searchParams;
+  const { bag, step } = await searchParams;
+  const { request } = cart.content;
 
   const lines = items.map((item) => {
     const product = products.find((entry) => entry.id === item.productId);
@@ -41,11 +46,19 @@ export default async function OrderPage({
     </div>
   );
   const notice = <RemovalNotice key="notice" count={lines.length} />;
-  // An empty bag is the photo picker itself, with nothing to click in between.
-  if (
-    !items.length ||
-    (items.length === 1 && bag !== "1" && !(bag === "resume" && ready))
-  ) {
+  // New files wait in an item of their own until the customer says what they
+  // should become. An empty bag is the file picker itself.
+  const files = step === "files";
+  const single =
+    items.length === 1 &&
+    !planned(cart.content, items[0].id) &&
+    !step &&
+    bag !== "1" &&
+    !(bag === "resume" && ready);
+  if (!items.length || files || single) {
+    const item = files
+      ? (draftOf(cart.content) ?? (request ? undefined : items.at(-1)))
+      : items[0];
     return (
       <>
         {notice}
@@ -57,9 +70,9 @@ export default async function OrderPage({
         <OrderEditor
           cart={cart}
           products={products}
-          item={
-            items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
-          }
+          files={files}
+          bag={files && items.some((line) => line.id !== item?.id)}
+          item={item ?? { id: crypto.randomUUID(), productId: products[0]?.id }}
         />
       </>
     );
@@ -78,27 +91,48 @@ export default async function OrderPage({
       authenticated={cart.source === "user"}
     />
   );
+  const checkout = ready && step !== "print";
+  const quote = checkout ? undefined : await quoteCart(cart);
   return (
     <>
       {notice}
       <Container className="w-full" mt="4">
         {cart.access?.resume.previous && <PreviousCart />}
         {undo}
-        {ready ? (
+        {checkout ? (
           <Checkout addItem={addItem} liveCart={liveCart} lines={lines} />
         ) : (
           <>
             {liveCart}
-            <Steps current={0} back={{ to: "/", place: "home" }} />
-            <div className="grid gap-4">
-              {!products.length && (
-                <Link className="text-link justify-self-start" href="/contact">
-                  {t("contact")}
-                </Link>
-              )}
-              <OrderItems lines={lines} />
-              {addItem}
-            </div>
+            {!products.length && (
+              <Link className="text-link" href="/contact">
+                {t("contact")}
+              </Link>
+            )}
+            <Review
+              cartId={cart.content.id}
+              saved={cart.content.saved}
+              assisted={!!service()}
+              items={await reviewItems(cart.content, lines, quote?.lines)}
+              files={(request?.files ?? []).map((file) => {
+                const { metadata } = editorPhoto(file);
+                return {
+                  id: file.id,
+                  number: file.number,
+                  src: file.hasThumbnail
+                    ? "/api/s3/thumbnail/" + file.s3Key
+                    : undefined,
+                  type: file.name.split(".").pop()?.toUpperCase(),
+                  width: metadata?.width as number | undefined,
+                  height: metadata?.height as number | undefined,
+                };
+              })}
+              unused={unusedFiles(cart.content).map(({ number }) => number)}
+              text={request?.text}
+              subtotal={quote?.subtotal}
+              waiting={items.some((item) => item.needsConfirmation)}
+              addItem={request ? undefined : addItem}
+            />
           </>
         )}
       </Container>
