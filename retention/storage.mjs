@@ -21,8 +21,9 @@ const references = `refs(k,source,untilMs) AS (
  SELECT k,CASE WHEN p.ready THEN 'gallery' ELSE 'pending' END,g.expiresAt
  FROM input CROSS JOIN galleryPhoto p JOIN gallery g ON g.id=p.galleryId WHERE ${galleryMatch}
  UNION ALL SELECT k,'grace',since FROM input CROSS JOIN retentionLog WHERE key='grace:'||k AND state='grace'
- UNION ALL SELECT k,'cart',NULL FROM input CROSS JOIN user WHERE instr(cart,k)
- UNION ALL SELECT k,'cart',NULL FROM input CROSS JOIN "guest-cart" WHERE instr(content,k)
+ UNION ALL SELECT k,'cart',NULL FROM input
+ WHERE EXISTS(SELECT 1 FROM user WHERE instr(cart,k))
+    OR EXISTS(SELECT 1 FROM "guest-cart" WHERE instr(content,k))
  UNION ALL SELECT k,'order',${deadline} FROM input CROSS JOIN "order" o
  WHERE instr(o.snapshot,k) OR instr(o.items,k)
  UNION ALL SELECT k,'correction',${deadline} FROM input CROSS JOIN orderCorrection c JOIN "order" o ON o.id=c.orderId
