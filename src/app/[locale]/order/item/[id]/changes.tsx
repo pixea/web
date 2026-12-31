@@ -7,14 +7,14 @@ import {
 import { Dialog } from "@radix-ui/themes";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import type { EditorView } from "@/hooks/useCart/editor";
+import type { EditorView } from "@/shop/cart/editor";
 import {
   batchCopiesAction,
   mixSizesAction,
   undoPrintAction,
   type PrintSelection,
   type SizeQuote,
-} from "@/hooks/useCart/mix";
+} from "@/shop/cart/mix";
 import { leaveTo } from "@/lib/loading";
 
 type Batch = { id: string; saved: string; quantity: number };

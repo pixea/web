@@ -1,4 +1,4 @@
-import { caller } from "./mcp/context";
+import { caller } from "@/lib/request-actor";
 import NextAuth, { DefaultSession } from "next-auth";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import getDb from "@/db";

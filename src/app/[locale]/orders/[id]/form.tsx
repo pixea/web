@@ -6,8 +6,8 @@ import { useState, useTransition } from "react";
 import type { Locales } from "@/i18n/locales";
 import type { Payment } from "@/shop/model";
 import { money } from "@/shop/copy";
-import { staff } from "../labels";
-import { settleOrder } from "../actions";
+import { staff } from "@/shop/staff-labels";
+import { settleOrder } from "@/shop/settlement";
 
 export default function Settlement({
   id,

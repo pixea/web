@@ -10,7 +10,7 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { bankMovements } from "@/db/schema";
 import { Link } from "@/i18n/navigation";
-import { reason } from "./reason";
+import { reason } from "@/shop/transfer-reason";
 
 export default async function TransferReview({
   searchParams,

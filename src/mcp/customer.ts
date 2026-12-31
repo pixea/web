@@ -9,34 +9,28 @@ import {
   activeProducts,
   editorView,
   printOptions,
-} from "@/hooks/useCart/editor";
-import * as editor from "@/hooks/useCart/actions";
+} from "@/shop/cart/editor";
+import * as editor from "@/shop/cart/actions";
 import {
   batchCopiesAction,
   mixSizesAction,
   undoPrintAction,
-} from "@/hooks/useCart/mix";
+} from "@/shop/cart/mix";
 import {
   saveNote,
   confirmSettings,
   suggest,
-} from "@/hooks/useCart/instructions";
+} from "@/shop/cart/instructions";
 import { plan } from "@/shop/instructions/plan";
-import { saveAccountAction } from "@/app/[locale]/auth/actions";
-import { placeOrder, recoverOrder } from "@/app/[locale]/order/actions";
-import { printSelection } from "@/app/[locale]/gallery/[id]/print";
-import { reply } from "@/app/[locale]/receipt/[id]/reply-action";
-import { sendInquiry } from "@/app/[locale]/contact/actions";
-import { quoteItem } from "@/utils/pricing";
+import { saveAccount } from "@/shop/account";
+import { acceptCheckout, recoverOrder } from "@/shop/checkout";
+import { printSelection } from "@/studios/print";
+import { reply } from "@/shop/reply";
+import { sendInquiry } from "@/shop/inquiry";
+import { reads, estimate, methods, pickup } from "./reads";
 import { quoteCart, personalOrder, buyer, digest } from "@/shop/orders";
-import {
-  shipping,
-  shippingQuote,
-  merchant,
-  deliveryFees,
-} from "@/shop/delivery";
+import { shipping, shippingQuote, merchant } from "@/shop/delivery";
 import { billing } from "@/shop/invoices/model";
-import { indexPoints, matchPoints } from "@/shop/locations";
 import { getShop } from "@/db/shop";
 import { addressLine, fill } from "@/lib/shop-details";
 import { termsVersion } from "@/lib/policies";
@@ -50,7 +44,7 @@ import { reviewCorrection } from "@/shop/corrections/actions";
 import { draft } from "@/shop/corrections/compare";
 import { selectPhotos, splitDelivery } from "@/studios/delivery";
 import { originals, sharedGallery } from "@/studios/server";
-import { inviteAction, endSharingAction } from "@/hooks/useCart/sharing";
+import { inviteAction, endSharingAction } from "@/shop/cart/sharing";
 import en from "../../content/en.json";
 import sk from "../../content/sk.json";
 import { db } from "./oauth";
@@ -194,17 +188,18 @@ const reviewChanges = async (a: z.infer<z.ZodObject<typeof correction>>) =>
 export const customerTools = [
   tool(
     "list_products",
-    "Available print products. Sizes in millimetres. Use productId for uploads.",
-    { page },
+    reads.list_products.description,
+    reads.list_products.inputSchema.shape,
     "read",
-    async ({ page }, c) => {
-      const rows = await activeProducts(c.locale);
+    async ({ page, locale }, c) => {
+      const language = locale ?? c.locale;
+      const rows = await activeProducts(language);
       return {
         products: rows.slice((page - 1) * 25, page * 25).map((p) => ({
           ...printOptions(p),
-          label: p.name[c.locale],
+          label: p.name[language],
           productId: p.id,
-          slug: p.slug[c.locale],
+          slug: p.slug[language],
           updated: p.updated,
         })),
         nextPage: rows.length > page * 25 ? page + 1 : null,
@@ -214,24 +209,30 @@ export const customerTools = [
   ),
   tool(
     "shop_information",
-    "Contact, policies, delivery and payment fees in euro cents.",
-    { policy: z.enum(policies).optional() },
+    reads.shop_information.description + " Optional policy text.",
+    {
+      ...reads.shop_information.inputSchema.shape,
+      policy: z.enum(policies).optional(),
+    },
     "read",
     async (a, c) => {
       const cfg = shipping();
       const shop = await getShop();
-      const policy = a.policy && { en, sk }[c.locale][a.policy];
+      const locale = a.locale ?? c.locale;
+      const policy = a.policy && { en, sk }[locale][a.policy];
       return {
         support: { email: shop.email, phone: shop.phone },
         seller: shop.seller,
         shopAddress: addressLine(shop.shop),
         checkout: !!cfg,
+        methods: methods(cfg),
+        currency: "EUR",
         courier: cfg?.courier,
         zbox: cfg?.zbox,
         transfer: cfg?.transfer,
         policy: policy && {
           ...policy,
-          markdown: fill(policy.markdown, shop, c.locale),
+          markdown: fill(policy.markdown, shop, locale),
         },
         web: c.origin + "/en",
       };
@@ -239,70 +240,29 @@ export const customerTools = [
   ),
   tool(
     "find_pickup_points",
-    "Find active pickup points by street, town or postcode.",
-    { query: z.string().max(120), page },
+    reads.find_pickup_points.description,
+    reads.find_pickup_points.inputSchema.shape,
     "read",
     async (a) => {
-      const cfg = shipping();
-      return cfg?.zbox
-        ? matchPoints(indexPoints(cfg.points), a.query).slice(
-            (a.page - 1) * 20,
-            a.page * 20,
-          )
-        : [];
+      const result = pickup(shipping(), a);
+      // Preserve the deployed array response for page-based clients.
+      return a.offset === undefined ? (result?.points ?? []) : required(result);
     },
   ),
   tool(
     "quote_prints",
-    "Estimate a print line in euro cents, one copy count per photo. Repeat the count for a set.",
-    {
-      ...product,
-      dimensions,
-      copies: z.array(copyCountSchema).min(1).max(500),
-      configuration: configuration.default([]),
-      shipping: z.object(choice).optional(),
-    },
+    reads.quote_prints.description,
+    reads.quote_prints.inputSchema.shape,
     "read",
     async (a, c) => {
-      const p = required(
-        (await activeProducts(c.locale)).find((p) => p.id === a.productId),
-      );
-      const set = p.files.piecePerFile === false;
-      if (set && a.copies.some((n) => n !== a.copies[0]))
-        throw new Problem("Use the same set count for each photo.");
-      const q = quoteItem(p, {
-        id: "quote",
-        productId: p.id,
-        size: { dimensions: [a.dimensions[0], a.dimensions[1]] },
-        configuration: a.configuration,
-        files: {
-          pieces: set ? a.copies[0] : 1,
-          items: a.copies.map((pieces, i) => ({
-            id: String(i),
-            pieces,
-            name: "estimate",
-            size: 1,
-            s3Key: "",
-            hasThumbnail: false,
-          })),
-        },
-      });
-      if (!q.ok) throw new Problem("Check " + q.error);
-      const cfg = shipping(),
-        s = a.shipping;
-      if (s?.delivery === "zbox" && !cfg?.points.some((p) => p.id === s.point))
-        throw new Problem("Select an available pickup point.");
-      const fees = s
-        ? required(cfg && deliveryFees(cfg, s.delivery, s.payment))
-        : undefined;
+      const locale = a.locale ?? c.locale;
+      const q = estimate(await activeProducts(locale), locale, a, shipping());
+      if (!q.quote) throw new Problem(q.error);
       return {
-        label: p.name[c.locale],
-        set,
-        quantity: q.quantity,
-        cents: q.cents,
-        ...fees,
-        total: q.cents + (fees?.deliveryFee ?? 0) + (fees?.paymentFee ?? 0),
-        currency: "EUR",
+        label: q.label,
+        set: q.set,
+        total: q.quote.cents,
+        ...q.quote,
         quoteInput: a,
       };
     },
@@ -549,7 +509,8 @@ export const customerTools = [
     "review",
     async (a, c) => {
       const q = await checkout(a, c);
-      const r = await placeOrder(
+      const r = await acceptCheckout(
+        c.locale,
         q.checkout,
         q.revision,
         q.reviewedShipping,
@@ -613,7 +574,8 @@ export const customerTools = [
     "Reply privately to an order conversation.",
     { ...order, message: text },
     "review",
-    async (a) => reply(a.orderId, { nonce: crypto.randomUUID() }, form(a)),
+    async (a, c) =>
+      reply(a.orderId, { nonce: required(c.operationId) }, form(a)),
   ),
   tool(
     "reorder",
@@ -650,8 +612,7 @@ export const customerTools = [
     async (a) => {
       const user = await who();
       required(await personalOrder(a.orderId));
-      await withdraw(db(), a.orderId, user.id!);
-      return true;
+      return withdraw(db(), a.orderId, user.id!);
     },
   ),
   tool(
@@ -659,7 +620,7 @@ export const customerTools = [
     "Submit a contact form. On dev this is a preview only.",
     { email: z.email(), order: z.string().default(""), message: text },
     "review",
-    async (a) => sendInquiry(form({ ...a, id: crypto.randomUUID() })),
+    async (a, c) => sendInquiry(form({ ...a, id: required(c.operationId) })),
   ),
   tool(
     "account",
@@ -706,8 +667,7 @@ export const customerTools = [
             where: eq(users.id, user.id!),
           }),
         );
-      return saveAccountAction(
-        null,
+      return saveAccount(
         form({
           ...user,
           ...user.address,
@@ -865,15 +825,17 @@ export const customerTools = [
       updated: id,
     },
     "edit",
-    async (a) => {
+    async (a, c) => {
       required(await sharedGallery(a.galleryId));
-      return printSelection(
+      const added = await printSelection(
         a.galleryId,
         a.revision,
         a.indexes?.join(",") ?? null,
         a.productId,
         a.updated,
+        c.locale,
       );
+      return added && { ...added, url: c.origin + added.url };
     },
   ),
 ];

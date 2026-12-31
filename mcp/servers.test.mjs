@@ -15,7 +15,7 @@ import { sampleShop, sampleGrant, print } from "./sample.mjs";
 import { listPrintProducts } from "../src/shop/print-products.ts";
 import { listStaffOrders } from "../src/shop/staff-orders.ts";
 import { listGalleries } from "../src/studios/gallery-list.ts";
-import { deadlineLabel } from "../src/app/[locale]/gallery/deadline.ts";
+import { deadlineLabel } from "../src/studios/deadline.ts";
 import { products } from "../src/db/schema.ts";
 
 const { db, close } = await sampleShop();
@@ -69,6 +69,16 @@ test("a customer can discover a print and get the same seven-print quote as the 
       name: "quote_prints",
       arguments: input,
     });
+    const byId = await client.callTool({
+      name: "quote_prints",
+      arguments: { ...input, slug: undefined, productId: available.id },
+    });
+    assert.deepEqual(byId.structuredContent, quote.structuredContent);
+    const mismatch = await client.callTool({
+      name: "quote_prints",
+      arguments: { ...input, productId: "different" },
+    });
+    assert.equal(mismatch.isError, true);
     const ui = quoteItem(print, {
       id: "test",
       productId: "a",

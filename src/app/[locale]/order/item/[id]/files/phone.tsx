@@ -11,8 +11,8 @@ import {
 } from "@heroicons/react/24/outline";
 import { Dialog } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
-import { inviteAction } from "@/hooks/useCart/sharing";
-import type { EditorView } from "@/hooks/useCart/editor";
+import { inviteAction } from "@/shop/cart/sharing";
+import type { EditorView } from "@/shop/cart/editor";
 import { AccessControl } from "../../../shared-cart";
 import { useToast } from "@/components/toast/toast";
 

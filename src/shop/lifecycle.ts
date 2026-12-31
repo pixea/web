@@ -32,6 +32,7 @@ export async function changeStatus(
   status: Status,
   note: string,
   now = Date.now(),
+  messageId: string = crypto.randomUUID(),
 ) {
   const { id, revision, status: previous } = order;
   if (
@@ -61,7 +62,7 @@ export async function changeStatus(
     db,
     write,
     id,
-    (previous === "delivered" ? "note-" : "") + crypto.randomUUID(),
+    (previous === "delivered" ? "note-" : "") + messageId,
     note,
     now,
   );

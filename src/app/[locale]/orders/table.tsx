@@ -9,7 +9,7 @@ import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { copy, money } from "@/shop/copy";
 import type { QueueRow } from "@/shop/staff-orders";
-import { staff } from "./labels";
+import { staff } from "@/shop/staff-labels";
 
 function group(row?: QueueRow) {
   return row?.cancelledAt ? "cancelled" : row?.status;

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { LockClosedIcon } from "@heroicons/react/24/outline";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { joinAction } from "@/hooks/useCart/sharing";
+import { joinAction } from "@/shop/cart/sharing";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 

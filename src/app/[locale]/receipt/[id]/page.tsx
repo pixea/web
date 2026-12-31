@@ -9,7 +9,7 @@ import { CartExpired, hasSharedCart, readCart } from "@/db/cart";
 import {
   endSharingAction,
   leaveSharedCartAction,
-} from "@/hooks/useCart/sharing";
+} from "@/shop/cart/sharing";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { getLocale, getTranslations } from "next-intl/server";

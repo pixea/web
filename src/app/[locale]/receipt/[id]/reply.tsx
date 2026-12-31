@@ -2,7 +2,7 @@
 
 import { FieldLabel } from "@/components/field-label";
 import { useActionState } from "react";
-import { reply } from "./reply-action";
+import { reply } from "@/shop/reply";
 import { useToastAfter } from "@/components/toast/toast";
 
 export default function Reply({

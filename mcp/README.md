@@ -15,17 +15,25 @@ Use one remote Streamable HTTP connection per audience. Choose OAuth with dynami
 Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. There is no production MCP listener. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
 
 - [Manage or revoke individual connections](https://dev.pixea.sk/api/connections). Each connection lasts up to seven days. The OAuth flow binds a single-use two-minute code to its client, callback, resource and S256 proof. Access tokens last up to 15 minutes. Refresh rotates both credentials. Discovery and calls check the active role.
-- [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/mcp/context.ts) supplies the actor to the same web operations. A customer connection cannot invoke staff operations even for an administrator.
-- [Private approvals](../src/mcp/reviews.ts) expire in ten minutes. Open the link in the connected browser, verify the proposed change and approve once. Then call `review_status` with the returned ID. Verify an uncertain checkout using `recover_order` with the quoted revision.
-- Staff use `update_order` to advance an order. The [same fulfilment checks](../src/shop/lifecycle.ts) apply to the website and Back Office, including when a correction opens after review. Wait for the customer to submit outstanding corrections before marking an order delivered. Refresh the order if an approval fails.
+- [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/lib/request-actor.ts) supplies the actor to the same web operations. A customer connection cannot invoke staff operations even for an administrator.
+- [Private approvals](../src/mcp/reviews.ts) expire in ten minutes. Open the link in the connected browser, verify the proposed change and approve once. Then call `review_status` with the returned ID. After approval, the connection can check the result for up to an hour, limited by the grant lifetime. Use `recover_order` with the quoted revision for an uncertain checkout.
+- Staff use `update_order` to advance an order. The [same fulfilment checks](../src/shop/lifecycle.ts) apply to the website and Back Office, including when a correction opens after review. Wait for the customer to submit outstanding corrections before marking an order delivered. An update with a note leaves customer replies unread. Use `resolve_replies` with the last reply you read. Refresh the order if an approval fails. An `export_month` link is returned only for a saved edition. Request a new review if the month changed.
 - [Photo uploads](../src/mcp/upload.ts) accept supported ChatGPT attachment downloads or the protected Pixea picker when the file is omitted. Use original photos up to 20 MB per picker submission. Use the existing web editor for larger files or multipart transfers. Original downloads, pairing QR codes and invitation links stay in the authenticated browser. Open an invitation on the web while signed in before using the customer gallery tools. Local browser favourites can be passed as selected indexes.
 - Optional [MCP Apps UI](../src/mcp/card.tsx) shows quotes, orders, galleries and print previews. Widget thumbnails stay out of the model text. Keep a text result for clients without UI support.
+
+## Interpreting results
+
+A direct tool failure has `isError` and a safe error code and message. A successful `review_status` call reports the state of the requested action, including a rejected or declined request. Only `completed` confirms execution. A queued message still awaits delivery. A preview has no external effect.
+
+Approving a request replaces the original arguments with an encrypted receipt in the same conditional write that consumes the approval. If saving the final result is interrupted, check `review_status` again. Pixea checks the connected buyer's checkout, order replies, order updates, outgoing messages or saved accounting report against the receipt. A confirmed match includes `recovered: true`.
+
+For other actions or missing evidence, keep checking while the state is `processing`. If it becomes `needs_verification`, open `verifyAt` in the same account and inspect the actual record first. The form only records the user's finding as `verified_applied` or `verified_absent`. Leave it unresolved if uncertain. No recovery path repeats a write. Never retry an uncertain operation automatically.
 
 ## Deployment and verification
 
 Use [preview.sql](preview.sql) on the verified preview D1 only. Apply once before enabling access. Rebuild and deploy main through the regular preview trigger. Check the exact main SHA and Worker tag. In the **Pixea main preview** Access destination only, [machinePaths](paths.mjs) lists the literal machine endpoints that may reach the Worker without an Access cookie. Keep the consent, review and upload routes protected. Restore an empty overrides list to close external access. Do not copy these settings to the apex or feature previews.
 
-After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. The integration case skips when no Worker bundle is present.
+After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. Worker tests skip when the bundle is absent. The production-mode test checks that the storefront works and every machine endpoint and the connections page return 404.
 
 ## Shared architecture
 
@@ -41,6 +49,8 @@ flowchart TD
 ```
 
 The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff approve photographers through the private back office. A person with multiple roles can connect each independently.
+
+Both the hosted and offline servers import [shared read definitions](../src/mcp/reads.ts), including quote, pickup and shipping logic. Both accept a product ID or a localized slug for quotes. Supplying both requires them to identify the same product. The hosted response keeps fields used by the interactive editor. The SDK demo exposes a smaller read-only view.
 
 ## Offline demo reads
 
@@ -73,7 +83,7 @@ Connect a local MCP client over stdio with command `node` and the absolute path 
 | `professionals` | Which of my galleries are shared, private or expired? |
 | `staff` | Show processed jobs, then check cancelled orders in history. |
 
-To verify the same records across surfaces, run `npm run cf:check`, follow the [browser setup](../browser/README.md#local-development) and run `node --test mcp/journey.mjs` with local Chromium. This check creates and renames a gallery in a browser while a connected MCP client reads from that Worker's disposable D1. The next tool call must see each change.
+To verify the same records across surfaces, run `npm run cf:check`, follow the [browser setup](../browser/README.md#local-development) and run `PIXEA_MCP_BROWSER=1 node --test --test-concurrency=1 mcp/remote.test.mjs mcp/journey.mjs` with local Chromium. These checks cover gallery edits in both directions, the staff inbox, stale reports and lost approval results. They use synthetic accounts and disposable D1 and R2 storage.
 
 ## Adding a capability
 

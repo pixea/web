@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { POST, PUT } from "@/app/api/s3/[segment]/route";
-import { PUT as galleryPut } from "@/app/api/gallery/[id]/route";
-import { PUT as correctionPut } from "@/app/api/corrections/[id]/route";
-import { reservePhotos } from "@/app/[locale]/gallery/actions";
+import { storeCartPhoto } from "@/shop/cart-upload";
+import { photoPrefix } from "@/utils/s3";
+import { storeGalleryPhoto } from "@/studios/upload";
+import { storeCorrectionPhoto } from "@/shop/corrections/upload";
+import { reservePhotos } from "@/studios/actions";
 import {
   stageUploadsAction,
   removeFileFromCartItemAction,
-} from "@/hooks/useCart/actions";
+} from "@/shop/cart/actions";
 import { readCart, startCart } from "@/db/cart";
 import { maxBytes, formats } from "@/studios/delivery";
 import { id, Problem, required, type Context } from "./tools";
@@ -76,73 +77,49 @@ export async function fetchPhoto(
     { type },
   );
 }
-export async function putPhoto(c: Context, d: Destination, file: File) {
+export async function putPhoto(d: Destination, file: File) {
   if (!file.size || file.size > maxBytes || !formats.includes(file.type))
     throw new Problem(
       "Choose a supported original up to 20 MB or use the large-file web uploader.",
     );
-  const origin = c.origin;
-  const headers = {
-    "content-length": String(file.size),
-    "content-type": file.type,
-    origin,
-  };
-  const opts = { method: "PUT", body: file, headers };
+  const read = () => file.arrayBuffer();
+  const source = () => ({ body: file.stream(), arrayBuffer: read });
   if (d.kind === "gallery") {
     const ids = required(
       await reservePhotos(d.galleryId, [{ name: file.name, size: file.size }]),
     );
-    const res = await galleryPut(
-      new Request(
-        origin + "/api/gallery/" + d.galleryId + "?photo=" + ids[0],
-        opts,
-      ),
-      { params: Promise.resolve({ id: d.galleryId }) },
+    const status = await storeGalleryPhoto(
+      d.galleryId,
+      ids[0],
+      file.type,
+      file.size,
+      read,
     );
-    if (!res.ok)
+    if (status !== 204)
       throw new Problem(
         "Gallery upload rejected. Check image format, capacity and sharing status.",
       );
     return { photoId: ids[0], size: file.size };
   }
   if (d.kind === "correction") {
-    const res = await correctionPut(
-      new Request(
-        origin + "/api/corrections/" + encodeURIComponent(d.orderId),
-        {
-          ...opts,
-          headers: {
-            ...headers,
-            "x-correction": d.requestId,
-            "x-photo-name": encodeURIComponent(file.name),
-            "x-upload-id": crypto.randomUUID(),
-          },
-        },
-      ),
-      { params: Promise.resolve({ id: d.orderId }) },
+    const result = await storeCorrectionPhoto(
+      d.orderId,
+      d.requestId,
+      {
+        id: crypto.randomUUID(),
+        name: file.name,
+        size: file.size,
+        type: file.type,
+      },
+      source(),
     );
-    if (!res.ok) throw new Problem("Correction upload rejected");
+    if (result.status !== 200) throw new Problem("Correction upload rejected");
     return { uploaded: true };
   }
   const cart = (await readCart()) ?? (await startCart());
   const itemId = d.itemId || crypto.randomUUID(),
     photoId = crypto.randomUUID();
-  const endpoint = origin + "/api/s3/single-part",
-    context = { params: Promise.resolve({ segment: "single-part" }) };
-  const ticket = await POST(
-    new Request(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        fileSize: file.size,
-        contentType: file.type,
-        staged: photoId,
-      }),
-    }),
-    context,
-  );
-  if (!ticket.ok) throw new Problem("Upload unavailable");
-  const { url } = (await ticket.json()) as { url: string };
+  const key = photoPrefix(cart) + crypto.randomUUID();
   await stageUploadsAction(
     itemId,
     d.productId,
@@ -150,8 +127,18 @@ export async function putPhoto(c: Context, d: Destination, file: File) {
     cart.content.id,
   );
   try {
-    const sent = await PUT(new Request(origin + url, opts), context);
-    if (!sent.ok) throw new Problem("Upload rejected");
+    const active = required(await readCart());
+    if (active.content.id !== cart.content.id)
+      throw new Problem("Cart changed");
+    const sent = await storeCartPhoto(
+      active,
+      key,
+      photoId,
+      file.size,
+      file.type,
+      source(),
+    );
+    if (sent.status !== 200) throw new Problem("Upload rejected");
     const photo = (await readCart())?.content.items
       ?.find((i) => i.id === itemId)
       ?.files?.items.find((i) => i.id === photoId);
@@ -179,7 +166,7 @@ export async function upload(
   d: Destination,
   file?: z.infer<typeof attachment>,
 ) {
-  if (file) return putPhoto(c, d, await fetchPhoto(file));
+  if (file) return putPhoto(d, await fetchPhoto(file));
   const params = new URLSearchParams({ upload: c.grant.id, ...d });
   return {
     picker: c.origin + "/api/connections?" + params.toString(),

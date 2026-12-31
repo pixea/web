@@ -1,4 +1,4 @@
-import { caller } from "@/mcp/context";
+import { caller } from "@/lib/request-actor";
 import { getLocale } from "next-intl/server";
 import { cookies } from "next/headers";
 import { and, eq, isNull, isNotNull } from "drizzle-orm";
@@ -35,7 +35,9 @@ export async function hasSharedCart() {
 }
 
 export async function readCart(): Promise<ActiveCart | undefined> {
-  const token = caller.getStore() ? undefined : (await cookies()).get(shareCookie);
+  const token = caller.getStore()
+    ? undefined
+    : (await cookies()).get(shareCookie);
   if (token?.value) {
     const access = await openGrant(token.value, "access");
     if (!access) return;
