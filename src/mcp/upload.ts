@@ -42,9 +42,11 @@ export async function fetchPhoto(
     throw new Problem(
       "Use an original ChatGPT attachment or the private Pixea picker.",
     );
+  // Keep the transfer on the validated host. Workers on our compatibility
+  // date support manual redirects. Only accept a complete 200 response.
   const response = await fetch(url, {
-    redirect: "error",
-    credentials: "omit",
+    redirect: "manual",
+    cache: "no-store",
     signal: AbortSignal.timeout(45000),
   });
   const size = Number(response.headers.get("content-length"));
@@ -54,16 +56,18 @@ export async function fetchPhoto(
     ""
   ).split(";")[0];
   if (
-    !response.ok ||
+    response.status !== 200 ||
     !response.body ||
     !Number.isSafeInteger(size) ||
     size <= 0 ||
     size > limit ||
     !formats.includes(type)
-  )
+  ) {
+    await response.body?.cancel();
     throw new Problem(
       "Unsupported format or length. Upload the original through Pixea.",
     );
+  }
   const { readable, writable } = new FixedLengthStream(size);
   void response.body.pipeTo(writable).catch(() => undefined);
   return new File(
