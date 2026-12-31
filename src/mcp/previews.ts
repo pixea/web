@@ -4,6 +4,7 @@ import { readCart } from "@/db/cart";
 import { findOrder } from "@/shop/orders";
 import { managedGallery, sharedGallery, originals } from "@/studios/server";
 import { keyFor } from "@/studios/delivery";
+import { cropArea, photoFit, type Crop } from "@/utils/photo-fit";
 import { id, tool, card, required, revision, Problem } from "./tools";
 
 // Return only a bounded thumbnail in widget metadata, never a storage key,
@@ -26,6 +27,22 @@ async function preview(key: string, summary: Record<string, unknown>) {
       Buffer.from(await o.arrayBuffer()).toString("base64"),
   );
 }
+function printLayout(
+  file: { metadata?: Record<string, unknown>; crop?: Crop },
+  dimensions?: number[],
+) {
+  const fit = dimensions && photoFit(file.metadata, dimensions);
+  if (!fit) return { dimensions, quality: "unknown" };
+  const area = cropArea(fit, file.crop);
+  return {
+    dimensions,
+    aspect: area.width / area.height,
+    crop: file.crop,
+    area,
+    ppi: fit.ppi,
+    quality: fit.soft ? "soft" : "ok",
+  };
+}
 export const staffPreview = tool(
   "print_preview",
   "Show a cropped thumbnail to the operator. Line and photo indexes start at zero.",
@@ -39,8 +56,7 @@ export const staffPreview = tool(
       file = required(line.item.files.items[a.photo]);
     return preview(file.s3Key, {
       label: file.name,
-      crop: file.crop,
-      aspect: line.item.size.dimensions.join("/"),
+      ...printLayout(file, line.item.size.dimensions),
       quantity: file.pieces ?? line.item.files.pieces,
     });
   },
@@ -57,9 +73,8 @@ export const cartPreview = tool(
     const file = required(item.files?.items.find((i) => i.id === a.photoId));
     return preview(file.s3Key, {
       label: file.name,
-      crop: file.crop,
-      aspect: item.size?.dimensions.join("/"),
-      quantity: file.pieces,
+      ...printLayout(file, item.size?.dimensions),
+      quantity: file.pieces ?? item.files?.pieces,
     });
   },
   card,

@@ -397,13 +397,32 @@ export async function scenario({ page, context, browser }, options) {
         step = batch
           ? "six originals after reload"
           : "photo persists after reload";
+        const photos = page.locator('main img[src*="/api/s3/thumbnail/"]');
+        const sources = () =>
+          photos.evaluateAll((images) =>
+            [...new Set(images.map((image) => image.src))].sort(),
+          );
+        const uploaded = suite === "order" ? undefined : await sources();
         const reloadStart = Date.now();
         const refreshed = await page.reload({ waitUntil: "domcontentloaded" });
         check(refreshed?.ok());
-        // An open photo view stays open; an order starts at its delivery step.
         if (suite === "order") await open();
-        else await page.locator("main #photos").waitFor();
+        else {
+          // A reload can land on print settings. Check the actual uploaded
+          // thumbnails in both cases, even when the editor needs reopening.
+          const panel = page.locator("main #photos");
+          await panel.or(page.locator("main #settings")).first().waitFor();
+          if (!page.url().endsWith("#photos") && !(await panel.isVisible())) {
+            await open();
+            passed.push("reopened photos from print settings");
+          } else await panel.waitFor({ timeout: 20000 });
+        }
         await loaded();
+        if (uploaded)
+          check(
+            uploaded.length === count &&
+              JSON.stringify(uploaded) === JSON.stringify(await sources()),
+          );
         if (batch) measurements.reloadMs = Date.now() - reloadStart;
         passed.push(step);
       }

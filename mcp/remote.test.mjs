@@ -250,6 +250,7 @@ test(
     await staff.call("pending_orders");
     await staff.call("users");
     await staff.call("attention");
+    assert.equal((await staff.call("reward_policy")).revision, 0);
     const quote = await customer.call("quote_prints", {
       productId: "sample",
       copies: [4, 3],
@@ -257,6 +258,12 @@ test(
     });
     assert.equal(quote.quantity, 7);
     assert.equal(quote.cents, 1400);
+    const updated = await customer.call("quote_prints", {
+      ...quote.quoteInput,
+      copies: [4, 4],
+    });
+    assert.equal(updated.quantity, 8);
+    assert.equal(updated.cents, 1600);
     const gallery = await studio.call("create_gallery", { title: "Demo" });
     assert.equal(
       (await studio.call("list_galleries")).galleries[0].id,
@@ -365,7 +372,15 @@ test(
     const accepted = await staff.call("order_details", { orderId });
     assert.equal(accepted.total, pending.review.total);
     assert.equal((await staff.call("print_files", { orderId })).count, 1);
-    await staff.call("print_preview", { orderId, line: 0, photo: 0 });
+    const proof = await staff.call("print_preview", {
+      orderId,
+      line: 0,
+      photo: 0,
+    });
+    assert(proof.ppi > 0);
+    assert.equal(proof.aspect, proof.area.width / proof.area.height);
+    assert.equal(proof.quality, preview.structuredContent.quality);
+    assert.deepEqual(proof.area, preview.structuredContent.area);
     const materials = await staff.call("record_materials", {
       orderId,
       itemId: accepted.snapshot.lines[0].item.id,

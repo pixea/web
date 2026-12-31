@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sequence } from "@/shop/sequence";
+import { rewardTestsEnabled } from "@/shop/rewards";
 import { GET as inventory } from "@/app/api/gallery/inventory/route";
 import { eq, desc } from "drizzle-orm";
 import getDb from "@/db";
@@ -736,7 +737,16 @@ export const staffTools = [
     "Read the feedback rewards configuration.",
     {},
     "read",
-    async () => getDb().query.feedbackPolicy.findFirst(),
+    async () => {
+      if (!rewardTestsEnabled()) return { enabled: false };
+      return (
+        (await getDb().query.feedbackPolicy.findFirst()) ?? {
+          revision: 0,
+          rates: [],
+          minimum: 0,
+        }
+      );
+    },
   ),
   tool(
     "save_reward_policy",
