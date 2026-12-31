@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 interface CloudflareEnv {
+  recoverOrderMail?: () => { orderId: string; id: string; staff: number }[];
   streamAttachment?: (body: ReadableStream<Uint8Array>) => void;
   ASSETS: Fetcher;
   DB: D1Database;

@@ -1,5 +1,6 @@
 "use server";
 
+import { caller } from "@/mcp/context";
 import { auth, signIn, signOut, unstable_update } from "@/auth";
 import getDb from "@/db";
 import { googleLinkCookie } from "@/db/google";
@@ -64,11 +65,6 @@ async function agreeToReminders(id: string) {
   );
 }
 
-export async function agreeAction() {
-  const session = await auth();
-  if (session?.user?.id) await agreeToReminders(session.user.id);
-}
-
 export const saveAccountAction = async (
   _prevState: unknown,
   formData: FormData,
@@ -111,7 +107,7 @@ export const saveAccountAction = async (
     return error("error", e);
   }
 
-  await unstable_update({});
+  if (!caller.getStore()) await unstable_update({});
   revalidatePath("/[locale]/auth", "page");
 
   return success();

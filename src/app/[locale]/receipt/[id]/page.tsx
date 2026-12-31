@@ -1,16 +1,11 @@
+import { repeatExpired } from "@/shop/reorder";
 import { FieldLabel } from "@/components/field-label";
 import { Container } from "@radix-ui/themes";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
-import {
-  CartExpired,
-  hasSharedCart,
-  readCart,
-  startCart,
-  editCart,
-} from "@/db/cart";
+import { CartExpired, hasSharedCart } from "@/db/cart";
 import { leaveSharedCartAction } from "@/hooks/useCart/sharing";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
@@ -152,22 +147,7 @@ export default async function Receipt({
         return refresh();
       }
       if (await hasSharedCart()) return refresh();
-      const bag = (await readCart()) ?? (await startCart());
-      if (bag.access) return refresh();
-      await editCart((draft) => {
-        for (const { item } of original.snapshot.lines) {
-          (draft.items ??= []).push({
-            id: crypto.randomUUID(),
-            productId: item.productId,
-            size: item.size,
-            configuration: item.configuration,
-            replacementCopies: item.files.items.map(
-              (f) => f.pieces ?? item.files.pieces ?? 1,
-            ),
-            files: { pieces: item.files.pieces, items: [] },
-          });
-        }
-      }, bag.content.id);
+      if (!(await repeatExpired(id))) return refresh();
     } catch (error) {
       if (error instanceof CartExpired) return refresh();
       throw error;

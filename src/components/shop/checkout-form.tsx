@@ -3,75 +3,30 @@
 import { FieldLabel } from "@/components/field-label";
 import {
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
-  useTransition,
   type ReactNode,
   type FormEvent,
 } from "react";
 import { useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy, money } from "@/shop/copy";
 import RewardLine from "@/components/reward-line";
 import { GuaranteeNotice } from "@/components/shop/guarantee";
-import { EMAIL, PHONE, POSTCODE, whole } from "@/shop/contact";
+import { useCheckoutDraft, limits, patterns } from "./use-checkout-draft";
+import { useCheckoutSubmission } from "./use-checkout-submission";
 import type { Address, Details, Shipping, Saving } from "@/shop/model";
 import BillingFields, {
   BillingSummary,
   buyerFor,
-  type Draft,
 } from "@/components/invoices/billing";
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
 import PickupPoint from "./pickup-point";
 import { StepBar, Steps, type Target } from "./steps";
 
-const limits = {
-  email: 254,
-  phone: 32,
-  additional: 100,
-  street: 160,
-  zip: 6,
-  city: 160,
-};
-
-const patterns = {
-  email: EMAIL,
-  phone: PHONE,
-  zip: POSTCODE,
-  street: ".*\\S.*",
-  city: ".*\\S.*",
-  additional: undefined,
-};
-
-function summarizedFields({
-  email,
-  phone,
-  address,
-}: Details): Partial<Record<keyof Address | "phone", boolean>> {
-  if (!email) return {};
-  const valid = (key: keyof Address | "phone") => {
-    const value = key === "phone" ? phone : address[key];
-    const pattern = patterns[key];
-    return (
-      typeof value === "string" &&
-      value.length <= limits[key] &&
-      (!pattern || whole(pattern).test(value))
-    );
-  };
-  const street = valid("street");
-  return {
-    phone: valid("phone"),
-    street,
-    additional: street && valid("additional"),
-    zip: valid("zip"),
-    city: valid("city"),
-  };
-}
-
-type Props = {
+export type CheckoutProps = {
   config: Shipping;
   locale: Locales;
   subtotal: number;
@@ -110,7 +65,7 @@ type Props = {
   onPlaced?: () => void;
 };
 
-export default function CheckoutForm(props: Props) {
+export default function CheckoutForm(props: CheckoutProps) {
   return (
     <Fields
       {...props}
@@ -119,59 +74,40 @@ export default function CheckoutForm(props: Props) {
   );
 }
 
-function Fields({
-  locale,
-  config,
-  subtotal,
-  reward,
-  cartKey,
-  firstItem,
-  revision,
-  bankRevision,
-  reminder,
-  email,
-  phone,
-  saved,
-  items,
-  terms,
-  liveCart,
-  steps,
-  addItem,
-  place,
-  recover,
-  storageKey = "pixea.checkout",
-  onPlaced,
-}: Props) {
-  const router = useRouter();
+function Fields(props: CheckoutProps) {
+  const {
+    locale,
+    config,
+    subtotal,
+    reward,
+    reminder,
+    email,
+    items,
+    liveCart,
+    steps,
+    addItem,
+    place,
+  } = props;
+  const { error, checking, pending, clearError, retry, submitOrder } =
+    useCheckoutSubmission(props);
+  const {
+    values,
+    ready,
+    compact,
+    setCompact,
+    pointRemoved,
+    changed,
+    setChanged,
+    restore,
+    update,
+  } = useCheckoutDraft(props, clearError);
   const order = useTranslations("Order");
   const [wrong, setWrong] = useState<string[]>([]);
   const [agreed, setAgreed] = useState(false);
   const t = copy[locale];
   const labels = useTranslations("Checkout");
-  const [values, setValues] = useState<Draft>({
-    email,
-    phone,
-    delivery: config.zbox ? "zbox" : "courier",
-    payment: config.transfer ? "transfer" : "collection",
-    point: "",
-    address: {
-      street: saved?.street ?? "",
-      additional: saved?.additional ?? "",
-      city: saved?.city ?? "",
-      zip: saved?.zip ?? "",
-    },
-  });
-  const [ready, setReady] = useState(false);
-  const [compact, setCompact] = useState(() => summarizedFields(values));
   const [review, setReview] = useState(false);
-  const [pointRemoved, setPointRemoved] = useState(false);
-  const [changed, setChanged] = useState(false);
-  const [error, setError] = useState<
-    "changed" | "invalid" | "missing" | "retry" | "offline"
-  >();
   const recovering = error === "offline" || error === "retry";
-  const [checking, setChecking] = useState(false);
-  const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
   const top = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef<boolean | "recipient">(false);
@@ -223,120 +159,14 @@ function Fields({
   const point = config.points.find((p) => p.id === values.point);
   const currency = (n: number) => money(n, locale);
 
-  function persist(next: Details) {
-    sessionStorage.setItem(
-      storageKey,
-      JSON.stringify({
-        owner: email,
-        cartKey,
-        firstItem,
-        values: next,
-        revision,
-        bankRevision,
-      }),
-    );
-  }
-
-  const [restore] = useState(() => (element: HTMLFormElement | null) => {
-    if (!element) return;
-    setReady(true);
-    try {
-      const draft = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
-      if (!draft) return;
-      const claimed =
-        draft.owner === "" && !!email && draft.firstItem === firstItem;
-      if (!claimed && (draft.cartKey !== cartKey || draft.owner !== email))
-        return;
-      setChanged(
-        draft.revision !== revision || draft.bankRevision !== bankRevision,
-      );
-      const data: Details = draft.values;
-      if (!data?.address) return;
-      const delivery =
-        (data.delivery === "zbox" || data.delivery === "courier") &&
-        config[data.delivery]
-          ? data.delivery
-          : values.delivery;
-      const collection = config[delivery]?.collection !== undefined;
-      const restored: Details = {
-        ...data,
-        delivery,
-        payment:
-          collection && (data.payment === "collection" || !config.transfer)
-            ? "collection"
-            : "transfer",
-        point:
-          delivery === "zbox" &&
-          data.delivery === delivery &&
-          config.points.some((p) => p.id === data.point)
-            ? data.point
-            : "",
-        email: email || data.email,
-        phone: claimed && !data.phone ? phone : data.phone,
-        address:
-          claimed && !Object.values(data.address).some(Boolean)
-            ? values.address
-            : data.address,
-      };
-      setPointRemoved(
-        data.delivery === "zbox" && !!data.point && !restored.point,
-      );
-      setValues(restored);
-      if (email) setCompact(summarizedFields(restored));
-      if (claimed) persist(restored);
-    } catch {
-      return;
-    }
-  });
-  function update(patch: Partial<Draft>) {
-    if ("point" in patch) setPointRemoved(false);
-    const next = { ...values, ...patch };
-    setValues(next);
-    setError(undefined);
-    try {
-      persist(next);
-    } catch {
-      return;
-    }
-  }
-  function openReceipt(id: string) {
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {}
-    if (onPlaced) return onPlaced();
-    router.replace({ pathname: "/receipt/[id]", params: { id } });
-  }
-  async function checkReceipt() {
-    if (!recover) return setError("retry");
-    setChecking(true);
-    setError(undefined);
-    try {
-      const result = await recover(revision);
-      if ("id" in result) return openReceipt(result.id);
-      setError(result.error);
-      if (result.error === "changed") router.refresh();
-    } catch {
-      setError("offline");
-    } finally {
-      setChecking(false);
-    }
-  }
-  const reconnect = useEffectEvent(() => {
-    if (!pending && error === "offline") start(checkReceipt);
-  });
-  useEffect(() => {
-    const online = () => reconnect();
-    window.addEventListener("online", online);
-    return () => window.removeEventListener("online", online);
-  }, []);
   function editDetails() {
-    setError(undefined);
+    clearError();
     window.history.back();
   }
   function submit(e: FormEvent) {
     e.preventDefault();
     if (pending) return;
-    if (error === "offline") return start(checkReceipt);
+    if (error === "offline") return retry();
     if (!review) {
       setChanged(false);
       moveFocus.current = true;
@@ -344,34 +174,10 @@ function Fields({
       window.history.pushState(null, "", window.location.href);
       return;
     }
-    if (!place) return;
-    setError(undefined);
-    start(async () => {
-      try {
-        const result = await place(
-          { ...values, billing },
-          revision,
-          bankRevision,
-          terms,
-        );
-        if (result.id) return openReceipt(result.id);
-        const reason = result.error ?? "retry";
-        if (reason === "retry") return checkReceipt();
-        if (reason === "recipient") {
-          mark("recipient", true);
-          moveFocus.current = "recipient";
-          setReview(false);
-          return;
-        }
-        setError(reason);
-        if (reason === "invalid") {
-          moveFocus.current = true;
-          setReview(false);
-        }
-        if (reason === "changed") router.refresh();
-      } catch {
-        return checkReceipt();
-      }
+    submitOrder({ ...values, billing }, (reason) => {
+      if (reason === "recipient") mark("recipient", true);
+      moveFocus.current = reason === "recipient" ? "recipient" : true;
+      setReview(false);
     });
   }
   function summary(first: "phone" | "street", lines: ReactNode) {
@@ -383,14 +189,13 @@ function Fields({
           type="button"
           className="text-link -mt-2.5 shrink-0"
           aria-label={labels(contact ? "editContact" : "editAddress")}
-          onClick={() => {
+          onClick={(event) => {
+            const form = event.currentTarget.form;
             setCompact(
               contact ? { ...compact, phone: false } : { phone: compact.phone },
             );
             requestAnimationFrame(() =>
-              details.current
-                ?.querySelector<HTMLInputElement>(`[name=${first}]`)
-                ?.focus(),
+              form?.querySelector<HTMLInputElement>(`[name=${first}]`)?.focus(),
             );
           }}
         >

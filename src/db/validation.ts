@@ -1,3 +1,4 @@
+import { sequence } from "../shop/sequence.ts";
 import z from "zod";
 
 export const translatedPropertySchema = z.object({
@@ -198,9 +199,7 @@ export const orderItemSchema = z.object({
 });
 
 export const orderSchema = z.object({
-  status: z
-    .enum(["new", "processed", "prepared", "delivery", "delivered"])
-    .default("new"),
+  status: z.enum(sequence).default("new"),
   paid: z.boolean().default(false),
 
   items: z.array(orderItemSchema),

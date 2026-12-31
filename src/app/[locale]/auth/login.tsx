@@ -13,6 +13,7 @@ import { ActionState } from "@/lib/utils";
 
 const LogIn = ({ email, google }: { email?: string; google?: string }) => {
   const t = useTranslations("Auth");
+  const reminders = useTranslations("Reminders");
   const [state, formAction, pending] = useActionState(
     sendCodeAction,
     {} as ActionState,
@@ -69,6 +70,7 @@ const LogIn = ({ email, google }: { email?: string; google?: string }) => {
         </button>
       </form>
       {google && <GoogleButton client={google} path={redirectUrl} />}
+      <p className="text-sm text-[var(--muted)]">{reminders("signUp")}</p>
       {editing && (
         <a
           className="text-link gap-1.5 justify-self-start !text-[var(--muted)]"

@@ -8,7 +8,7 @@ The page never sends mail, restarts a job or changes a balance. Use the linked o
 
 ## Active checks
 
-- **Mail** shows failed delivery attempts and expired two-minute delivery leases. Waiting time starts at the last attempt on the oldest outstanding message for that order and recipient type. A queued message that has never been tried is excluded.
+- **Mail** shows failed delivery attempts and expired two-minute delivery leases. Waiting time starts at the last attempt on the oldest outstanding message for that order and recipient type. An order message also appears after five minutes without a first attempt. Every five minutes production picks up at most eight overdue queue heads with no stored provider payload, including interrupted first attempts. Invoices have a separate sender. A message that might already have reached the provider stays with staff for verification.
 - **Invoices** shows an unsuccessful recording attempt, unavailable provider or provider validation failure. Open the order’s documents to check the details. Retries preserve the first failure time. Successful issuance clears that reason. Invalid form input and unsupported purchases stay out of this list.
 - **Verteco delivery** shows unsent, unconfirmed and failed submissions. Acknowledged submissions appear after six business hours without a delivery receipt. Open the specific invoice to check its status.
 - **Tax reports** shows C5 rejections or reservations immediately. A missing response appears after six business hours. An accepted tax report clears that reason even if delivery to the buyer still needs attention.

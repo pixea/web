@@ -4,7 +4,12 @@ import { baseConfig, runWrangler } from "./targets.mjs";
 
 if (process.argv[2] === "--check") {
   const { build, ...local } = baseConfig();
-  runWrangler(local, true, undefined, true);
+  runWrangler(
+    { ...local, main: "retention/worker.mjs" },
+    true,
+    undefined,
+    true,
+  );
 } else if (!["dev", "types"].includes(process.env.WRANGLER_COMMAND)) {
   throw new Error("Use npm run cf:branch or the reviewed main deployment.");
 }

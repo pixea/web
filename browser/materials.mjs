@@ -168,8 +168,8 @@ test("private material prices, quote coverage, actual costs and margin", async (
   );
   await capture("removed", 390);
   await click("Save");
-  await main
-    .getByRole("alert")
+  await admin
+    .locator(".toast-viewport li")
     .filter({ hasText: "Check Materials" })
     .waitFor();
   assert.deepEqual(await lookup(), saved);

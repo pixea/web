@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { inspect, inventorySql } from "../retention/storage.mjs";
 import { startShop } from "../browser/local.mjs";
 import { commitOrder } from "../src/shop/submit.ts";
 
@@ -13,7 +14,13 @@ test("D1 accepts only the reviewed revision, with two durable mail intents", asy
     const source = user ? "user" : "guest";
     const content = {
       id: crypto.randomUUID(),
-      items: [{ id: "test", productId: "sample" }],
+      items: [
+        {
+          id: "test",
+          productId: "sample",
+          files: { items: [{ s3Key: "shared" }, { s3Key: "shared" }] },
+        },
+      ],
       saved: new Date().toISOString(),
     };
     const cart = { content, source };
@@ -76,6 +83,25 @@ test("D1 accepts only the reviewed revision, with two durable mail intents", asy
     assert.equal(order.paid, 0);
     assert.equal(order.status, "new");
     assert.deepEqual(JSON.parse(order.snapshot), snapshot);
+    // Exercise both queries in D1, which has a lower compound SELECT limit than SQLite.
+    assert.equal(await inspect(db, "shared", Date.now()), "protected");
+    const file = { path: "original/shared", key: "shared" };
+    assert.equal(
+      await db
+        .prepare(inventorySql)
+        .bind(JSON.stringify([file]), Date.now())
+        .first("reason"),
+      "order",
+    );
+    assert.deepEqual(
+      (
+        await db
+          .prepare("SELECT objectKey FROM orderPhoto WHERE orderId=?")
+          .bind(order.id)
+          .all()
+      ).results,
+      [{ objectKey: "shared" }],
+    );
     assert.equal(
       await db
         .prepare("SELECT count(DISTINCT staff) n FROM outbox WHERE orderId=?")

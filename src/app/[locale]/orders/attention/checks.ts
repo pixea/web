@@ -1,4 +1,5 @@
 import { and, eq, or, lte, isNotNull, sql } from "drizzle-orm";
+import { firstAttemptDelay, leaseMs } from "@/shop/outbox";
 import { enabled } from "@/shop/corrections/records";
 import getDb from "@/db";
 import { reason } from "../transfers/reason";
@@ -33,14 +34,18 @@ async function failedMail(
   const { results } = await getDb()
     .$client.prepare(
       `
-    SELECT q.orderId, o.reference, q.staff, min(q.tried) AS since
-    FROM outbox q INDEXED BY mail_queue JOIN "order" o ON o.id=q.orderId
-    WHERE (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id) AND q.sent IS NULL AND q.tried IS NOT NULL AND (q.lease IS NULL OR q.tried<?)
+    SELECT q.orderId, o.reference, q.staff, min(coalesce(q.tried,q.created,o.created)) AS since
+    FROM outbox q JOIN "order" o ON o.id=q.orderId
+    WHERE (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id) AND q.sent IS NULL AND (q.lease IS NULL OR q.tried<?)
+      AND (q.tried IS NOT NULL OR coalesce(q.created,o.created)<=?)
       AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
     GROUP BY q.orderId,q.staff
   `,
     )
-    .bind(new Date(now - 120000).toISOString())
+    .bind(
+      new Date(now - leaseMs).toISOString(),
+      new Date(now - firstAttemptDelay).toISOString(),
+    )
     .all<{
       orderId: string;
       reference: string;

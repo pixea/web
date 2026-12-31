@@ -3,14 +3,7 @@
 import { ScissorsIcon } from "@heroicons/react/24/outline";
 import { FieldLabel } from "@/components/field-label";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Alert } from "@/components/shop/alert";
 import { Copies } from "@/components/shop/copies";
 import { sizeLabel, toSize } from "@/components/shop/print";
@@ -19,12 +12,11 @@ import {
   type EditorPhoto,
   type Panel,
 } from "@/components/shop/print-editor";
-import type { OrderItemFilePayload, OrderItemPayload } from "@/db/validation";
+import type { OrderItemPayload } from "@/db/validation";
 import {
   saveCartItemConfigurationAction,
   saveCartItemSizeAction,
   saveCropAction,
-  savePiecesAction,
   switchProductAction,
 } from "@/hooks/useCart/actions";
 import { removeNumberedFileAction } from "@/hooks/useCart/actions";
@@ -39,9 +31,8 @@ import {
   MAX_FILE_SIZE,
   MAX_UNAUTHENTICATED_FILE_SIZE,
   SUPPORTED_FILE_TYPES,
-  UNSUPPORTED_PREVIEW_EXTENSIONS,
 } from "@/utils/file";
-import { photoFit, sharperSize } from "@/utils/photo-fit";
+import { sharperSize } from "@/utils/photo-fit";
 import Example from "./files/example";
 import { LiveCart } from "../../shared-cart";
 import OtherDevice from "./files/other-device";
@@ -55,38 +46,7 @@ import { afterPaint, orderTiming } from "@/shop/instructions/timing";
 import { confirmSettings } from "@/hooks/useCart/instructions";
 import type { NumberedFile } from "@/shop/request";
 
-/** Bigger originals would be slow to open just for a preview. */
-const PREVIEW_LIMIT = 8 * 1024 * 1024;
-const SAVE_DELAY = 350;
-const noSubscription = () => () => {};
-
-function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
-  const type = file.name.includes(".") ? file.name.split(".").pop()! : "";
-  const thumb = file.hasThumbnail
-    ? "/api/s3/thumbnail/" + file.s3Key
-    : undefined;
-  const sharp =
-    thumb &&
-    (file.crop || file.size <= PREVIEW_LIMIT) &&
-    !UNSUPPORTED_PREVIEW_EXTENSIONS.includes(type.toLowerCase());
-  return {
-    id: file.id,
-    crop: file.crop,
-    name: file.name,
-    type: type.toUpperCase(),
-    detail: [type.toUpperCase(), formatFileSize(file.size)]
-      .filter(Boolean)
-      .join(" · "),
-    thumb,
-    src:
-      localUrl ??
-      (sharp
-        ? "/api/s3/download?key=" + encodeURIComponent(file.s3Key)
-        : thumb),
-    width: file.metadata?.width as number | undefined,
-    height: file.metadata?.height as number | undefined,
-  };
-}
+import { toPhoto, usePhotoSelection } from "./use-photo-selection";
 
 export default function Form({
   assisted,
@@ -194,47 +154,6 @@ export default function Form({
     limit: product.files.max,
   });
 
-  // Clicks count at once and are saved together after a short pause.
-  const [drafts, setDrafts] = useState<Record<string, number | undefined>>({});
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const changeCopies = (key: string, value: number, fileId?: string) => {
-    setDrafts((all) => ({ ...all, [key]: value }));
-    clearTimeout(timers.current[key]);
-    timers.current[key] = setTimeout(async () => {
-      await save(savePiecesAction(id, productId, value, fileId, view.cartId));
-      setDrafts((all) =>
-        all[key] === value ? { ...all, [key]: undefined } : all,
-      );
-    }, SAVE_DELAY);
-  };
-  const waiting = Object.values(drafts).some((value) => value !== undefined);
-  const busy =
-    saving || editingNote || confirming || waiting || pendingUploads.length > 0;
-
-  const [switched, setSwitched] = useState(false);
-  const [filter, setFilter] = useState<"soft" | "crop">();
-  const preference = `print-size:${id}`;
-  const [keptHere, setKeptHere] = useState<string[]>([]);
-  // Remembered for this visit. The server can't know it, so it starts empty.
-  const remembered = useSyncExternalStore(
-    noSubscription,
-    () => {
-      try {
-        return sessionStorage.getItem(preference) ?? "";
-      } catch {
-        return "";
-      }
-    },
-    () => "",
-  );
-  const kept = [...remembered.split("|"), ...keptHere];
-  function keepSize(key: string) {
-    try {
-      sessionStorage.setItem(preference, [...kept, key].join("|"));
-    } catch {}
-    setKeptHere((all) => [...all, key]);
-  }
-
   // New files continue the numbering of the whole order.
   const uploadOrder =
     item.uploadOrder ??
@@ -245,30 +164,21 @@ export default function Form({
       ? request.find((file) => file.id === fileId)?.number
       : last + uploadOrder.indexOf(fileId) + 1;
   const printSize = perPhoto ? dimensions : undefined;
-  const photos = files.items.map((file) => {
-    const key = [file.id, productId, printSize].join("-");
-    const fit = printSize && photoFit(file.metadata, printSize);
-    return {
-      file,
-      key,
-      fit: fit && kept.includes(key) ? { ...fit, soft: false } : fit,
-      photo: {
-        ...toPhoto(file, urls[file.id]),
-        number: numberOf(file.id),
-        soft: !!fit?.soft && !kept.includes(key),
-        copies: drafts[file.id] ?? file.pieces ?? files.pieces ?? 1,
-      },
-    };
-  });
-  const soft = photos.filter(({ fit }) => fit?.soft);
-  const cropped = photos.filter(({ fit }) => fit?.trimX || fit?.trimY);
-  const visible =
-    filter === "soft" && soft.length
-      ? soft
-      : filter === "crop" && cropped.length
-        ? cropped
-        : photos;
+  const {
+    drafts,
+    changeCopies,
+    waiting,
+    photos,
+    soft,
+    cropped,
+    visible,
+    setFilter,
+    keepSize,
+  } = usePhotoSelection(view, save, urls, printSize, numberOf);
+  const busy =
+    saving || editingNote || confirming || waiting || pendingUploads.length > 0;
 
+  const [switched, setSwitched] = useState(false);
   const hasSelection = !!(files.items.length || pendingUploads.length);
   const open = guided && hasSelection;
   const [timing] = useState(() => orderTiming(locale));
@@ -419,7 +329,7 @@ export default function Form({
         saveCartItemConfigurationAction(id, productId, value, view.cartId),
       ),
   };
-  const chip = (list: typeof photos, label: string, kind?: typeof filter) =>
+  const chip = (list: typeof photos, label: string, kind?: "soft" | "crop") =>
     list.length > 0 && (
       <button
         type="button"

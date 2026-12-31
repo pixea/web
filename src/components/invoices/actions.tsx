@@ -145,8 +145,8 @@ export function Issue({
             if (result === "seller")
               return setError(
                 sk
-                  ? "Overte registráciu D.MEDIA vo Verteco."
-                  : "Check D.MEDIA’s registration in Verteco.",
+                  ? "Overte registráciu našej firmy vo Verteco."
+                  : "Check our company’s registration in Verteco.",
               );
             if (result === "recipient")
               return setError(

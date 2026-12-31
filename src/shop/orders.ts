@@ -111,11 +111,25 @@ export async function quoteCart(cart: ActiveCart) {
     .select()
     .from(products)
     .where(inArray(products.id, ids));
+  return priceCart(reviewCart(cart, catalog));
+}
+
+// The display lines and the order revision must describe the very same read.
+export function reviewCart(cart: ActiveCart, catalog: Product[]) {
+  const lines = (cart.content.items ?? []).map((item) => {
+    const product = catalog.find((entry) => entry.id === item.productId);
+    return { item, product, quote: quoteItem(product, item) };
+  });
+  return { cart, catalog, lines };
+}
+
+export async function priceCart(review: ReturnType<typeof reviewCart>) {
+  const { cart, catalog } = review;
+  const items = cart.content.items;
+  if (!items?.length) return;
   const lines: Line[] = [];
-  for (const entry of items) {
-    const product = catalog.find((p) => p.id === entry.productId);
+  for (const { product, quote: q } of review.lines) {
     if (!product) return;
-    const q = quoteItem(product, entry);
     if (!q.ok) return;
     const { item, quantity, cents, perPhoto } = q;
     lines.push({

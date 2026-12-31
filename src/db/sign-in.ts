@@ -1,12 +1,24 @@
 import { cookies } from "next/headers";
-import type { AdapterSession } from "next-auth/adapters";
+import type { AdapterSession, AdapterUser } from "next-auth/adapters";
 import getDb from "@/db";
-import { sessions } from "./schema";
+import { sessions, users } from "./schema";
 import { guestCartId, storedCart } from "./cart";
 import type { ShoppingCart } from "./validation";
 import { mergeRequests } from "@/shop/request";
 
 export const sessionAge = 30 * 24 * 60 * 60;
+/** The language a code was requested in. The callback itself has none. */
+export const localeCookie = "email-locale";
+
+/** New accounts start with reminders and offers on. */
+export async function createUser(user: AdapterUser) {
+  const locale = (await cookies()).get(localeCookie)?.value;
+  return (await getDb()
+    .insert(users)
+    .values({ ...user, reminderLocale: locale === "en" ? "en" : "sk" })
+    .returning()
+    .get()) as AdapterUser;
+}
 
 function combine(
   account: ShoppingCart | null,

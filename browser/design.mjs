@@ -84,7 +84,10 @@ test("print entry, code resend and a keyboard return with images unavailable", a
     await main
       .getByRole("button", { name: /Send a new code|Poslať nový kód/ })
       .click();
-    await main.getByRole("status").waitFor();
+    await page
+      .locator(".toast-viewport li")
+      .filter({ hasText: /New code sent|Nový kód sme odoslali/ })
+      .waitFor();
     assert.equal(mail.length, sent + 1);
     await code.fill(mail.at(-1).text.match(/[A-Z0-9]{4}-[A-Z0-9]{4}/)[0]);
     await page.keyboard.press("Enter");

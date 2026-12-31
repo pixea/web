@@ -100,6 +100,8 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(en ? "5 prints" : "5 výtlačkov").waitFor();
       await field("one.jpg").fill("4");
       await main.getByText(en ? "7 prints" : "7 výtlačkov").waitFor();
+      // Saving keeps the photo view's address, so a reload stays there.
+      assert.equal(new URL(page.url()).hash, "#photos");
       // The browser's own Back closes the photos too.
       await page.goBack();
       await ready.waitFor();
@@ -281,25 +283,27 @@ for (const locale of ["en", "sk"]) {
         })
         .click();
       const dialog = page.getByRole("dialog");
-      await dialog
-        .getByText(en ? /top and bottom/ : /Zhora aj zdola/)
-        .waitFor();
-      const frame = dialog.locator("img + [aria-hidden=true]");
+      // The photo opens ready to crop: centred, in the shape of the print.
+      const slider = dialog.getByRole("slider");
+      await slider.waitFor();
+      assert.equal(await slider.inputValue(), "50");
+      const [top, bottom] = (await slider.getAttribute("aria-valuetext")).match(
+        /\d+[.,]?\d*/g,
+      );
+      assert.equal(top, bottom);
+      assert.ok(parseFloat(top.replace(",", ".")) > 0);
       await dialog.locator("img").evaluate((image) => image.decode());
-      const geometry = await frame.evaluate((overlay) => {
-        const photo = overlay.previousElementSibling.getBoundingClientRect();
-        const area = overlay.getBoundingClientRect();
+      const geometry = await dialog.locator("img").evaluate((image) => {
+        const area = image.parentElement.getBoundingClientRect();
         return {
           print: area.width / area.height,
-          image: photo.width / photo.height,
-          inset: area.top - photo.top,
+          image: image.naturalWidth / image.naturalHeight,
         };
       });
       assert.ok(Math.abs(geometry.print - 1.5) < 0.005);
       assert.ok(Math.abs(geometry.image - 4 / 3) < 0.005);
-      assert.ok(geometry.inset > 0);
       await dialog
-        .getByRole("button", { name: en ? "Close" : "Zavrieť" })
+        .getByRole("button", { name: en ? "Cancel" : "Zrušiť" })
         .click();
       await hidePhotos(main);
       await main.getByRole("radio", { name: "20 × 30 cm" }).click();

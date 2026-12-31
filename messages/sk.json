@@ -23,13 +23,19 @@
     "login": "Prihlásiť sa",
     "manageAccount": "Spravovať účet",
     "signedIn": "Prihlásený",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Fotograf",
+      "customer": "Zákazník"
+    },
     "guestAccount": "Nie ste prihlásený.",
     "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {
       "account": "Účet",
       "orders": "Objednávky",
       "products": "Produkty",
-      "users": "Používatelia"
+      "users": "Používatelia",
+      "shop": "Údaje obchodu"
     },
     "logout": "Odhlásiť sa",
     "skip": "Prejsť na obsah",
@@ -488,6 +494,7 @@
     "backToOrder": "Späť k objednávke"
   },
   "Reminders": {
+    "signUp": "Novým zákazníkom posielame e-mailom pripomienky a ponuky. Môžete ich kedykoľvek vypnúť.",
     "agree": "Chcem dostávať e-mailom pripomienky a ponuky",
     "note": "Pripomenieme vám nedokončenú objednávku, niekedy aj so zľavou. Viete to vypnúť v každom e-maile alebo vo svojom účte."
   },
@@ -570,8 +577,7 @@
       "email": "Zadajte platnú e-mailovú adresu.",
       "order": "Zadajte najviac 10 číslic.",
       "message": "Napíšte správu."
-    },
-    "unavailable": "Kontaktné údaje momentálne nie sú k dispozícii."
+    }
   },
   "Shop": {
     "about": "O nás",
@@ -1028,5 +1034,50 @@
     "remove": "Odstrániť zľavu",
     "stale": "Skontrolujte overenie zákazníka a aktuálne nastavenia. Potom obnovte stránku.",
     "invalid": "Zadajte celé percento od 1 do 99."
+  },
+  "ShopDetails": {
+    "title": "Údaje obchodu",
+    "lead": "Zmena sa prejaví na webe, v e-mailoch, právnych textoch aj na nových faktúrach.",
+    "contact": "Kontakt pre zákazníkov",
+    "store": "Predajňa",
+    "company": "Firma",
+    "email": "E-mail",
+    "emailHint": "Na túto adresu odpisujú zákazníci. Najprv overte, že schránka funguje. Správy v administrácii chodia ďalej len z info@pixea.sk.",
+    "phone": "Telefón",
+    "street": "Ulica a číslo",
+    "zip": "PSČ",
+    "city": "Mesto",
+    "name": "Obchodné meno",
+    "companyId": "IČO",
+    "taxId": "DIČ",
+    "vatId": "IČ DPH",
+    "register": "Zápis v registri",
+    "registerUrl": "Odkaz na výpis z registra",
+    "sellerStreet": "Sídlo – ulica a číslo",
+    "sellerZip": "Sídlo – PSČ",
+    "sellerCity": "Sídlo – mesto",
+    "shopStreet": "Predajňa – ulica a číslo",
+    "shopZip": "Predajňa – PSČ",
+    "shopCity": "Predajňa – mesto",
+    "locked": "IČO, DIČ a IČ DPH sa po vystavení prvej faktúry nedajú zmeniť, lebo na ne nadväzuje číslovanie faktúr.",
+    "taxNote": "Pri zmene DIČ treba novú firmu zaregistrovať aj pre e-faktúry vo Verteco.",
+    "review": "Skontrolovať zmeny",
+    "unchanged": "Zatiaľ ste nič nezmenili.",
+    "confirmTitle": "Naozaj zmeniť údaje obchodu?",
+    "confirmText": "Nové údaje uvidia zákazníci hneď. Vystavené faktúry a prijaté objednávky sa nezmenia.",
+    "before": "Teraz",
+    "after": "Po zmene",
+    "empty": "bez odkazu",
+    "type": "Na potvrdenie napíšte {word}",
+    "cancel": "Späť",
+    "save": "Zmeniť údaje",
+    "saved": "Údaje obchodu sú zmenené",
+    "invalid": "Skontrolujte označené pole.",
+    "changed": "Údaje medzitým niekto zmenil alebo sa už zmeniť nedajú. Načítajte stránku znova.",
+    "unavailable": "Údaje sa tu zatiaľ nedajú uložiť, databáza čaká na aktualizáciu.",
+    "retry": "Uloženie sa nepodarilo. Skúste to znova.",
+    "history": "História zmien",
+    "someone": "Neznámy používateľ",
+    "original": "Pôvodné údaje"
   }
 }

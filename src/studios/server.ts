@@ -1,9 +1,11 @@
+import { caller } from "@/mcp/context";
 import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { and, asc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { galleries, galleryPhotos, photographers } from "@/db/schema";
+import { approvedPhotographer } from "./gallery-list";
 import { uuidV4 } from "@/utils/uuid";
 
 export async function site() {
@@ -17,17 +19,14 @@ export async function site() {
   return { host, root, protocol: local ? "http://" : "https://" };
 }
 
-export async function photographer() {
+export async function studioUser() {
   const { root, host } = await site();
   if (root !== host) return;
-  const user = (await auth())?.user;
-  if (!user?.verified || !user.id) return;
-  return getDb().query.photographers.findFirst({
-    where: and(
-      eq(photographers.userId, user.id),
-      eq(photographers.enabled, true),
-    ),
-  });
+  return (await auth())?.user;
+}
+
+export async function photographer() {
+  return approvedPhotographer(getDb(), await studioUser());
 }
 
 export async function managedGallery(id: string) {
@@ -58,14 +57,29 @@ export function invitation(gallery: typeof galleries.$inferSelect) {
 
 export async function sharedGallery(id: string, key?: string) {
   if (!uuidV4.test(id)) return;
-  const secret = key ?? (await cookies()).get("gallery-" + id)?.value;
-  if (!secret || !/^[\w-]{43}$/.test(secret)) return;
+  const actor = caller.getStore();
+  if (actor && !actor.session?.user.id) return;
+  const secret = actor
+    ? undefined
+    : (key ?? (await cookies()).get("gallery-" + id)?.value);
+  if (!actor && (!secret || !/^[\w-]{43}$/.test(secret))) return;
   const { host, root } = await site();
   const gallery = await getDb().query.galleries.findFirst({
     where: eq(galleries.id, id),
   });
-  if (!gallery || gallery.host !== host || invitation(gallery) !== secret)
-    return;
+  if (!gallery || gallery.host !== host || !invitation(gallery)) return;
+  if (actor) {
+    // Recipients must have opened this exact live invitation while signed in.
+    if (
+      !(await getDb()
+        .$client.prepare(
+          "SELECT 1 FROM galleryRecipient WHERE galleryId=? AND userId=? AND invitation=?",
+        )
+        .bind(id, actor.session!.user.id!, gallery.share)
+        .first())
+    )
+      return;
+  } else if (invitation(gallery) !== secret) return;
   const owner = await getDb().query.photographers.findFirst({
     where: and(
       eq(photographers.userId, gallery.photographerId),

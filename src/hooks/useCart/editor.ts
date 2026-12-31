@@ -1,32 +1,16 @@
-import { asc, eq } from "drizzle-orm";
 import { editorPhoto } from "@/utils/photo-fit";
 import getDb from "@/db";
 import { auth } from "@/auth";
 import { hasSharedCart } from "@/db/cart";
 import { customerPrices, agreementLine } from "@/shop/customer-prices";
-import { hasListing } from "@/lib/catalog";
-import { products, type Product } from "@/db/schema";
+import { listPrintProducts } from "@/shop/print-products";
+import type { Product } from "@/db/schema";
 import type { ShoppingCartItem, ShoppingCart } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 import { pricePerPrint, quoteItem, resolveOptions } from "@/utils/pricing";
 
 export async function activeProducts(locale: Locales) {
-  const rows = await getDb()
-    .select()
-    .from(products)
-    .where(eq(products.status, "active"))
-    .orderBy(asc(products.created), asc(products.id));
-  return rows.filter(
-    (product) =>
-      hasListing(product, locale) &&
-      product.pricing.formula?.trim() &&
-      product.size.options?.length &&
-      product.size.options.every(
-        (size) =>
-          size.dimensions?.length === 2 &&
-          size.dimensions.every((n) => Number.isFinite(n) && n > 0),
-      ),
-  );
+  return listPrintProducts(getDb(), locale);
 }
 
 export function printOptions(product: Product) {

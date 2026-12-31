@@ -746,7 +746,11 @@ test("an example submitted before the first byte applies to the whole selection 
   assert.equal(await request.inputValue(), "Two of each");
   await send();
   const status = main.getByRole("status");
-  await status.getByText("Waiting for your photos to upload").waitFor();
+  // Every step is listed at once. Only the current one is not hidden.
+  await status
+    .locator("li:not([aria-hidden])")
+    .getByText("Waiting for your photos to upload")
+    .waitFor();
   assert.equal(await main.locator('.orb[data-state="working"]').count(), 1);
   assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
   assert.equal((await read()).pendingUploads.length, 2);

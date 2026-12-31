@@ -23,13 +23,19 @@
     "login": "Log in",
     "manageAccount": "Manage account",
     "signedIn": "Signed in",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Photographer",
+      "customer": "Customer"
+    },
     "guestAccount": "You are not signed in.",
     "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
       "account": "Account",
       "orders": "Orders",
       "products": "Products",
-      "users": "Users"
+      "users": "Users",
+      "shop": "Shop details"
     },
     "logout": "Log out",
     "skip": "Skip to content",
@@ -488,6 +494,7 @@
     "backToOrder": "Back to your order"
   },
   "Reminders": {
+    "signUp": "We email reminders and offers to new accounts. You can turn them off at any time.",
     "agree": "Email me reminders and offers",
     "note": "We’ll remind you of an unfinished order, sometimes with a discount. You can turn it off in any email or in your account."
   },
@@ -570,8 +577,7 @@
       "email": "Enter a valid email address.",
       "order": "Use up to 10 digits.",
       "message": "Write a message."
-    },
-    "unavailable": "Contact details are currently unavailable."
+    }
   },
   "Shop": {
     "about": "About Pixea",
@@ -1028,5 +1034,50 @@
     "remove": "Remove discount",
     "stale": "Check the customer’s verified status and current settings, then reload.",
     "invalid": "Enter a whole percentage from 1 to 99."
+  },
+  "ShopDetails": {
+    "title": "Shop details",
+    "lead": "Changes apply to the website, emails, legal texts and new invoices.",
+    "contact": "Customer contact",
+    "store": "Shop",
+    "company": "Company",
+    "email": "Email",
+    "emailHint": "Customers reply to this address. First check that the mailbox works. Messages in the admin still come only from info@pixea.sk.",
+    "phone": "Phone",
+    "street": "Street and number",
+    "zip": "Postcode",
+    "city": "Town",
+    "name": "Company name",
+    "companyId": "Company ID (IČO)",
+    "taxId": "Tax ID (DIČ)",
+    "vatId": "VAT ID (IČ DPH)",
+    "register": "Register entry",
+    "registerUrl": "Link to the register entry",
+    "sellerStreet": "Registered office – street",
+    "sellerZip": "Registered office – postcode",
+    "sellerCity": "Registered office – town",
+    "shopStreet": "Shop – street",
+    "shopZip": "Shop – postcode",
+    "shopCity": "Shop – town",
+    "locked": "The company, tax and VAT IDs can’t change after the first invoice, because invoice numbers depend on them.",
+    "taxNote": "If the tax ID changes, the new company also needs e-invoice registration in Verteco.",
+    "review": "Review changes",
+    "unchanged": "You haven’t changed anything yet.",
+    "confirmTitle": "Change the shop details?",
+    "confirmText": "Customers will see the new details right away. Issued invoices and accepted orders stay the same.",
+    "before": "Now",
+    "after": "New",
+    "empty": "no link",
+    "type": "Type {word} to confirm",
+    "cancel": "Back",
+    "save": "Change details",
+    "saved": "The shop details have changed",
+    "invalid": "Check the marked field.",
+    "changed": "Someone changed the details in the meantime, or they can no longer change. Reload the page.",
+    "unavailable": "Details can’t be saved here yet. The database is waiting for an update.",
+    "retry": "Saving failed. Please try again.",
+    "history": "Change history",
+    "someone": "Unknown user",
+    "original": "Original details"
   }
 }

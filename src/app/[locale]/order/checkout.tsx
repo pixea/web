@@ -1,9 +1,8 @@
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
-import { readCart } from "@/db/cart";
 import { SupportLinks } from "@/components/shop-info";
 import { termsVersion } from "@/lib/policies";
-import { digest, quoteCart } from "@/shop/orders";
+import { digest, priceCart, type reviewCart } from "@/shop/orders";
 import { shipping, merchant } from "@/shop/delivery";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
@@ -11,7 +10,7 @@ import CheckoutForm from "@/components/shop/checkout-form";
 import { StepBar, Steps } from "@/components/shop/steps";
 import { delivery as sampleDelivery } from "../design/sample";
 import { placeOrder, recoverOrder } from "./actions";
-import OrderItems, { type OrderItem } from "./items";
+import OrderItems from "./items";
 
 const files = { pathname: "/order", query: { step: "files" } } as const;
 const print = { pathname: "/order", query: { step: "print" } } as const;
@@ -19,13 +18,13 @@ const print = { pathname: "/order", query: { step: "print" } } as const;
 export default async function Checkout({
   addItem,
   liveCart,
-  lines,
+  review,
 }: {
   addItem: React.ReactNode;
   liveCart: React.ReactNode;
-  lines: OrderItem[];
+  review: ReturnType<typeof reviewCart>;
 }) {
-  const cart = await readCart();
+  const { cart, lines } = review;
   const waiting = (note?: React.ReactNode) => (
     <>
       {liveCart}
@@ -38,24 +37,19 @@ export default async function Checkout({
       <StepBar back={print}>{null}</StepBar>
     </>
   );
-  if (
-    !cart?.content.items?.length ||
-    cart.content.items.some((i) => i.needsConfirmation)
-  )
-    return waiting();
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const sample =
     process.env.PIXEA_ENVIRONMENT === "preview" && !process.env.PIXEA_SHIPPING;
   const config = sample ? sampleDelivery : shipping();
-  const terms = termsVersion(locale);
+  const terms = await termsVersion(locale);
   if (!config || !terms)
     return waiting(
       <p className="panel flex flex-wrap gap-x-3 gap-y-1">
         {t.paused} <SupportLinks />
       </p>,
     );
-  const quote = await quoteCart(cart);
+  const quote = await priceCart(review);
   if (!quote) return waiting(<p role="status">{t.fix}</p>);
   const user = (await auth())?.user;
   const country = user?.address?.country?.toLowerCase();

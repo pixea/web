@@ -1,6 +1,5 @@
 import { colors, themes } from "@pixea/brand";
-import support from "../../content/contact.json" with { type: "json" };
-import { seller, shopAddress } from "../lib/seller.ts";
+import { addressLine, type ShopDetails } from "../lib/shop-details.ts";
 import { logos } from "./logo.ts";
 
 /** The one design every Pixea email uses. Colours and logos come from
@@ -30,29 +29,15 @@ export function escape(value: string) {
     .replaceAll('"', "&quot;");
 }
 
-export function contacts(locale: Locale): Link[] {
-  const digits = support.phone.replaceAll(" ", "");
-  return [
-    { label: support.email, href: "mailto:" + support.email },
-    {
-      label:
-        locale === "sk"
-          ? digits.replace(/^\+421(\d{3})(\d{3})(\d{3})$/, "0$1 $2 $3")
-          : support.phone,
-      href: "tel:" + digits,
-    },
-  ];
-}
-
 /** Who sent the email. Slovak law asks for the company's name and form, seat,
  *  number and register entry in every business email (§ 3a, Act 513/1991). */
-export function imprint(locale: Locale) {
+export function imprint(locale: Locale, { seller, shop }: ShopDetails) {
   const sk = locale === "sk";
-  const { name, street, zip, city, companyId, register } = seller;
+  const { name, companyId, register } = seller;
   return [
-    `${name}, ${street}, ${zip} ${city}`,
+    name + ", " + addressLine(seller),
     `IČO ${companyId} · ${register}`,
-    (sk ? "Predajňa: " : "Shop: ") + shopAddress,
+    (sk ? "Predajňa: " : "Shop: ") + addressLine(shop),
   ];
 }
 
@@ -142,6 +127,7 @@ export const link = (label: string, href: string) =>
 
 export function letter({
   locale,
+  shop,
   title,
   preview = title,
   content,
@@ -151,6 +137,8 @@ export function letter({
   page,
 }: {
   locale: Locale;
+  /** Whose details close the email. */
+  shop: ShopDetails;
   title: string;
   /** The line shown next to the subject in the inbox. */
   preview?: string;
@@ -226,7 +214,7 @@ ${links.length ? `<p style="margin:0">${links.map(reach).join(" &nbsp; ")}</p>` 
 }
 </table>
 <${table} width="100%" class="legal" style="max-width:560px">
-<tr><td class="pad muted" align="center" style="padding:16px 32px 0;font-size:13px;line-height:20px;color:${light.muted};text-align:center">${imprint(locale).map(escape).join("<br>")}</td></tr>
+<tr><td class="pad muted" align="center" style="padding:16px 32px 0;font-size:13px;line-height:20px;color:${light.muted};text-align:center">${imprint(locale, shop).map(escape).join("<br>")}</td></tr>
 </table>
 </td></tr></table>
 </body>

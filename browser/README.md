@@ -47,7 +47,7 @@ Use `CHROMIUM_PATH` for an existing Chromium executable. Local smoke and upload 
 
 ## Rehearse locally
 
-Use Node 24, run `npm ci` at the root and `npm ci --prefix browser`, then install Chromium with `npx --prefix browser playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run cf:check`, `npm run test:cloudflare` and `npm run test:journey` in that order. The browser cases run serially against fresh local shops. Keep this shell free of production secrets. Use `node --test browser/journey.mjs` for the short guest upload check.
+Use Node 24, run `npm ci` at the root and `npm ci --prefix browser`, then install Chromium with `npx --prefix browser playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run cf:check`, `npm run test:cloudflare` and `npm run test:journey` in that order. The browser cases run serially against fresh local shops. Keep this shell free of production secrets. The pull request checkout job runs `npm run test:checkout` with disposable storage in English and Slovak. It checks checkout, lost responses, staff delivery and corrections. Use `node --test browser/journey.mjs` for the short guest upload check.
 
 Run `npm run check:shop` against local D1 and local runtime settings. The command reports missing fields by name. It expects both payment methods for the first-order rehearsal. A pass cannot establish sender verification, legal approval, complete material coverage, remote access controls or readiness to launch. See [release checks](../docs/release-checks.md).
 

@@ -1,6 +1,6 @@
 # Order in a sentence · #161
 
-An empty order starts with **Choose photos**. Customers can pick files, drop them on the page or continue on another device. Once a selection is in the bag, they can describe the order or choose size and finish manually while the photos upload. The header opens the full basket.
+An empty order starts with **Choose photos**. Customers can pick files, drop them on the page, or sign in on another device to use the same bag. Once a selection is in the bag, they can describe the order or choose size and finish manually while the photos upload. The header opens the full basket.
 
 Three quick choices stay visible while the customer writes. Selecting one adds text to the draft, changing the choice replaces just that addition and tapping it again restores the draft. The customer can edit any wording. Only submitting sends a request. The privacy line expands to explain what OpenAI receives.
 

@@ -13,8 +13,11 @@ import { ProductStories } from "./product-stories";
 import type { Tile } from "./product-tiles";
 import { Question } from "./question";
 import { SizeTry } from "./size-try";
-import { shopAddress } from "@/lib/seller";
-import { supportLinks } from "@/lib/support";
+import {
+  addressLine,
+  contactLinks,
+  type ShopDetails,
+} from "@/lib/shop-details";
 
 const carriers = [
   ["Packeta", "packeta", 102],
@@ -49,10 +52,12 @@ export function HomeView({
   products,
   sizes,
   start,
+  details,
 }: {
   products: Tile[];
   sizes: Size[];
   start: ComponentProps<typeof Link>["href"];
+  details: ShopDetails;
 }) {
   const t = useTranslations("Home");
   const shop = useTranslations("Shop");
@@ -149,9 +154,9 @@ export function HomeView({
         <address className="panel flex flex-col items-start gap-1 not-italic md:p-8">
           <h3 className="text-lg font-bold">{t("visit.title")}</h3>
           <p className="text-pretty text-[var(--muted)]">{t("visit.text")}</p>
-          <p className="mt-3 font-semibold">{shopAddress}</p>
+          <p className="mt-3 font-semibold">{addressLine(details.shop)}</p>
           <div className="flex flex-wrap gap-x-5">
-            {supportLinks(locale).map(({ label, href }) => (
+            {contactLinks(details, locale).map(({ label, href }) => (
               <a key={href} href={href} className="text-link">
                 {label}
               </a>

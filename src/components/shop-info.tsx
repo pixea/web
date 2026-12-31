@@ -6,7 +6,8 @@ import { Link } from "@/i18n/navigation";
 import { getCatalog } from "@/lib/catalog";
 import { policyPage, type PageName } from "@/lib/policies";
 import { policies } from "@/lib/shop-content";
-import { supportLinks } from "@/lib/support";
+import { contactLinks } from "@/lib/shop-details";
+import { getShop } from "@/db/shop";
 
 export const readPage = cache(async (page: PageName) => {
   const locale = (await getLocale()) as Locales;
@@ -15,15 +16,17 @@ export const readPage = cache(async (page: PageName) => {
 
 export async function SupportLinks({ orderId }: { orderId?: string }) {
   const locale = (await getLocale()) as Locales;
-  return supportLinks(locale, orderId).map(({ label, href }) => (
-    <a
-      key={href}
-      className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4"
-      href={href}
-    >
-      {label}
-    </a>
-  ));
+  return contactLinks(await getShop(), locale, orderId).map(
+    ({ label, href }) => (
+      <a
+        key={href}
+        className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4"
+        href={href}
+      >
+        {label}
+      </a>
+    ),
+  );
 }
 
 export async function PolicyLinks() {

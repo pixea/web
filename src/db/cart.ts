@@ -1,3 +1,4 @@
+import { caller } from "@/mcp/context";
 import { getLocale } from "next-intl/server";
 import { cookies } from "next/headers";
 import { and, eq, isNull, isNotNull } from "drizzle-orm";
@@ -14,16 +15,17 @@ export type ActiveCart = { access?: Grant } & (
 );
 
 export async function guestCartId() {
+  if (caller.getStore()) return caller.getStore()?.guest;
   const id = (await cookies()).get("cartId")?.value;
   return id && uuidV4.test(id) ? id : undefined;
 }
 
 export async function hasSharedCart() {
-  return !!(await cookies()).get(shareCookie)?.value;
+  return !caller.getStore() && !!(await cookies()).get(shareCookie)?.value;
 }
 
 export async function readCart(): Promise<ActiveCart | undefined> {
-  const token = (await cookies()).get(shareCookie);
+  const token = caller.getStore() ? undefined : (await cookies()).get(shareCookie);
   if (token?.value) {
     const access = await openGrant(token.value);
     if (!access || (await auth())?.user) return;

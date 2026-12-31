@@ -2,27 +2,21 @@ import { FieldLabel } from "@/components/field-label";
 import { Container, Heading, Button, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
 import getDb from "@/db";
-import { galleries } from "@/db/schema";
+import { listGalleries } from "@/studios/gallery-list";
 import { Link } from "@/i18n/navigation";
 import Expiration from "./expiration";
 import Studio from "./studio";
-import { site, photographer } from "@/studios/server";
+import { site, studioUser } from "@/studios/server";
 import { createGallery } from "../actions";
 import { deadlineLabel } from "../deadline";
 
 export default async function GalleriesPage() {
-  const owner = await photographer();
-  if (!owner) notFound();
+  const result = await listGalleries(getDb(), await studioUser());
+  if (!result) notFound();
+  const { owner, galleries: list } = result;
   const locale = await getLocale();
   const sk = locale === "sk";
-  const now = new Date().getTime();
-  const list = await getDb()
-    .select()
-    .from(galleries)
-    .where(eq(galleries.photographerId, owner.userId))
-    .orderBy(desc(galleries.created));
   return (
     <Container className="w-full mt-6">
       <Heading as="h1" size="7">
@@ -52,7 +46,7 @@ export default async function GalleriesPage() {
       </form>
       <ul className="mt-6 divide-y divide-gray-6">
         {list.map((gallery) =>
-          gallery.expiresAt && gallery.expiresAt <= now ? (
+          gallery.status === "expired" ? (
             <li
               key={gallery.id}
               className="flex items-center justify-between gap-4 py-4 text-gray-11"
@@ -83,7 +77,7 @@ export default async function GalleriesPage() {
                   )}
                 </span>
                 <span className="shrink-0 text-sm text-gray-11">
-                  {gallery.share
+                  {gallery.status === "shared"
                     ? sk
                       ? "Zdieľaná"
                       : "Shared"

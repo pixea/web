@@ -8,14 +8,14 @@ import {
 } from "../src/shop/discounts.ts";
 import { day, sweep } from "./storage.mjs";
 import { selection } from "./cart-summary.mjs";
+import { contactLinks, defaults, loadShop } from "../src/lib/shop-details.ts";
 import { reminder, stopped, stopReminders } from "./reminder.mjs";
 import { deadline } from "../src/shop/copy.ts";
-import { consented, withdraw } from "../src/shop/consent.ts";
+import { subscribed, withdraw } from "../src/shop/consent.ts";
 import {
   imprint,
   button,
   contactLine,
-  contacts,
   letter,
   text,
 } from "../src/emails/template.ts";
@@ -109,6 +109,7 @@ async function cleanupAlert(env, now, send, failed) {
     undefined,
     letter({
       locale: "en",
+      shop: await loadShop(db).catch(() => defaults),
       title: "Photo cleanup failed",
       preview: detail,
       content: text(detail),
@@ -154,7 +155,7 @@ async function confirmWithdrawals(db, now, send) {
     .all();
   for (const { key, reason } of results) {
     const { email, locale } = JSON.parse(reason);
-    const { subject, text, html } = stopped(locale);
+    const { subject, text, html } = stopped(locale, await loadShop(db));
     try {
       await send(key, email, subject, text, undefined, html);
     } catch {
@@ -175,6 +176,7 @@ async function confirmWithdrawals(db, now, send) {
 export async function notify(env, now, send) {
   const db = env.DB;
   await confirmWithdrawals(db, now, send);
+  const shop = await loadShop(db);
   const origin =
     env.PIXEA_ENVIRONMENT === "preview"
       ? "https://dev.pixea.sk"
@@ -234,7 +236,7 @@ export async function notify(env, now, send) {
         : "Open them with your original invitation.");
     const manage = origin + (sk ? "/sk/galeria/sprava" : "/en/gallery/manage");
     const label = sk ? "Spravovať galérie" : "Manage galleries";
-    const help = contacts(locale);
+    const help = contactLinks(shop, locale);
     await once(
       [kind, id, recipient, expiresAt, expired],
       email,
@@ -245,10 +247,11 @@ export async function notify(env, now, send) {
           detail,
           invited || label + "\n" + manage,
           contactLine(help),
-          imprint(locale).join("\n"),
+          imprint(locale, shop).join("\n"),
         ].join("\n\n"),
         html: letter({
           locale,
+          shop,
           title,
           preview: detail,
           content:
@@ -270,7 +273,7 @@ export async function notify(env, now, send) {
   const bags = await db
     .prepare(
       `SELECT id,email,cart,reminderLocale locale FROM user
-       WHERE emailVerified IS NOT NULL AND ${consented} AND cart IS NOT NULL`,
+       WHERE emailVerified IS NOT NULL AND ${subscribed} AND cart IS NOT NULL`,
     )
     .all();
   for (const { id, email, cart, locale } of bags.results) {
@@ -312,6 +315,7 @@ export async function notify(env, now, send) {
         }
         return {
           ...(await reminder(
+            shop,
             origin,
             locale,
             env.AUTH_SECRET,
