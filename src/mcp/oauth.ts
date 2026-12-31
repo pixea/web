@@ -104,7 +104,8 @@ export function registration(
   if (
     !Array.isArray(uris) ||
     !uris.length ||
-    uris.length > 5 ||
+    // Gemini can register both /r/ and /a/ on all three Google hosts.
+    uris.length > 6 ||
     !uris.every((s) => typeof s === "string" && s.length < 300 && callback(s))
   )
     return json({ error: "invalid_redirect_uri" }, 400);

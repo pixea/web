@@ -95,15 +95,30 @@ test(
       );
       assert.equal(authData.status, 200);
       const config = await authData.json();
-      const register = async (uri) =>
+      const register = async (...redirect_uris) =>
         fetch(config.registration_endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ redirect_uris: [uri] }),
+          body: JSON.stringify({ redirect_uris }),
         });
       assert.equal((await register("https://wrong.invalid")).status, 400);
-      const redirect_uri = "http://127.0.0.1:3939/callback";
-      const { client_id } = await (await register(redirect_uri)).json();
+      const google = ["", "-sandbox", "-test"].flatMap((suffix) =>
+        ["r", "a"].map(
+          (mode) =>
+            `https://oauth-redirect${suffix}.googleusercontent.com/${mode}/user_bound_custom-mcp-123-pixea_sk`,
+        ),
+      );
+      const chat = "https://chatgpt.com/connector_platform_oauth_redirect";
+      assert.equal((await register(...google, chat)).status, 400);
+      assert.equal(
+        (await register(...google.slice(1), "https://wrong.invalid")).status,
+        400,
+      );
+      const callbacks = server === "staff" ? google : [chat];
+      const redirect_uri = callbacks[0];
+      const registered = await register(...callbacks);
+      assert.equal(registered.status, 201);
+      const { client_id } = await registered.json();
       assert(client_id);
       const code_verifier = randomBytes(32).toString("base64url");
       const code_challenge = createHash("sha256")
