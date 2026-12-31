@@ -1,4 +1,4 @@
--- Isolated preview-only tables. No web session token or OAuth credential in clear.
+-- Legacy preview schema for migration tests. New databases use migration 0021.
 CREATE TABLE IF NOT EXISTS mcpGrant (
  id TEXT PRIMARY KEY, server TEXT NOT NULL, origin TEXT NOT NULL, client TEXT NOT NULL,
  callback TEXT NOT NULL, challenge TEXT NOT NULL, principal TEXT NOT NULL, identity TEXT NOT NULL,

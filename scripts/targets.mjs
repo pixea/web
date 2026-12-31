@@ -103,6 +103,7 @@ export function targetConfig(config, env, id, inventory = targets) {
       PIXEA_ENVIRONMENT: env,
       ...(production && {
         AUTH_URL: "https://pixea.sk",
+        PIXEA_MCP: "private",
         PIXEA_GOOGLE_CLIENT_ID: target.googleClientId,
       }),
     },

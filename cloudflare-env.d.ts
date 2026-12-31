@@ -10,5 +10,6 @@ interface CloudflareEnv {
   CONTACT_LIMIT?: RateLimit;
   ORDER_LIMIT?: RateLimit;
   TIMING_LIMIT?: RateLimit;
+  PIXEA_MCP?: "private";
   ORDER_METRICS?: AnalyticsEngineDataset;
 }

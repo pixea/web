@@ -42,7 +42,7 @@ test("dev ingress drops browser credentials, persona and Next headers", async ()
 const built = existsSync(".open-next/test-bundle/worker.js");
 
 test(
-  "the production Worker serves the shop with all MCP endpoints disabled",
+  "a production Worker without the private rollout binding keeps MCP disabled",
   { skip: !built },
   async (t) => {
     const { origin, close } = await startShop();
@@ -101,8 +101,6 @@ test(
       },
     });
     t.after(close);
-    for (const sql of readFileSync("mcp/preview.sql", "utf8").split(";"))
-      if (sql.trim()) await db.prepare(sql).run();
     const tokens = {};
     for (const id of ["editor", "staff", "buyer"]) {
       const token = crypto.randomUUID();
@@ -783,3 +781,251 @@ test(
     await denied("customer", customer);
   },
 );
+test(
+  "private production uses the storefront Access identity for consent and OAuth for machine requests",
+  { skip: !built },
+  async (t) => {
+    // All requests below use a disposable Miniflare instance. Its outbound
+    // service supplies a local identity provider key. No network credentials.
+    const { SignJWT, exportJWK, generateKeyPair } = await import("jose");
+    const { publicKey, privateKey } = await generateKeyPair("RS256");
+    const kid = "fixture";
+    const { mf, db, close, mail } = await startShop({
+      mcpAccessKeys: [{ ...(await exportJWK(publicKey)), kid, alg: "RS256" }],
+    });
+    t.after(close);
+    const root = "https://pixea.sk";
+    const send = (path, init = {}) =>
+      mf.dispatchFetch(root + path, { redirect: "manual", ...init });
+    const resource = root + "/mcp/customer";
+    const metadata = await send(
+      "/.well-known/oauth-authorization-server/mcp/customer",
+    );
+    assert.equal(metadata.status, 200);
+    assert.equal((await metadata.json()).issuer, resource);
+    for (const server of ["customer", "professionals", "staff"]) {
+      const protectedResource = await send(
+        "/.well-known/oauth-protected-resource/mcp/" + server,
+      );
+      assert.equal(
+        (await protectedResource.json()).resource,
+        root + "/mcp/" + server,
+      );
+      assert.equal((await send("/mcp/" + server)).status, 401);
+    }
+    assert.equal(
+      (await mf.dispatchFetch("https://dev.pixea.sk/mcp/customer")).status,
+      404,
+    );
+    assert.equal(
+      (await mf.dispatchFetch("https://studio.pixea.sk/mcp/customer")).status,
+      404,
+    );
+    const sign = (aud, expiry = "5m") =>
+      new SignJWT({ email: "tester@example.invalid" })
+        .setIssuer("https://black-firefly-94bf.cloudflareaccess.com")
+        .setAudience(aud)
+        .setSubject("tester")
+        .setIssuedAt()
+        .setExpirationTime(expiry)
+        .setProtectedHeader({ alg: "RS256", kid })
+        .sign(privateKey);
+    const audience =
+      "4ea2bfecdba42f8ae6f564fb754d18024a7a9e84cacd488ad5d517e726f89746";
+    const assertion = await sign(audience);
+    const guest = "cartId=" + crypto.randomUUID();
+    const browser = {
+      "cf-access-jwt-assertion": assertion,
+      cookie: guest,
+      origin: root,
+    };
+    const json = (data, headers = {}) => ({
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(data),
+    });
+    const redirect_uri =
+      "https://chatgpt.com/connector_platform_oauth_redirect";
+    const registered = await send(
+      "/mcp/customer/register",
+      json({ redirect_uris: [redirect_uri] }),
+    );
+    assert.equal(registered.status, 201);
+    const { client_id } = await registered.json();
+    const code_verifier = randomBytes(32).toString("base64url");
+    const query = new URLSearchParams({
+      resource,
+      response_type: "code",
+      code_challenge: createHash("sha256")
+        .update(code_verifier)
+        .digest("base64url"),
+      code_challenge_method: "S256",
+      state: "test",
+      client_id,
+      redirect_uri,
+    });
+    const consent = "/api/connections?server=customer&" + query;
+    for (const headers of [
+      { cookie: guest },
+      { ...browser, "cf-access-jwt-assertion": await sign("different-app") },
+      { ...browser, "cf-access-jwt-assertion": await sign(audience, "-10s") },
+    ])
+      assert.equal((await send(consent, { headers })).status, 403);
+    const prompt = await send(consent, {
+      headers: {
+        ...browser,
+        "x-forwarded-host": "unrelated.example",
+        "x-forwarded-proto": "http",
+      },
+    });
+    assert.equal(prompt.status, 200);
+    const html = await prompt.text();
+    assert.match(html, /LIVE SHOP/);
+    assert.match(html, /24 hours/);
+    assert.doesNotMatch(html, /TEST DATA/);
+    assert.equal(
+      (
+        await send("/api/connections?server=staff&" + query, {
+          headers: browser,
+        })
+      ).status,
+      403,
+    );
+    const form = (fields, headers = {}) => ({
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        ...headers,
+      },
+      body: new URLSearchParams(fields).toString(),
+    });
+    assert.equal(
+      (
+        await send(
+          consent,
+          form(
+            { decision: "approve" },
+            { ...browser, origin: "https://other.invalid" },
+          ),
+        )
+      ).status,
+      403,
+    );
+    const approved = await send(
+      consent,
+      form({ decision: "approve" }, browser),
+    );
+    assert.equal(approved.status, 303);
+    const code = new URL(approved.headers.get("location")).searchParams.get(
+      "code",
+    );
+    const exchange = await send(
+      "/mcp/customer/token",
+      form({
+        grant_type: "authorization_code",
+        code,
+        client_id,
+        redirect_uri,
+        code_verifier,
+        resource,
+      }),
+    );
+    assert.equal(exchange.status, 200);
+    const { access_token } = await exchange.json();
+    assert(access_token);
+    const lifetime = await db
+      .prepare("SELECT expires-created AS duration FROM mcpGrant")
+      .first("duration");
+    assert.equal(lifetime, 86400000);
+    const auth = { authorization: "Bearer " + access_token };
+    const tools = { jsonrpc: "2.0", id: 2, method: "tools/list" };
+    assert.equal((await send("/mcp/staff", json(tools, auth))).status, 401);
+    const startup = await send(
+      "/mcp/customer",
+      json({ jsonrpc: "2.0", id: 1, method: "initialize" }, auth),
+    );
+    assert.match((await startup.json()).result.instructions, /Live Pixea shop/);
+    const list = await send("/mcp/customer", json(tools, auth));
+    assert.equal(list.status, 200);
+    const names = (await list.json()).result.tools.map((t) => t.name);
+    assert(names.includes("quote_prints") && !names.includes("update_order"));
+    const info = await send(
+      "/mcp/customer",
+      json(
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: {
+            name: "shop_information",
+            arguments: { locale: "en", policy: "terms" },
+          },
+        },
+        auth,
+      ),
+    );
+    const shop = (await info.json()).result.structuredContent;
+    assert.equal(shop.checkout, false);
+    assert.equal(shop.policy, undefined);
+    assert.equal(
+      (await send("/mcp/customer/revoke", form({ token: access_token })))
+        .status,
+      200,
+    );
+    assert.equal((await send("/mcp/customer", json(tools, auth))).status, 401);
+    assert.equal(mail.length, 0);
+  },
+);
+
+test("production ingress requires explicit configuration and a rate limit and only passes approved headers", async () => {
+  const base = "https://pixea.sk";
+  const req = new Request(base + "/mcp/customer", {
+    headers: {
+      "cf-access-jwt-assertion": "browser",
+      cookie: "cartId=guest",
+      "next-action": "action",
+      authorization: "Bearer example",
+    },
+  });
+  const ready = {
+    PIXEA_ENVIRONMENT: "production",
+    PIXEA_MCP: "private",
+    TIMING_LIMIT: { limit: async () => ({ success: true }) },
+  };
+  const handle = async (clean) => {
+    assert.equal(clean.headers.get("authorization"), "Bearer example");
+    for (const key of ["cookie", "cf-access-jwt-assertion", "next-action"])
+      assert(!clean.headers.has(key));
+    return new Response("ok", { headers: { "set-cookie": "test=1" } });
+  };
+  for (const env of [
+    { ...ready, PIXEA_MCP: "off" },
+    { ...ready, TIMING_LIMIT: undefined },
+    { ...ready, PIXEA_ENVIRONMENT: "preview" },
+  ])
+    assert.equal((await machineRequest(req, env, handle)).status, 404);
+  for (const path of [
+    "/api/connections",
+    "/mcp/customer?extra=1",
+    "/mcp/unknown",
+    "/en/order",
+  ])
+    assert.equal(
+      (await machineRequest(new Request(base + path), ready, handle)).status,
+      404,
+    );
+  assert.equal(
+    (
+      await machineRequest(
+        req,
+        { ...ready, TIMING_LIMIT: { limit: async () => ({ success: false }) } },
+        handle,
+      )
+    ).status,
+    429,
+  );
+  const response = await machineRequest(req, ready, handle);
+  assert.equal(response.status, 200);
+  assert(!response.headers.has("set-cookie"));
+  assert.match(response.headers.get("cache-control"), /no-store/);
+});
