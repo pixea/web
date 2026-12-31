@@ -314,11 +314,6 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
     1,
   );
   await admin.goto("/sk/pouzivatelia");
-  const access = main
-    .getByRole("row")
-    .filter({ hasText: "customer@example.invalid" });
-  await access.getByRole("button", { name: "Povoliť" }).click();
-  await access.getByRole("button", { name: "Odobrať prístup" }).waitFor();
   await capture("users-sk");
   await admin.setViewportSize({ width: 320, height: 780 });
   assert.equal(

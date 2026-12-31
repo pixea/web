@@ -25,7 +25,7 @@
     "signedIn": "Signed in",
     "role": {
       "admin": "Admin",
-      "photographer": "Photographer",
+      "photographer": "Professional",
       "customer": "Customer"
     },
     "guestAccount": "You are not signed in.",
@@ -35,7 +35,8 @@
       "orders": "Orders",
       "products": "Products",
       "users": "Users",
-      "shop": "Shop details"
+      "shop": "Shop details",
+      "dashboard": "Dashboard"
     },
     "logout": "Log out",
     "skip": "Skip to content",
@@ -375,14 +376,18 @@
     "delete": "Delete",
     "back": "Back",
     "save": "Save",
-    "photographer": "Photographer access",
     "unverified": "Email unverified",
     "saved": "Saved",
     "image": "Profile image",
     "changeEmail": "Change the sign-in email? The new address will need verification.",
     "invalid": "Check the email and account details.",
     "failure": "Couldn’t save. Check whether the email is already in use.",
-    "stale": "This account changed since you opened it. Reload before saving."
+    "stale": "This account changed since you opened it. Reload before saving.",
+    "professional": "Professional",
+    "professionalHint": "Can have custom prices and create client galleries.",
+    "alsoProfessional": "Professional benefits too",
+    "downgrade": "Remove the Professional role? Every shared gallery link will stop working.",
+    "professionalUnverified": "The email must be verified before you can assign the Professional role."
   },
   "Auth": {
     "emails": "Emails from us",
@@ -555,7 +560,14 @@
     "agreeFirst": "Please tick this box to send your order.",
     "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect.",
     "where": "Where should we deliver it?",
-    "review": "Check your order"
+    "review": "Check your order",
+    "errors": {
+      "required": "Fill in this field.",
+      "zip": "Enter a postcode like 811 01.",
+      "companyId": "The company ID (IČO) has 8 digits.",
+      "taxId": "The tax ID (DIČ) has 10 digits.",
+      "vatId": "The VAT ID is SK followed by 10 digits."
+    }
   },
   "404": {
     "title": "Page not found",
@@ -653,7 +665,6 @@
     "title": "Estimated usage",
     "matching": "Costs from all matching rows add up. Enter zero for a free material.",
     "checkRows": "A material has missing or outdated settings.",
-    "legacy": "This order predates material estimates.",
     "unpriced": "Missing material costs block pricing for {count, plural, one {# combination} other {# combinations}}.",
     "review": "Review costs",
     "paged": "Check each page for missing costs. There are too many combinations to check at once.",
@@ -689,11 +700,15 @@
     "saved": "Saved",
     "save": "Save usage",
     "split": "For shared materials, enter only the amount used for each item.",
-    "partial": "Incomplete ({count}/{total})",
     "invalid": "Enter a name, unit, quantity and unit cost. Use non-negative values with up to four decimal places.",
     "stale": "Usage changed. Reload this order before saving.",
     "forbidden": "Only staff can record usage.",
-    "retry": "Couldn’t save usage. Try again."
+    "retry": "Couldn’t save usage. Try again.",
+    "summary": "Materials",
+    "auto": "We’ll record the estimated usage automatically once the order goes into production.",
+    "written": "Usage is recorded. Change it only if the real amount differed.",
+    "norules": "This product has no materials set, so no usage is recorded.",
+    "setrules": "Set product materials"
   },
   "Margin": {
     "title": "Margin after materials",
@@ -1065,7 +1080,6 @@
     "store": "Shop",
     "company": "Company",
     "email": "Email",
-    "emailHint": "Customers reply to this address. First check that the mailbox works. Messages in the admin still come only from info@pixea.sk.",
     "phone": "Phone",
     "street": "Street and number",
     "zip": "Postcode",
@@ -1102,5 +1116,26 @@
     "history": "Change history",
     "someone": "Unknown user",
     "original": "Original details"
+  },
+  "StaffNav": {
+    "label": "Administration",
+    "dashboard": "Dashboard",
+    "orders": "Orders",
+    "attention": "Needs attention",
+    "messages": "Messages",
+    "feedback": "Feedback",
+    "products": "Products",
+    "users": "Users",
+    "accounting": "Accounting",
+    "margin": "Margin",
+    "rewards": "Rewards",
+    "shop": "Shop details"
+  },
+  "Alerts": {
+    "title": "Shop alerts",
+    "text": "We’ll email {email} about every new order, customer message and correction.",
+    "on": "Alerts are on.",
+    "off": "Alerts are off.",
+    "failed": "Couldn’t change the alerts. Try again."
   }
 }

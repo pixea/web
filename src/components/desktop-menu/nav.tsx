@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { NavigationProps } from "@/app/[locale]/header";
 import { Link } from "@/i18n/navigation";
-import { LanguageMenu, OrderLink } from "../store-navigation";
+import { DashboardLink, LanguageMenu, OrderLink } from "../store-navigation";
 import Personalized from "./personalized";
 import { ProductsMenu } from "./products";
 
@@ -57,6 +57,7 @@ export default function DesktopNavigation(props: NavigationProps) {
         <LanguageMenu products={props.products} />
         <Personalized session={props.session} role={props.accountRole} />
         <OrderLink {...props} />
+        <DashboardLink session={props.session} />
       </div>
     </Flex>
   );

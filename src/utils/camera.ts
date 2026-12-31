@@ -1,6 +1,6 @@
 import { parse } from "exifr";
 
-const description = ["Make", "Model"];
+const description = ["Make", "Model", "LensModel", "Software"];
 const settings = ["ISO", "FNumber", "ExposureTime", "FocalLength"];
 
 function cameraFields(values: Record<string, unknown> | undefined) {
@@ -15,6 +15,13 @@ function cameraFields(values: Record<string, unknown> | undefined) {
     if (typeof value === "number" && Number.isFinite(value))
       result[key] = value;
   }
+  // "2026:05:01 12:30:00", the camera's own clock without a time zone.
+  const taken = values?.DateTimeOriginal;
+  const date =
+    typeof taken === "string" &&
+    /^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(taken);
+  if (date && Number(date[1]))
+    result.DateTimeOriginal = `${date[1]}-${date[2]}-${date[3]}T${date[4]}`;
   return result;
 }
 
@@ -23,7 +30,11 @@ export const headerBytes = 131072;
 export async function camera(data: ArrayBuffer) {
   try {
     return cameraFields(
-      await parse(data, { pick: [...description, ...settings], gps: false }),
+      await parse(data, {
+        pick: [...description, ...settings, "DateTimeOriginal"],
+        gps: false,
+        reviveValues: false,
+      }),
     );
   } catch {
     return {};

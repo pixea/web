@@ -2,10 +2,10 @@
 export function toolbar(mode) {
   const sk = location.pathname.startsWith("/sk");
   const labels = sk
-    ? ["Admin", "Fotograf", "Zákazník", "Klient galérie", "Hosť", "Môj účet"]
+    ? ["Admin", "Profesionál", "Zákazník", "Klient galérie", "Hosť", "Môj účet"]
     : [
         "Admin",
-        "Photographer",
+        "Professional",
         "Customer",
         "Gallery client",
         "Guest",

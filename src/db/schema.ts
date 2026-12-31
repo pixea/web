@@ -459,6 +459,14 @@ export const photographers = sqliteTable("photographer", {
   logo: text(),
 });
 
+/** Staff who asked to get shop alerts at their own address too. */
+export const staffAlerts = sqliteTable("staffAlert", {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  created: text().notNull().default(now),
+});
+
 export const galleries = sqliteTable(
   "gallery",
   {

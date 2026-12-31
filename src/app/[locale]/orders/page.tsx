@@ -1,16 +1,9 @@
 import { enabled } from "@/shop/corrections/records";
+import { LiveRefresh } from "@/components/live-refresh";
 import OrderSearch from "./search";
 import StaffHeading from "./heading";
-import {
-  DocumentArrowDownIcon,
-  ChartBarIcon,
-  ChatBubbleBottomCenterTextIcon,
-  ExclamationCircleIcon,
-  GiftIcon,
-  EnvelopeIcon,
-} from "@heroicons/react/24/outline";
 import { Container } from "@radix-ui/themes";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -20,7 +13,6 @@ import type { Locales } from "@/i18n/locales";
 import { stages } from "@/shop/attention";
 import { copy } from "@/shop/copy";
 import { listStaffOrders } from "@/shop/staff-orders";
-import { rewardTestsEnabled } from "@/shop/rewards";
 import { staff } from "@/shop/staff-labels";
 import OrdersTable from "./table";
 
@@ -47,8 +39,6 @@ export default async function OrdersPage({
   }
   const { orders: rows, nextPage } = result;
   const t = staff[locale];
-  const rewards = await getTranslations("Rewards");
-  const margin = await getTranslations("Margin");
 
   const pageLink = (n: number) => ({
     pathname: "/orders" as const,
@@ -56,39 +46,8 @@ export default async function OrdersPage({
   });
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t.title}>
-        <nav
-          aria-label="Admin"
-          className="flex flex-wrap items-center gap-x-5 text-sm font-medium text-blue-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:py-2 hover:[&_a]:underline"
-        >
-          <Link prefetch={false} href="/orders/attention">
-            <ExclamationCircleIcon className="size-5" />
-            {locale === "sk" ? "Na riešenie" : "Needs attention"}
-          </Link>
-          <Link prefetch={false} href="/orders/messages">
-            <EnvelopeIcon className="size-5" />
-            {locale === "sk" ? "Správy" : "Messages"}
-          </Link>
-          <Link prefetch={false} href="/orders/feedback">
-            <ChatBubbleBottomCenterTextIcon className="size-5" />
-            {locale === "sk" ? "Hodnotenia" : "Feedback"}
-          </Link>
-          <Link prefetch={false} href="/orders/accounting">
-            <DocumentArrowDownIcon className="size-5" />
-            {locale === "sk" ? "Účtovníctvo" : "Accounting"}
-          </Link>
-          <Link prefetch={false} href="/margin">
-            <ChartBarIcon className="size-5" />
-            {margin("title")}
-          </Link>
-          {rewardTestsEnabled() && (
-            <Link prefetch={false} href="/rewards">
-              <GiftIcon className="size-5" />
-              {rewards("title")}
-            </Link>
-          )}
-        </nav>
-      </StaffHeading>
+      <LiveRefresh />
+      <StaffHeading title={t.title} />
       <OrderSearch locale={locale}>
         <nav
           aria-label={t.title}

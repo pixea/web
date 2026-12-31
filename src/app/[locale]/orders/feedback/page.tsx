@@ -34,10 +34,7 @@ export default async function ReviewPage({
   });
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading
-        title={t("title")}
-        back={{ href: "/orders", label: s.title }}
-      />
+      <StaffHeading title={t("title")} />
       {results.some((r) => !r.excerpt) && (
         <p className="mt-3 text-sm text-gray-11">{t("instructions")}</p>
       )}

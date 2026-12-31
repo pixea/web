@@ -8,7 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
-import { copy } from "@/shop/copy";
+import { mailTitle } from "@/shop/mail-title";
 import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
 import { history, send } from "@/shop/messages";
@@ -359,14 +359,7 @@ export default function Mailbox({
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-semibold">
-                {item.subject ??
-                  (item.cancelled
-                    ? copy[locale].cancelled
-                    : item.status
-                      ? copy[locale].status[item.status]
-                      : sk
-                        ? "E-mail"
-                        : "Email")}
+                {mailTitle({ ...item, staff: 0 }, locale)}
               </h3>
               {item.threadId && (
                 <Link

@@ -158,6 +158,21 @@ for (const locale of ["en", "sk"]) {
       const collection = form.locator("input[value=collection]");
       await courier.check();
       if (guest) {
+        // Every missing field says so at once, not one after another.
+        await main.getByRole("button", { name: "Review order" }).click();
+        const missing = form.locator('input[aria-invalid="true"]');
+        await missing.nth(4).waitFor();
+        assert.deepEqual(
+          await missing.evaluateAll((all) => all.map(({ name }) => name)),
+          ["email", "phone", "street", "zip", "city"],
+        );
+        assert.equal(await form.getByRole("alert").count(), 5);
+        assert.ok(
+          await missing.first().evaluate((el) => el === document.activeElement),
+        );
+        await capture("missing");
+        await field("street").fill("Testovacia 1");
+        assert.equal(await missing.count(), 4);
         await form.locator("input[name=email]").fill("guest@example.invalid");
         await phone.fill("+421 900 000 000");
         await field("street").fill("Testovacia 1");
@@ -791,11 +806,9 @@ for (const locale of ["en", "sk"]) {
       }
       await staff.reload();
       await staff
-        .locator("textarea[name=note]")
+        .locator("#conversation textarea[name=message]")
         .fill("Please confirm the finish.");
-      await staff
-        .getByRole("button", { name: "Save and email customer" })
-        .click();
+      await staff.getByRole("button", { name: "Send message" }).click();
       await eventually(() => mail.length === 3);
       assert.match(mail[2].text, /Please confirm the finish/);
       assert.equal(
@@ -803,11 +816,13 @@ for (const locale of ["en", "sk"]) {
         "new",
       );
       await staff.reload();
-      await staff.locator("select[name=status]").selectOption("delivered");
-      await staff.locator("textarea[name=note]").fill("Thank you.");
       await staff
-        .getByRole("button", { name: "Save and email customer" })
+        .locator("#status")
+        .getByRole("button", { name: "Delivered" })
         .click();
+      await staff.locator("textarea[name=note]").fill("Thank you.");
+      await staff.getByRole("button", { name: "Change status" }).click();
+      await staff.getByRole("button", { name: "Send now" }).click();
       await eventually(() => mail.length === 4);
       assert.match(mail[3].text, /Thank you\./);
       assert.equal(
@@ -839,18 +854,20 @@ for (const locale of ["en", "sk"]) {
       const photos = await mf.getR2Bucket("PHOTOS");
       const env = { DB: db, PHOTOS: photos };
       await staff.reload();
+      await staff.getByRole("button", { name: "Keep the photos" }).click();
       await staff
-        .getByRole("button", { name: "Hold for complaint or reprint" })
-        .click();
-      await staff.getByRole("button", { name: "Release hold" }).waitFor();
+        .getByRole("button", { name: "Turn on automatic deletion" })
+        .waitFor();
       await db
         .prepare('UPDATE "order" SET photoExpires=?')
         .bind(Date.now() - day)
         .run();
       assert.equal((await staff.request.get(url)).status(), 200);
       assert.equal((await sweep(env, Date.now() + 8 * day, true)).removed, 0);
-      await staff.getByRole("button", { name: "Release hold" }).click();
-      await staff.getByText("Photo access expired").waitFor();
+      await staff
+        .getByRole("button", { name: "Turn on automatic deletion" })
+        .click();
+      await staff.getByText(/no longer available/).waitFor();
       assert.equal((await staff.request.get(url)).status(), 404);
       assert.ok(await photos.head("original/" + original.s3Key));
       if (!guest) {

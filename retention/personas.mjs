@@ -8,9 +8,9 @@ const auth = "__Secure-authjs.session-token";
 const selection = "__Host-pixea-test";
 const roles = ["admin", "photographer", "customer", "client"];
 const routes = {
-  en: ["orders", "gallery/manage", "auth?tab=orders", "gallery", "", "auth"],
+  en: ["dashboard", "gallery/manage", "auth?tab=orders", "gallery", "", "auth"],
   sk: [
-    "objednavky",
+    "prehlad",
     "galeria/sprava",
     "auth?tab=orders",
     "galeria",

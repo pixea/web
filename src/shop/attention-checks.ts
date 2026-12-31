@@ -1,5 +1,7 @@
 import { and, eq, or, lte, isNotNull, sql } from "drizzle-orm";
 import { firstAttemptDelay, leaseMs } from "@/shop/outbox";
+import { sendsMail } from "@/shop/mail";
+import { undoMs } from "@/shop/sequence";
 import { enabled } from "@/shop/corrections/records";
 import getDb from "@/db";
 import { reason } from "@/shop/transfer-reason";
@@ -31,6 +33,8 @@ async function failedMail(
   locale: Locales,
   now: number,
 ): Promise<AttentionItem[]> {
+  // A test site never sends, so waiting there is not a problem to solve.
+  if (process.env.PIXEA_ENVIRONMENT === "preview" && !sendsMail()) return [];
   const { results } = await getDb()
     .$client.prepare(
       `
@@ -38,6 +42,7 @@ async function failedMail(
     FROM outbox q JOIN "order" o ON o.id=q.orderId
     WHERE (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id) AND q.sent IS NULL AND (q.lease IS NULL OR q.tried<?)
       AND (q.tried IS NOT NULL OR coalesce(q.created,o.created)<=?)
+      AND NOT (q.id LIKE 'status-%' AND q.tried IS NULL AND q.created>?)
       AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
     GROUP BY q.orderId,q.staff
   `,
@@ -45,6 +50,7 @@ async function failedMail(
     .bind(
       new Date(now - leaseMs).toISOString(),
       new Date(now - firstAttemptDelay).toISOString(),
+      new Date(now - undoMs - firstAttemptDelay).toISOString(),
     )
     .all<{
       orderId: string;

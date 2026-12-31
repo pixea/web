@@ -2,7 +2,7 @@
 
 Sign in through Cloudflare Access, then use a verified Pixea preview admin
 account. Reload the page after signing in. Check the email and Admin badge
-at /en/auth. The Users list at /en/users shows preview accounts only.
+at /en/auth?tab=account. The Users list at /en/users shows preview accounts only.
 For the first admin, follow the verified user ID procedure in infra/README.md.
 A production account grants no preview rights.
 
@@ -10,9 +10,9 @@ Open **DEV** at the bottom left. Switching reloads the document and changes
 the identity for this browser across tabs. Finish edits first. Use **My account**
 to return to your original admin account. Sign out from there when done.
 
-- **Photographer** opens My galleries with a sample gallery and two photos.
+- **Professional** opens My galleries with a sample gallery and two photos.
 - **Gallery client** opens that gallery through its invitation. To test a
-  different gallery, copy its invitation as Photographer and open it after
+  different gallery, copy its invitation as Professional and open it after
   switching to Gallery client. Revoked or expired invitations stay invalid.
 - **Customer** opens order history. Place a preview order using the storefront
   to see it here and under Admin. Use synthetic contact details only.

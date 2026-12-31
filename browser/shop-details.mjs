@@ -76,8 +76,8 @@ test("an admin changes the shop's details in one place", async (t) => {
   assert.match(customer.url(), /\/sk\/auth/);
 
   const admin = await signIn("boss", "admin", true);
-  await admin.goto("/sk/auth");
-  for (const role of ["Admin", "Fotograf"])
+  await admin.goto("/sk/auth?tab=account");
+  for (const role of ["Admin", "Profesionál"])
     await admin.locator("h1").getByText(role, { exact: true }).waitFor();
 
   const stale = await admin.context().newPage();

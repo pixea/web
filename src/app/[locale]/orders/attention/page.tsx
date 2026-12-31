@@ -13,13 +13,11 @@ import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
-import {
-  businessMinutes,
-  groupAttention,
-  receiptHours,
-  type Stage,
-} from "@/shop/attention";
+import { groupAttention, receiptHours, type Stage } from "@/shop/attention";
 import { staff } from "@/shop/staff-labels";
+import { attentionLabels, elapsed } from "@/shop/attention-labels";
+import { LiveRefresh } from "@/components/live-refresh";
+import WorkingHours from "../hours";
 import { checks } from "@/shop/attention-checks";
 
 const pageSize = 40;
@@ -36,13 +34,6 @@ async function resolveInbound(reference: string) {
 }
 const periods = [0, 1, 6, 8, 24, 40];
 
-function elapsed(now: number, since: string) {
-  const minutes = businessMinutes(Date.parse(since), now);
-  if (minutes < 1) return "< 1 min";
-  if (minutes < 60) return minutes + " min";
-  return Math.floor(minutes / 60) + " h";
-}
-
 export default async function AttentionPage({
   searchParams,
 }: {
@@ -54,53 +45,7 @@ export default async function AttentionPage({
   const view = staff[locale];
   const query = await searchParams;
   const { now, sources, limits, configured } = await checks(locale);
-  const review = sk ? "Otvoriť objednávku" : "Open order";
-  const mail = sk ? "Skontrolovať e-maily" : "Check emails";
-  const labels = {
-    reply: [
-      sk ? "Správa od zákazníka" : "Customer message",
-      sk ? "Otvoriť správy" : "Open messages",
-    ],
-    inbound: [
-      sk
-        ? "Skontrolujte prijatý e-mail v Resend"
-        : "Check incoming email in Resend",
-      sk ? "Označiť ako vybavené" : "Mark resolved",
-    ],
-    bank: [
-      sk ? "Nepriradená platba" : "Payment needs review",
-      sk ? "Skontrolovať platbu" : "Review payment",
-    ],
-    invoice: [
-      sk ? "Vystavenie faktúry zlyhalo" : "Invoice creation failed",
-      sk ? "Otvoriť doklady" : "Open documents",
-    ],
-    verteco: [
-      sk ? "Doručenie cez Verteco" : "Verteco delivery",
-      sk ? "Overiť doručenie" : "Check delivery",
-    ],
-    taxReport: [
-      sk ? "Hlásenie finančnej správe" : "Tax report",
-      sk ? "Otvoriť hlásenie" : "Review report",
-    ],
-    customer: [
-      sk ? "Čaká na zákazníka" : "Waiting for customer",
-      sk ? "Zobraziť požiadavku" : "View request",
-    ],
-    review: [
-      sk ? "Pripravené na kontrolu" : "Ready for staff review",
-      sk ? "Porovnať úpravy" : "Compare edits",
-    ],
-    stage: [sk ? "Bez zmeny stavu" : "Past waiting limit", review],
-    staffMail: [
-      sk ? "Čakajúce upozornenie pre predajňu" : "Staff alert pending",
-      mail,
-    ],
-    customerMail: [
-      sk ? "Čakajúci e-mail zákazníkovi" : "Customer email pending",
-      mail,
-    ],
-  };
+  const labels = attentionLabels(sk);
   const names = {
     replies: sk ? "správy zákazníkov" : "customer messages",
     mail: sk ? "odosielanie e-mailov" : "email delivery",
@@ -142,36 +87,9 @@ export default async function AttentionPage({
   });
   return (
     <Container mt="5" className="w-full">
-      <StaffHeading
-        back={{ href: "/orders", label: view.title }}
-        title={sk ? "Na riešenie" : "Needs attention"}
-      />
-      <div className="mt-3 text-sm text-gray-11">
-        <p>
-          {sk
-            ? "Pracovný čas · Po – Pi 8:00 – 16:00 okrem dní pracovného pokoja"
-            : "Business hours · Mon–Fri 08:00–16:00 Bratislava time, excluding Slovak holidays"}
-        </p>
-        {(limits || sources.verteco) && (
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-            {Object.entries(limits ?? {}).map(([stage, hours]) => (
-              <span key={stage} className="flex items-center gap-1">
-                {copy[locale].status[stage as Stage]}
-                <strong className="font-semibold text-gray-12">
-                  {hours} h
-                </strong>
-              </span>
-            ))}
-            {sources.verteco && (
-              <span className="flex items-center gap-1">
-                {sk ? "Potvrdenia Peppol a C5" : "Peppol and C5 receipts"}
-                <strong className="font-semibold text-gray-12">
-                  {receiptHours} h
-                </strong>
-              </span>
-            )}
-          </div>
-        )}
+      <StaffHeading title={sk ? "Na riešenie" : "Needs attention"} />
+      <div className="mt-2">
+        <WorkingHours now={now} locale={locale} />
       </div>
       <form
         method="get"
@@ -319,6 +237,39 @@ export default async function AttentionPage({
           )}
         </nav>
       )}
+      {(limits || sources.verteco) && (
+        <details className="mt-6 text-sm text-gray-11">
+          <summary className="w-fit cursor-pointer py-2 font-medium text-blue-11 hover:underline">
+            {sk
+              ? "Kedy sa tu objednávka objaví"
+              : "When an order shows up here"}
+          </summary>
+          <p className="mb-2 max-w-prose">
+            {sk
+              ? "Keď ostane bez zmeny dlhšie, ako je uvedené. Počítame len pracovné hodiny, teda pondelok až piatok od 8:00 do 16:00 okrem sviatkov."
+              : "When nothing changes for longer than listed. Only working hours count, Monday to Friday 8:00 to 16:00 except Slovak holidays."}
+          </p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1">
+            {Object.entries(limits ?? {}).map(([stage, hours]) => (
+              <li key={stage}>
+                {copy[locale].status[stage as Stage]}{" "}
+                <strong className="font-semibold text-gray-12">
+                  {hours} h
+                </strong>
+              </li>
+            ))}
+            {sources.verteco && (
+              <li>
+                {sk ? "Potvrdenia Peppol a C5" : "Peppol and C5 receipts"}{" "}
+                <strong className="font-semibold text-gray-12">
+                  {receiptHours} h
+                </strong>
+              </li>
+            )}
+          </ul>
+        </details>
+      )}
+      <LiveRefresh />
       <div role="status" className="mt-5 space-y-1 text-sm text-gray-11">
         {!configured && (
           <p>

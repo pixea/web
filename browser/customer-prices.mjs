@@ -86,6 +86,10 @@ test("staff compare real variants, save and remove one customer's price and a ch
     .prepare("UPDATE user SET cart=? WHERE id='customer'")
     .bind(JSON.stringify(content))
     .run();
+  // Only professionals have their own prices.
+  await db
+    .prepare("INSERT INTO photographer(userId,enabled) VALUES('customer',1)")
+    .run();
   const prices = admin.locator("#prices");
   const rate = prices.locator("input[name=percent]");
   const buyer = customer.locator("main");

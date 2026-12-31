@@ -1,7 +1,47 @@
 "use client";
 
 import { FieldLabel } from "@/components/field-label";
-import { useId, type ComponentProps } from "react";
+import { useTranslations } from "next-intl";
+import { useId, useState, type ComponentProps } from "react";
+
+/**
+ * Moves to the first field that needs fixing. The browser stops at that one,
+ * so every field shows its own message and all of them stay visible.
+ */
+export function focusFirstInvalid(
+  control: HTMLInputElement | HTMLSelectElement,
+) {
+  if (control.form?.querySelector(":invalid:not(fieldset)") === control)
+    control.focus();
+}
+
+/** A field that says what is wrong right below it, together with the others. */
+export function CheckedField({
+  wrong,
+  ...props
+}: ComponentProps<typeof Field> & {
+  /** Shown when the value has the wrong form. */
+  wrong?: string;
+}) {
+  const t = useTranslations("Checkout.errors");
+  const [error, setError] = useState<string>();
+  return (
+    <Field
+      {...props}
+      error={props.error ?? error}
+      onInvalid={(event) => {
+        event.preventDefault();
+        const { value } = event.currentTarget;
+        setError(value.trim() && wrong ? wrong : t("required"));
+        focusFirstInvalid(event.currentTarget);
+      }}
+      onChange={(event) => {
+        setError(undefined);
+        props.onChange?.(event);
+      }}
+    />
+  );
+}
 
 export function Field({
   label,

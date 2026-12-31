@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import getDb from "@/db";
-import { users, customerPrices } from "@/db/schema";
+import { users, customerPrices, photographers } from "@/db/schema";
 import UserForm from "./form";
 import Prices from "./prices";
 
@@ -33,6 +33,12 @@ const UserEditPage = async ({
   }
 
   const { emailVerified, ...user } = account;
+  const professional = !!(
+    await getDb().query.photographers.findFirst({
+      where: eq(photographers.userId, id),
+      columns: { enabled: true },
+    })
+  )?.enabled;
   const prices = await getDb()
     .select({
       productId: customerPrices.productId,
@@ -53,14 +59,21 @@ const UserEditPage = async ({
         title={user.name || user.email || t("edit")}
         back={{ href: "/users", label: t("title") }}
       />
-      <UserForm key={id} user={user} />
-      <Prices
-        key={"prices" + id}
-        user={id}
-        products={active}
-        prices={prices}
+      <UserForm
+        key={id}
+        user={user}
+        professional={professional}
         verified={!!emailVerified}
       />
+      {(professional || prices.length > 0) && (
+        <Prices
+          key={"prices" + id}
+          user={id}
+          products={active}
+          prices={prices}
+          verified={!!emailVerified}
+        />
+      )}
     </Container>
   );
 };

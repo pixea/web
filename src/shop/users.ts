@@ -3,6 +3,7 @@ import getDb from "@/db";
 import { users } from "@/db/schema";
 import { userSchema } from "@/db/validation";
 import { withdraw } from "@/shop/consent";
+import { setPhotographer } from "@/studios/actions";
 import { error, success } from "@/lib/utils";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -40,6 +41,11 @@ export const saveUserAction = async (
     address,
   });
   if (!parsed.success) return error("invalid");
+  // "Professional" is a customer who may have galleries and custom prices.
+  // Staff can have the same benefits next to their admin role.
+  const wanted = formData.has("access")
+    ? formData.get("professional") === "yes"
+    : undefined;
   try {
     const saved = await getDb()
       .update(users)
@@ -53,6 +59,17 @@ export const saveUserAction = async (
     if (!saved.length) return error("stale");
     // Consent belongs to the address it was given for.
     if (!saved[0].verified) await withdraw(getDb().$client, id);
+    if (wanted !== undefined) {
+      const db = getDb().$client;
+      const had = !!(await db
+        .prepare("SELECT 1 FROM photographer WHERE userId=? AND enabled=1")
+        .bind(id)
+        .first());
+      if (wanted !== had && !(await setPhotographer(id, wanted)) && wanted) {
+        revalidatePath("/[locale]/users", "layout");
+        return error("professionalUnverified");
+      }
+    }
   } catch {
     return error("failure");
   }

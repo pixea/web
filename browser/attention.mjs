@@ -126,9 +126,9 @@ test("staff action list separates missing checks and removes only resolved items
     await admin.setViewportSize({ width, height: 900 });
     await admin.goto(queue);
     await shot("attention-queue-" + width);
-    await admin.locator('main a[href="' + href + '"]').click();
+    await admin.locator('nav a[href="' + href + '"]').click();
     await admin.waitForURL(origin + href);
-    const jobs = admin.locator("main li");
+    const jobs = admin.locator("main ul.border-y li");
     assert.equal(await jobs.count(), 4);
     assert.equal(await jobs.first().locator("time").count(), 2);
     assert.deepEqual(
@@ -139,6 +139,13 @@ test("staff action list separates missing checks and removes only resolved items
         (id) => queue + "/" + id,
       ),
     );
+    assert.match(
+      await admin.locator("main").innerText(),
+      width === 390
+        ? /v pracovnom čase|mimo pracovného času/
+        : /within working hours|outside working hours/,
+    );
+    await admin.locator("main details summary").last().click();
     const text = await admin.locator("main").innerText();
     assert.match(text, /Fio/);
     assert.match(text, /8:00.*16:00/);
@@ -146,7 +153,7 @@ test("staff action list separates missing checks and removes only resolved items
     assert.match(text, /24 h/);
     assert.match(
       text,
-      width === 390 ? /dní pracovného pokoja/ : /Slovak holidays/,
+      width === 390 ? /okrem sviatkov/ : /Slovak holidays/,
     );
     assert.match(text, /Verteco/);
     assert.ok(
@@ -203,7 +210,7 @@ test("staff action list separates missing checks and removes only resolved items
     .bind(hoursAgo(24))
     .run();
   await admin.reload();
-  assert.equal(await admin.locator("main li").count(), 2);
+  assert.equal(await admin.locator("main ul.border-y li").count(), 2);
   await shot("elapsed-390");
   await db
     .prepare(`UPDATE "order" SET cancelledAt=? WHERE id='A'`)

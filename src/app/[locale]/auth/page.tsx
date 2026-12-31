@@ -19,6 +19,9 @@ import History from "./history";
 import OrderLink from "./order-link";
 import { uuidV4 } from "@/utils/uuid";
 import Access from "./access";
+import Alerts from "./alerts";
+import { destination } from "./destination";
+import { wantsAlerts } from "@/shop/staff-alerts";
 
 const AuthPage = async ({
   searchParams,
@@ -49,6 +52,16 @@ const AuthPage = async ({
   const locale = (await getLocale()) as Locales;
   const cart = getPathname({ locale, href: "/order" });
   if (session?.user.verified && target === cart) redirect(cart);
+
+  // Staff start at the dashboard. Their own account stays one click away.
+  if (session?.user.role === "admin" && tab !== "account" && tab !== "orders") {
+    const path = destination(target, locale);
+    redirect(
+      path === `/${locale}/auth`
+        ? getPathname({ locale, href: "/dashboard" })
+        : path,
+    );
+  }
 
   if (!session)
     return (
@@ -87,8 +100,21 @@ const AuthPage = async ({
             </Link>
           )}
         </header>
-        <Profile session={session} reminders={reminders}>
-          {tab === "orders" && <History user={session.user} />}
+        <Profile
+          session={session}
+          reminders={reminders}
+          alerts={
+            role === "admin" &&
+            id &&
+            email && (
+              <Alerts
+                email={email}
+                on={await wantsAlerts(getDb().$client, id)}
+              />
+            )
+          }
+        >
+          {tab !== "account" && <History user={session.user} />}
         </Profile>
       </section>
     </Container>

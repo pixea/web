@@ -2,8 +2,13 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { findOrder } from "./orders";
 import { flush } from "./mail";
-import { cancelOrder, changeStatus, togglePhotoHold } from "./lifecycle";
-import type { Status } from "./sequence";
+import {
+  cancelOrder,
+  changeStatus,
+  togglePhotoHold,
+  undoStatus,
+} from "./lifecycle";
+import { statusMailId, type Status } from "./sequence";
 
 const staff = async () => (await auth())?.user.role === "admin";
 
@@ -44,7 +49,12 @@ export async function advanceJob(
   revision: number,
   status: Status,
   note: string,
-  options: { seenThrough?: string | null; messageId?: string } = {},
+  options: {
+    seenThrough?: string | null;
+    messageId?: string;
+    /** Lets staff take the new status back before its email leaves. */
+    undoable?: boolean;
+  } = {},
 ) {
   if (!(await staff())) return false;
   const order = await findOrder(id);
@@ -57,12 +67,21 @@ export async function advanceJob(
       status,
       text,
       Date.now(),
-      options.messageId,
+      options.undoable && status !== order.status
+        ? statusMailId(order.status, crypto.randomUUID())
+        : options.messageId,
     ))
   )
     return false;
   if (options.seenThrough && text)
     await resolveThrough(id, options.seenThrough);
-  await flush(id);
+  // A message can't overtake a status email that still waits for an undo, so
+  // both leave now.
+  await flush(id, undefined, status === order.status);
   return { status, revision: revision + 1 };
+}
+
+export async function undoJob(id: string, mailId: string) {
+  if (!(await staff())) return false;
+  return undoStatus(getDb().$client, id, mailId);
 }

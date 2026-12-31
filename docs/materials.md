@@ -10,7 +10,7 @@ Quantities and unit costs in EUR accept four decimal places. Multiply expected u
 
 ## Recording actual usage
 
-On the staff order page, confirm the estimate or enter the materials actually used. The original estimate remains alongside the recorded amount. For a shared material, enter the quantity attributable to each item. For example, split one €4 sheet into 0.6 on the first item and 0.4 on the second. Save each item separately. The recorded costs are €2.40 and €1.60, and both shares remain editable.
+The estimate is written off as actual usage once the order moves out of review. Undoing that status change clears it again. Staff only open **Materials** on the order page to correct what differed. The original estimate remains alongside the recorded amount. For a shared material, enter the quantity attributable to each item. For example, split one €4 sheet into 0.6 on the first item and 0.4 on the second. Save each item separately. The recorded costs are €2.40 and €1.60, and both shares remain editable.
 
 ## Margin after materials
 

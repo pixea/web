@@ -75,10 +75,7 @@ export default async function Accounting({
   const older = revision !== current.revision;
   return (
     <Container className="my-5 w-full">
-      <StaffHeading
-        title={sk ? "Účtovníctvo" : "Accounting"}
-        back={{ href: "/orders", label: sk ? "Objednávky" : "Orders" }}
-      />
+      <StaffHeading title={sk ? "Účtovníctvo" : "Accounting"} />
       <nav
         className="mt-6 flex items-center gap-2"
         aria-label={sk ? "Výber mesiaca" : "Select month"}

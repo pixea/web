@@ -300,19 +300,17 @@ test("private material prices, quote coverage, actual costs and margin", async (
     );
   await admin.goto(route);
   const usage = main
-    .locator("details")
+    .locator("#materials details")
     .filter({ has: admin.getByText("Actual usage", { exact: true }) });
+  const materials = main.locator("#materials > summary");
   const print = usage.first();
   const panel = usage.last();
+  await materials.click();
   await print.locator("summary").click();
   assert.equal(await print.getByLabel("€ per unit").inputValue(), "4");
   await click("Confirm estimate");
   await print.getByText("Saved", { exact: true }).waitFor();
   assert.deepEqual(await actuals(), estimates);
-  await main
-    .getByText(/Incomplete \(1\/2\)/)
-    .first()
-    .waitFor();
   const manifest = JSON.parse(
     readFileSync(".next/server/server-reference-manifest.json", "utf8"),
   );
@@ -359,7 +357,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await capture("queue-sk", 390);
   await admin.goto("/en/orders");
   await capture("queue");
-  await main.getByRole("link", { name: "Margin after materials" }).click();
+  await admin.getByRole("link", { name: "Margin", exact: true }).click();
   await main.getByText("No supply invoices match these filters.").waitFor();
   const supplied = {
     supplyDate: day(Date.now()),
@@ -380,11 +378,13 @@ test("private material prices, quote coverage, actual costs and margin", async (
   assert.match(await main.innerText(), /30\.00/);
   await capture("filtered");
   await admin.goto(route);
+  await materials.click();
   await print.locator("summary").click();
   await print.getByLabel("Quantity").fill("6");
   await click("Save usage");
   await print.getByText("Saved", { exact: true }).waitFor();
   await admin.reload();
+  await materials.click();
   await print.locator("summary").click();
   assert.equal(await print.getByLabel("Quantity").inputValue(), "6");
   assert.equal(
@@ -414,6 +414,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await panel.getByRole("button", { name: "Save usage" }).click();
   await panel.getByText("Saved", { exact: true }).waitFor();
   await admin.reload();
+  await materials.click();
   for (const [section, value] of [
     [print, "0.6"],
     [panel, "0.4"],
@@ -432,8 +433,10 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await capture("usage-shares", 1280);
   await job(db, "legacy", selection, { ...supplied, reference: "2600000512" });
   await admin.goto("/en/orders/legacy");
-  await main.getByText("This order predates material estimates.").waitFor();
-  await print.locator("summary").click();
+  await materials.click();
+  await main
+    .getByText("This product has no materials set, so no usage is recorded.")
+    .waitFor();
   assert.equal(await print.getByLabel("Quantity").inputValue(), "");
   await admin.goto("/en/margin");
   assert.match(await main.innerText(), /before estimates/);

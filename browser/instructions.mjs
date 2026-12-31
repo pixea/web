@@ -208,7 +208,14 @@ for (const locale of ["sk", "en"]) {
     await main.locator("progress").waitFor({ state: "detached" });
     await page.locator("header " + bag + ":visible").click();
     await page.waitForURL(/bag=1/);
-    await main.getByText("butterfly.jpg", { exact: true }).first().waitFor();
+    // One unfinished item opens straight in its settings, never a dead end.
+    await main
+      .getByRole("button", {
+        name: sk ? "Potvrdiť nastavenia" : "Confirm settings",
+      })
+      .or(manual)
+      .first()
+      .waitFor();
   });
 
   test(

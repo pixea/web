@@ -53,6 +53,24 @@ function* shifts(now: number) {
   }
 }
 
+function instant(wall: number) {
+  return DateTime.fromMillis(wall, { zone: "utc" })
+    .setZone(zone, { keepLocalTime: true })
+    .toMillis();
+}
+
+/** Whether the shop works right now, and when that changes next. */
+export function workingHours(now: number) {
+  const wall = local(now);
+  for (let date = Math.floor(wall / day) * day; ; date += day) {
+    if (!workingDay(date)) continue;
+    const start = date + 8 * hour;
+    const end = date + 16 * hour;
+    if (wall < start) return { open: false, change: instant(start) };
+    if (wall < end) return { open: true, change: instant(end) };
+  }
+}
+
 export function businessCutoff(now: number, hours: number) {
   if (!hours) return now;
   let left = hours * hour;

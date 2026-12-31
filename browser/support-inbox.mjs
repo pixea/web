@@ -229,6 +229,9 @@ for (const locale of ["sk", "en"]) {
         0,
       );
       await main
+        .getByRole("link", { name: sk ? "Všetky správy" : "All messages" })
+        .click();
+      await main
         .getByRole("link", { name: sk ? "Odoslané" : "Sent", exact: true })
         .click();
       await main

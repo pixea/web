@@ -1,6 +1,7 @@
 "use client";
 
 import { FieldLabel } from "@/components/field-label";
+import { focusFirstInvalid } from "./field";
 import { useId, useMemo, useRef, useState } from "react";
 import { ChevronRightIcon } from "@heroicons/react/20/solid";
 import { useTranslations } from "next-intl";
@@ -41,7 +42,17 @@ export default function PickupPoint({
           name="point"
           required
           value={selected?.id ?? ""}
-          onChange={(e) => onSelect(e.target.value)}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? hint : undefined}
+          onInvalid={(event) => {
+            event.preventDefault();
+            setInvalid(true);
+            focusFirstInvalid(event.currentTarget);
+          }}
+          onChange={(e) => {
+            setInvalid(false);
+            onSelect(e.target.value);
+          }}
         >
           <option value="">{t("point")}</option>
           {points.map((p) => (
@@ -50,6 +61,15 @@ export default function PickupPoint({
             </option>
           ))}
         </select>
+        {invalid && (
+          <span
+            id={hint}
+            role="alert"
+            className="font-medium text-[var(--danger)]"
+          >
+            {t("point")}
+          </span>
+        )}
       </label>
     );
   const results = matchPoints(indexed, query);
@@ -114,12 +134,7 @@ export default function PickupPoint({
               onInvalid={(event) => {
                 event.preventDefault();
                 setInvalid(true);
-                if (
-                  event.currentTarget.form?.querySelector(
-                    ":invalid:not(fieldset)",
-                  ) === event.currentTarget
-                )
-                  event.currentTarget.focus();
+                focusFirstInvalid(event.currentTarget);
               }}
               onChange={(event) => {
                 setQuery(event.target.value);

@@ -175,21 +175,56 @@ for (const locale of ["en", "sk"]) {
         assert.equal((await saved).status(), 200);
       }
       async function update(page, status, note = "") {
-        await page.locator("select[name=status]").selectOption(status);
-        await page.locator("textarea[name=note]").fill(note);
+        const labels = {
+          processed: sk ? "Vo výrobe" : "In production",
+          delivery: sk ? "Na ceste" : "On the way",
+          delivered: sk ? "Doručená" : "Delivered",
+        };
+        if (status === "new") {
+          await page.locator("#conversation textarea[name=message]").fill(note);
+          await submit(
+            page,
+            page.getByRole("button", {
+              name: sk ? "Odoslať správu" : "Send message",
+            }),
+          );
+          return;
+        }
+        await page
+          .locator("#status")
+          .getByRole("button", { name: labels[status] })
+          .click();
+        const dialog = page.getByRole("alertdialog");
+        await dialog.locator("textarea").fill(note);
         await submit(
           page,
-          page.getByRole("button", {
-            name: sk ? "Uložiť a poslať e-mail" : "Save and email customer",
+          dialog.getByRole("button", {
+            name: sk ? "Zmeniť stav" : "Change status",
           }),
         );
       }
+      // A status email waits a few minutes, so that a mistake can be undone.
+      const held = staff.locator("#status [role=status]");
+      const release = async () => {
+        await submit(
+          staff,
+          held.getByRole("button", { name: sk ? "Odoslať hneď" : "Send now" }),
+        );
+        await held.waitFor({ state: "detached" });
+      };
       const state = () =>
         db
           .prepare('SELECT revision,status FROM "order" WHERE id=?')
           .bind(id)
           .first();
-      await update(staff, "new", "   ");
+      await staff.locator("#conversation textarea[name=message]").fill("   ");
+      assert.ok(
+        await staff
+          .getByRole("button", {
+            name: sk ? "Odoslať správu" : "Send message",
+          })
+          .isDisabled(),
+      );
       assert.deepEqual(await state(), { revision: 0, status: "new" });
       const stale = await admin.newPage();
       await stale.goto(url);
@@ -201,9 +236,21 @@ for (const locale of ["en", "sk"]) {
       assert.equal(mail.length, 3);
       await staff.reload();
       await stale.reload();
+      await update(staff, "processed", "Clicked by mistake");
+      await held.waitFor();
+      assert.equal(mail.length, 3);
+      await submit(
+        staff,
+        held.getByRole("button", { name: sk ? "Vrátiť späť" : "Undo" }),
+      );
+      await held.waitFor({ state: "detached" });
+      assert.equal((await state()).status, "new");
+      assert.equal(mail.length, 3);
+      await stale.reload();
       await update(staff, "delivery");
+      await release();
       await update(stale, "processed", "Outdated note");
-      assert.deepEqual(await state(), { revision: 2, status: "delivery" });
+      assert.deepEqual(await state(), { revision: 4, status: "delivery" });
       assert.equal(mail.length, 4);
       await staff.reload();
       await stale.reload();
@@ -212,8 +259,9 @@ for (const locale of ["en", "sk"]) {
         "delivered",
         sk ? "Ďakujeme za dôveru." : "Thank you for printing with us.",
       );
+      await release();
       await update(stale, "delivered", "Duplicate invitation");
-      assert.deepEqual(await state(), { revision: 3, status: "delivered" });
+      assert.deepEqual(await state(), { revision: 5, status: "delivered" });
       await panel.getByRole("status").filter({ hasText: /· 1$/ }).waitFor();
       assert.equal(mail.length, sk ? 4 : 5);
       const alert = mail.find((m) => m.to === "staff@example.invalid");
@@ -523,12 +571,12 @@ for (const locale of ["en", "sk"]) {
         });
         assert.equal(response.status, 200);
       }
-      await staffThread.locator("textarea[name=note]").fill(answer);
+      await staffThread.locator("textarea[name=message]").fill(answer);
       const count = mail.length;
       await submit(
         staff,
         staffThread.getByRole("button", {
-          name: sk ? "Odoslať odpoveď" : "Send reply",
+          name: sk ? "Odoslať správu" : "Send message",
         }),
       );
       assert.equal(mail.length, count + 1);
@@ -563,7 +611,7 @@ for (const locale of ["en", "sk"]) {
           .getByText("Stačia mi dve kópie.", { exact: true })
           .waitFor();
         await staff.reload();
-        await staffThread.getByText("E-mail", { exact: true }).waitFor();
+        await staffThread.getByText(/^E-mail · /).waitFor();
         await shot(staffThread, locale + "-inbound");
         await staffThread
           .getByRole("button", { name: "Označiť ako vybavené" })

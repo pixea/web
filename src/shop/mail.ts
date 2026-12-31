@@ -29,6 +29,7 @@ import { findOrder, type AcceptedOrder } from "./orders";
 import { cancellationId, deliver, queue, type Message } from "./outbox";
 import { canReply, replyMetadata } from "./support-mail";
 import { replyAddress } from "./reply-address";
+import { alertRecipients } from "./staff-alerts";
 
 export { cancellationId };
 
@@ -271,10 +272,12 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     footer: stop ? advert[locale] : staff ? undefined : t.help,
     links: stop ? [{ label: letter.stop, href: stop }, ...help] : help,
   });
+  const bcc = staff ? await alertRecipients(getDb().$client, to) : [];
   return {
     from: "Pixea <no-reply@pixea.sk>",
     replyTo: address,
     to,
+    ...(bcc.length && { bcc }),
     subject,
     html,
     attachments: [
@@ -352,12 +355,19 @@ async function direct(message: Message) {
   };
 }
 
-export async function flush(id: string, first?: { id: string; staff: number }) {
-  if (
-    process.env.PIXEA_ENVIRONMENT === "preview" ||
-    !process.env.AUTH_RESEND_KEY
-  )
-    return;
+/** Test sites queue emails like the real shop but never send them. */
+export function sendsMail() {
+  return (
+    process.env.PIXEA_ENVIRONMENT !== "preview" && !!process.env.AUTH_RESEND_KEY
+  );
+}
+
+export async function flush(
+  id: string,
+  first?: { id: string; staff: number },
+  force = false,
+) {
+  if (!sendsMail()) return;
   const db = getDb().$client;
   const independent = queue(id).table === "directMail";
   await Promise.all(
@@ -380,6 +390,7 @@ export async function flush(id: string, first?: { id: string; staff: number }) {
             }),
           first?.id,
           !!first,
+          force,
         ),
     ),
   );

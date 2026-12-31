@@ -9,7 +9,15 @@ import { saveUserAction } from "../actions";
 
 type Profile = Omit<User, "cart" | "created" | "emailVerified">;
 
-export default function UserForm({ user }: { user: Profile }) {
+export default function UserForm({
+  user,
+  professional,
+  verified,
+}: {
+  user: Profile;
+  professional: boolean;
+  verified: boolean;
+}) {
   const t = useTranslations("Users");
   const auth = useTranslations("Auth");
   const countries = auth.raw("address.country") as Record<string, string>;
@@ -17,6 +25,15 @@ export default function UserForm({ user }: { user: Profile }) {
     message: "",
   });
   const [changed, setChanged] = useState(false);
+  const [role, setRole] = useState<"customer" | "professional" | "admin">(
+    user.role === "admin"
+      ? "admin"
+      : professional
+        ? "professional"
+        : "customer",
+  );
+  const [benefits, setBenefits] = useState(professional);
+  const access = role === "professional" || (role === "admin" && benefits);
   const saved = !changed && !pending && state.result === "success";
   const field = (
     name: string,
@@ -43,6 +60,12 @@ export default function UserForm({ user }: { user: Profile }) {
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
+        // The account keeps being a customer or admin. The professional
+        // access travels next to it.
+        data.set("role", role === "admin" ? "admin" : "customer");
+        data.set("access", "1");
+        if (access) data.set("professional", "yes");
+        if (professional && !access && !window.confirm(t("downgrade"))) return;
         if (
           data.get("email") !== user.email &&
           !window.confirm(t("changeEmail"))
@@ -57,17 +80,41 @@ export default function UserForm({ user }: { user: Profile }) {
       <fieldset disabled={pending} className="grid gap-4 xs:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">{auth("basic")}</legend>
         {field("name", auth("name"), user.name)}
-        <label className="grid gap-1.5">
-          <FieldLabel required>{t("role")}</FieldLabel>
+        <div className="grid content-start gap-1.5">
+          <label className="contents" htmlFor="role">
+            <FieldLabel required>{t("role")}</FieldLabel>
+          </label>
           <select
-            name="role"
-            defaultValue={user.role}
+            id="role"
+            value={role}
+            onChange={(event) => setRole(event.target.value as typeof role)}
             className="h-10 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal"
           >
             <option value="customer">{t("customer")}</option>
+            <option value="professional" disabled={!verified && !professional}>
+              {t("professional")}
+            </option>
             <option value="admin">{t("admin")}</option>
           </select>
-        </label>
+          <span className="font-normal text-gray-11">
+            {!verified && !professional
+              ? t("professionalUnverified")
+              : role === "professional"
+                ? t("professionalHint")
+                : null}
+          </span>
+          {role === "admin" && (verified || professional) && (
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={benefits}
+                onChange={(event) => setBenefits(event.target.checked)}
+              />
+              {t("alsoProfessional")}
+            </label>
+          )}
+        </div>
         {field("email", t("email"), user.email, "email")}
         {field("phone", auth("phone"), user.phone, "tel")}
       </fieldset>

@@ -336,13 +336,6 @@ test("private print queue, original downloads and independent payment records", 
       .locator("section")
       .filter({ has: page.locator("#photo-0-1") })
       .last();
-    const camera = page.locator("#photo-0-0 summary");
-    const multipart = page.locator("#photo-0-1 summary");
-    assert.equal(
-      await camera.innerText(),
-      width === 390 ? "Technické údaje" : "Technical details",
-    );
-    assert.doesNotMatch(await details.innerText(), /Nikon|Multipart ETag/);
     await capture("review-" + width);
     const record = async (name) => {
       if (process.env.STAFF_SHOTS)
@@ -352,20 +345,14 @@ test("private print queue, original downloads and independent payment records", 
           animations: "disabled",
         });
     };
-    await record("collapsed");
-    await camera.press("Enter");
-    await multipart.press("Space");
-    assert.match(
-      await details.innerText(),
-      /Nikon Z 6 · 50 mm · ƒ\/4 · 1\/250 s · ISO 800/,
-    );
-    assert.match(
-      await details.innerText(),
-      /Multipart ETag\s+6f3460c967bf6a7e40c9eceafe465bf1-2/,
-    );
     await record("open");
-    await camera.click();
-    await multipart.click();
+    assert.match(await details.innerText(), /Nikon Z 6/);
+    assert.match(
+      await details.innerText(),
+      /ƒ\/4 · 1\/250 s · ISO 800 · 50 mm/,
+    );
+    assert.match(await details.innerText(), /\d PPI/);
+    assert.doesNotMatch(await details.innerText(), /ETag|MD5|6f3460c967/);
     if (width === 390) {
       await page.locator('a[href="#delivery"]').press("Enter");
       await page.waitForURL(/#delivery$/);
@@ -592,7 +579,7 @@ test("private print queue, original downloads and independent payment records", 
   // The page is out of date now, so a second press changes nothing.
   await page.reload();
   assert.equal(await page.getByText("Record cancellation").count(), 0);
-  assert.equal(await page.getByLabel("Order status").count(), 0);
+  assert.equal(await page.locator("#status").count(), 0);
   const dialog = page.getByRole("dialog");
   await page.route(/orders\/A\?line=0&photo=1$/, (route) => route.abort(), {
     times: 1,
@@ -735,7 +722,7 @@ test("private print queue, original downloads and independent payment records", 
     .bind("original/" + files[1].s3Key, Date.now())
     .run();
   await page.goto("/en/orders/A");
-  await page.getByText("Photo access expired").waitFor();
+  await page.getByText(/no longer available/).waitFor();
   await page.getByText(/Files deleted · 1/).waitFor();
   assert.match(
     await page.locator("main").innerText(),
@@ -756,12 +743,6 @@ test("private print queue, original downloads and independent payment records", 
     await page.getByRole("button", { name: /Landscape/ }).count(),
     0,
   );
-  await page.locator("#photo-0-1 summary").click();
-  assert.match(
-    await page.locator("#photo-0-1").innerText(),
-    /Multipart ETag\s+6f3460c967bf6a7e40c9eceafe465bf1-2/,
-  );
-  await page.locator("#photo-0-0 summary").click();
   assert.match(await page.locator("#photo-0-0").innerText(), /Nikon/);
   await capture("expired-320");
 });

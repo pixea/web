@@ -173,10 +173,7 @@ export default async function MarginPage({
   );
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading
-        back={{ href: "/orders", label: s.title }}
-        title={t("title")}
-      />
+      <StaffHeading title={t("title")} />
       <p className="mt-2 text-sm text-gray-11">{t("scope")}</p>
       <form className="my-6 grid grid-cols-2 items-end gap-3 text-sm font-medium sm:grid-cols-[1fr_1fr_1.5fr_auto]">
         {view !== "all" && <input type="hidden" name={view} value="1" />}

@@ -219,9 +219,9 @@ for (const locale of ["en", "sk"]) {
         .click();
       const waiting = en ? "Waiting for customer" : "Čaká sa na zákazníka";
       await main.getByText(waiting, { exact: true }).waitFor();
-      const delivered = main.locator(
-        "select[name=status] option[value=delivered]",
-      );
+      const delivered = main
+        .locator("#status")
+        .getByRole("button", { name: en ? "Delivered" : "Doručená" });
       assert.equal(await delivered.count(), 0);
       assert.equal(mail.length, 1);
       await staff.goto(queue);

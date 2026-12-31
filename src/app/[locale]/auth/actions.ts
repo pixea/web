@@ -1,6 +1,6 @@
 "use server";
 
-import { signIn, signOut, unstable_update } from "@/auth";
+import { auth, signIn, signOut, unstable_update } from "@/auth";
 import { googleLinkCookie } from "@/db/google";
 import { error, success } from "@/lib/utils";
 import { getLocale } from "next-intl/server";
@@ -10,6 +10,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { saveAccount } from "@/shop/account";
+import { setAlerts, wantsAlerts } from "@/shop/staff-alerts";
+import getDb from "@/db";
 
 async function requestCode(formData: FormData) {
   const address = z.string().trim().email().safeParse(formData.get("email"));
@@ -64,6 +66,16 @@ export const saveAccountAction = async (
   await unstable_update({});
   revalidatePath("/[locale]/auth", "page");
   return result;
+};
+
+export const alertsAction = async (on: boolean) => {
+  const user = (await auth())?.user;
+  if (user?.role !== "admin" || !user.id || typeof on !== "boolean")
+    return false;
+  const db = getDb().$client;
+  await setAlerts(db, user.id, on);
+  revalidatePath("/[locale]/auth", "page");
+  return (await wantsAlerts(db, user.id)) === on;
 };
 
 export const logoutAction = async () => {

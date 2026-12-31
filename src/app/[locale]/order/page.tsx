@@ -33,6 +33,7 @@ export default async function OrderPage({
   const cart = current ?? (await startCart());
   const share = shareView(cart.content);
   const sharing = await getTranslations("Phone");
+  const finish = await getTranslations("OrderItem");
   const items = cart.content.items ?? [];
   const products = await activeProducts(locale);
   const { bag } = await searchParams;
@@ -51,7 +52,9 @@ export default async function OrderPage({
   // An empty bag is the photo picker itself, with nothing to click in between.
   if (
     !items.length ||
-    (items.length === 1 && bag !== "1" && !(bag === "resume" && ready))
+    (items.length === 1 &&
+      // Photos just added to an empty bag still need their settings confirmed.
+      (bag === "1" ? items[0].needsConfirmation : !(bag === "resume" && ready)))
   ) {
     return (
       <>
@@ -75,6 +78,11 @@ export default async function OrderPage({
   const first = items.find(
     (line) =>
       line.id && products.some((product) => product.id === line.productId),
+  );
+  // The way on from a bag that is not ready: the first item to finish.
+  const unfinished = lines.find(
+    ({ quote, item, product }) =>
+      item.id && product && (!quote.ok || item.needsConfirmation),
   );
   const otherDevice = !!first && !cart.access;
   const addItem = products.length > 0 && (
@@ -136,6 +144,18 @@ export default async function OrderPage({
               )}
               <OrderItems lines={lines} />
               {addItem}
+              {unfinished && (
+                <Link
+                  href={{
+                    pathname: "/order/item/[id]",
+                    params: { id: unfinished.item.id! },
+                    query: { bag: 1 },
+                  }}
+                  className="btn btn-main w-full sm:w-auto sm:justify-self-end sm:px-8"
+                >
+                  {finish("continue")}
+                </Link>
+              )}
             </div>
           </>
         )}

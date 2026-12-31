@@ -42,6 +42,7 @@ export const coverage = [
     [],
     "Uploads, delivery, sharing, expiry changes and revocation",
   ],
+  ["staff", ["dashboard"], [], "Overview of open orders, issues and messages"],
   ["staff", ["orders"], ["pending_orders", "order_history"], "Order search"],
   [
     "staff",

@@ -142,6 +142,13 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     page.getByRole("button", { name, exact: true });
   const access = (id) =>
     admin.getByRole("row").filter({ hasText: id + "@example.invalid" });
+  const role = async (id, value) => {
+    await admin.goto("/en/users");
+    await access(id).getByRole("link", { name: "Edit" }).click();
+    await admin.locator("select#role").selectOption(value);
+    await button(admin, "Save").click();
+    await button(admin, "Saved").waitFor();
+  };
   await db
     .prepare("UPDATE product SET files=?")
     .bind(JSON.stringify({ piecePerFile: true, min: 2, max: 4 }))
@@ -152,8 +159,9 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");
   for (const id of ["Maya", "Lukas"]) {
-    await button(access(id), "Approve").click();
-    await button(access(id), "Revoke access").waitFor();
+    await role(id, "professional");
+    await admin.goto("/en/users");
+    await access(id).getByText("Professional", { exact: true }).waitFor();
   }
   await shot(admin, "approval");
   await owner.goto("/en/auth");
@@ -548,8 +556,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await second.getByText(/link is unavailable/).waitFor();
   await open(second, newLink);
   admin.once("dialog", (dialog) => dialog.accept());
-  await button(access("Maya"), "Revoke access").click();
-  await button(access("Maya"), "Approve").waitFor();
+  await role("Maya", "customer");
   assert.equal(
     (
       await second.request.get(

@@ -1,19 +1,19 @@
-import { inboxRows, threadRows } from "@/shop/support-reads";
+import { threadRows } from "@/shop/support-reads";
 import { Button } from "@radix-ui/themes";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/navigation";
 import {
   canReply,
   inboxEnabled,
   markHandled,
   replyMetadata,
 } from "@/shop/support-mail";
-import { pendingMail } from "@/shop/outbox";
+import { queuedMail } from "@/shop/outbox";
 import PendingMail from "../[id]/pending-mail";
+import Timeline from "../timeline";
 import { Compose } from "./mailbox";
 
 async function resolve(id: string) {
@@ -21,119 +21,6 @@ async function resolve(id: string) {
   if (!inboxEnabled() || (await auth())?.user.role !== "admin") return;
   await markHandled(getDb().$client, id).run();
   revalidatePath("/[locale]/orders", "layout");
-}
-
-function timestamp(locale: Locales, value: string) {
-  return (
-    <time className="shrink-0 text-xs text-gray-11" dateTime={value}>
-      {new Intl.DateTimeFormat(locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "Europe/Bratislava",
-      }).format(new Date(value))}
-    </time>
-  );
-}
-
-const path = "/orders/messages";
-export async function Inbox({
-  locale,
-  page,
-}: {
-  locale: Locales;
-  page: number;
-}) {
-  const sk = locale === "sk";
-  const results = await inboxRows(page);
-  if (!results.length)
-    return (
-      <p className="mt-5 text-gray-11">
-        {sk ? "Žiadne prijaté správy." : "No incoming messages."}
-      </p>
-    );
-  return (
-    <>
-      <ol className="divide-y divide-gray-6">
-        {results.slice(0, 20).map((row) => (
-          <li key={row.message}>
-            {row.id ? (
-              <Link
-                prefetch={false}
-                href={{ pathname: path, query: { thread: row.id } }}
-                className="grid min-w-0 grid-cols-1 gap-1 py-4 hover:bg-blue-2"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm text-blue-11 [overflow-wrap:anywhere]">
-                    {row.contact}
-                  </span>
-                  {timestamp(locale, row.created)}
-                </div>
-                <div className="flex items-center gap-2">
-                  {!row.reviewed && (
-                    <span className="size-2 shrink-0 rounded-full bg-blue-9">
-                      <span className="sr-only">{sk ? "Nová" : "New"}</span>
-                    </span>
-                  )}
-                  <span
-                    className={
-                      row.reviewed
-                        ? "font-medium [overflow-wrap:anywhere]"
-                        : "font-semibold [overflow-wrap:anywhere]"
-                    }
-                  >
-                    {row.subject || (sk ? "Bez predmetu" : "No subject")}
-                  </span>
-                </div>
-                <p className="truncate text-sm text-gray-11">{row.preview}</p>
-              </Link>
-            ) : (
-              <div className="grid gap-2 py-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <strong>
-                    {row.reviewed
-                      ? sk
-                        ? "Skontrolované"
-                        : "Reviewed"
-                      : sk
-                        ? "Skontrolujte v Resend"
-                        : "Review in Resend"}
-                  </strong>
-                  {timestamp(locale, row.created)}
-                </div>
-                <p className="text-sm text-gray-11">
-                  {sk
-                    ? "Celú správu vrátane odkazov a príloh nájdete v Resend podľa ID."
-                    : "Use the ID in Resend to review the full message, including links and attachments."}
-                </p>
-                <code className="select-all text-xs break-all">
-                  {row.message}
-                </code>
-                {!row.reviewed && (
-                  <form action={resolve.bind(null, row.message)}>
-                    <Button type="submit" variant="soft">
-                      {sk ? "Označiť ako vybavené" : "Mark resolved"}
-                    </Button>
-                  </form>
-                )}
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-4 flex justify-between text-blue-11">
-        {page > 0 && (
-          <Link href={{ pathname: path, query: { page: page - 1 } }}>
-            {sk ? "Predchádzajúce" : "Previous"}
-          </Link>
-        )}
-        {results.length > 20 && (
-          <Link href={{ pathname: path, query: { page: page + 1 } }}>
-            {sk ? "Ďalšie" : "Next"}
-          </Link>
-        )}
-      </div>
-    </>
-  );
 }
 
 export async function Thread({ locale, id }: { locale: Locales; id: string }) {
@@ -161,25 +48,22 @@ export async function Thread({ locale, id }: { locale: Locales; id: string }) {
         </h2>
         <p className="text-sm text-gray-11">{root.contact}</p>
       </div>
-      <ol className="space-y-5">
-        {results.map((row) => (
-          <li key={row.id}>
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <strong className="text-sm">
-                {row.staff ? "Pixea" : sk ? "Zákazník" : "Customer"}
-              </strong>
-              {timestamp(locale, row.created)}
-            </div>
-            <p className="mt-1 whitespace-pre-line">{row.body}</p>
-          </li>
-        ))}
-      </ol>
+      <Timeline
+        locale={locale}
+        entries={results.map((row) => ({
+          id: row.id,
+          created: row.created,
+          customer: Number(!row.staff),
+          body: row.body,
+          waiting: row.staff === 1 && row.pending === 1,
+        }))}
+      />
       {pending.map(async (item) => (
         <PendingMail
           key={item.id}
           id={item.id}
-          sk={sk}
-          pending={await pendingMail(db, item.id)}
+          locale={locale}
+          items={await queuedMail(db, item.id)}
         />
       ))}
       {reply && !pending.length ? (
@@ -193,6 +77,116 @@ export async function Thread({ locale, id }: { locale: Locales; id: string }) {
         </Compose>
       ) : (
         resolveButton
+      )}
+    </section>
+  );
+}
+
+/** One email we wrote to someone without an order. */
+export async function DirectMail({
+  locale,
+  id,
+}: {
+  locale: Locales;
+  id: string;
+}) {
+  const sk = locale === "sk";
+  const db = getDb().$client;
+  const [mail, items] = await Promise.all([
+    db
+      .prepare(
+        "SELECT recipient,subject,note,created,sent FROM directMail WHERE id=?",
+      )
+      .bind(id)
+      .first<{
+        recipient: string;
+        subject: string;
+        note: string;
+        created: string;
+        sent: string | null;
+      }>(),
+    queuedMail(db, id.startsWith("direct-") ? id : "direct-"),
+  ]);
+  if (!mail) notFound();
+  return (
+    <section className="mt-5 space-y-4 [overflow-wrap:anywhere]">
+      <div>
+        <h2 className="text-xl font-semibold">{mail.subject}</h2>
+        <p className="text-sm text-gray-11">
+          {sk ? "Komu" : "To"}: {mail.recipient}
+        </p>
+      </div>
+      <Timeline
+        locale={locale}
+        entries={[
+          {
+            id,
+            created: mail.sent ?? mail.created,
+            customer: 0,
+            body: mail.note,
+            waiting: !mail.sent,
+          },
+        ]}
+      />
+      {items.length > 0 && (
+        <PendingMail id={id} items={items} locale={locale} />
+      )}
+    </section>
+  );
+}
+
+async function reviewed(id: string) {
+  "use server";
+  if ((await auth())?.user.role !== "admin") return;
+  const db = getDb().$client;
+  await db
+    .prepare(
+      "UPDATE orderReply SET reviewed=? WHERE id=? AND body IS NULL AND reviewed IS NULL",
+    )
+    .bind(new Date().toISOString(), id)
+    .run();
+  if (inboxEnabled()) await markHandled(db, id).run();
+  revalidatePath("/[locale]/orders", "layout");
+}
+
+/** Mail we could not match or show safely. It has to be read in Resend. */
+export async function Unmatched({
+  locale,
+  id,
+}: {
+  locale: Locales;
+  id: string;
+}) {
+  const sk = locale === "sk";
+  const mail = await getDb()
+    .$client.prepare(
+      `SELECT created,reviewed FROM orderReply WHERE id=? AND body IS NULL
+      UNION ALL SELECT created,reviewed FROM supportMessage WHERE id=? AND threadId IS NULL`,
+    )
+    .bind(id, id)
+    .first<{ created: string; reviewed: string | null }>();
+  if (!mail) notFound();
+  return (
+    <section className="mt-5 space-y-3">
+      <h2 className="text-xl font-semibold">
+        {sk ? "Prijatý e-mail na kontrolu" : "Incoming email to check"}
+      </h2>
+      <p className="max-w-prose text-gray-11">
+        {sk
+          ? "Celú správu vrátane odkazov a príloh nájdete v službe Resend podľa tohto ID."
+          : "Use this ID in Resend to read the full message, including links and attachments."}
+      </p>
+      <code className="block select-all break-all text-sm">
+        {id.replace(/^resend-/, "")}
+      </code>
+      {mail.reviewed ? (
+        <p className="font-medium">{sk ? "Vybavené" : "Resolved"}</p>
+      ) : (
+        <form action={reviewed.bind(null, id)}>
+          <Button type="submit" size="3" variant="soft">
+            {sk ? "Označiť ako vybavené" : "Mark resolved"}
+          </Button>
+        </form>
       )}
     </section>
   );

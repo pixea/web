@@ -161,7 +161,7 @@ export default async function OrderPage({
           prefetch={false}
           href={{
             pathname: "/orders/messages",
-            query: { order: order.reference },
+            query: { ticket: id },
           }}
           className="inline-flex items-center gap-1 py-1 font-medium text-blue-11 hover:underline"
         >
@@ -284,7 +284,11 @@ export default async function OrderPage({
                         <p className="break-all text-sm font-medium">
                           {photo + 1}. {source.name}
                         </p>
-                        <PhotoDetails file={source} locale={locale} />
+                        <PhotoDetails
+                          file={source}
+                          dimensions={line.item.size.dimensions}
+                          locale={locale}
+                        />
                         {crop && (
                           <p className="mt-1 text-sm font-semibold">{crop}</p>
                         )}
@@ -415,36 +419,46 @@ export default async function OrderPage({
               !order.photoHold &&
               order.photoExpires <= new Date().getTime() + 7 * 86400000 && (
                 <Badge size="2" color="orange" highContrast>
-                  {sk ? "Čoskoro vyprší" : "Expiring soon"}
+                  {sk ? "Čoskoro sa vymažú" : "Deleted soon"}
                 </Badge>
               )}
             <p>
               {order.photoHold
                 ? sk
-                  ? "Chránené fotografie"
-                  : "Photos on hold"
+                  ? "Automatické vymazanie je vypnuté. Fotky zostanú uložené, kým ho znova nezapnete."
+                  : "Automatic deletion is off. The photos stay until you turn it back on."
                 : expired
                   ? sk
-                    ? "Platnosť fotografií skončila"
-                    : "Photo access expired"
+                    ? "Fotky už nie sú dostupné, ich čas uloženia uplynul."
+                    : "The photos are no longer available, their storage time has ended."
                   : order.photoExpires
-                    ? (sk ? "Fotografie do " : "Photos available until ") +
-                      date.format(order.photoExpires)
+                    ? (sk
+                        ? "Fotky sa automaticky vymažú "
+                        : "The photos will be deleted automatically on ") +
+                      date.format(order.photoExpires) +
+                      "."
                     : sk
-                      ? "Fotografie chránené"
-                      : "Photos protected"}
+                      ? "Fotky sú uložené. Automaticky sa vymažú 60 dní po doručení objednávky."
+                      : "The photos are stored. They’re deleted automatically 60 days after delivery."}
             </p>
             {(!expired ||
               order.photoExpires! > new Date().getTime() - 7 * 86400000) && (
               <Button type="submit" size="3" variant="soft">
                 {order.photoHold
                   ? sk
-                    ? "Zrušiť ochranu"
-                    : "Release hold"
+                    ? "Zapnúť automatické vymazanie"
+                    : "Turn on automatic deletion"
                   : sk
-                    ? "Chrániť pre reklamáciu"
-                    : "Hold for complaint or reprint"}
+                    ? "Nevymazávať fotky"
+                    : "Keep the photos"}
               </Button>
+            )}
+            {!order.photoHold && !expired && (
+              <p className="text-sm text-gray-11">
+                {sk
+                  ? "Hodí sa pri reklamácii alebo keď čakáte na opakovanú tlač."
+                  : "Useful for a complaint or when a reprint is on the way."}
+              </p>
             )}
           </form>
           {!order.cancelledAt &&

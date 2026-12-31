@@ -40,7 +40,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   };
   await admin.goto("/en/orders");
   await shot(admin, "queue");
-  await staff.getByRole("link", { name: "Feedback rewards" }).click();
+  await admin.getByRole("link", { name: "Rewards", exact: true }).click();
   assert.equal(await mode.inputValue(), "off");
   await shot(admin, "off");
   assert.equal(await settings(), null);
@@ -67,7 +67,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   assert.match(await attempt(origin, admin, 0, policy), /stale/);
   await admin.goto("/sk/objednavky");
   await shot(admin, "queue-sk", 390);
-  await staff.getByRole("link", { name: "Odmeny za hodnotenie" }).click();
+  await admin.getByRole("link", { name: "Odmeny", exact: true }).click();
   await mode.waitFor();
   await shot(admin, "random-sk", 390);
   await staff.locator("summary").click();

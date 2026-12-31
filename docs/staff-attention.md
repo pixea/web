@@ -1,6 +1,8 @@
 # Needs attention
 
-Open **Orders → Needs attention** with an administrator account. The page groups waiting reasons by order, with the oldest outstanding reason first. Unlinked transfers each get a separate row. Filters operate on individual reasons. Resolving a reason at its source leaves other reasons intact.
+Administrators land on the dashboard after signing in. The bar below the header switches between the dashboard, orders, **Needs attention**, messages and the remaining sections. The numbers in the bar, the order list and this page refresh on their own.
+
+Open **Needs attention** from the bar. The page groups waiting reasons by order, with the oldest outstanding reason first. Unlinked transfers each get a separate row. Filters operate on individual reasons. Resolving a reason at its source leaves other reasons intact.
 
 The page never sends mail, restarts a job or changes a balance. Use the linked order to review the item and, when appropriate, retry delivery.
 
@@ -13,9 +15,17 @@ The page never sends mail, restarts a job or changes a balance. Use the linked o
 - **Verteco delivery** shows unsent, unconfirmed and failed submissions. Acknowledged submissions appear after six business hours without a delivery receipt. Open the specific invoice to check its status.
 - **Tax reports** shows C5 rejections or reservations immediately. A missing response appears after six business hours. An accepted tax report clears that reason even if delivery to the buyer still needs attention.
 - **Waiting limits** flag new orders after six business hours and orders in production after 24 business hours. Prepared and dispatched orders have no deadline.
-- The dashboard counts Monday to Friday, 08:00–16:00 in Bratislava. The same schedule applies to cutoffs, elapsed times and age filters. Nights, weekends and [Slovak days of rest](https://static.slov-lex.sk/static/SK/ZZ/1993/241/20261029.html) do not count. In 2026 only, 8 May and 15 September count as working days when they fall on a weekday. A new job at 14:00 on a normal Friday reaches six hours on Monday at noon. Customer messages and delivery failures appear as soon as the underlying check reports them.
+- The top of the page says whether the shop is within working hours now and when that changes. Pixea counts Monday to Friday, 08:00–16:00 in Bratislava. The same schedule applies to cutoffs, elapsed times and age filters. Nights, weekends and [Slovak days of rest](https://static.slov-lex.sk/static/SK/ZZ/1993/241/20261029.html) do not count. In 2026 only, 8 May and 15 September count as working days when they fall on a weekday. A new job at 14:00 on a normal Friday reaches six hours on Monday at noon. Customer messages and delivery failures appear as soon as the underlying check reports them.
 - The review clock starts at submission. The production clock starts when staff move the order into production. Later notes and payments leave that time intact. For older jobs missing a timestamp on their first status message, Pixea uses the last recorded update.
 - To override these limits, set `PIXEA_ATTENTION_HOURS` to a JSON object of positive business hours. The keys are `new`, `processed`, `prepared` and `delivery`. An override replaces the full schedule. Omit a stage to leave it off or use an empty string to disable all waiting limits.
+
+## Status changes and emails
+
+A new status asks for confirmation. Its email waits five minutes, so staff can undo the change or send the email right away. The email leaves on time while the order is open in a browser. Otherwise the five-minute mail recovery picks it up. Once the email has left, the change can no longer be undone. Changes made through the staff MCP server send their email immediately.
+
+**Messages → To send** lists every email that has not left yet, with its recipient and the reason it waits. Persistent dev and branch previews never send, so everything there stays in the queue and the page says so.
+
+Each verified administrator can switch on **Shop alerts** under My account. They then get a blind copy of every email Pixea sends to `PIXEA_STAFF_EMAIL`, such as new orders and customer messages.
 
 A check that cannot return an answer is listed as unavailable. Only available checks contribute to the empty state. A source adapter returns a list of unresolved entries, an empty list when clear, or `undefined` when unavailable. The UI accepts local links to the corresponding order, invoice or transfer. The unconnected sources in the synthetic tests do not generate live incidents.
 

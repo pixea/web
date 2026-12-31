@@ -51,10 +51,13 @@ const countries = [
 const Account = ({
   session,
   reminders,
+  alerts,
   children,
 }: {
   session: Session;
   reminders: boolean;
+  /** Shop alerts, for staff only. */
+  alerts?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const searchParams = useSearchParams();
@@ -62,7 +65,7 @@ const Account = ({
 
   const t = useTranslations("Auth");
 
-  const tab = searchParams.get("tab") === "orders" ? "orders" : "account";
+  const tab = searchParams.get("tab") === "account" ? "account" : "orders";
   const handleTab = (next: string) => {
     router.push({ pathname: "/auth", query: { tab: next } }, { scroll: false });
   };
@@ -127,6 +130,7 @@ const Account = ({
         {children}
       </Tabs.Content>
       <Tabs.Content value="account">
+        {alerts}
         <form
           action={save}
           onSubmit={() => setEdited(false)}

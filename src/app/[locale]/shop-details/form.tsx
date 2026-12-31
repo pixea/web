@@ -101,7 +101,6 @@ export default function DetailsForm({
             <h2 className="text-xl font-bold">{t("contact")}</h2>
             {input("email", t("email"), {
               type: "email",
-              hint: t("emailHint"),
               maxLength: 254,
             })}
             {input("phone", t("phone"), { type: "tel", maxLength: 24 })}

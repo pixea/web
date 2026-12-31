@@ -1,4 +1,5 @@
 import {
+  HomeIcon,
   UserIcon,
   ShoppingBagIcon,
   Squares2X2Icon,
@@ -20,6 +21,7 @@ const orders = {
 } as const;
 
 const shop = [
+  { name: "accountItems.dashboard", icon: HomeIcon, href: "/dashboard" },
   { name: "accountItems.orders", icon: ShoppingBagIcon, href: "/orders" },
   { name: "accountItems.products", icon: Squares2X2Icon, href: "/products" },
   { name: "accountItems.users", icon: UserGroupIcon, href: "/users" },
@@ -32,6 +34,6 @@ const shop = [
 
 export default function useAccountItems(session?: Session | null) {
   return session?.user.role === "admin"
-    ? [account, ...shop]
-    : [account, orders];
+    ? [...shop, account]
+    : [orders, account];
 }

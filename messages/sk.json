@@ -25,7 +25,7 @@
     "signedIn": "Prihlásený",
     "role": {
       "admin": "Admin",
-      "photographer": "Fotograf",
+      "photographer": "Profesionál",
       "customer": "Zákazník"
     },
     "guestAccount": "Nie ste prihlásený.",
@@ -35,7 +35,8 @@
       "orders": "Objednávky",
       "products": "Produkty",
       "users": "Používatelia",
-      "shop": "Údaje obchodu"
+      "shop": "Údaje obchodu",
+      "dashboard": "Prehľad"
     },
     "logout": "Odhlásiť sa",
     "skip": "Prejsť na obsah",
@@ -375,14 +376,18 @@
     "delete": "Vymazať",
     "back": "Späť",
     "save": "Uložiť",
-    "photographer": "Prístup fotografa",
     "unverified": "Neoverený e-mail",
     "saved": "Uložené",
     "image": "Profilová fotografia",
     "changeEmail": "Zmeniť prihlasovací e-mail? Novú adresu bude potrebné overiť.",
     "invalid": "Skontrolujte e-mail a údaje účtu.",
     "failure": "Údaje sa nepodarilo uložiť. Skontrolujte, či sa e-mail už nepoužíva.",
-    "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku."
+    "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku.",
+    "professional": "Profesionál",
+    "professionalHint": "Môže mať vlastné ceny a vytvárať galérie pre klientov.",
+    "alsoProfessional": "Aj výhody profesionála",
+    "downgrade": "Odobrať rolu Profesionál? Všetky zdieľané odkazy na galérie prestanú fungovať.",
+    "professionalUnverified": "Rolu Profesionál možno prideliť až po overení e-mailu."
   },
   "Auth": {
     "emails": "E-maily od nás",
@@ -555,7 +560,14 @@
     "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
     "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať.",
     "where": "Kam objednávku doručíme?",
-    "review": "Skontrolujte objednávku"
+    "review": "Skontrolujte objednávku",
+    "errors": {
+      "required": "Vyplňte toto pole.",
+      "zip": "Zadajte PSČ v tvare 811 01.",
+      "companyId": "IČO má 8 číslic.",
+      "taxId": "DIČ má 10 číslic.",
+      "vatId": "IČ DPH má tvar SK a 10 číslic."
+    }
   },
   "404": {
     "title": "Stránka nebola nájdená",
@@ -653,7 +665,6 @@
     "title": "Odhad spotreby",
     "matching": "Náklady zo všetkých vyhovujúcich riadkov sa sčítajú. Pri bezplatnom materiáli zadajte nulu.",
     "checkRows": "Niektoré údaje o materiáli chýbajú alebo už neplatia.",
-    "legacy": "Táto objednávka vznikla pred zavedením odhadov spotreby.",
     "unpriced": "Bez nákladov na materiál sa nedá určiť cena pre {count, plural, one {# kombináciu} few {# kombinácie} other {# kombinácií}}.",
     "review": "Skontrolovať náklady",
     "paged": "Skontrolujte náklady na každej strane. Kombinácií je priveľa na kontrolu naraz.",
@@ -689,11 +700,15 @@
     "saved": "Uložené",
     "save": "Uložiť spotrebu",
     "split": "Pri spoločnom materiáli zadajte pre každú položku len jej podiel.",
-    "partial": "Neúplné ({count}/{total})",
     "invalid": "Zadajte názov, jednotku, množstvo a cenu za jednotku. Použite nezáporné hodnoty s najviac štyrmi desatinnými miestami.",
     "stale": "Spotreba sa zmenila. Pred uložením znovu načítajte objednávku.",
     "forbidden": "Spotrebu môže zaznamenať len personál.",
-    "retry": "Spotrebu sa nepodarilo uložiť. Skúste to znova."
+    "retry": "Spotrebu sa nepodarilo uložiť. Skúste to znova.",
+    "summary": "Materiál",
+    "auto": "Spotrebu odpíšeme automaticky podľa odhadu, keď objednávka prejde do výroby.",
+    "written": "Spotreba je odpísaná. Upravte ju, len ak sa skutočnosť líšila.",
+    "norules": "Produkt nemá nastavený materiál, preto sa spotreba neodpíše.",
+    "setrules": "Nastaviť materiál produktu"
   },
   "Margin": {
     "title": "Marža po odpočítaní materiálu",
@@ -1065,7 +1080,6 @@
     "store": "Predajňa",
     "company": "Firma",
     "email": "E-mail",
-    "emailHint": "Na túto adresu odpisujú zákazníci. Najprv overte, že schránka funguje. Správy v administrácii chodia ďalej len z info@pixea.sk.",
     "phone": "Telefón",
     "street": "Ulica a číslo",
     "zip": "PSČ",
@@ -1102,5 +1116,26 @@
     "history": "História zmien",
     "someone": "Neznámy používateľ",
     "original": "Pôvodné údaje"
+  },
+  "StaffNav": {
+    "label": "Administrácia",
+    "dashboard": "Prehľad",
+    "orders": "Objednávky",
+    "attention": "Na riešenie",
+    "messages": "Správy",
+    "feedback": "Hodnotenia",
+    "products": "Produkty",
+    "users": "Používatelia",
+    "accounting": "Účtovníctvo",
+    "margin": "Marža",
+    "rewards": "Odmeny",
+    "shop": "Údaje obchodu"
+  },
+  "Alerts": {
+    "title": "Upozornenia z obchodu",
+    "text": "O každej novej objednávke, správe a oprave od zákazníka vám pošleme e-mail na {email}.",
+    "on": "Upozornenia sú zapnuté.",
+    "off": "Upozornenia sú vypnuté.",
+    "failed": "Upozornenia sa nepodarilo zmeniť. Skúste to znova."
   }
 }

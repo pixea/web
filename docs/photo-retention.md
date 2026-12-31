@@ -13,7 +13,7 @@ Production starts a page of up to 100 objects hourly and again at 03:17 UTC. Wit
 
 Re-sharing does not restart the gallery clock. The photographer can add 1–365 days before expiry. Existing shared galleries and delivered orders without a reliable date receive a full window from cleanup activation. Private drafts have no publication date. Incomplete multipart uploads remain subject to the R2 abort rule.
 
-For complaints and reprints, staff can hold an order through its detail page before the seven-day grace period ends. A hold protects files until released. Releasing a hold restores the original deadline. Check that the complaint is resolved first. After deletion, use the receipt to start a new bag item with replacement photos. Verify the print choices, quantities and current price.
+For complaints and reprints, staff can hold an order with **Keep the photos** on its detail page before the seven-day grace period ends. A hold protects files until released. Releasing a hold restores the original deadline. Check that the complaint is resolved first. After deletion, use the receipt to start a new bag item with replacement photos. Verify the print choices, quantities and current price.
 
 Only known original and thumbnail paths qualify. The Worker checks gallery photos, both types of bag, orders and correction history. A shared file survives the longest reference and grace period. ZIPs stream on demand. No blanket R2 expiration rule is required. A D1 restore cannot restore R2 bytes.
 
