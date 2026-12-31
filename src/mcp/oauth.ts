@@ -177,7 +177,7 @@ export async function identity(grant: Grant) {
   const id = grant.principal.slice(2);
   if (grant.principal.startsWith("g:")) {
     if (grant.server === "customer" && grant.identity === sign(id))
-      return { session: null, guest: id };
+      return { session: null, guest: id, guestConnection: grant.id };
     return;
   }
   const user = await getDb().query.users.findFirst({

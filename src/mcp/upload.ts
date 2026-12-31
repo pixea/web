@@ -1,3 +1,11 @@
+import { getPathname } from "@/i18n/routing";
+import { managedGallery, managedPhotos } from "@/studios/server";
+import {
+  MAX_UNAUTHENTICATED_FILE_SIZE,
+  MAX_FILE_SIZE,
+  MULTIPART_THRESHOLD,
+} from "@/utils/file";
+import { raster } from "@/shop/corrections/upload";
 import { z } from "zod";
 import { storeCartPhoto } from "@/shop/cart-upload";
 import { photoPrefix } from "@/utils/s3";
@@ -19,7 +27,11 @@ export const attachment = z.object({
   file_name: z.string().max(255).optional(),
 });
 export const destination = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("gallery"), galleryId: z.uuid() }),
+  z.object({
+    kind: z.literal("gallery"),
+    galleryId: z.uuid(),
+    pendingId: z.uuid().optional(),
+  }),
   z.object({ kind: z.literal("cart"), productId: id, itemId: id.optional() }),
   z.object({ kind: z.literal("correction"), orderId: id, requestId: id }),
 ]);
@@ -27,6 +39,7 @@ type Destination = z.infer<typeof destination>;
 export async function fetchPhoto(
   file: z.infer<typeof attachment>,
   limit = maxBytes,
+  allowRaster = false,
 ) {
   const url = new URL(file.download_url);
   if (
@@ -62,7 +75,7 @@ export async function fetchPhoto(
     !Number.isSafeInteger(size) ||
     size <= 0 ||
     size > limit ||
-    !formats.includes(type)
+    !(allowRaster ? raster.test(type) : formats.includes(type))
   ) {
     await response.body?.cancel();
     throw new Problem(
@@ -78,16 +91,42 @@ export async function fetchPhoto(
   );
 }
 export async function putPhoto(d: Destination, file: File) {
-  if (!file.size || file.size > maxBytes || !formats.includes(file.type))
+  if (
+    !file.size ||
+    file.size >
+      (d.kind === "gallery" ? maxBytes : MAX_UNAUTHENTICATED_FILE_SIZE) ||
+    !(d.kind === "gallery"
+      ? formats.includes(file.type)
+      : raster.test(file.type))
+  )
     throw new Problem(
-      "Choose a supported original up to 20 MB or use the large-file web uploader.",
+      "Choose a supported original or use the full Pixea uploader.",
     );
   const read = () => file.arrayBuffer();
   const source = () => ({ body: file.stream(), arrayBuffer: read });
   if (d.kind === "gallery") {
-    const ids = required(
-      await reservePhotos(d.galleryId, [{ name: file.name, size: file.size }]),
-    );
+    if (d.pendingId) {
+      const { gallery } = required(await managedGallery(d.galleryId));
+      const row = (await managedPhotos(d.galleryId)).pending.find(
+        (p) => p.id === d.pendingId,
+      );
+      if (
+        gallery.share ||
+        !row ||
+        row.name !== file.name ||
+        row.size !== file.size
+      )
+        throw new Problem(
+          "Select the same unfinished file or refresh the gallery.",
+        );
+    }
+    const ids = d.pendingId
+      ? [d.pendingId]
+      : required(
+          await reservePhotos(d.galleryId, [
+            { name: file.name, size: file.size },
+          ]),
+        );
     const status = await storeGalleryPhoto(
       d.galleryId,
       ids[0],
@@ -166,11 +205,37 @@ export async function upload(
   d: Destination,
   file?: z.infer<typeof attachment>,
 ) {
-  if (file) return putPhoto(d, await fetchPhoto(file));
+  if (file)
+    return putPhoto(
+      d,
+      await fetchPhoto(
+        file,
+        d.kind === "gallery" ? maxBytes : MAX_UNAUTHENTICATED_FILE_SIZE,
+        d.kind !== "gallery",
+      ),
+    );
   const params = new URLSearchParams({ upload: c.grant.id, ...d });
   return {
+    ...(d.kind === "cart" &&
+      d.itemId && {
+        itemId: d.itemId,
+        fullUploader:
+          c.origin +
+          getPathname({
+            locale: c.locale,
+            href: {
+              pathname: "/order/item/[id]",
+              params: { id: d.itemId },
+              query: { productId: d.productId },
+            },
+          }),
+        maxFileBytes: c.grant.principal.startsWith("u:")
+          ? MAX_FILE_SIZE
+          : MAX_UNAUTHENTICATED_FILE_SIZE,
+        multipartThreshold: MULTIPART_THRESHOLD,
+      }),
     picker: c.origin + "/api/connections?" + params.toString(),
     instruction:
-      "Open the protected Pixea picker, upload original photos and refresh the cart or gallery.",
+      "Open the protected Pixea picker and refresh after uploading. For larger orders or other print file types use fullUploader for the same item.",
   };
 }

@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import getDb from "@/db";
+import { rememberRecipient } from "@/studios/recipient";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { activeProducts } from "@/shop/cart/editor";
@@ -26,17 +26,7 @@ export default async function GalleryPage({
   if (!photos.length) notFound();
   const user = (await auth())?.user;
   if (user?.verified && user.id && user.id !== owner.userId && gallery.share) {
-    await getDb()
-      .$client.prepare(
-        `INSERT INTO galleryRecipient(galleryId,userId,invitation,locale)
-      SELECT id,?,share,? FROM gallery WHERE id=? AND share=?
-      ON CONFLICT(galleryId,userId) DO UPDATE SET
-        downloaded=CASE WHEN invitation=excluded.invitation THEN downloaded END,
-        invitation=excluded.invitation,locale=excluded.locale
-      WHERE invitation<>excluded.invitation OR locale<>excluded.locale`,
-      )
-      .bind(user.id, locale, id, gallery.share)
-      .run();
+    await rememberRecipient(id, user.id, gallery.share, locale);
   }
   return (
     <View

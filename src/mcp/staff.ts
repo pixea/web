@@ -1,3 +1,11 @@
+import { checkDetails, saveDetails } from "@/shop/settings/actions";
+import { readSettings } from "@/shop/settings/read";
+import { fields, type Values } from "@/shop/settings/fields";
+import { locked } from "@/lib/shop-details";
+import { enabled as invoicing } from "@/shop/invoices/ledger";
+import { parseProduct } from "@/shop/products/validation";
+import { productSchema } from "@/db/validation";
+import { orderDocuments } from "./documents";
 import { exportResult } from "./report";
 import { reads } from "./reads";
 import { z } from "zod";
@@ -12,12 +20,11 @@ import {
   photographers,
   products,
   users,
-  invoices,
 } from "@/db/schema";
 import { checks } from "@/shop/attention-checks";
 import { findOrders } from "@/shop/search-orders";
 import { review } from "@/shop/moderation";
-import { history, send } from "@/shop/messages";
+import { history, send, resolveInbound } from "@/shop/messages";
 import { inboxRows, threadRows } from "@/shop/support-reads";
 import { markHandled, inboxEnabled } from "@/shop/support-mail";
 import { settleOrder } from "@/shop/settlement";
@@ -40,7 +47,7 @@ import {
   resolveThrough,
   setHold,
 } from "@/shop/fulfilment";
-import { monthly, saved } from "@/shop/accounting/month";
+import { monthly, saved, editions } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
 import { groupAttention } from "@/shop/attention";
 import { listStaffOrders } from "@/shop/staff-orders";
@@ -106,7 +113,145 @@ const getProduct = async (productId: string) =>
     }),
   );
 const record = z.record(z.string(), z.unknown());
+const values = z.strictObject(
+  Object.fromEntries(fields.map((key) => [key, z.string().max(512)])) as Record<
+    keyof Values,
+    z.ZodString
+  >,
+);
+async function validateSettings(input: Values, revision: number) {
+  const settings = await readSettings(db());
+  if (!settings.available || revision !== settings.revision)
+    throw new Problem(
+      "Shop details changed or unavailable. Read shop_details again.",
+    );
+  const checked = await checkDetails(input);
+  if (!checked.values)
+    return { valid: false as const, invalidFields: checked.fields ?? [] };
+  const changes = fields
+    .filter((name) => settings.current[name] !== checked.values[name])
+    .map((name) => ({
+      name,
+      from: settings.current[name],
+      to: checked.values[name],
+    }));
+  const blocked = changes.filter(
+    ({ name }) =>
+      settings.locked && locked.some((key) => name === "seller." + key),
+  );
+  return {
+    valid: !blocked.length,
+    revision,
+    values: checked.values,
+    changes,
+    lockedFields: blocked.map((row) => row.name),
+  };
+}
 export const staffTools = [
+  tool(
+    "shop_details",
+    "Read current shop, legal and tax details, invoice locks and paginated change history.",
+    { page },
+    "read",
+    async ({ page }) => {
+      const { past, locked: fixed, ...settings } = await readSettings(db());
+      return {
+        ...settings,
+        lockedFields: fixed ? locked.map((key) => "seller." + key) : [],
+        history: past.slice((page - 1) * 20, page * 20),
+        nextPage: past.length > page * 20 ? page + 1 : null,
+      };
+    },
+  ),
+  tool(
+    "check_shop_details",
+    "Validate a complete shop_details record and show normalized changes without saving.",
+    { values, revision },
+    "read",
+    async (a) => validateSettings(a.values, a.revision),
+  ),
+  tool(
+    "save_shop_details",
+    "Save validated shop details. An administrator must type the confirmation word in Pixea.",
+    { values, revision },
+    "review",
+    async (a, c) => saveDetails(a.values, a.revision, c.confirmation ?? ""),
+    {
+      review: async (a) => {
+        const result = await validateSettings(a.values, a.revision);
+        if (!result.valid || !result.changes?.length)
+          throw new Problem(
+            "No permitted changes. Run check_shop_details first.",
+          );
+        return { revision: a.revision, changes: result.changes };
+      },
+    },
+  ),
+  tool(
+    "shop_capabilities",
+    "Check integration availability before requesting live operations. Order and permission checks still apply.",
+    {},
+    "read",
+    async () => ({
+      environment: process.env.PIXEA_ENVIRONMENT,
+      invoices: invoicing(process.env),
+      bankMatching:
+        process.env.PIXEA_ENVIRONMENT === "production" &&
+        process.env.PIXEA_FIO_MODE === "match" &&
+        !!process.env.PIXEA_IBAN,
+      supportInbox: inboxEnabled(),
+      outboundMail:
+        process.env.PIXEA_ENVIRONMENT === "production" &&
+        !!process.env.AUTH_RESEND_KEY,
+      rewardPolicy: rewardTestsEnabled(),
+      modelDrafting: !!process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+      agentDrafting:
+        "Use product_draft_schema to draft and validate values in the connected client. Save separately with save_product.",
+    }),
+  ),
+  tool(
+    "product_draft_schema",
+    "Get the product editor schema or validate an agent draft without saving or calling an external model.",
+    { values: record.optional() },
+    "read",
+    async (a) => {
+      if (!a.values)
+        return {
+          schema: z.toJSONSchema(productSchema, {
+            io: "input",
+            unrepresentable: "any",
+          }),
+        };
+      const result = parseProduct(JSON.stringify(a.values));
+      return result.ok
+        ? { valid: true, values: result.product }
+        : { valid: false, issue: result.issue };
+    },
+  ),
+  tool(
+    "accounting_versions",
+    "Browse archived editions for a month. Use the revision in accounting_month.",
+    { period, page },
+    "read",
+    async (a, c) => {
+      const versions = await editions(db(), a.period);
+      return {
+        period: a.period,
+        versions: versions.slice((a.page - 1) * 40, a.page * 40).map((row) => ({
+          ...row,
+          download: exportResult(c.origin, a.period, row).download,
+        })),
+        nextPage: versions.length > a.page * 40 ? a.page + 1 : null,
+      };
+    },
+  ),
+  tool(
+    "order_documents",
+    "Review invoice history, printable PDFs, delivery reports, correction targets, eligible refunds and draft status.",
+    order,
+    "read",
+    async (a, c) => orderDocuments(await current(a.orderId), c.origin, true),
+  ),
   tool(
     "photo_inventory",
     "Inspect storage, retention and orphan counts with optional cursor.",
@@ -319,15 +464,7 @@ export const staffTools = [
     "Mark a manually checked incoming mail event as reviewed.",
     { reference: id },
     "review",
-    async (a) =>
-      (
-        await db()
-          .prepare(
-            "UPDATE orderReply SET reviewed=? WHERE id=? AND body IS NULL AND reviewed IS NULL",
-          )
-          .bind(new Date().toISOString(), "resend-" + a.reference)
-          .run()
-      ).meta.changes === 1,
+    async (a) => resolveInbound(a.reference),
   ),
   tool(
     "message_history",
@@ -457,20 +594,7 @@ export const staffTools = [
     order,
     "read",
     async (a, c) =>
-      (
-        await getDb().query.invoices.findMany({
-          where: eq(invoices.orderId, a.orderId),
-          columns: { id: true, number: true, kind: true },
-        })
-      ).map((i) => ({
-        ...i,
-        url:
-          c.origin +
-          "/api/invoices/" +
-          encodeURIComponent(a.orderId) +
-          "/" +
-          encodeURIComponent(i.id),
-      })),
+      (await orderDocuments(await current(a.orderId), c.origin, true)).invoices,
   ),
   tool(
     "issue_invoice",

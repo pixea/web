@@ -104,31 +104,143 @@ export function verifyCoverage(routes, tools, matrix = coverage) {
   }
 }
 
-// Use the same page inventory for the hosted adapters. Tools that produce an
-// approval link share review_status. Login and secret handoffs stay in Pixea.
+// The local read-only demo above has a different contract from the remote
+// servers. Map every real page independently, even if several use one tool.
 const remote = {
-  "": "list_products",
-  order:
-    "cart print_item quote_prints find_pickup_points upload_photo crop_preview set_size set_option set_copies set_crop switch_product remove_photo remove_item mix_sizes batch_copies undo_print print_instructions print_note confirm_settings checkout review_status",
-  about: "shop_information ask_shop",
-  auth: "account update_account recover_order my_orders receipt reply_to_shop reorder feedback withdraw_feedback correction_draft correction_upload respond_to_correction",
-  "phone/[locale]": "pair_phone end_sharing",
-  gallery:
-    "shared_galleries shared_photos print_selection download_selection gallery_preview",
-  "gallery/manage":
-    "studio save_studio list_galleries create_gallery review_status",
-  "gallery/manage/[id]":
-    "gallery upload_photo gallery_preview edit_gallery manage_gallery",
-  orders: "pending_orders order_history search_orders attention review_status",
-  "orders/[id]":
-    "order_details print_files print_preview photo_inventory update_order cancel_order set_photo_hold record_materials request_correction order_messages resolve_replies resolve_inbound message_history support_inbox resolve_support send_message outbox record_payment bank_transfer review_transfer link_transfer invoices issue_invoice invoice_delivery refund accounting_month export_month",
-  "orders/feedback": "feedback_queue moderate_feedback",
-  margin:
-    "margin_report manage_products save_product draft_product delete_product reward_policy save_reward_policy",
-  users: "users save_user delete_user approve_professional customer_price",
+  customer: {
+    "": "list_products shop_information",
+    "product/[slug]": "list_products quote_prints",
+    "order/selection": "list_products",
+    order:
+      "cart remove_item find_pickup_points checkout_draft save_checkout_draft checkout review_status",
+    "order/item/[id]":
+      "cart print_item quote_prints upload_photo crop_preview set_size set_option set_copies set_crop switch_product remove_photo mix_sizes batch_copies undo_print print_instructions print_note confirm_settings pair_phone end_sharing",
+    about: "shop_information",
+    contact: "shop_information ask_shop",
+    delivery: "shop_information find_pickup_points",
+    terms: "shop_information",
+    privacy: "shop_information",
+    auth: "account update_account my_orders",
+    "auth/verify": "account",
+    "order/resume": "cart recover_order",
+    "receipt/[id]":
+      "receipt recover_order reply_to_shop reorder feedback withdraw_feedback correction_draft correction_upload respond_to_correction",
+    "phone/[locale]": "pair_phone end_sharing upload_photo",
+    gallery: "open_invitation shared_galleries",
+    "gallery/[id]":
+      "shared_photos save_favourites print_selection download_selection gallery_preview",
+  },
+  professionals: {
+    "gallery/manage":
+      "studio save_studio list_galleries create_gallery review_status",
+    "gallery/manage/[id]":
+      "gallery upload_photo gallery_preview edit_gallery manage_gallery",
+  },
+  staff: {
+    orders:
+      "pending_orders order_history search_orders attention review_status",
+    "orders/[id]":
+      "order_details print_files print_preview photo_inventory update_order cancel_order set_photo_hold record_materials request_correction order_messages resolve_replies outbox record_payment invoices order_documents issue_invoice invoice_delivery refund",
+    "orders/accounting": "accounting_month accounting_versions export_month",
+    "orders/attention": "attention resolve_inbound",
+    "orders/messages":
+      "message_history support_inbox resolve_support send_message outbox",
+    "orders/transfers": "bank_transfer review_transfer link_transfer",
+    "orders/feedback": "feedback_queue moderate_feedback",
+    margin: "margin_report",
+    rewards: "reward_policy save_reward_policy",
+    products: "manage_products",
+    "products/[id]":
+      "manage_products save_product product_draft_schema draft_product delete_product",
+    users: "users",
+    "users/[id]":
+      "users save_user delete_user approve_professional customer_price",
+    "shop-details":
+      "shop_details check_shop_details save_shop_details shop_capabilities",
+  },
 };
-export const remoteCoverage = coverage.map(([who, paths]) => [
-  who,
-  paths,
-  remote[paths[0]]?.split(" ") ?? [],
-]);
+export const remoteCoverage = [
+  ...Object.entries(remote).flatMap(([role, pages]) =>
+    Object.entries(pages).map(([route, names]) => [
+      role,
+      [route],
+      names.split(" "),
+    ]),
+  ),
+  ...coverage.filter(([role]) => role === "reviewer"),
+];
+
+// Include multiplexed operations in the SDK check. A tool can still exist
+// after a supported action or a required UI input has been removed.
+export const operations = {
+  professionals: {
+    edit_gallery: { operation: ["rename", "cover"] },
+    manage_gallery: {
+      operation: ["share", "stop", "remove", "extend"],
+      photo: null,
+      extra: null,
+      deadline: null,
+    },
+    upload_photo: { pendingId: null, file: null },
+    save_studio: {
+      name: null,
+      slug: null,
+      accent: null,
+      removeLogo: null,
+      pickLogo: null,
+      file: null,
+    },
+  },
+  staff: {
+    refund: { "request.action": ["prepare", "discard", "submit"] },
+    outbox: { operation: ["check", "retry", "accepted", "rejected"] },
+    invoice_delivery: { operation: ["check", "dispatch", "resend"] },
+    moderate_feedback: { action: ["publish", "hide"] },
+    review_transfer: { kind: ["note", "close"] },
+    record_payment: { method: ["collection", "transfer"] },
+    update_order: {
+      status: ["new", "processed", "prepared", "delivery", "delivered"],
+    },
+    draft_product: { mode: ["create", "update"] },
+    save_shop_details: { values: null, revision: null },
+    save_user: { role: ["customer", "admin"] },
+  },
+  customer: {
+    mix_sizes: { mode: ["move", "extra"] },
+    checkout: {
+      "details.payment": ["collection", "transfer"],
+      "details.delivery": ["courier", "zbox"],
+    },
+    shop_information: { policy: ["delivery", "terms", "privacy"] },
+    upload_photo: { file: null, itemId: null },
+    print_selection: { indexes: null },
+    download_selection: { indexes: null },
+    save_favourites: { indexes: null, revision: null },
+  },
+};
+function fields(schema, parts) {
+  if (!schema) return [];
+  return [
+    ...(schema.anyOf ?? schema.oneOf ?? []).flatMap((s) => fields(s, parts)),
+    ...(parts.length
+      ? fields(schema.properties?.[parts[0]], parts.slice(1))
+      : [schema]),
+  ];
+}
+export function verifyOperations(servers) {
+  for (const [role, tools] of Object.entries(operations)) {
+    for (const [name, inputs] of Object.entries(tools)) {
+      const schema = servers[role].find(
+        (tool) => tool.name === name,
+      )?.inputSchema;
+      for (const [path, required] of Object.entries(inputs)) {
+        const nodes = fields(schema, path.split("."));
+        const values = nodes.flatMap((node) => node.enum ?? [node.const]);
+        if (!nodes.length || required?.some((v) => !values.includes(v)))
+          throw Error(
+            "Missing operation or field " + role + "." + name + "." + path,
+          );
+      }
+    }
+  }
+}
