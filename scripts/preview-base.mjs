@@ -31,6 +31,13 @@ export function checkPreviewBindings(env, targets, previewId) {
     OPENAI_API_KEY: { type: "secret_text" },
     OPENAI_ORDER_MODEL: { type: "secret_text" },
   };
+  if (env.PIXEA_SHIPPING)
+    expected.PIXEA_SHIPPING = {
+      type: "plain_text",
+      text: JSON.stringify({ courier: { fee: 390, collection: 100 } }),
+    };
+  if (env.PIXEA_CORRECTIONS)
+    expected.PIXEA_CORRECTIONS = { type: "plain_text", text: "1" };
   if (env.ORDER_METRICS)
     expected.ORDER_METRICS = {
       type: "analytics_engine",

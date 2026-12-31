@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import { z } from "zod";
 import { history } from "./transfer-review.ts";
 
-const target = z.object({
+export const target = z.object({
   id: z.string().min(1).max(128),
   reference: z.string().regex(/^\d{10}$/),
   revision: z.int().nonnegative(),

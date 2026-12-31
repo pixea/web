@@ -1,7 +1,7 @@
 import { FieldLabel } from "@/components/field-label";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
-import { revalidatePath } from "next/cache";
+import { cancelOrder, holdOrder } from "@/shop/production";
 import getDb from "@/db";
 import { printCrop } from "@/utils/photo-fit";
 import CorrectionPanel from "@/components/corrections/panel";
@@ -37,7 +37,6 @@ import Materials from "./materials";
 import PhotoDetails from "./photo-details";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
-import { cancellationId, flush } from "@/shop/mail";
 
 export default async function OrderPage({
   params,
@@ -88,48 +87,11 @@ export default async function OrderPage({
   ]);
   async function recordCancellation(form: FormData) {
     "use server";
-    if (
-      (await auth())?.user.role !== "admin" ||
-      form.get("confirmed") !== "yes"
-    )
-      return;
-    const message = String(form.get("message") ?? "").trim();
-    if (message.length > 2000) return;
-    const now = new Date().getTime();
-    const db = getDb().$client;
-    const [changed] = await db.batch([
-      db
-        .prepare(
-          `UPDATE "order" SET cancelledAt=?,photoExpires=?,revision=revision+1
-      WHERE id=? AND revision=? AND status='new' AND paid=0 AND cancelledAt IS NULL
-      AND NOT EXISTS(SELECT 1 FROM orderCorrection WHERE orderId=? AND submittedAt IS NULL)`,
-        )
-        .bind(now, now + 14 * 86400000, id, revision, id),
-      db
-        .prepare(
-          `INSERT INTO outbox(id,orderId,staff,status,revision,note,created)
-          SELECT ?,id,0,status,revision,?,? FROM "order" WHERE id=? AND changes()=1`,
-        )
-        .bind(
-          cancellationId(id),
-          message || null,
-          new Date(now).toISOString(),
-          id,
-        ),
-    ]);
-    if (changed.meta.changes) await flush(id);
-    revalidatePath("/[locale]/orders", "layout");
+    await cancelOrder(id, revision, form);
   }
   async function toggleHold() {
     "use server";
-    if ((await auth())?.user.role !== "admin") return;
-    await getDb()
-      .$client.prepare(
-        `UPDATE "order" SET photoHold=1-photoHold WHERE id=? AND photoHold=? AND (photoExpires IS NULL OR photoExpires>? OR photoHold=1)`,
-      )
-      .bind(id, Number(photoHold), new Date().getTime() - 7 * 86400000)
-      .run();
-    revalidatePath("/[locale]/orders/[id]", "page");
+    await holdOrder(id, photoHold);
   }
   const download = "/api/staff/orders/" + id;
   const byLine = Object.groupBy(

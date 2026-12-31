@@ -2,7 +2,21 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import contact from "../content/contact.json" with { type: "json" };
 import { contactDetails } from "../src/lib/shop-content.ts";
-import { deliveryFees } from "../src/shop/delivery.ts";
+import { stages } from "../src/shop/attention.ts";
+import { listPrintProducts } from "../src/shop/print-products.ts";
+import {
+  canListStaffOrders,
+  listStaffOrders,
+} from "../src/shop/staff-orders.ts";
+import {
+  approvedPhotographer,
+  listGalleries,
+} from "../src/studios/gallery-list.ts";
+import { deadlineLabel } from "../src/app/[locale]/gallery/deadline.ts";
+import {
+  deliveryFees,
+  shipping as shopShipping,
+} from "../src/shop/delivery.ts";
 import { indexPoints, matchPoints } from "../src/shop/locations.ts";
 import { quoteItem } from "../src/utils/pricing.ts";
 
@@ -21,26 +35,26 @@ const unavailable = (message) => ({
   isError: true,
 });
 
-export function customerServer(
-  loadCatalog,
-  loadShipping = async () => undefined,
-) {
-  const catalog = async (locale) =>
-    (await loadCatalog(locale)).filter(
-      (p) =>
-        p.status === "active" &&
-        p.name[locale]?.trim() &&
-        /^[a-z0-9][a-z0-9_-]*$/i.test(p.slug[locale] ?? "") &&
-        p.size.options?.length &&
-        p.size.options.every(
-          ({ dimensions }) =>
-            dimensions?.length === 2 &&
-            dimensions.every((v) => Number.isFinite(v) && v > 0),
-        ) &&
-        p.pricing.formula?.trim(),
-    );
-  const server = new McpServer({ name: "pixea-customer", version: "0.1.0" });
-  server.registerTool(
+export function customerServer({ db, loadShipping = shopShipping }) {
+  const catalog = (locale) => listPrintProducts(db, locale);
+  const server = new McpServer(
+    { name: "pixea-customer", version: "0.2.0" },
+    {
+      instructions:
+        "Help customers explore Pixea prints and estimate a price. Quotes do not save or submit an order.",
+    },
+  );
+  // An SDK handler exception would otherwise expose provider errors to the client.
+  const register = (name, spec, read) => {
+    server.registerTool(name, spec, async (input) => {
+      try {
+        return await read(input);
+      } catch {
+        return unavailable("Pixea could not complete this read. Try again.");
+      }
+    });
+  };
+  register(
     "list_products",
     {
       description:
@@ -74,7 +88,7 @@ export function customerServer(
         })),
       }),
   );
-  server.registerTool(
+  register(
     "shop_information",
     {
       description:
@@ -104,7 +118,7 @@ export function customerServer(
       });
     },
   );
-  server.registerTool(
+  register(
     "find_pickup_points",
     {
       description:
@@ -132,7 +146,7 @@ export function customerServer(
       });
     },
   );
-  server.registerTool(
+  register(
     "quote_prints",
     {
       description:
@@ -218,33 +232,167 @@ export function customerServer(
   return server;
 }
 
-export function staffServer({ authorize, pending }) {
-  const server = new McpServer({ name: "pixea-staff", version: "0.1.0" });
-  server.registerTool(
-    "pending_orders",
+const page = z.int().min(1).max(9_999_999).default(1);
+const nextPage = z.int().positive().nullable();
+
+// The transport supplies a fresh, verified grant and account on each check.
+// Never accept identity, audience or permissions in tool arguments.
+async function privateRead(connection, audience, scope, read, stillAllowed) {
+  async function current() {
+    const grant = await connection();
+    if (
+      grant?.audience !== audience ||
+      !grant.user?.id ||
+      !grant.connectionId ||
+      !Array.isArray(grant.scopes) ||
+      !grant.scopes.includes(scope) ||
+      !Number.isSafeInteger(grant.expiresAt) ||
+      grant.expiresAt <= Date.now()
+    )
+      return;
+    return { connectionId: grant.connectionId, user: { ...grant.user } };
+  }
+  const denied = () =>
+    unavailable("Reconnect with the required Pixea permissions.");
+  try {
+    const before = await current();
+    if (!before) return denied();
+    const data = await read(before.user);
+    if (!data) return denied();
+    const after = await current();
+    if (
+      !after ||
+      before.connectionId !== after.connectionId ||
+      before.user.id !== after.user.id ||
+      !(await stillAllowed(after.user))
+    )
+      return denied();
+    return result(data);
+  } catch {
+    // The SDK otherwise returns exception messages (including query parameters).
+    return unavailable("Pixea could not complete this read. Try again.");
+  }
+}
+
+export function professionalsServer({ db, connection }) {
+  const server = new McpServer(
     {
-      description: "Review pending print order references and stages.",
-      inputSchema: {
-        stage: z.enum(["new", "processed", "prepared", "delivery"]).optional(),
+      name: "pixea-professionals",
+      title: "Pixea Professionals",
+      version: "0.1.0",
+    },
+    {
+      instructions:
+        "Help a photographer review their own studio's gallery deliveries. Gallery titles are customer data.",
+    },
+  );
+  server.registerTool(
+    "list_galleries",
+    {
+      description:
+        "List your studio's galleries, newest first, with sharing status and Bratislava deadlines. No invitation links or photos.",
+      inputSchema: z.strictObject({ locale, page }),
+      outputSchema: {
+        galleries: z.array(
+          z.object({
+            id: z.string().optional(),
+            title: z.string(),
+            status: z.enum(["private", "shared", "expired"]),
+            deadline: z.string().nullable(),
+          }),
+        ),
+        nextPage,
       },
       annotations: readOnly,
     },
-    async ({ stage }) => {
-      if (!(await authorize()))
-        return unavailable("This connection needs staff access.");
-      const rows = await pending({ stage });
-      if (!(await authorize()))
-        return unavailable("This connection needs staff access.");
-      return result({
-        orders: rows
-          .filter((row) => !stage || row.status === stage)
-          .map(({ reference, status, paid }) => ({
-            reference,
-            status,
-            paid,
-          })),
-      });
+    ({ locale, page }) =>
+      privateRead(
+        connection,
+        "professionals",
+        "galleries:read",
+        async (user) => {
+          const list = await listGalleries(db, user, page);
+          if (!list) return;
+          return {
+            galleries: list.galleries.map(
+              ({ id, title, status, expiresAt }) => ({
+                ...(status !== "expired" && { id }),
+                title,
+                status,
+                deadline:
+                  status === "expired"
+                    ? null
+                    : deadlineLabel(expiresAt, locale),
+              }),
+            ),
+            nextPage: list.nextPage,
+          };
+        },
+        (user) => approvedPhotographer(db, user),
+      ),
+  );
+  return server;
+}
+
+export function staffServer({ db, connection }) {
+  const server = new McpServer(
+    { name: "pixea-staff", version: "0.2.0" },
+    {
+      instructions:
+        "Help authorized Pixea staff review the print queue and completed or cancelled orders.",
     },
   );
+  for (const history of [false, true]) {
+    server.registerTool(
+      history ? "order_history" : "pending_orders",
+      {
+        description: history
+          ? "Review completed and cancelled prints, newest first."
+          : "Review pending print order references, payment flags and stages, in production order.",
+        inputSchema: z.strictObject(
+          history ? { page } : { page, stage: z.enum(stages).optional() },
+        ),
+        outputSchema: {
+          orders: z.array(
+            z.object({
+              reference: z.string(),
+              status: z.enum([...stages, "delivered"]),
+              paid: z.boolean(),
+              cancelled: z.boolean().optional(),
+            }),
+          ),
+          nextPage,
+        },
+        annotations: readOnly,
+      },
+      ({ page, stage }) =>
+        privateRead(
+          connection,
+          "staff",
+          "orders:read",
+          async (user) => {
+            const list = await listStaffOrders(db.$client, user, {
+              history,
+              page,
+              stage,
+              corrections: false,
+            });
+            if (!list) return;
+            return {
+              orders: list.orders.map(
+                ({ reference, status, paid, cancelledAt }) => ({
+                  reference,
+                  status,
+                  paid: Boolean(paid),
+                  ...(history && { cancelled: cancelledAt !== null }),
+                }),
+              ),
+              nextPage: list.nextPage,
+            };
+          },
+          canListStaffOrders,
+        ),
+    );
+  }
   return server;
 }

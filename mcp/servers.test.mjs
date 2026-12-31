@@ -1,22 +1,25 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { readdirSync } from "node:fs";
+import test, { after } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { customerServer, staffServer } from "./servers.mjs";
+import {
+  customerServer,
+  professionalsServer,
+  staffServer,
+} from "./servers.mjs";
 import { shippingQuote } from "../src/shop/delivery.ts";
 import { quoteItem } from "../src/utils/pricing.ts";
+import { coverage, verifyCoverage } from "./coverage.mjs";
+import { sampleShop, sampleGrant, print } from "./sample.mjs";
+import { listPrintProducts } from "../src/shop/print-products.ts";
+import { listStaffOrders } from "../src/shop/staff-orders.ts";
+import { listGalleries } from "../src/studios/gallery-list.ts";
+import { deadlineLabel } from "../src/app/[locale]/gallery/deadline.ts";
+import { products } from "../src/db/schema.ts";
 
-const print = {
-  status: "active",
-  id: "a",
-  name: { en: "Photo", sk: "Fotografia" },
-  slug: { en: "photo", sk: "foto" },
-  size: { options: [{ dimensions: [100, 150] }] },
-  files: { piecePerFile: true, max: 4 },
-  pricing: { formula: "files.totalPieces * 0.21" },
-  configuration: [],
-  privateNote: "never displayed",
-};
+const { db, close } = await sampleShop();
+after(close);
 
 async function connect(t, server) {
   const client = new Client({ name: "fixture", version: "1" });
@@ -29,11 +32,9 @@ async function connect(t, server) {
   });
   return client;
 }
+
 test("a customer can discover a print and get the same seven-print quote as the UI", async (t) => {
-  const client = await connect(
-    t,
-    customerServer(async () => [print, { ...print, status: "draft" }]),
-  );
+  const client = await connect(t, customerServer({ db }));
   const names = (await client.listTools()).tools.map((t) => t.name);
   assert.deepEqual(names.sort(), [
     "find_pickup_points",
@@ -52,7 +53,12 @@ test("a customer can discover a print and get the same seven-print quote as the 
     );
     assert.equal(products.structuredContent.products.length, 1);
     const item = products.structuredContent.products[0];
-    assert.equal(item.name, print.name[locale]);
+    const [available] = await listPrintProducts(db, locale);
+    assert.equal(item.name, available.name[locale]);
+    assert.deepEqual(
+      item.sizes,
+      available.size.options.map((o) => o.dimensions),
+    );
     const input = {
       locale,
       slug: item.slug,
@@ -90,55 +96,86 @@ test("a customer can discover a print and get the same seven-print quote as the 
     (await client.callTool({ name: "pending_orders", arguments: {} })).isError,
   );
 });
-test("staff authorization is checked on each call and revocation prevents further reads", async (t) => {
-  let active = true,
-    reads = 0;
+test("the private queue and history match the web pages and stop on revocation", async (t) => {
+  let grant = sampleGrant("staff");
   const client = await connect(
     t,
-    staffServer({
-      authorize: async () => active,
-      pending: async () => {
-        reads++;
-        return [
-          {
-            reference: "0000000123",
-            status: "new",
-            paid: false,
-            email: "test@example.invalid",
-            files: ["one.jpg"],
-          },
-        ];
-      },
-    }),
+    staffServer({ db, connection: async () => grant }),
   );
-  const read = () => client.callTool({ name: "pending_orders", arguments: {} });
-  assert.deepEqual((await read()).structuredContent.orders, [
-    { reference: "0000000123", status: "new", paid: false },
+  for (const history of [false, true]) {
+    const name = history ? "order_history" : "pending_orders";
+    const web = await listStaffOrders(db.$client, grant.user, {
+      page: 1,
+      history,
+      corrections: false,
+    });
+    const output = await client.callTool({ name, arguments: {} });
+    assert.equal(web.orders.length, 2);
+    assert.deepEqual(output.structuredContent, {
+      orders: web.orders.map(({ reference, paid, status, cancelledAt }) => ({
+        reference,
+        status,
+        paid: Boolean(paid),
+        ...(history && { cancelled: cancelledAt !== null }),
+      })),
+      nextPage: null,
+    });
+    assert.doesNotMatch(
+      JSON.stringify(output),
+      /email|example.invalid|order-|snapshot/,
+    );
+  }
+  const read = (stage) =>
+    client.callTool({ name: "pending_orders", arguments: { stage } });
+  assert.deepEqual((await read("processed")).structuredContent.orders, [
+    { reference: "0000000124", status: "processed", paid: true },
   ]);
-  active = false;
-  assert.ok((await read()).isError);
-  assert.equal(reads, 1);
+  assert.ok((await read("delivered")).isError);
+  grant = null;
+  assert.ok((await read("new")).isError);
 });
 
-import { readdirSync } from "node:fs";
-import { coverage, verifyCoverage } from "./coverage.mjs";
-
-test("each UI route has a role, and mapping or server drift fails review", async (t) => {
+test("discovery and direct calls stay on the correct server, and CI detects drift", async (t) => {
   const routes = readdirSync(new URL("../src/app/", import.meta.url), {
     recursive: true,
   })
     .filter((p) => p.endsWith("/page.tsx") && !p.includes("[...missing]"))
     .map((p) => p.replace(/^\[locale\]\//, "").replace(/\/?page\.tsx$/, ""));
-  const customer = await connect(
-    t,
-    customerServer(async () => []),
-  );
-  const staff = await connect(
-    t,
-    staffServer({ authorize: async () => false, pending: async () => [] }),
-  );
-  const names = async (c) => (await c.listTools()).tools.map((x) => x.name);
-  const tools = { customer: await names(customer), staff: await names(staff) };
+  const clients = {
+    customer: await connect(t, customerServer({ db })),
+    professionals: await connect(
+      t,
+      professionalsServer({
+        db,
+        connection: async () => sampleGrant("professionals"),
+      }),
+    ),
+    staff: await connect(
+      t,
+      staffServer({ db, connection: async () => sampleGrant("staff") }),
+    ),
+  };
+  const tools = {};
+  for (const [audience, client] of Object.entries(clients)) {
+    const found = (await client.listTools()).tools;
+    tools[audience] = found.map((tool) => tool.name).sort();
+    assert.ok(found.every((tool) => tool.annotations.readOnlyHint));
+  }
+  assert.deepEqual(tools.professionals, ["list_galleries"]);
+  assert.deepEqual(tools.staff, ["order_history", "pending_orders"]);
+  for (const [audience, client] of Object.entries(clients)) {
+    for (const [other, names] of Object.entries(tools)) {
+      if (other === audience) continue;
+      for (const name of names) {
+        const response = await client.callTool({
+          name,
+          arguments: { locale: "en" },
+        });
+        assert.ok(response.isError);
+        assert.match(response.content[0].text, /not found/);
+      }
+    }
+  }
   verifyCoverage(routes, tools);
   assert.throws(
     () => verifyCoverage(routes, tools, coverage.slice(1)),
@@ -147,6 +184,18 @@ test("each UI route has a role, and mapping or server drift fails review", async
   assert.throws(
     () => verifyCoverage(routes, { ...tools, staff: [] }),
     /Missing staff/,
+  );
+  assert.throws(
+    () => verifyCoverage(routes, { ...tools, professionals: [] }),
+    /Missing professionals/,
+  );
+  assert.throws(
+    () =>
+      verifyCoverage(routes, {
+        ...tools,
+        customer: [...tools.customer, "list_galleries"],
+      }),
+    /Unmapped customer/,
   );
 });
 
@@ -165,10 +214,7 @@ test("delivery choices and searchable destinations match checkout without exposi
   };
   const client = await connect(
     t,
-    customerServer(
-      async () => [print],
-      async () => settings,
-    ),
+    customerServer({ db, loadShipping: async () => settings }),
   );
   const read = (name, args) => client.callTool({ name, arguments: args });
   for (const locale of ["sk", "en"]) {
@@ -261,16 +307,19 @@ test("delivery choices and searchable destinations match checkout without exposi
 test("sets count once and remain quotable when orders are paused", async (t) => {
   const set = {
     ...print,
+    id: "set",
+    slug: { en: "set", sk: "set" },
     files: { min: 2, max: 2, piecePerFile: false },
     pricing: { formula: "files.pieces * 4.25" },
   };
+  await db.insert(products).values(set);
   const client = await connect(
     t,
-    customerServer(async () => [set]),
+    customerServer({ db, loadShipping: () => undefined }),
   );
   const input = {
     locale: "en",
-    slug: "photo",
+    slug: "set",
     dimensions: [100, 150],
     copies: [3, 3],
   };
@@ -309,40 +358,204 @@ test("sets count once and remain quotable when orders are paused", async (t) => 
   );
 });
 
-test("only the chosen staff stage is returned and mid-read revocation withholds the result", async (t) => {
-  let active = true,
-    revoke = false,
-    reads = 0;
+test("approved photographers see only their own gallery list and the same deadlines as the UI", async (t) => {
+  for (const id of ["professionals", "other"]) {
+    const grant = sampleGrant("professionals", id);
+    const client = await connect(
+      t,
+      professionalsServer({ db, connection: async () => grant }),
+    );
+    const web = await listGalleries(db, grant.user);
+    for (const locale of ["sk", "en"]) {
+      const response = await client.callTool({
+        name: "list_galleries",
+        arguments: { locale },
+      });
+      assert.doesNotMatch(
+        JSON.stringify(response),
+        /secret|host|private-logo|example.invalid|photographerId|g3/,
+      );
+      const list = response.structuredContent.galleries;
+      assert.deepEqual(
+        list.map((row) => row.title),
+        id === "professionals"
+          ? ["Winter", "Spring", "Summer"]
+          : ["Other studio"],
+      );
+      assert.deepEqual(
+        list.map((row) => row.status),
+        web.galleries.map((row) => row.status),
+      );
+      if (id === "professionals") {
+        assert.deepEqual(
+          list.map((row) => row.status),
+          ["private", "shared", "expired"],
+        );
+        assert.equal(
+          list[1].deadline,
+          deadlineLabel(web.galleries[1].expiresAt, locale),
+        );
+        assert.deepEqual(list[2], {
+          title: "Summer",
+          status: "expired",
+          deadline: null,
+        });
+      }
+    }
+    const spoof = await client.callTool({
+      name: "list_galleries",
+      arguments: { locale: "en", photographerId: "other" },
+    });
+    assert.ok(spoof.isError);
+  }
+});
+
+test("an invalid grant or a change during the read withholds private data", async (t) => {
+  for (const [audience, create, name, args] of [
+    ["professionals", professionalsServer, "list_galleries", { locale: "en" }],
+    ["staff", staffServer, "pending_orders", {}],
+  ]) {
+    const valid = sampleGrant(audience);
+    let resolve;
+    const client = await connect(
+      t,
+      create({ db, connection: () => resolve() }),
+    );
+    const read = async () => {
+      const response = await client.callTool({ name, arguments: args });
+      assert.ok(response.isError);
+      assert.doesNotMatch(
+        JSON.stringify(response),
+        /Winter|0000000123|internal-detail/,
+      );
+    };
+    for (const grant of [
+      null,
+      { ...valid, expiresAt: Date.now() - 1 },
+      { ...valid, audience: "customer" },
+      { ...valid, scopes: [] },
+      {
+        ...valid,
+        user: { id: "unapproved", role: "customer", verified: true },
+      },
+      {
+        ...valid,
+        user: { id: "professionals", role: "customer", verified: false },
+      },
+    ]) {
+      resolve = () => grant;
+      await read();
+    }
+    for (const replacement of [
+      null,
+      { ...valid, connectionId: "changed" },
+      { ...valid, user: { ...valid.user, id: "other" } },
+      { ...valid, user: { ...valid.user, role: "customer", verified: false } },
+    ]) {
+      let checks = 0;
+      resolve = () => (++checks === 1 ? valid : replacement);
+      await read();
+      assert.equal(checks, 2);
+    }
+    resolve = () => {
+      throw Error("internal-detail");
+    };
+    await read();
+  }
+});
+
+test("gallery pages are bounded and access ends when approval is withdrawn mid-read", async (t) => {
+  await db.$client
+    .prepare(
+      `
+    WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<40)
+    INSERT INTO gallery (id, photographerId, title)
+    SELECT 'extra-'||n, 'other', 'Extra '||n FROM seq
+  `,
+    )
+    .run();
+  const grant = sampleGrant("professionals", "other");
+  let revoke = false;
+  let checks = 0;
+  const connection = async () => {
+    if (revoke && ++checks === 2) {
+      await db.$client
+        .prepare("UPDATE photographer SET enabled=0 WHERE userId='other'")
+        .run();
+    }
+    return grant;
+  };
+  const client = await connect(t, professionalsServer({ db, connection }));
+  const read = (page) =>
+    client.callTool({
+      name: "list_galleries",
+      arguments: { locale: "sk", page },
+    });
+  const first = (await read(1)).structuredContent;
+  const last = (await read(2)).structuredContent;
+  assert.equal(first.nextPage, 2);
+  assert.equal(last.nextPage, null);
+  assert.equal(first.galleries.length, 40);
+  assert.equal(last.galleries.length, 1);
+  assert.equal(
+    new Set([...first.galleries, ...last.galleries].map((row) => row.id)).size,
+    41,
+  );
+  // Revoke between the query and the final permission check.
+  revoke = true;
+  assert.ok((await read(1)).isError);
+  assert.equal(checks, 2);
+  revoke = false;
+  assert.ok((await read(1)).isError);
+});
+
+test("failed public reads withhold internal errors", async (t) => {
   const client = await connect(
     t,
-    staffServer({
-      authorize: async () => active,
-      pending: async ({ stage }) => {
-        assert.equal(stage, "processed");
-        reads++;
-        if (revoke) active = false;
-        return [
-          { reference: "123", status: "new", paid: false },
-          {
-            reference: "456",
-            status: "processed",
-            paid: true,
-            email: "never shown",
-          },
-        ];
+    customerServer({
+      db,
+      loadShipping: () => {
+        throw Error("private provider details");
       },
     }),
   );
-  const read = (stage) =>
-    client.callTool({ name: "pending_orders", arguments: { stage } });
-  assert.deepEqual((await read("processed")).structuredContent.orders, [
-    { reference: "456", status: "processed", paid: true },
-  ]);
-  assert.ok((await read("delivered")).isError);
-  revoke = true;
-  const denied = await read("processed");
-  assert.ok(denied.isError);
-  assert.doesNotMatch(JSON.stringify(denied), /123|456|never shown/);
-  assert.ok((await read("processed")).isError);
-  assert.equal(reads, 2);
+  const response = await client.callTool({
+    name: "shop_information",
+    arguments: { locale: "sk" },
+  });
+  assert.ok(response.isError);
+  assert.doesNotMatch(JSON.stringify(response), /private provider details/);
+});
+
+test("staff pagination includes every matching job once and excludes closed orders", async (t) => {
+  await db.$client
+    .prepare(
+      `
+    WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<41)
+    INSERT INTO "order" (id, reference, status, email, total, snapshot)
+    SELECT 'job-'||n, printf('%010d', n), 'delivery', 'private@example.invalid',
+      100, '{"checkout":{"payment":"transfer"}}' FROM seq
+  `,
+    )
+    .run();
+  const client = await connect(
+    t,
+    staffServer({ db, connection: async () => sampleGrant("staff") }),
+  );
+  const list = async (page) =>
+    (
+      await client.callTool({
+        name: "pending_orders",
+        arguments: { stage: "delivery", page },
+      })
+    ).structuredContent;
+  const first = await list(1);
+  assert.equal(first.nextPage, 2);
+  assert.equal(first.orders.length, 40);
+  const last = await list(first.nextPage);
+  assert.equal(last.orders.length, 1);
+  assert.equal(last.nextPage, null);
+  const orders = [...first.orders, ...last.orders];
+  assert.ok(orders.every((row) => row.status === "delivery"));
+  assert.equal(new Set(orders.map((row) => row.reference)).size, 41);
 });

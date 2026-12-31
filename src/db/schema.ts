@@ -1,8 +1,8 @@
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
 import type { Snapshot } from "@/shop/model";
-import { Locales } from "@/i18n/locales";
-import { InferSelectModel, sql } from "drizzle-orm";
+import type { Locales } from "@/i18n/locales";
+import { type InferSelectModel, sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
   sqliteTable,
@@ -13,9 +13,9 @@ import {
   check,
   index,
 } from "drizzle-orm/sqlite-core";
-import { AdapterAccountType } from "next-auth/adapters";
-import { Address, InvoiceAddress } from "./address";
-import {
+import type { AdapterAccountType } from "next-auth/adapters";
+import type { Address, InvoiceAddress } from "./address";
+import type {
   OrderItemFilePayload,
   OrderItemPayload,
   OrderPayload,
