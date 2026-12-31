@@ -323,6 +323,21 @@ for (const locale of ["sk", "en"]) {
       );
       // The delivery step names the prints and leaves the photos out.
       assert.equal(await main.locator(".photo:visible").count(), 0);
+      // The price stays clear of the button, also on a small phone.
+      for (const width of sk ? [360, 390] : [1240]) {
+        await page.setViewportSize({ width, height: 844 });
+        const total = main.locator("form p.text-2xl:visible").last();
+        const next = main.locator("form button[type=submit]");
+        const [price, action] = [
+          await total.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect().right;
+          }),
+          (await next.boundingBox()).x,
+        ];
+        assert.ok(price <= action, `${price} overlaps ${action} at ${width}`);
+      }
       await capture("delivery");
       const item = await read();
       assert.equal(item.configuration[0].value, "matte");
@@ -746,10 +761,12 @@ test("an example submitted before the first byte applies to the whole selection 
   assert.equal(await request.inputValue(), "Two of each");
   await send();
   const status = main.getByRole("status");
-  await status.getByText("Waiting for your photos to upload").waitFor();
+  // Every step is listed at once. Only the current one is not hidden.
+  await status
+    .locator("li:not([aria-hidden])")
+    .getByText("Waiting for your photos to upload")
+    .waitFor();
   assert.equal(await main.locator('.orb[data-state="working"]').count(), 1);
-  // The words are on their way while the photos still wait.
-  for (let i = 0; i < 100 && !calls.length; i++) await page.waitForTimeout(50);
   assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
   assert.equal((await read()).pendingUploads.length, 2);
   release();

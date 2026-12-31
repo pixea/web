@@ -190,7 +190,8 @@ export async function resolveReview(
     )
       throw new Problem("Details changed. Request a new review.");
     started = true;
-    result = outcome(cleaned(await tool.run(args, ctx)));
+    const response = await tool.run(args, ctx);
+    result = outcome(cleaned(response));
   } catch (e) {
     result = started
       ? uncertain()

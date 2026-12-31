@@ -405,7 +405,17 @@ export async function scenario({ page, context, browser }, options) {
         const refreshed = await page.reload({ waitUntil: "domcontentloaded" });
         check(refreshed?.ok());
         if (suite === "order") await open();
-        else await (guided ? request : main.locator("#photos")).waitFor();
+        else if (guided) await request.waitFor();
+        else {
+          // A reload can land on print settings. Check the actual uploaded
+          // thumbnails in both cases, even when the editor needs reopening.
+          const panel = page.locator("main #photos");
+          await panel.or(page.locator("main #settings")).first().waitFor();
+          if (!page.url().endsWith("#photos") && !(await panel.isVisible())) {
+            await open();
+            passed.push("reopened photos from print settings");
+          } else await panel.waitFor({ timeout: 20000 });
+        }
         await loaded();
         if (uploaded)
           check(

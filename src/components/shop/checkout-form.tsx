@@ -608,7 +608,7 @@ function Fields(props: CheckoutProps) {
           }
           info={
             !review && (
-              <p className="whitespace-nowrap text-lg font-bold leading-tight tabular-nums max-[359px]:hidden sm:text-2xl">
+              <p className="whitespace-nowrap text-2xl font-bold leading-tight tabular-nums max-[359px]:hidden">
                 {currency(total)}
               </p>
             )

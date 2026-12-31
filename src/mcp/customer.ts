@@ -15,7 +15,7 @@ import {
 import { saveNote, confirmSettings, suggest } from "@/shop/cart/instructions";
 import { orderPlan } from "@/shop/instructions/plan";
 import { requestLimit } from "@/shop/instructions/check";
-import { planned, scope } from "@/shop/request";
+import { draftOf, planned, ranges, scope } from "@/shop/request";
 import { saveAccount } from "@/shop/account";
 import { acceptCheckout, recoverOrder } from "@/shop/checkout";
 import { printSelection } from "@/studios/print";
@@ -90,15 +90,11 @@ async function cartView(c: Context) {
   const cart = await readCart();
   if (!cart) return { items: [] };
   const q = await quoteCart(cart);
-  const draft = cart.content.items?.findLast(
-    (item) => !planned(cart.content, item.id) && item.files?.items.length,
-  )?.id;
-  const numbered = (id?: string) =>
-    scope(cart.content, id)?.files.map(({ id, number, name }) => ({
-      photoId: id,
-      number,
-      name,
-    }));
+  const draft =
+    draftOf(cart.content) ??
+    cart.content.items?.findLast((i) => !planned(cart.content, i.id));
+  const numbered = scope(cart.content);
+  const added = draft && scope(cart.content, draft.id);
   return {
     cartId: cart.content.id,
     saved: cart.content.saved,
@@ -110,8 +106,13 @@ async function cartView(c: Context) {
       needsConfirmation: i.needsConfirmation,
       total: q?.lines.find((l) => l.item.id === i.id)?.cents,
     })),
-    files: numbered(),
-    draft: draft && { itemId: draft, files: numbered(draft) },
+    fileNumbers: {
+      described: ranges(numbered?.numbers ?? []),
+      new: added && {
+        itemId: draft.id,
+        numbers: ranges(added.numbers),
+      },
+    },
     revision: q?.revision,
     subtotal: q?.subtotal,
     currency: "EUR",
@@ -448,23 +449,33 @@ export const customerTools = [
   ),
   tool(
     "print_instructions",
-    "Preview how numbered files become print items. The cart lists the file numbers. Set draft to an item holding new files, or omit it to change the order so far. Pass the approved confirmation from the preview to apply.",
+    "Preview what the numbered files in the cart become. One order can hold several items. Pass itemId for new files, or leave it out to change the order described so far. Files left out are not printed. Pass the approved confirmation from the preview to apply.",
     {
-      draft: id.optional(),
+      itemId: id.optional(),
       saved: id,
-      request: z.string().max(requestLimit),
-      plan: orderPlan,
+      request: z.string().trim().min(1).max(requestLimit),
+      order: orderPlan,
       confirmation: id.optional(),
     },
     "edit",
     async (a) => {
       const result = await suggest(
-        { draft: a.draft, saved: a.saved, text: a.request, order: a.plan },
+        {
+          draft: a.itemId,
+          saved: a.saved,
+          text: a.request,
+          order: a.order,
+        },
         a.confirmation ? { token: a.confirmation } : undefined,
       );
-      if ("error" in result) return result;
-      const { token, ...rest } = result;
-      return { ...rest, confirmation: token };
+      if ("error" in result)
+        throw new Problem(
+          result.error === "changed"
+            ? "The cart or price changed. Preview again."
+            : "Use listed products, sizes and options, and file numbers from cart.",
+        );
+      const { token, ...preview } = result;
+      return { ...preview, confirmation: token };
     },
   ),
   tool(

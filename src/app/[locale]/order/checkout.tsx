@@ -37,11 +37,6 @@ export default async function Checkout({
       <StepBar back={print}>{null}</StepBar>
     </>
   );
-  if (
-    !cart.content.items?.length ||
-    cart.content.items.some((i) => i.needsConfirmation)
-  )
-    return waiting();
   const locale = (await getLocale()) as Locales;
   const t = copy[locale];
   const sample =

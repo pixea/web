@@ -7,15 +7,19 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Alert } from "@/components/shop/alert";
 import { Copies } from "@/components/shop/copies";
 import { sizeLabel, toSize } from "@/components/shop/print";
-import { PrintEditor, type Panel } from "@/components/shop/print-editor";
+import {
+  PrintEditor,
+  type EditorPhoto,
+  type Panel,
+} from "@/components/shop/print-editor";
 import type { OrderItemPayload } from "@/db/validation";
 import {
   saveCartItemConfigurationAction,
   saveCartItemSizeAction,
   saveCropAction,
   switchProductAction,
-  removeNumberedFileAction,
 } from "@/shop/cart/actions";
+import { removeNumberedFileAction } from "@/shop/cart/actions";
 import type { EditorView } from "@/shop/cart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
@@ -43,7 +47,6 @@ import { confirmSettings } from "@/shop/cart/instructions";
 import type { NumberedFile } from "@/shop/request";
 
 import { toPhoto, usePhotoSelection } from "./use-photo-selection";
-import type { EditorPhoto } from "@/components/shop/print-editor";
 
 export default function Form({
   assisted,
