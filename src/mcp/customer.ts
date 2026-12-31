@@ -37,8 +37,8 @@ import {
 } from "@/shop/delivery";
 import { billing } from "@/shop/invoices/model";
 import { indexPoints, matchPoints } from "@/shop/locations";
-import { support } from "@/lib/support";
-import { seller, shopAddress } from "@/lib/seller";
+import { getShop } from "@/db/shop";
+import { addressLine, fill } from "@/lib/shop-details";
 import { termsVersion } from "@/lib/policies";
 import { policies } from "@/lib/shop-content";
 import { conversation } from "@/shop/conversation";
@@ -144,7 +144,7 @@ async function checkout(
   const user = (await auth())?.user;
   if (user && user.email?.toLowerCase() !== fees.checkout.email)
     throw new Problem("Use the email of your connected account.");
-  const terms = required(termsVersion(c.locale));
+  const terms = required(await termsVersion(c.locale));
   return {
     revision: q.revision,
     reviewedShipping: digest([cfg, merchant()]),
@@ -219,15 +219,20 @@ export const customerTools = [
     "read",
     async (a, c) => {
       const cfg = shipping();
+      const shop = await getShop();
+      const policy = a.policy && { en, sk }[c.locale][a.policy];
       return {
-        support,
-        seller,
-        shopAddress,
+        support: { email: shop.email, phone: shop.phone },
+        seller: shop.seller,
+        shopAddress: addressLine(shop.shop),
         checkout: !!cfg,
         courier: cfg?.courier,
         zbox: cfg?.zbox,
         transfer: cfg?.transfer,
-        policy: a.policy ? { en, sk }[c.locale][a.policy] : undefined,
+        policy: policy && {
+          ...policy,
+          markdown: fill(policy.markdown, shop, c.locale),
+        },
         web: c.origin + "/en",
       };
     },

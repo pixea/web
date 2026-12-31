@@ -3,13 +3,26 @@ import { useTranslations } from "next-intl";
 
 export type AccountRole = "admin" | "photographer" | "customer";
 
-/** Photographer access is a separate switch; staff stay staff either way. */
-export function accountRole(role?: string, photographer = false): AccountRole {
-  if (role === "admin") return "admin";
-  return photographer ? "photographer" : "customer";
+/** Photographer access is a separate switch, so staff can have it too. */
+export function accountRoles(role?: string, photographer = false) {
+  const roles: AccountRole[] = role === "admin" ? ["admin"] : [];
+  if (photographer) roles.push("photographer");
+  return roles.length ? roles : (["customer"] as AccountRole[]);
 }
 
-export function RoleBadge({
+export function RoleBadges({
+  roles,
+  className,
+}: {
+  roles: AccountRole[];
+  className?: string;
+}) {
+  return roles.map((role) => (
+    <RoleBadge key={role} role={role} className={className} />
+  ));
+}
+
+function RoleBadge({
   role,
   className = "",
 }: {

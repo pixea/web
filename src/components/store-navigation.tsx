@@ -66,9 +66,9 @@ export function LanguageMenu({ products }: Pick<NavigationProps, "products">) {
         <button
           type="button"
           aria-label={`${t("language")}: ${languages[current]}`}
-          className="group/language nav-item max-[399px]:!px-2 max-[359px]:!gap-1 max-[359px]:!px-1"
+          className="group/language nav-item max-[439px]:!px-2 max-[419px]:!gap-1 max-[419px]:!px-1"
         >
-          <GlobeAltIcon aria-hidden className="size-5 max-[399px]:hidden" />
+          <GlobeAltIcon aria-hidden className="size-5 max-[439px]:hidden" />
           {current.toUpperCase()}
           <ChevronDownIcon
             aria-hidden

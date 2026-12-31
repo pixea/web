@@ -1,0 +1,21 @@
+{
+  "email": "info@pixea.sk",
+  "phone": "+421 917 689 801",
+  "shop": {
+    "street": "Dukelská 57/64",
+    "zip": "087 01",
+    "city": "Giraltovce"
+  },
+  "seller": {
+    "name": "D.MEDIA, s.r.o.",
+    "street": "Nemcovce 27",
+    "zip": "082 12",
+    "city": "Nemcovce",
+    "country": "SK",
+    "companyId": "36487708",
+    "taxId": "2020015547",
+    "vatId": "SK2020015547",
+    "register": "Obchodný register Okresného súdu Prešov, oddiel Sro, vložka č. 14342/P"
+  },
+  "registerUrl": "https://www.orsr.sk/vypis.asp?ID=11006&SID=8&P=0"
+}

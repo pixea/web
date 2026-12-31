@@ -9,16 +9,12 @@ export const sessionAge = 30 * 24 * 60 * 60;
 /** The language a code was requested in. The callback itself has none. */
 export const localeCookie = "email-locale";
 
-/** Only the regular sign-up flow sets a language for the reminder default.
- * A guest following a receipt link has not seen that sign-up notice. */
+/** New accounts start with reminders and offers on. */
 export async function createUser(user: AdapterUser) {
   const locale = (await cookies()).get(localeCookie)?.value;
   return (await getDb()
     .insert(users)
-    .values({
-      ...user,
-      reminderLocale: locale === "en" || locale === "sk" ? locale : null,
-    })
+    .values({ ...user, reminderLocale: locale === "en" ? "en" : "sk" })
     .returning()
     .get()) as AdapterUser;
 }

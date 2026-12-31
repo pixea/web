@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3712602e-50cd-4a79-bb01-bb421b4943a8",
+  "id": "2f142369-03f8-4b6f-b6b1-43caeda7c387",
   "prevId": "efb68569-5623-40ef-9ba6-0913416b5999",
   "tables": {
     "accountingReport": {
@@ -1916,60 +1916,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "orderPhoto": {
-      "name": "orderPhoto",
-      "columns": {
-        "objectKey": {
-          "name": "objectKey",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "orderId": {
-          "name": "orderId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "photos_by_order": {
-          "name": "photos_by_order",
-          "columns": [
-            "orderId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "orderPhoto_orderId_order_id_fk": {
-          "name": "orderPhoto_orderId_order_id_fk",
-          "tableFrom": "orderPhoto",
-          "tableTo": "order",
-          "columnsFrom": [
-            "orderId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "orderPhoto_objectKey_orderId_pk": {
-          "columns": [
-            "objectKey",
-            "orderId"
-          ],
-          "name": "orderPhoto_objectKey_orderId_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "orderReply": {
       "name": "orderReply",
       "columns": {
@@ -2468,15 +2414,6 @@
           ],
           "isUnique": false,
           "where": "\"outbox\".\"staff\"=0 and \"outbox\".\"sent\" is not null"
-        },
-        "pending_mail": {
-          "name": "pending_mail",
-          "columns": [
-            "created",
-            "orderId"
-          ],
-          "isUnique": false,
-          "where": "\"outbox\".\"sent\" is null"
         },
         "mail_queue": {
           "name": "mail_queue",
@@ -3047,6 +2984,58 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "shopDetails": {
+      "name": "shopDetails",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "details": {
+          "name": "details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "changedBy": {
+          "name": "changedBy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "changedAt": {
+          "name": "changedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shopDetails_changedBy_user_id_fk": {
+          "name": "shopDetails_changedBy_user_id_fk",
+          "tableFrom": "shopDetails",
+          "tableTo": "user",
+          "columnsFrom": [
+            "changedBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

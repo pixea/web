@@ -7,8 +7,8 @@ import {
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Locales } from "@/i18n/locales";
-import { seller, shopAddress } from "@/lib/seller";
-import { support, supportLinks } from "@/lib/support";
+import { addressLine, contactLinks } from "@/lib/shop-details";
+import { getShop } from "@/db/shop";
 import getDb from "@/db";
 import { publicExcerpt } from "@/shop/feedback";
 import ContactForm from "./form";
@@ -39,7 +39,9 @@ function Detail({
 export default async function ContactPage() {
   const locale = (await getLocale()) as Locales;
   const t = await getTranslations("Contact");
-  const links = supportLinks(locale);
+  const shop = await getShop();
+  const { seller } = shop;
+  const links = contactLinks(shop, locale);
   const feedback = await getTranslations("Feedback");
   const excerpt = await publicExcerpt(getDb().$client, locale);
   const preview = process.env.PIXEA_ENVIRONMENT !== "production";
@@ -73,12 +75,12 @@ export default async function ContactPage() {
                 );
               })}
               <Detail icon={MapPinIcon} label={t("shop")}>
-                {shopAddress}
+                {addressLine(shop.shop)}
               </Detail>
               <Detail icon={BuildingOffice2Icon} label={t("company")}>
                 {seller.name}
                 <p className="font-normal text-[var(--muted)]">
-                  {seller.street}, {seller.zip} {seller.city}
+                  {addressLine(seller)}
                   <br />
                   IČO {seller.companyId} · DIČ {seller.taxId}
                   <br />
@@ -86,7 +88,6 @@ export default async function ContactPage() {
                 </p>
               </Detail>
             </dl>
-            {!links.length && <p className="mt-5">{t("unavailable")}</p>}
             {excerpt && (
               <figure className="mt-8">
                 <blockquote className="text-lg leading-snug [overflow-wrap:anywhere]">
@@ -100,11 +101,9 @@ export default async function ContactPage() {
               </figure>
             )}
           </div>
-          {support.email && (
-            <section className="panel min-w-0 self-start sm:p-8">
-              <ContactForm preview={preview} />
-            </section>
-          )}
+          <section className="panel min-w-0 self-start sm:p-8">
+            <ContactForm preview={preview} />
+          </section>
         </div>
       </article>
     </Container>

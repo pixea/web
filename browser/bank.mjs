@@ -92,7 +92,10 @@ test("only staff can inspect and resolve an unmatched movement without collectin
     .getByText("Odovzdané na kontrolu účtovníčke.");
   await note.waitFor();
   await older.getByRole("button", { name: "Confirm closure" }).click();
-  await older.locator("main [role=alert]").waitFor();
+  await older
+    .locator(".toast-viewport li")
+    .filter({ hasText: "Check the latest note." })
+    .waitFor();
   await older.close();
   assert.equal(
     await db.prepare("SELECT reviewed FROM bankMovement").first("reviewed"),

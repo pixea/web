@@ -5,7 +5,7 @@ import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
-import { accountRole, RoleBadge } from "@/components/account-role";
+import { accountRoles, RoleBadges } from "@/components/account-role";
 import getDb from "@/db";
 import { subscribed } from "@/shop/consent";
 import { photographer } from "@/studios/server";
@@ -74,8 +74,8 @@ const AuthPage = async ({
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <h1>
               {name || t("my") + " Pixea"}
-              <RoleBadge
-                role={accountRole(role, studio)}
+              <RoleBadges
+                roles={accountRoles(role, studio)}
                 className="ml-3 align-middle"
               />
             </h1>

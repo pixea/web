@@ -168,7 +168,11 @@ test("staff settings persist for one print and feed the customer editor", async 
       el.value = input;
     }, JSON.stringify(draft));
     await click("Save");
-    await main.getByRole("alert").filter({ hasText: message }).waitFor();
+    await page
+      .locator(".toast-viewport li")
+      .filter({ hasText: message })
+      .last()
+      .waitFor();
   }
   await page.reload();
   await field("Width (mm)").first().fill("140");
@@ -176,16 +180,16 @@ test("staff settings persist for one print and feed the customer editor", async 
     el.value = "stale";
   });
   await click("Save");
-  await main
-    .getByRole("alert")
+  await page
+    .locator(".toast-viewport li")
     .filter({ hasText: "Reload the page" })
     .waitFor();
   await page.reload();
   await field("Width (mm)").first().fill("140");
   await login("customer");
   await click("Save");
-  await main
-    .getByRole("alert")
+  await page
+    .locator(".toast-viewport li")
     .filter({ hasText: "Only administrators" })
     .waitFor();
   assert.deepEqual(await read("sample"), current);

@@ -38,7 +38,7 @@ export default async function Checkout({
   const sample =
     process.env.PIXEA_ENVIRONMENT === "preview" && !process.env.PIXEA_SHIPPING;
   const config = sample ? sampleDelivery : shipping();
-  const terms = termsVersion(locale);
+  const terms = await termsVersion(locale);
   if (!config || !terms)
     return waiting(
       <p className="panel flex flex-wrap gap-x-3 gap-y-1">

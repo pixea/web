@@ -2,7 +2,7 @@ import { Container } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
-import { accountRole, type AccountRole } from "@/components/account-role";
+import { accountRoles, type AccountRole } from "@/components/account-role";
 import { readPage } from "@/components/shop-info";
 import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
@@ -23,7 +23,7 @@ export type NavigationProps = {
   }[];
   hasAbout: boolean;
   session: Session | null;
-  accountRole: AccountRole;
+  accountRole: AccountRole[];
   cartItemCount: number;
 };
 
@@ -61,7 +61,7 @@ export default async function Header() {
         verified: session.user.verified,
       },
     },
-    accountRole: accountRole(session?.user.role, !!studio),
+    accountRole: accountRoles(session?.user.role, !!studio),
     cartItemCount,
   };
 

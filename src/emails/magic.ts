@@ -5,12 +5,13 @@ import { getLocale } from "next-intl/server";
 
 import { Locales } from "@/i18n/locales";
 
+import { getShop } from "@/db/shop";
+
 import { getResend } from ".";
 import { attached, code, imprint, letter, text } from "./template";
 import messages from "../../messages";
 
 const from = "Pixea <no-reply@pixea.sk>";
-const replyTo = "Pixea <info@pixea.sk>";
 
 export const resendConfig: EmailUserConfig = {
   from,
@@ -19,6 +20,7 @@ export const resendConfig: EmailUserConfig = {
   sendVerificationRequest: async (params) => {
     const locale = (await getLocale()) as Locales;
 
+    const shop = await getShop();
     const t = messages[locale].VerificationEmail;
     const title = t.subject;
     const subject =
@@ -33,10 +35,11 @@ export const resendConfig: EmailUserConfig = {
     const res = await getResend().emails.send({
       from,
       to,
-      replyTo,
+      replyTo: `Pixea <${shop.email}>`,
       subject,
       html: letter({
         locale,
+        shop,
         title: t.title,
         preview: t.preview,
         content: text(t.description) + code(shown),
@@ -47,7 +50,7 @@ export const resendConfig: EmailUserConfig = {
         t.description,
         shown,
         t.warning,
-        imprint(locale).join("\n"),
+        imprint(locale, shop).join("\n"),
       ].join("\n\n"),
       attachments: attached,
     });

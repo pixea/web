@@ -163,8 +163,9 @@ for (const locale of ["sk", "en"]) {
       await next.click();
       assert.equal(mail.length, 0);
       await send.click();
-      await main
-        .getByText(sk ? "E-mail odoslaný." : "Email sent.", { exact: true })
+      await page
+        .locator(".toast-viewport li")
+        .filter({ hasText: sk ? "E-mail odoslaný." : "Email sent." })
         .waitFor();
       assert.equal(mail.length, 1);
       assert.equal(mail[0].to, contact);

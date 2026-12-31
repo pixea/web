@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startShop } from "../browser/local.mjs";
+import { defaults } from "../src/lib/shop-details.ts";
 import { preflight, counts } from "../scripts/shop-preflight.mjs";
 
 test("release checks use local counts and report missing settings by name only", async (t) => {
@@ -14,6 +15,7 @@ test("release checks use local counts and report missing settings by name only",
   const unapproved = () => ({ email: "shop@example.invalid" });
   const problems = preflight(data, unapproved);
   assert.ok(problems.includes("verified administrator"));
+  assert.ok(problems.includes("shop.phone"));
   assert.ok(problems.includes("sk.terms"));
   assert.ok(problems.includes("en.privacy"));
   assert.doesNotMatch(problems.join(" "), /example.invalid/);
@@ -24,8 +26,8 @@ test("release checks use local counts and report missing settings by name only",
     .run();
   const page = { approved: true, markdown: "Test" };
   const approved = (key) =>
-    key === "contact"
-      ? { email: "shop@example.invalid", phone: "+421900000000" }
+    key === "shop"
+      ? { ...defaults, email: "shop@example.invalid" }
       : { terms: page, privacy: page, delivery: page, about: page };
   Object.assign(process.env, {
     AUTH_SECRET: "local-only",

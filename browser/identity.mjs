@@ -1170,9 +1170,7 @@ test("account controls keep their size and profile labels follow validation", as
     await verify(shop, context)
   )();
   await page.reload();
-  const account = page.locator(
-    'header button[data-signed-in="true"]:visible',
-  );
+  const account = page.locator('header button[data-signed-in="true"]:visible');
   assert.match(await account.innerText(), /Účet/);
   assert.equal(await account.getAttribute("aria-expanded"), "false");
   await account.click();
@@ -1191,7 +1189,8 @@ test("account controls keep their size and profile labels follow validation", as
     await page.locator("input[name=company]").waitFor();
     const flags = await page.locator("main label").evaluateAll((nodes) =>
       nodes
-        .filter((label) => label.control)
+        // A switch or a button is no field to fill in.
+        .filter((label) => label.control?.name)
         .map((label) => {
           const mark = label.querySelector("[data-status]");
           return [
@@ -1203,6 +1202,7 @@ test("account controls keep their size and profile labels follow validation", as
         }),
     );
     assert.equal(flags.length, 12);
+    assert.ok(flags.some(([name]) => name === "reminders"));
     for (const [name, mandatory, width, text] of flags) {
       assert.equal(mandatory, name === "name");
       if (mandatory) {
@@ -1276,11 +1276,10 @@ test("the account's role sits beside the name in the menus and on the account pa
       };
       await page.setViewportSize({ width: 1280, height: 844 });
       await page.goto(`/${locale}/auth`);
+      await page.locator("main h1").getByText(label, { exact: true }).waitFor();
       await page
-        .locator("main h1")
-        .getByText(label, { exact: true })
-        .waitFor();
-      await page.locator('header button[data-signed-in="true"]:visible').click();
+        .locator('header button[data-signed-in="true"]:visible')
+        .click();
       const menu = page.getByRole("menu");
       const badge = menu.getByText(label, { exact: true });
       await badge.waitFor();

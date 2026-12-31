@@ -1,5 +1,5 @@
 /**
- * Reminders and offers are advertising. Regular sign-ups start with them on, which
+ * Reminders and offers are advertising. New accounts start with them on, which
  * is not consent, so it leaves no record. Ticking the box in the account is:
  * § 116 of Act 452/2021 asks us to keep that proof and the confirmation of a
  * withdrawal for four years. Each consent is one retentionLog row:

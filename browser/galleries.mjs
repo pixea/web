@@ -663,7 +663,9 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await form.locator("input[name=name]").fill("Blue Hill");
   await form.locator("input[name=slug]").fill("admin");
   await button(form, "Save").click();
-  await other.getByText("Choose a different studio address.").waitFor();
+  await other
+    .getByText("Choose a different studio address.", { exact: true })
+    .waitFor();
   assert.equal(
     await form.locator("input[name=name]").inputValue(),
     "Blue Hill",

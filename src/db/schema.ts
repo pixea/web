@@ -1,6 +1,7 @@
 import { sequence } from "../shop/sequence.ts";
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
+import type { ShopDetails } from "@/lib/shop-details";
 import type { Snapshot } from "@/shop/model";
 import type { Locales } from "@/i18n/locales";
 import { type InferSelectModel, sql } from "drizzle-orm";
@@ -581,6 +582,15 @@ export const retentionLog = sqliteTable("retentionLog", {
   since: integer().notNull(),
   state: text().notNull(),
   reason: text().notNull(),
+});
+
+/** Every version of the shop's contact and company details, see
+ *  lib/shop-details.ts. The newest one is in use and none is ever edited. */
+export const shopDetails = sqliteTable("shopDetails", {
+  id: integer().primaryKey(),
+  details: json().$type<ShopDetails>().notNull(),
+  changedBy: text().references(() => users.id, { onDelete: "set null" }),
+  changedAt: integer().notNull(),
 });
 
 export const invoices = sqliteTable(

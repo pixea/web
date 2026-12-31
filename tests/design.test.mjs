@@ -13,7 +13,7 @@ const messages = Object.fromEntries(
 
 test("the shop and the design preview render the same screens", () => {
   for (const [part, live, preview] of [
-    ["home-view", "page.tsx", "design/home/page.tsx"],
+    ["home-view", "page.tsx", "design/home/screen.tsx"],
     ["product-view", "product/[slug]/page.tsx", "design/product/page.tsx"],
     ["print-editor", "order/item/[id]/form.tsx", "design/photos/page.tsx"],
     ["order-line", "order/items.tsx", "design/order/page.tsx"],

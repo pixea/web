@@ -604,12 +604,6 @@ for (const locale of ["en", "sk"]) {
       );
       assert.match(mail[0].text, /10 × 15 cm · 7/);
       const viaMail = await client();
-      // A receipt link is not a request for reminders, even after an unrelated
-      // sign-in code was requested on the same device.
-      if (guest)
-        await viaMail
-          .context()
-          .addCookies([{ name: "email-locale", value: "sk", url: origin }]);
       const link = new URL(
         mail[0].text.match(/https:\/\/shop.example.invalid\/[^\s]+/)[0],
       );
@@ -931,7 +925,9 @@ for (const locale of ["en", "sk"]) {
               "SELECT reminderLocale FROM user WHERE email='guest@example.invalid'",
             )
             .first("reminderLocale"),
-          null,
+          // New accounts get reminders. Opened from an email there is no
+          // language cookie, so they fall back to Slovak.
+          "sk",
         );
       assert.equal(mail.length, 4);
     },

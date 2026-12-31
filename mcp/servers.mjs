@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import contact from "../content/contact.json" with { type: "json" };
-import { contactDetails } from "../src/lib/shop-content.ts";
+import { loadShop } from "../src/lib/shop-details.ts";
 import { stages, sequence } from "../src/shop/sequence.ts";
 import { listPrintProducts } from "../src/shop/print-products.ts";
 import {
@@ -109,8 +108,9 @@ export function customerServer({ db, loadShipping = shopShipping }) {
         }
       }
       const sk = locale === "sk";
+      const { email, phone } = await loadShop(db.$client);
       return result({
-        support: contactDetails(contact),
+        support: { email, phone },
         contactPath: sk ? "/sk/kontakt" : "/en/contact",
         orderPath: sk ? "/sk/objednavka" : "/en/order",
         currency: "EUR",

@@ -2,11 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { shipping, merchant } from "../src/shop/delivery.ts";
-import {
-  approvedPage,
-  contactDetails,
-  policies,
-} from "../src/lib/shop-content.ts";
+import { approvedPage, policies } from "../src/lib/shop-content.ts";
+import { shopDetails } from "../src/lib/shop-details.ts";
 
 export const counts = `
 SELECT
@@ -27,8 +24,9 @@ export function storefrontChecks(read) {
     for (const page of ["about", ...policies])
       if (!approvedPage(pages[page])) missing.push(locale + "." + page);
   }
-  for (const [field, value] of Object.entries(contactDetails(read("contact"))))
-    if (!value) missing.push("contact." + field);
+  const { error } = shopDetails.safeParse(read("shop"));
+  for (const { path } of error?.issues ?? [])
+    missing.push("shop." + path.join("."));
   return missing;
 }
 

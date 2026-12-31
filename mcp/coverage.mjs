@@ -63,6 +63,7 @@ export const coverage = [
     "Reports, promotions and product settings",
   ],
   ["staff", ["users", "users/[id]"], [], "Access administration"],
+  ["staff", ["shop-details"], [], "Contact and company details"],
   [
     "reviewer",
     [

@@ -166,14 +166,10 @@ export function PrintEditor({
     heading.current?.focus({ preventScroll: true });
   }, [panel]);
   function editPhotos() {
-    const state = window.history.state;
-    window.history.pushState(
-      state && typeof state === "object"
-        ? { ...state, pixeaPhotos: true }
-        : { pixeaPhotos: true },
-      "",
-      "#photos",
-    );
+    // Only our own state: Next.js adds its fields and remembers the address.
+    // Given a copy of its state it would not, and the next save would drop
+    // #photos, so a reload or Back would lose this view.
+    window.history.pushState({ pixeaPhotos: true }, "", "#photos");
     onPanel("photos");
   }
 
@@ -185,7 +181,7 @@ export function PrintEditor({
       return;
     }
     const { pathname, search } = window.location;
-    window.history.replaceState(window.history.state, "", pathname + search);
+    window.history.replaceState(null, "", pathname + search);
     onPanel("settings");
   }
   const photo = photos.find(({ id }) => id === selected) ?? photos.at(-1);
