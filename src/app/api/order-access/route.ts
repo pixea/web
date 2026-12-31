@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { auth, handlers } from "@/auth";
+import { localeCookie } from "@/db/sign-in";
 import { readCart } from "@/db/cart";
 import { consumeOrderLink, getOrderAddress } from "@/db/order-access";
 import { getPathname } from "@/i18n/routing";
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest) {
     callbackUrl,
   }).toString();
   const jar = await cookies();
+  // A code requested earlier in this browser may belong to another person.
+  jar.delete(localeCookie);
   jar.set("email", order.email, { httpOnly: true, sameSite: "lax", path: "/" });
   // Auth.js consumes the token once and creates the same session as code sign-in.
   const result = await handlers.GET(
