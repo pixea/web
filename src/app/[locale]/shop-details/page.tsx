@@ -5,9 +5,9 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import { defaults, history } from "@/lib/shop-details";
+import { readSettings } from "@/shop/settings/read";
 import StaffHeading from "../orders/heading";
-import { fields, flatten, label } from "./fields";
+import { label } from "@/shop/settings/fields";
 import DetailsForm from "./form";
 
 export default async function ShopDetailsPage() {
@@ -18,24 +18,7 @@ export default async function ShopDetailsPage() {
   }
   const t = await getTranslations("ShopDetails");
   const db = getDb().$client;
-  const [versions, invoice] = await Promise.all([
-    history(db),
-    db.prepare("SELECT 1 FROM invoice LIMIT 1").first(),
-  ]);
-  const past = (versions ?? []).map(
-    ({ id, details, changedAt, changedBy }, i) => {
-      const now = flatten(details);
-      const before = flatten(versions?.[i + 1]?.details ?? defaults);
-      return {
-        id,
-        changedBy,
-        date: new Date(changedAt),
-        changes: fields
-          .filter((name) => now[name] !== before[name])
-          .map((name) => ({ name, from: before[name], to: now[name] })),
-      };
-    },
-  );
+  const { current, revision, locked, available, past } = await readSettings(db);
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -46,11 +29,11 @@ export default async function ShopDetailsPage() {
       <StaffHeading title={t("title")} />
       <p className="mt-2 text-[var(--muted)]">{t("lead")}</p>
       <DetailsForm
-        key={versions?.[0]?.id ?? 0}
-        current={flatten(versions?.[0]?.details ?? defaults)}
-        revision={versions?.[0]?.id ?? 0}
-        locked={!!invoice}
-        available={!!versions}
+        key={revision}
+        current={current}
+        revision={revision}
+        locked={locked}
+        available={available}
       />
       {!!past.length && (
         <section className="mt-12">

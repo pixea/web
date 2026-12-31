@@ -1,4 +1,8 @@
-import { verifyCoverage, remoteCoverage } from "./coverage.mjs";
+import {
+  verifyOperations,
+  verifyCoverage,
+  remoteCoverage,
+} from "./coverage.mjs";
 import { createRequire } from "node:module";
 import { reads } from "../src/mcp/reads.ts";
 import { test } from "node:test";
@@ -41,6 +45,8 @@ test("dev ingress drops browser credentials, persona and Next headers", async ()
 
 const built = existsSync(".open-next/test-bundle/worker.js");
 
+if (process.env.PIXEA_MCP_BROWSER === "1")
+  assert(built, "Run npm run cf:check before the remote parity suite.");
 test(
   "the production Worker serves the shop with all MCP endpoints disabled",
   { skip: !built },
@@ -226,13 +232,31 @@ test(
         );
       const form = await fetch(challenge, { headers: { cookie: tokens[id] } });
       assert.equal(form.status, 200, (await form.text()).slice(-400));
-      const consent = await post(
-        challenge,
-        new URLSearchParams({ decision: "approve" }),
-        tokens[id],
-      );
-      assert.equal(consent.status, 303, (await consent.text()).slice(-400));
-      const back = new URL(consent.headers.get("location"));
+      let back;
+      if (pageFor && id !== "guest") {
+        // Use the browser's real Origin and form policy. The callback never
+        // leaves the test browser. External navigation is blocked in pageFor.
+        const page = await pageFor(id, challenge);
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (r) => r.request().method() === "POST" && r.url() === challenge,
+          ),
+          page.getByRole("button", { name: "Allow connection" }).click(),
+        ]);
+        assert.equal(response.status(), 303);
+        assert.equal(response.request().headers().origin, origin);
+        assert(!response.request().headers().referer?.includes("?"));
+        back = new URL(response.headers().location);
+        await page.close();
+      } else {
+        const consent = await post(
+          challenge,
+          new URLSearchParams({ decision: "approve" }),
+          tokens[id],
+        );
+        assert.equal(consent.status, 303, (await consent.text()).slice(-400));
+        back = new URL(consent.headers.get("location"));
+      }
       assert.equal(back.searchParams.get("iss"), base);
       const code = back.searchParams.get("code");
       const grant = {
@@ -320,6 +344,11 @@ test(
       },
       remoteCoverage,
     );
+    verifyOperations({
+      staff: staff.tools,
+      customer: customer.tools,
+      professionals: studio.tools,
+    });
     for (const [name, definition] of Object.entries(reads)) {
       const published = [
         ...staff.tools,
@@ -410,6 +439,20 @@ test(
     }
     async function upload(client, id, args) {
       const { picker } = await client.call("upload_photo", args);
+      if (pageFor) {
+        const page = await pageFor(id, picker);
+        await page
+          .locator("input[name=original]")
+          .setInputFiles({
+            name: "photo.jpg",
+            mimeType: "image/jpeg",
+            buffer: original,
+          });
+        await page.getByRole("button", { name: "Upload photo" }).click();
+        await page.getByRole("heading", { name: "Upload results" }).waitFor();
+        await page.close();
+        return;
+      }
       const data = new FormData();
       data.set("decision", "approve");
       data.set(
@@ -419,17 +462,51 @@ test(
       const r = await post(picker, data, tokens[id]);
       assert.equal(r.status, 200, (await r.text()).slice(-450));
     }
-    await upload(studio, "editor", { galleryId: gallery.id });
+    const pendingId = crypto.randomUUID();
+    await db
+      .prepare(
+        "INSERT INTO galleryPhoto (id,galleryId,name,size) VALUES(?,?,?,?)",
+      )
+      .bind(pendingId, gallery.id, "photo.jpg", original.length)
+      .run();
+    const unfinished = await studio.call("gallery", { galleryId: gallery.id });
+    assert.equal(unfinished.pending[0].id, pendingId);
+    assert.equal(unfinished.count, 0);
+    assert.equal(unfinished.remaining, unfinished.capacity - 1);
+    assert(!unfinished.pending[0].download);
+    await upload(studio, "editor", { galleryId: gallery.id, pendingId });
+    assert.equal(
+      (await studio.call("gallery", { galleryId: gallery.id })).pendingCount,
+      0,
+    );
     assert.equal(
       (await studio.call("gallery", { galleryId: gallery.id })).count,
       1,
     );
+    const uploadLinks = await customer.call("upload_photo", {
+      productId: "sample",
+    });
+    assert(uploadLinks.fullUploader.includes(uploadLinks.itemId));
+    assert(uploadLinks.maxFileBytes > uploadLinks.multipartThreshold);
     await upload(customer, "buyer", { productId: "sample" });
     const bag = await customer.call("cart");
     const { itemId } = bag.items[0];
     const view = await customer.call("print_item", { itemId });
     assert.equal(view.item.files.items[0].size, original.length);
     assert(!JSON.stringify(view).includes("s3Key"));
+    const download = view.originals[0].download;
+    assert.equal(
+      (await fetch(download, { headers: { cookie: tokens.editor } })).status,
+      404,
+    );
+    assert.deepEqual(
+      Buffer.from(
+        await (
+          await fetch(download, { headers: { cookie: tokens.buyer } })
+        ).arrayBuffer(),
+      ),
+      original,
+    );
     const preview = await customer.client.callTool({
       name: "crop_preview",
       arguments: { itemId, photoId: view.item.files.items[0].id },
@@ -451,6 +528,99 @@ test(
       delivery: "courier",
       address: { street: "Testovacia 1", city: "Bratislava", zip: "811 01" },
     };
+    const draft = {
+      ...details,
+      address: { ...details.address, street: "Partial draft" },
+    };
+    const draftArgs = { cartId: cart.cartId };
+    assert(
+      (await customer.call("save_checkout_draft", { ...draftArgs, draft }))
+        .saved,
+    );
+    assert.equal(
+      (await customer.call("checkout_draft", draftArgs)).draft.address.street,
+      "Partial draft",
+    );
+    const another = await connect("customer", "buyer");
+    assert.equal((await another.call("checkout_draft", draftArgs)).draft, null);
+    await another.revoke();
+    const apps = await (
+      await fetch(origin + "/api/connections?draft=apps", {
+        headers: { cookie: tokens.buyer },
+      })
+    ).json();
+    assert.equal(apps.length, 1);
+    const draftUrl = origin + "/api/connections?draft=" + apps[0].id;
+    const draftForm = new URLSearchParams({
+      decision: "approve",
+      target: JSON.stringify({ kind: "checkout", ...draftArgs }),
+    });
+    assert.equal((await post(draftUrl, draftForm, tokens.staff)).status, 403);
+    assert.equal(
+      (await (await post(draftUrl, draftForm, tokens.buyer)).json()).draft
+        .address.street,
+      "Partial draft",
+    );
+    draftForm.set("value", JSON.stringify(details));
+    assert.equal((await post(draftUrl, draftForm, tokens.buyer)).status, 200);
+    assert.equal(
+      (await customer.call("checkout_draft", draftArgs)).draft.address.street,
+      details.address.street,
+    );
+    assert(
+      !(
+        await db
+          .prepare("SELECT payload FROM mcpDraft WHERE grantId=?")
+          .bind(apps[0].id)
+          .first("payload")
+      ).includes(details.email),
+    );
+    if (pageFor) {
+      const page = await pageFor("buyer", "/en/order?bag=1");
+      const transfer = page
+        .locator("details")
+        .filter({ hasText: "Checkout draft in a connected app" });
+      await transfer.locator("summary").click();
+      await transfer.getByRole("button", { name: "Load", exact: true }).click();
+      await transfer.getByText("Loaded. Check the details.").waitFor();
+      assert.equal(
+        await page.locator('input[name="street"]').inputValue(),
+        details.address.street,
+      );
+
+      await page.locator('input[name="street"]').fill("Web draft");
+      await transfer.getByRole("button", { name: "Send", exact: true }).click();
+      await transfer.getByText("Sent to the app.").waitFor();
+      assert.equal(
+        (await customer.call("checkout_draft", draftArgs)).draft.address.street,
+        "Web draft",
+      );
+      await page.close();
+    }
+    if (pageFor) {
+      const phone = await pageFor("buyer", "/sk/objednavka?bag=1");
+      await phone.setViewportSize({ width: 390, height: 844 });
+      const transfer = phone
+        .locator("details")
+        .filter({ hasText: "Údaje objednávky v prepojenej aplikácii" });
+      await transfer.locator("summary").click();
+      await transfer
+        .getByRole("button", { name: "Načítať", exact: true })
+        .click();
+      await transfer.getByText("Načítané. Skontrolujte údaje.").waitFor();
+      assert.equal(
+        await phone.locator('input[name="street"]').inputValue(),
+        "Web draft",
+      );
+      assert(await transfer.evaluate((el) => el.scrollWidth <= el.clientWidth));
+
+      await phone.close();
+    }
+    await customer.call("save_checkout_draft", { ...draftArgs, draft: null });
+    assert.equal(
+      (await customer.call("checkout_draft", draftArgs)).draft,
+      null,
+    );
     const approve = async (client, id, pending) => {
       const data = new URLSearchParams({ decision: "approve" });
       const review = await fetch(pending.approveAt, {
@@ -473,6 +643,30 @@ test(
       );
       return state.result;
     };
+    const logo = await studio.call("save_studio", {
+      name: "Test Studio",
+      accent: "#223344",
+      pickLogo: true,
+    });
+    const logoForm = new FormData();
+    logoForm.set("decision", "approve");
+    assert.equal(
+      (await post(logo.approveAt, logoForm, tokens.editor)).status,
+      400,
+    );
+    logoForm.set(
+      "logo",
+      new File([original], "logo.jpg", { type: "image/jpeg" }),
+    );
+    assert.equal(
+      (await post(logo.approveAt, logoForm, tokens.editor)).status,
+      200,
+    );
+    assert.equal(
+      (await studio.call("review_status", { reviewId: logo.reviewId })).state,
+      "completed",
+    );
+    assert.equal((await studio.call("studio")).hasLogo, true);
     const share = await studio.call("manage_gallery", {
       galleryId: gallery.id,
       revision: (await studio.call("gallery", { galleryId: gallery.id }))
@@ -491,6 +685,158 @@ test(
     const extended = await approve(studio, "editor", extension);
     assert.equal(extended.revision, shared.revision);
     assert.equal(extended.expiresAt, shared.expiresAt + 2 * 86400000);
+    const manager = await (
+      await fetch(origin + "/en/gallery/manage/" + gallery.id, {
+        headers: { cookie: tokens.editor },
+      })
+    ).text();
+    const secret = manager.match(
+      new RegExp("#" + gallery.id + "[.]([a-zA-Z0-9_-]{43})"),
+    )?.[1];
+    assert(secret, "Missing manager link");
+    const invitation = await customer.call("open_invitation");
+    const galleryArgs = { galleryId: gallery.id };
+    assert(
+      (
+        await customer.client.callTool({
+          name: "shared_photos",
+          arguments: galleryArgs,
+        })
+      ).isError,
+    );
+    const link = origin + "/en/gallery#" + gallery.id + "." + secret;
+    const inviteForm = new URLSearchParams({ decision: "approve", link });
+    assert.equal(
+      (await post(invitation.openAt, inviteForm, tokens.staff)).status,
+      403,
+    );
+    assert.equal(
+      (
+        await post(
+          invitation.openAt,
+          new URLSearchParams({
+            decision: "approve",
+            link: link.replace(origin, "https://wrong.invalid"),
+          }),
+          tokens.buyer,
+        )
+      ).status,
+      403,
+    );
+    for (const badOrigin of ["null", "https://other.invalid"]) {
+      assert.equal(
+        (
+          await fetch(invitation.openAt, {
+            method: "POST",
+            headers: { origin: badOrigin, cookie: tokens.buyer },
+            body: inviteForm,
+          })
+        ).status,
+        403,
+      );
+    }
+    const redeemed = await post(invitation.openAt, inviteForm, tokens.buyer);
+    assert.equal(redeemed.status, 200);
+    const galleryCookie = redeemed.headers.get("set-cookie").split(";")[0];
+    assert.equal(
+      (await customer.call("shared_galleries")).galleries[0].id,
+      gallery.id,
+    );
+    if (pageFor) {
+      const page = await pageFor("buyer", invitation.openAt);
+      await page.locator("input[name=link]").fill(link);
+      await page
+        .getByRole("button", { name: "Open gallery", exact: true })
+        .click();
+      await page.getByRole("link", { name: /^Open / }).click();
+      const transfer = page
+        .locator("details")
+        .filter({ hasText: "Favourites in a connected app" });
+      await transfer.locator("summary").click();
+      await customer.call("save_favourites", {
+        ...galleryArgs,
+        revision: shared.revision,
+        indexes: [0],
+      });
+      await transfer.getByRole("button", { name: "Load", exact: true }).click();
+      await transfer.getByText("Loaded. Check the details.").waitFor();
+      assert.equal(
+        await page.evaluate(
+          (k) => sessionStorage.getItem(k),
+          "favourites-" + gallery.id + "-" + shared.revision,
+        ),
+        "0",
+      );
+      await page.close();
+    }
+    const selection = {
+      ...galleryArgs,
+      revision: shared.revision,
+      indexes: [0],
+    };
+    for (const bad of [
+      { revision: 0 },
+      { indexes: [1] },
+      { indexes: [0, 0] },
+    ]) {
+      assert(
+        (
+          await customer.client.callTool({
+            name: "save_favourites",
+            arguments: { ...selection, ...bad },
+          })
+        ).isError,
+      );
+    }
+    await customer.call("save_favourites", selection);
+    const photoList = await customer.call("shared_photos", galleryArgs);
+    assert.deepEqual(photoList.favourites, [0]);
+    assert(!JSON.stringify(photoList).includes(secret));
+    assert.equal(
+      (await customer.call("download_selection", selection)).parts.length,
+      1,
+    );
+    const galleryForm = new URLSearchParams({
+      decision: "approve",
+      target: JSON.stringify({
+        kind: "favourites",
+        ...galleryArgs,
+        revision: shared.revision,
+      }),
+    });
+    const buyerCookie = tokens.buyer + "; " + galleryCookie;
+    assert.deepEqual(
+      (await (await post(draftUrl, galleryForm, buyerCookie)).json()).draft,
+      [0],
+    );
+    galleryForm.set("value", "[]");
+    assert.equal((await post(draftUrl, galleryForm, buyerCookie)).status, 200);
+    assert.deepEqual(
+      (await customer.call("shared_photos", galleryArgs)).favourites,
+      [],
+    );
+    tokens.guest = "cartId=" + crypto.randomUUID();
+    const guest = await connect("customer", "guest");
+    const guestInvite = await guest.call("open_invitation");
+    assert.equal(
+      (await post(guestInvite.openAt, inviteForm, tokens.guest)).status,
+      200,
+    );
+    assert.equal(
+      (await guest.call("shared_galleries")).galleries[0].id,
+      gallery.id,
+    );
+    assert.equal((await guest.call("shared_photos", galleryArgs)).count, 1);
+    const guest2 = await connect("customer", "guest");
+    assert(
+      (
+        await guest2.client.callTool({
+          name: "shared_photos",
+          arguments: galleryArgs,
+        })
+      ).isError,
+    );
+    await guest2.revoke();
     const staleEdit = await studio.client.callTool({
       name: "edit_gallery",
       arguments: {
@@ -501,6 +847,30 @@ test(
       },
     });
     assert.equal(staleEdit.isError, true);
+    await approve(
+      studio,
+      "editor",
+      await studio.call("manage_gallery", {
+        ...galleryArgs,
+        revision: shared.revision,
+        operation: "stop",
+      }),
+    );
+    for (const recipient of [guest, customer]) {
+      assert(
+        (
+          await recipient.client.callTool({
+            name: "shared_photos",
+            arguments: galleryArgs,
+          })
+        ).isError,
+      );
+      assert.equal(
+        (await recipient.call("shared_galleries")).galleries.length,
+        0,
+      );
+    }
+    await guest.revoke();
     const orderInputs = { details, revision: cart.revision };
     const cancelled = await customer.call("checkout", orderInputs);
     await post(
@@ -739,6 +1109,74 @@ test(
     assert.equal(exported.report.revision, current.revision);
     assert(exported.download.endsWith(current.revision));
 
+    const versions = await staff.call("accounting_versions", { period });
+    assert(
+      versions.versions.some(
+        (v) =>
+          v.revision === current.revision && v.download === exported.download,
+      ),
+    );
+    const documents = await staff.call("order_documents", { orderId });
+    assert.deepEqual(documents.refunds, []);
+    assert.deepEqual(documents.deliveries, []);
+    assert.deepEqual(
+      documents.invoices,
+      (await customer.call("receipt", { orderId })).invoices,
+    );
+    assert.equal((await staff.call("shop_capabilities")).bankMatching, false);
+    assert((await staff.call("product_draft_schema")).schema.properties);
+    assert.equal(
+      (await staff.call("product_draft_schema", { values: {} })).valid,
+      false,
+    );
+    const settings = await staff.call("shop_details");
+    assert(settings.available);
+    const change = {
+      revision: settings.revision,
+      values: { ...settings.current, email: "shop@example.invalid" },
+    };
+    assert.equal(
+      (
+        await staff.call("check_shop_details", {
+          ...change,
+          values: { ...change.values, email: "invalid" },
+        })
+      ).valid,
+      false,
+    );
+    assert.equal((await staff.call("check_shop_details", change)).valid, true);
+    const save = await staff.call("save_shop_details", change);
+    const concurrent = await staff.call("save_shop_details", change);
+    const submit = (pending, confirmation) =>
+      post(
+        pending.approveAt,
+        new URLSearchParams({ decision: "approve", confirmation }),
+        tokens.staff,
+      );
+    assert.equal((await submit(save, "")).status, 400);
+    assert.equal(
+      (await staff.call("shop_details")).revision,
+      settings.revision,
+    );
+    if (pageFor) {
+      const page = await pageFor("staff", save.approveAt);
+      await page.locator("input[name=confirmation]").fill("pixea");
+      await page.getByRole("button", { name: "Approve once" }).click();
+      await page.getByRole("heading", { name: "Review result" }).waitFor();
+      await page.close();
+    } else assert.equal((await submit(save, "pixea")).status, 200);
+    assert.equal((await status(staff, save)).state, "completed");
+    await submit(concurrent, "pixea");
+    assert.equal((await status(staff, concurrent)).state, "failed");
+    const modified = await staff.call("shop_details");
+    assert.equal(modified.history.length, settings.history.length + 1);
+    assert.equal(modified.history[0].changes[0].to, change.values.email);
+    assert.equal(
+      (await customer.call("shop_information")).support.email,
+      change.values.email,
+    );
+    assert(!customer.names.includes("shop_details"));
+    assert(!studio.names.includes("save_shop_details"));
     const attachment = (path) => ({
       productId: "sample",
       file: {

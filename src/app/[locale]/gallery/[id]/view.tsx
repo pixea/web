@@ -1,4 +1,5 @@
 "use client";
+import DraftTransfer from "@/components/draft-transfer";
 import { useState, useTransition, useSyncExternalStore, useRef } from "react";
 import { Button, Heading, Container } from "@radix-ui/themes";
 import Image from "next/image";
@@ -188,6 +189,12 @@ export default function View({
           <p className="mt-2 text-gray-11">
             {sk ? "Fotografie" : "Photos"} · {photos.length} · {size}
           </p>
+          <DraftTransfer
+            sk={sk}
+            target={{ kind: "favourites", galleryId: id, revision }}
+            value={chosen}
+            load={select}
+          />
           {gallery.deadline && (
             <p className="mt-1 text-sm text-gray-11">{gallery.deadline}</p>
           )}
