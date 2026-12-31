@@ -103,7 +103,6 @@ export async function resolveReview(
     grant,
     locale,
   };
-  let privatePhone: string | undefined;
   let result: unknown,
     state = "completed";
   try {
@@ -114,16 +113,7 @@ export async function resolveReview(
     )
       throw new Problem("Details changed. Request a new review.");
     try {
-      const response = await tool.run(args, ctx);
-      if (
-        tool.name === "pair_phone" &&
-        response &&
-        typeof response === "object" &&
-        "privatePhone" in response &&
-        typeof response.privatePhone === "string"
-      )
-        privatePhone = response.privatePhone;
-      result = cleaned(response);
+      result = cleaned(await tool.run(args, ctx));
     } catch (error) {
       if (!isRedirectError(error)) throw error;
       const path = getURLFromRedirectError(error);
@@ -164,5 +154,5 @@ export async function resolveReview(
     .prepare("UPDATE mcpReview SET state=?,result=? WHERE id=?")
     .bind(state, await seal(result, id), id)
     .run();
-  return { state, result, privatePhone };
+  return { state, result };
 }

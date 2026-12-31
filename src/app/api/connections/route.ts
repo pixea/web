@@ -116,22 +116,6 @@ async function handler(req: Request) {
       const result = await caller.run(actor, () =>
         resolveReview(id, grant, registry[grant.server], decision?.toString()),
       );
-      if (
-        post &&
-        "privatePhone" in result &&
-        typeof result.privatePhone === "string"
-      ) {
-        const QRCode = (await import("qrcode")).default;
-        const image = await QRCode.toDataURL(result.privatePhone, {
-          width: 360,
-        });
-        return page(
-          "Pair your phone",
-          '<p>Scan on the phone that will upload photos. Do not share this QR code.</p><img alt="Private pairing QR code" src="' +
-            image +
-            '">',
-        );
-      }
       const checkout = "name" in result && result.name === "checkout";
       return page(
         post ? "Review result" : "Review change",

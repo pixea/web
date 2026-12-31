@@ -77,7 +77,6 @@ export function cleaned(input: unknown) {
         "checkoutKey",
         "access",
         "secret",
-        "privatePhone",
         "token",
         "metadataToken",
         "replyAddress",

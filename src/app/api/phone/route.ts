@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import getDb from "@/db";
 import { readCart } from "@/db/cart";
 import { products } from "@/db/schema";
-import { editorView, shareView } from "@/hooks/useCart/editor";
+import { editorView } from "@/hooks/useCart/editor";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -10,10 +10,7 @@ export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   if (!active) return new Response(null, { status: 410, headers });
   const cart = active.content;
-  if (
-    cart.saved === params.get("saved") &&
-    String(shareView(cart)?.expires ?? "") === (params.get("expires") ?? "")
-  )
+  if (cart.saved === params.get("saved"))
     return new Response(null, { status: 204, headers });
   const item = cart.items?.find((line) => line.id === params.get("item"));
   if (!item?.productId) return new Response(null, { status: 409, headers });

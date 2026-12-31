@@ -1,5 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from "react";
-import { UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
+import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
 import { photoFit } from "@/utils/photo-fit";
 import type { OrderItemFilePayload } from "@/db/validation";
 import type { EditorPhoto } from "@/components/shop/print-editor";
@@ -12,7 +12,10 @@ const PREVIEW_LIMIT = 8 * 1024 * 1024;
 const SAVE_DELAY = 350;
 const noSubscription = () => () => {};
 
-function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
+export function toPhoto(
+  file: OrderItemFilePayload,
+  localUrl?: string,
+): EditorPhoto {
   const type = file.name.includes(".") ? file.name.split(".").pop()! : "";
   const thumb = file.hasThumbnail
     ? "/api/s3/thumbnail/" + file.s3Key
@@ -26,6 +29,9 @@ function toPhoto(file: OrderItemFilePayload, localUrl?: string): EditorPhoto {
     crop: file.crop,
     name: file.name,
     type: type.toUpperCase(),
+    detail: [type.toUpperCase(), formatFileSize(file.size)]
+      .filter(Boolean)
+      .join(" · "),
     thumb,
     src:
       localUrl ??
@@ -42,6 +48,7 @@ export function usePhotoSelection(
   save: ReturnType<typeof useCart>["save"],
   urls: Record<string, string>,
   printSize: number[] | undefined,
+  numberOf: (fileId: string) => number | undefined,
 ) {
   const { id, productId, files } = view.item;
   // Clicks count at once and are saved together after a short pause.
@@ -90,6 +97,7 @@ export function usePhotoSelection(
       fit: fit && kept.includes(key) ? { ...fit, soft: false } : fit,
       photo: {
         ...toPhoto(file, urls[file.id]),
+        number: numberOf(file.id),
         soft: !!fit?.soft && !kept.includes(key),
         copies: drafts[file.id] ?? file.pieces ?? files.pieces ?? 1,
       },

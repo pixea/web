@@ -269,11 +269,17 @@ export type ShoppingCart = Partial<Omit<OrderPayload, "items">> & {
   locale?: string;
   saved: string;
   items?: ShoppingCartItem[];
+  /** The order as the customer described it. Files keep their number for as
+   *  long as they are here, also when no item prints them. */
+  request?: {
+    text: string;
+    files: (OrderItemFilePayload & { number: number })[];
+    items: string[];
+  };
   undo?: {
     id: string;
     kind: "sizes" | "copies";
     replaced: string[];
     before: { index: number; line: ShoppingCartItem }[];
   };
-  share?: { id: string; item: string; expires: number; device?: string };
 };

@@ -20,16 +20,6 @@ export async function guestCartId() {
   return id && uuidV4.test(id) ? id : undefined;
 }
 
-function allowed(content: ShoppingCart, access: Grant) {
-  if (access.resume)
-    return access.source === "user" && content.id === access.cart;
-  return (
-    content.id === access.cart &&
-    content.share?.device === access.id &&
-    content.share.expires > Date.now()
-  );
-}
-
 export async function hasSharedCart() {
   return !caller.getStore() && !!(await cookies()).get(shareCookie)?.value;
 }
@@ -37,15 +27,12 @@ export async function hasSharedCart() {
 export async function readCart(): Promise<ActiveCart | undefined> {
   const token = caller.getStore() ? undefined : (await cookies()).get(shareCookie);
   if (token?.value) {
-    const access = await openGrant(token.value, "access");
-    if (!access) return;
-    const { source, account } = access;
-    if (access.resume && (await auth())?.user) return;
-    const content = await storedCart(source, account, 4, access.resume?.email);
-    if (!content || !allowed(content, access)) return;
-    return source === "user"
-      ? { source, content, access, userId: account }
-      : { source, content, access };
+    const access = await openGrant(token.value);
+    if (!access || (await auth())?.user) return;
+    const { source, account, resume } = access;
+    const content = await storedCart(source, account, 4, resume.email);
+    if (content?.id !== access.cart) return;
+    return { source, content, access, userId: account };
   }
   const userId = (await auth())?.user?.id;
   const account = userId ?? (await guestCartId());
@@ -105,12 +92,8 @@ export async function editCart(
     active.source,
     id,
     active.content.id,
-    (content, undo) => {
-      if (active.access && !allowed(content, active.access))
-        throw new CartExpired();
-      return mutate(content, undo);
-    },
-    active.access?.resume?.email,
+    mutate,
+    active.access?.resume.email,
   );
 }
 

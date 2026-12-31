@@ -4,11 +4,12 @@ import { XMarkIcon } from "@heroicons/react/24/solid";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Copies } from "./copies";
+import { FileNumber } from "./file-number";
 import { Photo } from "./photo";
 import type { EditorPhoto } from "./print-editor";
 
 export function PhotoCard({
-  photo: { name, thumb, type, copies },
+  photo: { name, thumb, type, copies, number },
   open,
   onRemove,
   onCopies,
@@ -36,6 +37,11 @@ export function PhotoCard({
               </span>
             )}
           </span>,
+        )}
+        {number && (
+          <FileNumber className="pointer-events-none absolute left-2 top-2">
+            {number}
+          </FileNumber>
         )}
         <button
           type="button"

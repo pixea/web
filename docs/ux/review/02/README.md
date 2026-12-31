@@ -1,6 +1,6 @@
 # Review 02 · Photo editor
 
-Chromium screenshots from the local Worker use sample products and prices. The QR codes point to disposable local carts that no longer exist.
+Chromium screenshots from the local Worker use sample products and prices.
 
 | Flow | Slovak | English |
 | --- | --- | --- |
@@ -13,20 +13,12 @@ Chromium screenshots from the local Worker use sample products and prices. The Q
 | Reposition the photo within its print | [Mobile](sk-reposition.png) | [Desktop](en-reposition.png) |
 | Select the family photo from two uploads | [Mobile](frame/sk-selected.jpg) | [Desktop](frame/en-selected.jpg) |
 | Preview a print in a frame on this device | [Mobile](frame/sk.jpg) | [Desktop](frame/en.jpg) |
-| Open on another device from a two-item cart | [Mobile](sk-email-choice.png) | [Mobile](en-email-choice.png) |
-| Continue after confirming email | [Desktop](sk-continue.png) | [Mobile](en-continue.png) |
-| Open a single-use QR code | [Desktop](sk-share.png) | [Desktop](en-share.png) |
-| Accept an invitation | [Mobile](sk-join.png) | [Mobile](en-join.png) |
-| See the same copy counts and size on the second device | [Mobile](sk-shared.png) | [Mobile](en-shared.png) |
-| Preview the selected photo on the second device | [Mobile](sk-frame-device.png) | [Mobile](en-frame-device.png) |
 
 [Order in a sentence · #161](instructions/README.md)
 
-## Open on another device
+## Photos on another device
 
 Confirm the same email address on each device to open the full cart. The guest’s prints carry over when they verify their email.
-
-A guest or verified customer can also show a QR code. Anyone who gets the code or link can accept it once within ten minutes. They can view every photo and edit the whole cart for up to 24 hours. The owner can revoke access. The invitation grants no access to checkout or the owner’s account. The invited device keeps its own cart separate.
 
 While visible, the editor and cart check for changes every 1.8 seconds and catch up on reconnect. A subsequent cart edit invalidates undo.
 
@@ -47,4 +39,4 @@ EXAMPLE_SHOTS=docs/ux/review/02/frame node --test browser/example.mjs
 
 The crop detail shows a 2040 × 1360 original printed at 10 × 10 cm. Tests cover resizing only the affected copies, saving and centering the crop, and transferring the selected position to the print archive. The lab still needs to confirm the 200 PPI threshold and physical trim.
 
-The multi-device tests use independent Chromium sessions and a local email sink. They compare the QR image with its encoded link and open the link in another browser. ZXing also decoded both QR screenshots independently. A physical phone scan remains to be checked.
+The multi-device tests sign in to the same account in independent Chromium sessions with a local email sink.

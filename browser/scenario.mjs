@@ -287,6 +287,15 @@ export async function scenario({ page, context, browser }, options) {
           el.files = files.files;
           el.dispatchEvent(new Event("change", { bubbles: true }));
         }, count);
+        const main = page.locator("main");
+        await main
+          .locator("#files li")
+          .nth(count - 1)
+          .waitFor();
+        await main.getByRole("button", { name: "Continue" }).click();
+        const request = main.getByRole("textbox", { name: "Your request" });
+        await request.or(main.locator("#settings")).first().waitFor();
+        const guided = await request.isVisible();
         // Every photo is one tap away from the settings and the delivery step.
         const open = async () => {
           const edit = page
@@ -318,33 +327,23 @@ export async function scenario({ page, context, browser }, options) {
             { timeout: 20000 },
           );
         if (batch) {
-          const main = page.locator("main");
-          const manual = main.getByRole("button", { name: "Choose manually" });
-          await manual.or(main.locator("#settings")).first().waitFor();
-          measurements.guided = await manual.isVisible();
-          if (measurements.guided) {
+          measurements.guided = guided;
+          if (guided) {
             step = "six photos in the order prompt";
-            await main.getByText("6 photos", { exact: true }).first().waitFor();
             await main
               .getByRole("progressbar")
               .waitFor({ state: "hidden", timeout: 20000 });
-            await loaded(4);
+            await loaded();
             measurements.promptMs = Date.now() - uploadStart;
-            passed.push(step);
-            step = "six originals in the editor";
-            await manual.click();
           }
         }
-        if (suite !== "order") await open();
+        if (!guided) await open();
         await loaded();
         if (batch) measurements.readyMs = Date.now() - uploadStart;
         passed.push(step);
         if (suite === "order") {
           step = "order request available";
-          const main = page.locator("main");
-          await main
-            .getByRole("textbox", { name: "Your request" })
-            .fill("Two matte 10 × 15 cm prints, please.");
+          await request.fill("Two matte 10 × 15 cm prints, please.");
           passed.push(step);
           step = "interpret one synthetic order";
           const start = Date.now();
@@ -357,23 +356,22 @@ export async function scenario({ page, context, browser }, options) {
           check(reply.ok());
           passed.push(step + " in " + (Date.now() - start) + " ms");
           step = "review two matte 10 × 15 prints with price";
-          const apply = main.getByRole("button", {
-            name: "Use these settings",
-          });
-          await apply.waitFor();
-          await main.getByText("2 prints", { exact: true }).waitFor();
-          await main
-            .getByText("One photo may look blurry at this size.")
-            .waitFor();
-          await main.getByText(/10\s*×\s*15 cm.*Matte/i).waitFor();
-          await main
+          const item = main.locator(".review-item");
+          await item.waitFor();
+          await item.getByText("2 prints", { exact: true }).waitFor();
+          await item.getByText(/may look blurry/).waitFor();
+          await item.getByText(/10\s*×\s*15 cm/).waitFor();
+          await item.getByText(/Matte/).waitFor();
+          await item
             .locator("strong")
             .filter({ hasText: "€" })
             .first()
             .waitFor();
           passed.push(step + " in " + (Date.now() - start) + " ms");
-          step = "accept quote and open delivery";
-          await apply.click();
+          step = "accept items and open delivery";
+          await main
+            .getByRole("button", { name: "Continue", disabled: false })
+            .click();
           await main.locator("input[name=phone]:enabled").waitFor();
           await main
             .locator('[aria-current="step"]')
@@ -407,16 +405,7 @@ export async function scenario({ page, context, browser }, options) {
         const refreshed = await page.reload({ waitUntil: "domcontentloaded" });
         check(refreshed?.ok());
         if (suite === "order") await open();
-        else {
-          // A reload can land on print settings. Check the actual uploaded
-          // thumbnails in both cases, even when the editor needs reopening.
-          const panel = page.locator("main #photos");
-          await panel.or(page.locator("main #settings")).first().waitFor();
-          if (!page.url().endsWith("#photos") && !(await panel.isVisible())) {
-            await open();
-            passed.push("reopened photos from print settings");
-          } else await panel.waitFor({ timeout: 20000 });
-        }
+        else await (guided ? request : main.locator("#photos")).waitFor();
         await loaded();
         if (uploaded)
           check(

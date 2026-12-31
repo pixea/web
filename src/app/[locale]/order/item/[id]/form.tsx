@@ -15,7 +15,8 @@ import {
   saveCropAction,
   switchProductAction,
 } from "@/hooks/useCart/actions";
-import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
+import { removeNumberedFileAction } from "@/hooks/useCart/actions";
+import type { EditorView } from "@/hooks/useCart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
 import { percentage } from "@/shop/copy";
@@ -30,42 +31,62 @@ import {
 import { sharperSize } from "@/utils/photo-fit";
 import Example from "./files/example";
 import { LiveCart } from "../../shared-cart";
-import Phone from "./files/phone";
+import OtherDevice from "./files/other-device";
 import PhotoCheck from "./files/photo-check";
 import { useUploads } from "./files/use-uploads";
 import { BatchCopies, SharperSize } from "./changes";
 import MixSizes from "./mixSizes";
 import Options, { isRare } from "./options";
-import { Instructions, Note } from "./instructions";
+import { Instructions, Note, type Offer } from "./instructions";
 import { afterPaint, orderTiming } from "@/shop/instructions/timing";
 import { confirmSettings } from "@/hooks/useCart/instructions";
+import type { NumberedFile } from "@/shop/request";
 
-import { usePhotoSelection } from "./use-photo-selection";
+import { toPhoto, usePhotoSelection } from "./use-photo-selection";
+import type { EditorPhoto } from "@/components/shop/print-editor";
 
 export default function Form({
   assisted,
   resumed,
   authenticated,
-  shared,
   initial,
   products,
   others: otherItems,
+  planned,
+  request,
+  start,
 }: {
   assisted: boolean;
-  resumed?: boolean;
+  resumed: boolean;
   authenticated: boolean;
-  shared: boolean;
   initial: EditorView;
-  products: PrintOptions[];
+  products: Offer[];
   /** The bag holds this item among others, or the customer opened it from the bag. */
   others: boolean;
+  /** Already part of the order as the customer described it. */
+  planned: boolean;
+  /** The files numbered so far. */
+  request: NumberedFile[];
+  /** Opens the files instead of the settings. */
+  start?: boolean;
 }) {
   const t = useTranslations("OrderItem");
   const help = useTranslations("Instructions");
   const [guided, setGuided] = useState(
-    assisted && !initial.item.files.items.length && !initial.item.comment,
+    assisted &&
+      !planned &&
+      !initial.item.comment &&
+      (!!initial.item.needsConfirmation || !initial.item.files.items.length),
   );
-  const [panel, setPanel] = useState<Panel>("settings");
+  const [home] = useState<Panel>(
+    start ||
+      (!initial.item.files.items.length && !initial.item.pendingUploads.length)
+      ? "files"
+      : "settings",
+  );
+  const [panel, setPanel] = useState<Panel>(home);
+  const [earlier, setEarlier] = useState(planned ? [] : request);
+  const [message, setMessage] = useState("");
   const [editingNote, setEditingNote] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -87,15 +108,11 @@ export default function Form({
   const sizes = product.size.options;
   const [cutoff, setCutoff] = useState(0);
   useEffect(() => {
-    if (!(view.share?.joined || authenticated) || !pendingUploads.length)
-      return;
+    if (!authenticated || !pendingUploads.length) return;
     const interval = setInterval(() => setCutoff(Date.now() - 120000), 5000);
     return () => clearInterval(interval);
-  }, [pendingUploads, view.share?.joined, authenticated]);
-  const known =
-    (view.share && view.stored) ||
-    files.items.length > 0 ||
-    pendingUploads.length > 0;
+  }, [pendingUploads, authenticated]);
+  const known = files.items.length > 0 || pendingUploads.length > 0;
 
   // The bag gets the item with its first photo. Until then the size waits here.
   const [early, setEarly] = useState(() =>
@@ -115,7 +132,7 @@ export default function Form({
         view.cartId,
       ),
     );
-  // The first photo can also come from a phone, so this watches the item.
+  // The first photo can also come from another device, so this watches the item.
   const settle = useEffectEvent(async () => {
     if (early && (await pickSize(early))) setEarly(undefined);
   });
@@ -134,6 +151,15 @@ export default function Form({
     limit: product.files.max,
   });
 
+  // New files continue the numbering of the whole order.
+  const uploadOrder =
+    item.uploadOrder ??
+    [...files.items, ...pendingUploads].map((file) => file.id);
+  const last = Math.max(0, ...earlier.map((file) => file.number));
+  const numberOf = (fileId: string) =>
+    planned
+      ? request.find((file) => file.id === fileId)?.number
+      : last + uploadOrder.indexOf(fileId) + 1;
   const printSize = perPhoto ? dimensions : undefined;
   const {
     drafts,
@@ -145,7 +171,7 @@ export default function Form({
     visible,
     setFilter,
     keepSize,
-  } = usePhotoSelection(view, save, urls, printSize);
+  } = usePhotoSelection(view, save, urls, printSize, numberOf);
   const busy =
     saving || editingNote || confirming || waiting || pendingUploads.length > 0;
 
@@ -158,22 +184,28 @@ export default function Form({
     timing.ready(originals, !!pendingUploads.length, open);
     if (fallback) return afterPaint(() => timing.visible("fallback"));
   }, [timing, originals, pendingUploads.length, open, fallback]);
-  const thumbnails = [
-    ...photos.map(({ photo }) => photo),
-    ...pendingUploads.map((f) => ({ ...f, src: urls[f.id] })),
-  ];
-  const strip = item.uploadOrder
-    ? item.uploadOrder
-        .slice(0, 4)
-        .flatMap((id) => thumbnails.find((photo) => photo.id === id) ?? [])
-    : thumbnails;
+  const incoming = pendingUploads.map((pending): EditorPhoto => {
+    const upload = uploads[pending.id];
+    return {
+      id: pending.id,
+      name: pending.name,
+      number: numberOf(pending.id),
+      src: upload?.error ? undefined : urls[pending.id],
+      type: pending.name.split(".").pop()?.toUpperCase(),
+      detail: upload && formatFileSize(upload.file.size),
+      progress: upload && !upload.error ? upload.progress : undefined,
+    };
+  });
+  const numbered = [...photos.map(({ photo }) => photo), ...incoming].sort(
+    (a, b) => (a.number ?? 0) - (b.number ?? 0),
+  );
   const manual = (failed = false) => {
     setFallback(failed);
     setGuided(false);
     window.scrollTo(0, 0);
   };
   async function review() {
-    if (item.needsConfirmation && cents !== null) {
+    if (!planned && item.needsConfirmation && cents !== null) {
       setConfirming(true);
       try {
         await confirmSettings(id, view.saved, cents);
@@ -187,7 +219,7 @@ export default function Form({
   }
   function proceed() {
     timing.finish(fallback);
-    leaveTo(bag);
+    leaveTo(planned ? list : bag);
   }
 
   const count = perPhoto
@@ -200,6 +232,11 @@ export default function Form({
     locale,
     href: { pathname: "/order", query: { bag: 1 } },
   });
+  const step = (step: string) => ({
+    pathname: "/order" as const,
+    query: { step },
+  });
+  const list = getPathname({ locale, href: step("print") });
   const redirect = getPathname({
     locale,
     href: {
@@ -214,12 +251,7 @@ export default function Form({
   const moving = (node: ReactNode) => ({ failed: false, node });
   const arriving = pendingUploads.map(({ id: fileId, name, started }) => {
     const upload = uploads[fileId];
-    if (
-      !upload &&
-      (view.share?.joined || authenticated) &&
-      started &&
-      started > cutoff
-    )
+    if (!upload && authenticated && started && started > cutoff)
       return moving(
         <p key={fileId} className="truncate text-sm">
           {name} · {phone("uploading")}
@@ -281,13 +313,8 @@ export default function Form({
     <Note view={view} sync={sync} fallback={fallback} busy={setEditingNote} />
   );
   const otherDevice = !resumed && (
-    <Phone
-      view={view}
-      sync={sync}
-      shared={shared}
-      dimensions={dimensions}
+    <OtherDevice
       authenticated={authenticated}
-      disabled={busy}
       redirect={getPathname({ locale, href: "/order" })}
     />
   );
@@ -323,34 +350,49 @@ export default function Form({
       <LiveCart
         saved={view.saved}
         item={id}
+        fresh={!known}
         sync={sync}
-        shared={shared}
-        expires={view.share?.expires}
+        resumed={resumed}
         authenticated={authenticated}
       />
       <PrintEditor
         title={print("settings")}
         panel={panel}
         onPanel={setPanel}
-        back={
-          otherItems
-            ? { to: { pathname: "/order", query: { bag: 1 } }, place: "bag" }
-            : { to: "/", place: "home" }
-        }
+        home={home}
+        back={otherItems ? step("print") : undefined}
+        files={planned ? step("files") : undefined}
+        earlier={earlier.map(({ number, ...file }) => ({
+          ...toPhoto(file),
+          number,
+        }))}
+        onRemoveEarlier={async (fileId) => {
+          if (
+            await save(
+              removeNumberedFileAction(fileId).then((saved) => ({
+                ...view,
+                saved,
+              })),
+            )
+          )
+            setEarlier((all) => all.filter(({ id }) => id !== fileId));
+        }}
+        onContinue={() => leaveTo(list)}
         preparing={!hasSelection && saving}
         instructions={
           open &&
-          ((add, edit) => (
+          ((openFiles) => (
             <Instructions
-              add={add}
-              onEdit={edit}
+              onFiles={openFiles}
+              message={message}
+              setMessage={setMessage}
               timing={timing}
               view={view}
               sync={sync}
-              photos={strip}
-              product={product}
+              photos={numbered}
+              products={products}
               manual={manual}
-              onApplied={proceed}
+              onApplied={() => leaveTo(list)}
               errors={pendingUploads.some(
                 (f) => !!uploads[f.id]?.error || !uploads[f.id],
               )}
@@ -358,9 +400,8 @@ export default function Form({
           ))
         }
         notes={
-          (pinned || changed || shared || view.share?.joined) && (
+          (pinned || changed) && (
             <>
-              {(shared || view.share?.joined) && otherDevice}
               {pinned && note}
               {changed && (
                 <p role="alert">
@@ -391,7 +432,7 @@ export default function Form({
               {product.configuration.some(isRare) && (
                 <Options key={productId} rare {...options} />
               )}
-              {assisted && !fallback && !editingNote && (
+              {assisted && !planned && !fallback && !editingNote && (
                 <button
                   type="button"
                   className="text-link"
@@ -410,16 +451,16 @@ export default function Form({
         hint={print("limits", { size: formatFileSize(maxSize) })}
         photos={photos.map(({ photo }) => photo)}
         visible={visible.map(({ photo }) => photo)}
-        arriving={pendingUploads.map((pending) => ({
-          ...pending,
-          src: uploads[pending.id]?.error ? undefined : urls[pending.id],
-        }))}
+        arriving={incoming}
         accept={SUPPORTED_FILE_TYPES.join(",")}
         onAdd={(selected) => {
-          if (!hasSelection) setPanel("settings");
-          if (!hasSelection && assisted && !item.comment) {
+          if (!hasSelection && assisted && !planned && !item.comment) {
             setGuided(true);
             setFallback(false);
+          }
+          if (!hasSelection) {
+            setPanel("files");
+            window.history.replaceState(null, "", "#files");
           }
           timing.select(originals + selected.length);
           void add(selected);
@@ -685,7 +726,7 @@ export default function Form({
             disabled={busy || !!error || failed}
             onClick={review}
           >
-            {item.needsConfirmation ? help("confirm") : t("continue")}
+            {t("continue")}
           </button>
         }
       />

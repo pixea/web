@@ -309,6 +309,43 @@ test(
     await upload(customer, "buyer", { productId: "sample" });
     const bag = await customer.call("cart");
     const { itemId } = bag.items[0];
+    // The assistant refers to files by number, sees the price, then applies it.
+    assert.equal(bag.draft.itemId, itemId);
+    assert.deepEqual(
+      bag.draft.files.map((file) => file.number),
+      [1],
+    );
+    const request = {
+      draft: itemId,
+      saved: bag.saved,
+      request: "File 1 as one 10 × 15 cm print",
+      plan: {
+        items: [
+          {
+            product: "sample",
+            size: [100, 150],
+            options: [],
+            files: [
+              { from: 1, to: 1, each: 1, landscape: null, portrait: null },
+            ],
+          },
+        ],
+        budget: null,
+      },
+    };
+    const offer = await customer.call("print_instructions", request);
+    assert.equal(offer.applied, false);
+    assert.equal(offer.cents, 200);
+    assert.equal((await customer.call("cart")).files, undefined);
+    const { confirmation } = offer;
+    const applied = await customer.call("print_instructions", {
+      ...request,
+      confirmation,
+    });
+    assert.equal(applied.applied, true);
+    const numbered = await customer.call("cart");
+    assert.equal(numbered.items[0].needsConfirmation, true);
+    assert.equal(numbered.files[0].number, 1);
     const view = await customer.call("print_item", { itemId });
     assert.equal(view.item.files.items[0].size, original.length);
     assert(!JSON.stringify(view).includes("s3Key"));

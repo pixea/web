@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import { onlyLogo } from "../tests/letter.mjs";
 import { sweep } from "../retention/storage.mjs";
 import test from "node:test";
@@ -128,6 +129,7 @@ for (const locale of ["en", "sk"]) {
           buffer: readFileSync(p),
         })),
       );
+      await leaveFiles(page);
       const proceed = main.getByRole("button", {
         name: guest ? "Continue" : "Pokračovať",
         disabled: false,
@@ -958,6 +960,7 @@ test("the live shop hides unapproved terms and takes no orders without them", as
       mimeType: "image/jpeg",
       buffer: readFileSync("public/family.jpg"),
     });
+  await leaveFiles(page);
   await main.getByRole("button", { name: "Continue", disabled: false }).click();
   await main.getByRole("link", { name: "Edit item" }).waitFor();
   assert.equal(await main.locator("input[name=email]").count(), 0);

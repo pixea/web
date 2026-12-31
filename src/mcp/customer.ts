@@ -21,7 +21,9 @@ import {
   confirmSettings,
   suggest,
 } from "@/hooks/useCart/instructions";
-import { plan } from "@/shop/instructions/plan";
+import { orderPlan } from "@/shop/instructions/plan";
+import { requestLimit } from "@/shop/instructions/check";
+import { planned, scope } from "@/shop/request";
 import { saveAccountAction } from "@/app/[locale]/auth/actions";
 import { placeOrder, recoverOrder } from "@/app/[locale]/order/actions";
 import { printSelection } from "@/app/[locale]/gallery/[id]/print";
@@ -50,7 +52,6 @@ import { reviewCorrection } from "@/shop/corrections/actions";
 import { draft } from "@/shop/corrections/compare";
 import { selectPhotos, splitDelivery } from "@/studios/delivery";
 import { originals, sharedGallery } from "@/studios/server";
-import { inviteAction, endSharingAction } from "@/hooks/useCart/sharing";
 import en from "../../content/en.json";
 import sk from "../../content/sk.json";
 import { db } from "./oauth";
@@ -103,6 +104,15 @@ async function cartView(c: Context) {
   const cart = await readCart();
   if (!cart) return { items: [] };
   const q = await quoteCart(cart);
+  const draft = cart.content.items?.findLast(
+    (item) => !planned(cart.content, item.id) && item.files?.items.length,
+  )?.id;
+  const numbered = (id?: string) =>
+    scope(cart.content, id)?.files.map(({ id, number, name }) => ({
+      photoId: id,
+      number,
+      name,
+    }));
   return {
     cartId: cart.content.id,
     saved: cart.content.saved,
@@ -114,11 +124,12 @@ async function cartView(c: Context) {
       needsConfirmation: i.needsConfirmation,
       total: q?.lines.find((l) => l.item.id === i.id)?.cents,
     })),
+    files: numbered(),
+    draft: draft && { itemId: draft, files: numbered(draft) },
     revision: q?.revision,
     subtotal: q?.subtotal,
     currency: "EUR",
     web: c.origin + "/en/order",
-    shareId: cart.content.share?.id,
     undoId: cart.content.undo?.id,
   };
 }
@@ -485,14 +496,23 @@ export const customerTools = [
   ),
   tool(
     "print_instructions",
-    "Preview structured printing instructions. Pass the approved confirmation from the preview to apply.",
-    { itemId: id, saved: id, plan, confirmation: id.optional() },
+    "Preview how numbered files become print items. The cart lists the file numbers. Set draft to an item holding new files, or omit it to change the order so far. Pass the approved confirmation from the preview to apply.",
+    {
+      draft: id.optional(),
+      saved: id,
+      request: z.string().max(requestLimit),
+      plan: orderPlan,
+      confirmation: id.optional(),
+    },
     "edit",
     async (a) => {
-      const { token, ...result } = required(
-        await suggest(a.itemId, a.saved, a.plan, a.confirmation),
+      const result = await suggest(
+        { draft: a.draft, saved: a.saved, text: a.request, order: a.plan },
+        a.confirmation ? { token: a.confirmation } : undefined,
       );
-      return { ...result, confirmation: token };
+      if ("error" in result) return result;
+      const { token, ...rest } = result;
+      return { ...rest, confirmation: token };
     },
   ),
   tool(
@@ -514,31 +534,6 @@ export const customerTools = [
     "edit",
     async (a, c) => {
       await confirmSettings(a.itemId, a.saved, a.cents);
-      return cartView(c);
-    },
-  ),
-  tool(
-    "pair_phone",
-    "Grant a phone temporary upload access to this item. After approval Pixea shows the private QR code only in your browser.",
-    item,
-    "review",
-    async (a, c) => {
-      const { token } = await inviteAction(a.itemId, a.productId, a.cartId);
-      return {
-        paired: false,
-        invitationCreated: true,
-        privatePhone: c.origin + "/phone/" + c.locale + "#" + token,
-      };
-    },
-    { review: async (a, c) => ({ ...a, cart: await cartView(c) }) },
-  ),
-  tool(
-    "end_sharing",
-    "Stop a linked phone from editing your cart.",
-    { shareId: id },
-    "edit",
-    async (a, c) => {
-      await endSharingAction(a.shareId);
       return cartView(c);
     },
   ),

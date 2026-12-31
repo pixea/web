@@ -5,11 +5,8 @@ import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
-import { CartExpired, hasSharedCart, readCart } from "@/db/cart";
-import {
-  endSharingAction,
-  leaveSharedCartAction,
-} from "@/hooks/useCart/sharing";
+import { CartExpired, hasSharedCart } from "@/db/cart";
+import { leaveSharedCartAction } from "@/hooks/useCart/sharing";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -86,15 +83,6 @@ async function revoke(id: string) {
   revalidatePath("/[locale]/receipt/[id]", "page");
 }
 
-async function cartAccess() {
-  const cart = await readCart();
-  if (await hasSharedCart())
-    return { mode: "joined", id: cart?.access?.id } as const;
-  const share = cart?.content.share;
-  if (share && share.expires > Date.now())
-    return { mode: "sharing", id: share.id } as const;
-}
-
 export default async function Receipt({
   params,
 }: {
@@ -141,7 +129,7 @@ export default async function Receipt({
     order.photoExpires !== null &&
     order.photoExpires <= new Date().getTime() &&
     !order.photoHold;
-  const access = expired ? await cartAccess() : undefined;
+  const borrowed = expired && (await hasSharedCart());
   async function reorder() {
     "use server";
     const original = await personalOrder(id);
@@ -154,12 +142,8 @@ export default async function Receipt({
     )
       return refresh();
     try {
-      if (access) {
-        const current = await cartAccess();
-        if (current?.mode === access.mode && current.id === access.id) {
-          if (access.mode === "joined") await leaveSharedCartAction();
-          else await endSharingAction(access.id);
-        }
+      if (borrowed) {
+        await leaveSharedCartAction();
         return refresh();
       }
       if (await hasSharedCart()) return refresh();
@@ -514,13 +498,11 @@ export default async function Receipt({
             </span>
             <div className="min-w-0 flex-[1_1_16rem]">
               <h2>{photos("goneTitle")}</h2>
-              <p className="mt-1">{photos(access?.mode ?? "gone")}</p>
+              <p className="mt-1">{photos(borrowed ? "joined" : "gone")}</p>
             </div>
             <form action={reorder}>
               <button type="submit" className="btn btn-main">
-                {photos(
-                  access?.mode === "joined" ? "own" : access ? "stop" : "again",
-                )}
+                {photos(borrowed ? "own" : "again")}
               </button>
             </form>
           </section>

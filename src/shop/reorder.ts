@@ -1,4 +1,4 @@
-import { startCart, editCart, readCart, CartExpired } from "@/db/cart";
+import { startCart, editCart, readCart } from "@/db/cart";
 import { personalOrder } from "@/shop/orders";
 export async function repeatExpired(id: string) {
   const original = await personalOrder(id);
@@ -12,8 +12,6 @@ export async function repeatExpired(id: string) {
   const bag = (await readCart()) ?? (await startCart());
   if (bag.access) return false;
   await editCart((draft) => {
-    if (draft.share && draft.share.expires > new Date().getTime())
-      throw new CartExpired();
     for (const { item } of original.snapshot.lines) {
       (draft.items ??= []).push({
         id: crypto.randomUUID(),

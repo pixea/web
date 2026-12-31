@@ -23,7 +23,6 @@ export const coverage = [
     [],
     "Cart and account recovery, order status, corrections and feedback",
   ],
-  ["customer", ["phone/[locale]"], [], "Scoped guest phone pairing"],
   [
     "customer",
     ["gallery", "gallery/[id]"],
@@ -112,7 +111,6 @@ const remote = {
     "cart print_item quote_prints find_pickup_points upload_photo crop_preview set_size set_option set_copies set_crop switch_product remove_photo remove_item mix_sizes batch_copies undo_print print_instructions print_note confirm_settings checkout review_status",
   about: "shop_information ask_shop",
   auth: "account update_account recover_order my_orders receipt reply_to_shop reorder feedback withdraw_feedback correction_draft correction_upload respond_to_correction",
-  "phone/[locale]": "pair_phone end_sharing",
   gallery:
     "shared_galleries shared_photos print_selection download_selection gallery_preview",
   "gallery/manage":
