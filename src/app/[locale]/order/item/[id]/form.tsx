@@ -25,6 +25,7 @@ import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
 import { percentage } from "@/shop/copy";
 import { getPathname } from "@/i18n/routing";
+import { useReady } from "@/hooks/useReady";
 import { leaveTo } from "@/lib/loading";
 import {
   formatFileSize,
@@ -74,6 +75,7 @@ export default function Form({
   start?: boolean;
 }) {
   const t = useTranslations("OrderItem");
+  const ready = useReady();
   const help = useTranslations("Instructions");
   const [guided, setGuided] = useState(
     assisted &&
@@ -175,8 +177,15 @@ export default function Form({
     setFilter,
     keepSize,
   } = usePhotoSelection(view, save, urls, printSize, numberOf);
+  // The bag can list a photo before its own upload has been confirmed.
+  const attaching =
+    saving || Object.values(uploads).some((upload) => upload && !upload.error);
   const busy =
-    saving || editingNote || confirming || waiting || pendingUploads.length > 0;
+    attaching ||
+    editingNote ||
+    confirming ||
+    waiting ||
+    pendingUploads.length > 0;
 
   const [switched, setSwitched] = useState(false);
   const hasSelection = !!(files.items.length || pendingUploads.length);
@@ -399,6 +408,7 @@ export default function Form({
               errors={pendingUploads.some(
                 (f) => !!uploads[f.id]?.error || !uploads[f.id],
               )}
+              confirming={attaching}
             />
           ))
         }
@@ -428,7 +438,7 @@ export default function Form({
                     view={view}
                     sizes={others}
                     bag={bag}
-                    disabled={busy || !!error || failed}
+                    disabled={!ready || busy || !!error || failed}
                   />
                 )}
               {!pinned && note}
@@ -680,7 +690,7 @@ export default function Form({
               view={view}
               sync={sync}
               bag={bag}
-              disabled={busy || !!error || failed}
+              disabled={!ready || busy || !!error || failed}
             />
           )
         }
@@ -726,7 +736,7 @@ export default function Form({
           <button
             type="button"
             className="btn btn-main shrink-0"
-            disabled={busy || !!error || failed}
+            disabled={!ready || busy || !!error || failed}
             onClick={review}
           >
             {t("continue")}

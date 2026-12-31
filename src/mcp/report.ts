@@ -1,5 +1,9 @@
 import type { Edition } from "@/shop/accounting/month";
-export function exportResult(origin: string, period: string, report: Edition) {
+export function exportResult<T extends Pick<Edition, "revision">>(
+  origin: string,
+  period: string,
+  report: T,
+) {
   return {
     report,
     download:

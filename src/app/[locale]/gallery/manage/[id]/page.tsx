@@ -3,14 +3,16 @@ import { Button, Container, Heading, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { and, eq, sql } from "drizzle-orm";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import getDb from "@/db";
-import { galleryPhotos } from "@/db/schema";
 import { capacity } from "@/studios/delivery";
-import { invitation, managedGallery, site } from "@/studios/server";
+import {
+  managedPhotos,
+  invitation,
+  managedGallery,
+  site,
+} from "@/studios/server";
 import { manage } from "../../actions";
 import { deadlineLabel } from "@/studios/deadline";
 import Confirm from "./confirm";
@@ -30,18 +32,7 @@ export default async function Manager({
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
   const deadline = deadlineLabel(gallery.expiresAt, locale);
-  const rows = await getDb()
-    .select()
-    .from(galleryPhotos)
-    .where(
-      and(
-        eq(galleryPhotos.galleryId, id),
-        sql`(ready=1 or julianday(created)>julianday('now','-1 hour'))`,
-      ),
-    )
-    .orderBy(galleryPhotos.created, galleryPhotos.id);
-  const photos = rows.filter((row) => row.ready);
-  const pending = rows.filter((row) => !row.ready);
+  const { rows, photos, pending } = await managedPhotos(id);
   const change = manage.bind(null, id, gallery.revision);
   return (
     <Container className="w-full mt-5">

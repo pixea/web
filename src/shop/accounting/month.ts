@@ -9,12 +9,7 @@ export function validPeriod(period: string, now = Date.now()) {
 }
 
 type Kind =
-  | "advance"
-  | "supply"
-  | "correction"
-  | "transfer"
-  | "collection"
-  | "refund";
+  "advance" | "supply" | "correction" | "transfer" | "collection" | "refund";
 type Routing = {
   providerId: string | null;
   messageId: string | null;
@@ -210,6 +205,18 @@ export async function monthly(
 }
 
 export type Edition = Awaited<ReturnType<typeof monthly>>;
+export async function editions(db: D1Database, period: string) {
+  if (!validPeriod(period)) throw Error("Invalid month");
+  return (
+    await db
+      .prepare(
+        "SELECT generated,revision FROM accountingReport WHERE period=? ORDER BY generated DESC, revision",
+      )
+      .bind(period)
+      .all<{ generated: string; revision: string }>()
+  ).results;
+}
+
 export async function saved(
   db: D1Database,
   period: string,

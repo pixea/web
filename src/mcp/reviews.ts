@@ -1,3 +1,4 @@
+import { word } from "@/shop/settings/fields";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { db, hash, random, sign, type Grant } from "./oauth";
 import { cleaned, Problem, required, type Context, type Tool } from "./tools";
@@ -135,6 +136,8 @@ export async function resolveReview(
   grant: Grant,
   tools: Tool[],
   decision?: string,
+  confirmation?: string,
+  logo?: FormDataEntryValue | null,
 ) {
   const r = await read(id, grant);
   if (r.state !== "waiting" || !r.payload)
@@ -150,6 +153,23 @@ export async function resolveReview(
   if (!decision)
     return { name: tool.name, description: tool.description, review };
   const yes = decision === "approve";
+  if (
+    yes &&
+    tool.name === "save_shop_details" &&
+    confirmation?.trim().toLowerCase() !== word
+  )
+    throw new Problem("Type the confirmation word in Pixea before saving.");
+  const pickLogo =
+    tool.name === "save_studio" && (args as { pickLogo?: boolean }).pickLogo;
+  if (
+    yes &&
+    pickLogo &&
+    (!(logo instanceof File) ||
+      !logo.size ||
+      logo.size > 500000 ||
+      !["image/png", "image/jpeg"].includes(logo.type))
+  )
+    throw new Problem("Choose a PNG or JPEG logo up to 500 kB.");
   const record = receipt(args, review);
   const sealed = yes ? await seal(record, "receipt:" + id, "65m") : null;
   const now = Date.now();
@@ -179,6 +199,8 @@ export async function resolveReview(
     grant,
     locale,
     operationId: record.operationId,
+    confirmation,
+    logo: pickLogo && logo instanceof File ? logo : undefined,
   };
   let result: Outcome;
   let started = false;

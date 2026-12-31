@@ -3,13 +3,13 @@ import { getPathname } from "@/i18n/routing";
 import { z } from "zod";
 import getDb from "@/db";
 import { auth } from "@/auth";
-import { managedGallery, originals, photographer } from "@/studios/server";
+import { managedGallery, managedPhotos, photographer } from "@/studios/server";
 import { listGalleries } from "@/studios/gallery-list";
 import { createGallery, manage } from "@/studios/actions";
 import { saveStudio } from "@/studios/brand";
 import { capacity } from "@/studios/delivery";
 import { attachment, fetchPhoto, upload } from "./upload";
-import { card, form, page, revision, required, tool } from "./tools";
+import { Problem, card, form, page, revision, required, tool } from "./tools";
 
 const galleryId = z.uuid();
 const mutation = { galleryId, revision };
@@ -53,23 +53,32 @@ export const professionalTools = [
     "Read approved studio branding, URL and capacity.",
     {},
     "read",
-    async () => {
+    async (_, c) => {
       const { name, slug, accent, logo } = required(await photographer());
-      return { name, slug, accent, hasLogo: !!logo, capacity };
+      return {
+        name,
+        slug,
+        accent,
+        hasLogo: !!logo,
+        capacity,
+        manageAt:
+          c.origin + getPathname({ locale: c.locale, href: "/gallery/manage" }),
+      };
     },
   ),
   tool(
     "save_studio",
-    "Update studio name, fixed subdomain, accent and optional logo.",
+    "Update studio name, fixed subdomain, accent and optional logo. Use pickLogo to choose a file during approval.",
     {
       name: z.string().min(1).max(60),
       slug: z.string().optional(),
       accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
       file: attachment.optional(),
       removeLogo: z.boolean().optional(),
+      pickLogo: z.boolean().optional(),
     },
     "review",
-    async (a) =>
+    async (a, c) =>
       saveStudio(
         "",
         form({
@@ -77,15 +86,23 @@ export const professionalTools = [
           slug: a.slug,
           accent: a.accent,
           remove: a.removeLogo ? "yes" : null,
-          logo: a.file && (await fetchPhoto(a.file, 500000)),
+          logo: a.pickLogo
+            ? required(c.logo)
+            : a.file && (await fetchPhoto(a.file, 500000)),
         }),
       ),
     {
       attachment: true,
-      review: async (a) => ({
-        ...a,
-        file: a.file?.file_name ?? (a.file ? "Replace logo" : undefined),
-      }),
+      review: async (a) => {
+        if ([a.file, a.pickLogo, a.removeLogo].filter(Boolean).length > 1)
+          throw new Problem("Choose just one logo operation.");
+        const { name, slug, accent, logo } = required(await photographer());
+        return {
+          previous: { name, slug, accent, hasLogo: !!logo },
+          ...a,
+          file: a.file?.file_name ?? (a.file ? "Replace logo" : undefined),
+        };
+      },
     },
   ),
   tool(
@@ -108,16 +125,30 @@ export const professionalTools = [
   ),
   tool(
     "gallery",
-    "Inspect a managed gallery with cover, capacity, revision and protected downloads.",
+    "Inspect ready photos and unfinished uploads. Retry with upload_photo and pendingId or cancel with manage_gallery remove.",
     { galleryId, page },
     "read",
     async (a, c) => {
       const g = await describe(a.galleryId);
-      const photos = await originals(a.galleryId);
+      const { photos, pending, rows } = await managedPhotos(a.galleryId);
       return {
         ...g,
         capacity,
         count: photos.length,
+        remaining: capacity - rows.length,
+        pendingCount: pending.length,
+        pending: pending
+          .slice((a.page - 1) * 40, a.page * 40)
+          .map(({ id, name, size, created }) => ({ id, name, size, created })),
+        manageAt:
+          c.origin +
+          getPathname({
+            locale: c.locale,
+            href: {
+              pathname: "/gallery/manage/[id]",
+              params: { id: a.galleryId },
+            },
+          }),
         photos: photos.slice((a.page - 1) * 40, a.page * 40).map((p) => ({
           ...p,
           download:
@@ -135,10 +166,18 @@ export const professionalTools = [
   tool(
     "upload_photo",
     "Add an original to a private gallery. Omit file to open the private Pixea uploader.",
-    { galleryId, file: attachment.optional() },
+    { galleryId, pendingId: z.uuid().optional(), file: attachment.optional() },
     "edit",
     async (a, c) =>
-      upload(c, { kind: "gallery", galleryId: a.galleryId }, a.file),
+      upload(
+        c,
+        {
+          kind: "gallery",
+          galleryId: a.galleryId,
+          ...(a.pendingId && { pendingId: a.pendingId }),
+        },
+        a.file,
+      ),
     { attachment: true },
   ),
   tool(
@@ -171,7 +210,15 @@ export const professionalTools = [
       if (!(await manage(a.galleryId, a.revision, form(a)))) return false;
       return {
         ...(await describe(a.galleryId)),
-        manageAt: c.origin + "/en/gallery/manage/" + a.galleryId,
+        manageAt:
+          c.origin +
+          getPathname({
+            locale: c.locale,
+            href: {
+              pathname: "/gallery/manage/[id]",
+              params: { id: a.galleryId },
+            },
+          }),
       };
     },
     {

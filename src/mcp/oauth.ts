@@ -1,3 +1,4 @@
+import { liveMcp } from "../../mcp/paths.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Session } from "next-auth";
@@ -42,6 +43,7 @@ export const json = (
   extra: Record<string, string> = {},
 ) => Response.json(data, { status, headers: { ...headers, ...extra } });
 export function enabled(url: URL) {
+  if (liveMcp(url.origin, process.env)) return true;
   if (process.env.PIXEA_ENVIRONMENT === "preview")
     return url.origin === "https://dev.pixea.sk";
   return (
@@ -177,7 +179,7 @@ export async function identity(grant: Grant) {
   const id = grant.principal.slice(2);
   if (grant.principal.startsWith("g:")) {
     if (grant.server === "customer" && grant.identity === sign(id))
-      return { session: null, guest: id };
+      return { session: null, guest: id, guestConnection: grant.id };
     return;
   }
   const user = await getDb().query.users.findFirst({
@@ -294,7 +296,7 @@ export async function exchange(
     : [hash(p.get("refresh_token") || "")];
   const result = await db()
     .prepare(
-      "UPDATE mcpGrant SET code=NULL, access=?, refresh=?, until=?, expires=created+604800000 WHERE server=? AND origin=? AND client=? AND expires>? AND " +
+      "UPDATE mcpGrant SET code=NULL, access=?, refresh=?, until=?, expires=created+? WHERE server=? AND origin=? AND client=? AND expires>? AND " +
         match +
         " RETURNING id",
     )
@@ -302,6 +304,7 @@ export async function exchange(
       hash(access_token),
       hash(refresh_token),
       now + 900000,
+      liveMcp(origin, process.env) ? 86400000 : 604800000,
       server,
       origin,
       client,

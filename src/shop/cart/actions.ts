@@ -34,6 +34,19 @@ const pendingFile = z.object({
   name: z.string().min(1).max(512),
 });
 
+async function activeProduct(id: string): Promise<Product> {
+  const product = await getDb().query.products.findFirst({
+    where: eq(products.id, identifier.parse(id)),
+  });
+  if (
+    !product ||
+    product.status !== "active" ||
+    !product.pricing.formula?.trim()
+  )
+    throw new Error("Product unavailable");
+  return product;
+}
+
 async function changeItem(
   id: string,
   productId: string,
@@ -47,15 +60,7 @@ async function changeItem(
   expectedRevision?: string,
 ) {
   identifier.parse(id);
-  const product = await getDb().query.products.findFirst({
-    where: eq(products.id, identifier.parse(productId)),
-  });
-  if (
-    !product ||
-    product.status !== "active" ||
-    !product.pricing.formula?.trim()
-  )
-    throw new Error("Product unavailable");
+  const product = await activeProduct(productId);
   const cart = await editCart((cart) => {
     if (expectedRevision && expectedRevision !== cart.saved)
       throw new Error("Cart changed");
@@ -131,9 +136,16 @@ export async function addFileToCartItemAction(
   )
     throw new Error("Unsupported file");
 
-  const existing = cart.content.items
-    ?.find((item) => item.id === cartItemId)
-    ?.files?.items.find((file) => file.s3Key === s3Key);
+  const line = cart.content.items?.find((item) => item.id === cartItemId);
+  const existing = line?.files?.items.find((file) => file.s3Key === s3Key);
+  // Storing the photo usually adds it already. Confirming that changes
+  // nothing, so a price the customer is waiting for stays valid.
+  if (
+    line?.productId === productId &&
+    existing?.id === id &&
+    !line.pendingUploads?.some((entry) => entry.id === id)
+  )
+    return editorView(cart.content, await activeProduct(productId), line);
   if (
     !existing &&
     !s3Key.startsWith("gallery/") &&
