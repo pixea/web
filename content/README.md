@@ -6,7 +6,7 @@ Previews and local runs show unapproved text with a draft notice, so it can be r
 
 Use Markdown paragraphs, headings, lists, emphasis and links with `https:`, `mailto:` or `tel:` destinations. Leave the page title to the layout. Unsupported content, including HTML, images and unsafe links, withholds the whole page.
 
-Use only confirmed public details in `contact.json`. Enter the phone with its international prefix. An empty field hides that contact method.
+Admins change the shop's email, phone, address and company details on the shop details page. `shop.json` holds the values used until the first change. Never write these details into the texts. Use `{{name}}`, `{{seat}}`, `{{companyId}}`, `{{taxId}}`, `{{vatId}}`, `{{register}}`, `{{shop}}`, `{{email}}`, `{{phone}}` and `{{tel}}`. Changing a detail changes the fingerprint of the texts, so customers in checkout review them again. Older orders keep theirs.
 
 The contact form delivers to the configured email in production only. Replies go to the customer's address. Each Cloudflare location allows five attempts per IP per minute. Use `browser/contact.mjs` to check delivery and retries with a local inbox. Branch previews never send the form to the shop.
 

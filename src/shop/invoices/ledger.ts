@@ -1,3 +1,4 @@
+import { loadShop } from "../../lib/shop-details.ts";
 import { ProviderError, type Provider } from "../verteco/client.ts";
 import { dispatch, plan } from "../verteco/queue.ts";
 import { noteFailure } from "./attention.ts";
@@ -111,6 +112,7 @@ export async function issue(
     command,
     retry < 0 ? history : history.slice(0, retry),
     now,
+    (await loadShop(db)).seller,
     structured ? "verteco" : undefined,
   );
   if (retry >= 0) {

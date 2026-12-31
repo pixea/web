@@ -57,7 +57,7 @@ export async function placeOrder(
     if (!config || digest([config, merchant()]) !== reviewedShipping)
       return { error: "changed" } as const;
     const locale = (await getLocale()) as Locales;
-    const version = termsVersion(locale);
+    const version = await termsVersion(locale);
     if (!version || agreedTerms !== version)
       return { error: "changed" } as const;
     const fees = shippingQuote(config, details);

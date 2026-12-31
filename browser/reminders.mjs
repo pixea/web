@@ -1,3 +1,4 @@
+import { defaults } from "../src/lib/shop-details.ts";
 import { readFileSync } from "node:fs";
 import { selection } from "../retention/cart-summary.mjs";
 import { returnToken } from "../retention/resume.mjs";
@@ -129,7 +130,17 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     await save(bag);
     const message = (content) =>
       selection(db, content, locale).then((summary) =>
-        reminder(origin, locale, AUTH_SECRET, id, email, content, now, summary),
+        reminder(
+          defaults,
+          origin,
+          locale,
+          AUTH_SECRET,
+          id,
+          email,
+          content,
+          now,
+          summary,
+        ),
       );
     const deliver = async (content) => {
       await save(content);

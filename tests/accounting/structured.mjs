@@ -1,4 +1,5 @@
 import { prepare } from "../../src/shop/invoices/model.ts";
+import { defaults } from "../../src/lib/shop-details.ts";
 import { ubl } from "../../src/shop/verteco/ubl.ts";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -85,6 +86,7 @@ export function examples() {
       typeof request === "function" ? request() : request,
       docs,
       now,
+      defaults.seller,
       "verteco",
     );
     docs.push({

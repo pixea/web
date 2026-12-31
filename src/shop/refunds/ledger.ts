@@ -4,12 +4,7 @@ import { file, recipient, upload } from "./bank.ts";
 
 type Bank = NonNullable<ReturnType<typeof fioCredentials>>;
 type Status =
-  | "draft"
-  | "submitting"
-  | "review"
-  | "pending"
-  | "settled"
-  | "rejected";
+  "draft" | "submitting" | "review" | "pending" | "settled" | "rejected";
 export type Refund = {
   creditId: string;
   number: string;
@@ -34,7 +29,7 @@ const available = `WITH credits AS (
  WHERE c.kind='correction' AND c.grossCents<0 AND c.currency='EUR' AND s.currency='EUR'
  AND json_extract(o.snapshot,'$.invoicePolicy')='PX-SK-1'
  AND json_extract(o.snapshot,'$.terms.invoiceDelivery')='pdf-and-paper-v1'
- AND c.sellerId='36487708' AND s.grossCents=o.total
+ AND s.grossCents=o.total
  AND c.sellerId=json_extract(c.snapshot,'$.seller.companyId')
  AND json_extract(c.snapshot,'$.reference')=o.reference AND json_extract(s.snapshot,'$.reference')=o.reference
  AND json_extract(c.snapshot,'$.buyer')=json_extract(s.snapshot,'$.buyer')

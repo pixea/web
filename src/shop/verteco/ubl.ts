@@ -1,10 +1,11 @@
 import { isValidIBAN } from "ibantools";
-import { seller } from "../../lib/seller.ts";
+import type { Seller } from "../../lib/shop-details.ts";
 import {
   billing,
   structuredRequired,
   vat,
   type Billing,
+  type Details,
   type Issued,
   type Position,
 } from "../invoices/model.ts";
@@ -18,7 +19,11 @@ const category = "<cbc:ID>S</cbc:ID><cbc:Percent>23</cbc:Percent>" + tax;
 export const sender = "0245:2020015547";
 
 type Company = Extract<Billing, { type: "business" }>;
-export function recipient(input: Billing, date: string) {
+export function recipient(
+  input: Billing,
+  date: string,
+  seller: Pick<Seller, "taxId" | "companyId">,
+) {
   const buyer = billing.parse(input);
   if (
     buyer.type !== "business" ||
@@ -51,13 +56,13 @@ function amount(field: string, cents: number) {
   return `<cbc:${field} currencyID="EUR">${(cents / 100).toFixed(2)}</cbc:${field}>`;
 }
 
-function party(p: Company | typeof seller) {
+function party(p: Company | Details["seller"]) {
   const extra =
     "additional" in p && p.additional
       ? `<cbc:AdditionalStreetName>${escape(p.additional)}</cbc:AdditionalStreetName>`
       : "";
   const registered =
-    "register" in p
+    "register" in p && p.register
       ? `<cbc:CompanyLegalForm>${escape(p.register)}</cbc:CompanyLegalForm>`
       : "";
   return `<cac:Party>
@@ -173,10 +178,11 @@ function amounts(doc: Issued) {
 
 export function ubl(doc: Issued, account?: string) {
   const d = doc.snapshot;
-  const buyer = recipient(d.buyer, doc.issueDate);
+  const { seller } = d;
+  const buyer = recipient(d.buyer, doc.issueDate, seller);
   if (
     d.structuredDelivery !== "verteco" ||
-    JSON.stringify(d.seller) !== JSON.stringify(seller) ||
+    !seller.register ||
     sender !== "0245:" + seller.taxId ||
     !/^PX-[FZD]-\d{4}-\d{6,}$/.test(doc.number) ||
     !/^\d{10}$/.test(d.reference)

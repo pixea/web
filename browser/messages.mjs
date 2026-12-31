@@ -474,7 +474,9 @@ for (const locale of ["en", "sk"]) {
       await box.fill(ask);
       await thread.getByRole("button").click();
       await thread.getByText(ask, { exact: true }).waitFor();
-      await thread.getByRole("status").waitFor();
+      const toast = (text) =>
+        thread.page().locator(".toast-viewport li").filter({ hasText: text });
+      await toast(sk ? "Správa odoslaná." : "Message sent.").waitFor();
       assert.equal(await box.inputValue(), "");
       const notification = mail.at(-1);
       assert.equal(notification.to, "staff@example.invalid");
@@ -580,7 +582,9 @@ for (const locale of ["en", "sk"]) {
       await buyer.clearCookies();
       await box.fill("Session expired");
       await thread.getByRole("button").click();
-      await thread.getByRole("alert").waitFor();
+      await toast(
+        sk ? "Správu sa nepodarilo odoslať." : "Couldn’t send your message.",
+      ).waitFor();
       assert.equal(
         await db
           .prepare(

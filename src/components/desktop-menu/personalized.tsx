@@ -11,7 +11,7 @@ import { DropdownMenu } from "@radix-ui/themes";
 import { Session } from "next-auth";
 import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/[locale]/auth/actions";
-import { RoleBadge, type AccountRole } from "@/components/account-role";
+import { RoleBadges, type AccountRole } from "@/components/account-role";
 import useAccountItems from "@/hooks/useAccountItems";
 import useAuthUrl from "@/hooks/useAuthUrl";
 
@@ -21,7 +21,7 @@ const Personalized = ({
   compact = false,
 }: {
   session?: Session | null;
-  role: AccountRole;
+  role: AccountRole[];
   compact?: boolean;
 }) => {
   const t = useTranslations("Header");
@@ -34,7 +34,7 @@ const Personalized = ({
       <Link
         href={authUrl}
         aria-label={t("login")}
-        className={`nav-item ${compact ? "max-[399px]:!px-2 max-[359px]:!px-1.5" : ""}`}
+        className={`nav-item ${compact ? "max-[439px]:!px-2 max-[419px]:!px-1.5" : ""}`}
         data-signed-in="false"
       >
         <UserCircleIcon className="size-5" aria-hidden />
@@ -53,18 +53,22 @@ const Personalized = ({
         <button
           type="button"
           aria-label={`${t("accountItems.account")}: ${identity}`}
-          className={`group/account nav-item ${compact ? "max-[399px]:!px-2 max-[359px]:!gap-1 max-[359px]:!px-1.5" : ""}`}
+          className={`group/account nav-item ${compact ? "max-[439px]:!px-2 max-[419px]:!gap-1 max-[419px]:!px-1.5" : ""}`}
           data-signed-in="true"
         >
           <UserCircleSolidIcon className="size-5" aria-hidden />
           <span className={labelClass}>{t("accountItems.account")}</span>
           <ChevronDownIcon
             aria-hidden
-            className={`size-4 motion-safe:transition-transform group-data-[state=open]/account:rotate-180 ${compact ? "max-[359px]:hidden" : ""}`}
+            className={`size-4 motion-safe:transition-transform group-data-[state=open]/account:rotate-180 ${compact ? "max-[419px]:hidden" : ""}`}
           />
         </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" size="2" className="min-w-64 max-w-[min(20rem,calc(100vw-1.5rem))]">
+      <DropdownMenu.Content
+        align="end"
+        size="2"
+        className="min-w-64 max-w-[min(20rem,calc(100vw-1.5rem))]"
+      >
         <DropdownMenu.Label className="max-w-[min(18rem,calc(100vw-3.5rem))] !flex !h-auto !flex-col !items-stretch !gap-0.5 !whitespace-normal !py-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
             {t("signedIn")}
@@ -73,7 +77,7 @@ const Personalized = ({
             <span className="min-w-0 text-base font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
               {identity}
             </span>
-            <RoleBadge role={role} />
+            <RoleBadges roles={role} />
           </span>
           {name && email && (
             <span className="truncate text-sm font-normal text-[var(--muted)]">

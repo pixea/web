@@ -6,7 +6,7 @@ import getDb from "@/db";
 import { createOrderLink } from "@/db/order-access";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import { guaranteeFile, termsFile } from "@/lib/policies";
-import { support, supportLinks } from "@/lib/support";
+import { contactLinks, loadShop } from "@/lib/shop-details";
 import { getResend } from "@/emails";
 import {
   steps,
@@ -84,6 +84,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   const to = staff ? process.env.PIXEA_STAFF_EMAIL : order.email;
   if (!origin || !to || !/^https:\/\/[a-z0-9.-]+$/i.test(origin))
     throw Error("Missing mail settings");
+  const shop = await loadShop(getDb().$client);
   if (!staff && message.id.startsWith("invoice-")) {
     const invoice = await documentById(
       getDb().$client,
@@ -95,7 +96,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       order.email !== order.snapshot.checkout.email
     )
       throw Error("Check buyer");
-    return invoiceNotice(origin, order, message);
+    return invoiceNotice(origin, order, message, shop);
   }
   const { snapshot, reference } = order;
   const locale = staff ? "sk" : (message.locale ?? snapshot.locale);
@@ -114,7 +115,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     message.revision === 0;
   const replyTo =
     !staff && !cancelled ? await replyAddress(order.id) : undefined;
-  const address = replyTo ?? support.email ?? undefined;
+  const address = replyTo ?? shop.email;
   const payment = snapshot.checkout.payment;
   const adjusted = !order.paid && (await credited(getDb().$client, order.id));
   let title: string = t.status[status];
@@ -245,11 +246,12 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     (staff
       ? "/sk/objednavky/" + order.id + (alert ? "#conversation" : "")
       : await createOrderLink(order.id, locale, undefined, personal));
-  const help = staff ? [] : supportLinks(locale, reference);
+  const help = staff ? [] : contactLinks(shop, locale, reference);
   const underway = !staff && !cancelled && !correction && !personal;
   const listed = [...shipment, ...details, ...(amount ? [amount] : [])];
   const html = compile({
     locale,
+    shop,
     title,
     preview: intro || summary,
     aside: t.order + " " + reference,
@@ -278,7 +280,10 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     attachments: [
       ...attached,
       ...(first && snapshot.terms
-        ? [termsFile(locale), await guaranteeFile(locale)]
+        ? [
+            await termsFile(locale, snapshot.terms.version),
+            await guaranteeFile(locale),
+          ]
         : []),
     ],
     text: [
@@ -296,7 +301,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       terms,
       stop && [advert[locale], letter.stop + " " + stop].join("\n"),
       !staff && [t.help, contactLine(help)].join(" "),
-      imprint(locale).join("\n"),
+      imprint(locale, shop).join("\n"),
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -319,26 +324,28 @@ async function direct(message: Message) {
     (!reply || reply.contact !== to || reply.subject !== subject)
   )
     throw Error("Missing reply address");
-  const intro = support.email ? letters[locale].reply : "";
+  const shop = await loadShop(db);
+  const intro = letters[locale].reply;
   return {
     from: "Pixea <no-reply@pixea.sk>",
-    replyTo: reply?.replyTo ?? support.email ?? undefined,
+    replyTo: reply?.replyTo ?? shop.email,
     headers: reply?.headers,
     to,
     subject,
     html: compile({
       locale,
+      shop,
       title: subject,
-      content: quote(note) + (intro && text(intro)),
-      links: supportLinks(locale),
+      content: quote(note) + text(intro),
+      links: contactLinks(shop, locale),
     }),
     attachments: attached,
     text: [
       subject,
       note,
       intro,
-      contactLine(supportLinks(locale)),
-      imprint(locale).join("\n"),
+      contactLine(contactLinks(shop, locale)),
+      imprint(locale, shop).join("\n"),
     ]
       .filter(Boolean)
       .join("\n\n"),

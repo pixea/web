@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { getResend } from "@/emails";
 import { attached, letter, link, quote } from "@/emails/template";
-import { support } from "@/lib/support";
+import { getShop } from "@/db/shop";
 
 const inquiry = z.object({
   email: z.email().max(254),
@@ -18,7 +18,6 @@ export async function sendInquiry(data: FormData) {
   const result = inquiry.safeParse(Object.fromEntries(data));
   if (!result.success) return "invalid";
   if (process.env.PIXEA_ENVIRONMENT !== "production") return "preview";
-  if (!support.email) return "failed";
 
   const { email, order, message, id } = result.data;
   try {
@@ -27,16 +26,18 @@ export async function sendInquiry(data: FormData) {
     const ip = (await headers()).get("cf-connecting-ip") ?? "local";
     const limit = await CONTACT_LIMIT.limit({ key: ip });
     if (!limit.success) return "limited";
+    const shop = await getShop();
     const title = order ? "Otázka k objednávke " + order : "Kontakt";
     const { data: sent } = await getResend().emails.send(
       {
         from: "Pixea <no-reply@pixea.sk>",
-        to: support.email,
+        to: shop.email,
         replyTo: email,
         subject: "Pixea · " + title,
         text: email + "\n\n" + message,
         html: letter({
           locale: "sk",
+          shop,
           title,
           preview: email,
           content: link(email, "mailto:" + email) + quote(message),

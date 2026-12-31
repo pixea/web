@@ -3,19 +3,6 @@ import { marked, type MarkedToken, type Token } from "marked";
 
 export const policies = ["delivery", "terms", "privacy"] as const;
 
-export function contactDetails({
-  email = "",
-  phone = "",
-}: {
-  email?: string;
-  phone?: string;
-}) {
-  return {
-    email: /^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(email) ? email : null,
-    phone: /^\+[1-9]\d{6,14}$/.test(phone.replaceAll(" ", "")) ? phone : null,
-  };
-}
-
 function render(tokens: Token[]): ReactNode[] {
   return tokens.map((token, key) => {
     const node = token as MarkedToken;

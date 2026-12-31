@@ -4,8 +4,8 @@ import {
   MapPinIcon,
   PhoneIcon,
 } from "@heroicons/react/24/outline";
-import { seller, shopAddress } from "@/lib/seller";
-import { supportLinks } from "@/lib/support";
+import { contactLinks } from "@/lib/shop-details";
+import { getShop } from "@/db/shop";
 import Image from "next/image";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -19,14 +19,18 @@ import { PolicyLinks, readPage } from "@/components/shop-info";
 const icon = "size-5 shrink-0 text-[var(--link)]";
 
 export default async function Footer() {
-  const [locale, t, header, contact, products, about] = await Promise.all([
-    getLocale() as Promise<Locales>,
-    getTranslations("Shop"),
-    getTranslations("Header"),
-    getTranslations("Contact"),
-    getCatalog(),
-    readPage("about"),
-  ]);
+  const [locale, t, header, contact, products, about, shop] = await Promise.all(
+    [
+      getLocale() as Promise<Locales>,
+      getTranslations("Shop"),
+      getTranslations("Header"),
+      getTranslations("Contact"),
+      getCatalog(),
+      readPage("about"),
+      getShop(),
+    ],
+  );
+  const { seller } = shop;
   return (
     <footer className="mt-10 border-t border-gray-6 bg-gray-2 px-4 pb-5 pt-9 text-gray-11">
       <Container>
@@ -84,7 +88,7 @@ export default async function Footer() {
             <Link className="font-semibold text-gray-12" href="/contact">
               {t("contact")}
             </Link>
-            {supportLinks(locale).map(({ label, href }) => {
+            {contactLinks(shop, locale).map(({ label, href }) => {
               const Icon = href.startsWith("tel:") ? PhoneIcon : EnvelopeIcon;
               return (
                 <a
@@ -104,11 +108,13 @@ export default async function Footer() {
             <p className="flex gap-2.5 py-1 [@media(pointer:coarse)]:py-2.5">
               <MapPinIcon aria-hidden className={icon} />
               <span>
-                {shopAddress.split(", ").map((line) => (
-                  <span key={line} className="block">
-                    {line}
-                  </span>
-                ))}
+                {[shop.shop.street, shop.shop.zip + " " + shop.shop.city].map(
+                  (line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ),
+                )}
               </span>
             </p>
           </div>
@@ -138,12 +144,16 @@ export default async function Footer() {
                 IČO {seller.companyId} · DIČ {seller.taxId} · IČ DPH{" "}
                 {seller.vatId}
               </p>
-              <a
-                className="w-fit underline underline-offset-4"
-                href="https://www.orsr.sk/vypis.asp?ID=11006&SID=8&P=0"
-              >
-                {seller.register}
-              </a>
+              {shop.registerUrl ? (
+                <a
+                  className="w-fit underline underline-offset-4"
+                  href={shop.registerUrl}
+                >
+                  {seller.register}
+                </a>
+              ) : (
+                <p>{seller.register}</p>
+              )}
             </div>
           </details>
           <div className="ml-auto flex min-h-11 items-center">
