@@ -5,7 +5,7 @@ import { Button, TextField } from "@radix-ui/themes";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Link } from "@/i18n/navigation";
 import { money } from "@/shop/copy";
-import { findOrder, confirmLink } from "./actions";
+import { findOrder, confirmLink } from "@/shop/transfer-actions";
 
 export default function LinkPayment({
   id,

@@ -3,9 +3,9 @@ import { formatFileSize, UNSUPPORTED_PREVIEW_EXTENSIONS } from "@/utils/file";
 import { photoFit } from "@/utils/photo-fit";
 import type { OrderItemFilePayload } from "@/db/validation";
 import type { EditorPhoto } from "@/components/shop/print-editor";
-import type { EditorView } from "@/hooks/useCart/editor";
+import type { EditorView } from "@/shop/cart/editor";
 import type useCart from "@/hooks/useCart/useCart";
-import { savePiecesAction } from "@/hooks/useCart/actions";
+import { savePiecesAction } from "@/shop/cart/actions";
 
 /** Bigger originals would be slow to open just for a preview. */
 const PREVIEW_LIMIT = 8 * 1024 * 1024;

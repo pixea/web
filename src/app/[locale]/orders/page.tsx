@@ -21,7 +21,7 @@ import { stages } from "@/shop/attention";
 import { copy } from "@/shop/copy";
 import { listStaffOrders } from "@/shop/staff-orders";
 import { rewardTestsEnabled } from "@/shop/rewards";
-import { staff } from "./labels";
+import { staff } from "@/shop/staff-labels";
 import OrdersTable from "./table";
 
 export default async function OrdersPage({

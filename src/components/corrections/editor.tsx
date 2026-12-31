@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import type { OrderItemFilePayload, OrderItemPayload } from "@/db/validation";
-import type { PrintOptions } from "@/hooks/useCart/editor";
+import type { PrintOptions } from "@/shop/cart/editor";
 import type { Locales } from "@/i18n/locales";
 import type { Shipping, Snapshot } from "@/shop/model";
 import { changes, draft, type RequestItem } from "@/shop/corrections/compare";

@@ -14,7 +14,7 @@ import { messageHistory } from "@/shop/message-history";
 import { pendingMail } from "@/shop/outbox";
 import PendingMail from "../[id]/pending-mail";
 import StaffHeading from "../heading";
-import { staff } from "../labels";
+import { staff } from "@/shop/staff-labels";
 import Mailbox from "./mailbox";
 
 export default async function Messages({

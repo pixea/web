@@ -5,7 +5,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { EndedCart, LiveCart, PreviousCart } from "./shared-cart";
 import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
-import { activeProducts } from "@/hooks/useCart/editor";
+import { activeProducts } from "@/shop/cart/editor";
 import { editorPhoto } from "@/utils/photo-fit";
 import { priceCart, reviewCart } from "@/shop/orders";
 import { service } from "@/shop/instructions/service";

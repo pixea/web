@@ -23,12 +23,12 @@ import {
   saveCartItemConfigurationAction,
   saveCartItemSizeAction,
   savePiecesAction,
-} from "@/hooks/useCart/actions";
+} from "@/shop/cart/actions";
 import {
   confirmOrder,
   suggest,
   type Suggestion,
-} from "@/hooks/useCart/instructions";
+} from "@/shop/cart/instructions";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { getPathname } from "@/i18n/routing";

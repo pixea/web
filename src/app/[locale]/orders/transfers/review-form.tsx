@@ -2,7 +2,7 @@
 import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
-import { review } from "./actions";
+import { review } from "@/shop/transfer-actions";
 import { useToastAfter } from "@/components/toast/toast";
 
 export default function ReviewForm({

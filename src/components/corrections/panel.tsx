@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import { activeProducts, printOptions } from "@/hooks/useCart/editor";
+import { activeProducts, printOptions } from "@/shop/cart/editor";
 import type { AcceptedOrder } from "@/shop/orders";
 import { shipping } from "@/shop/delivery";
 import { enabled, requests, previewSnapshot } from "@/shop/corrections/records";

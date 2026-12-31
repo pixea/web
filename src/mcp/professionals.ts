@@ -1,10 +1,12 @@
+import { reads } from "./reads";
+import { getPathname } from "@/i18n/routing";
 import { z } from "zod";
 import getDb from "@/db";
 import { auth } from "@/auth";
 import { managedGallery, originals, photographer } from "@/studios/server";
 import { listGalleries } from "@/studios/gallery-list";
-import { createGallery, manage } from "@/app/[locale]/gallery/actions";
-import { saveStudio } from "@/app/[locale]/gallery/manage/brand";
+import { createGallery, manage } from "@/studios/actions";
+import { saveStudio } from "@/studios/brand";
 import { capacity } from "@/studios/delivery";
 import { attachment, fetchPhoto, upload } from "./upload";
 import { card, form, page, revision, required, tool } from "./tools";
@@ -28,8 +30,8 @@ async function describe(id: string) {
 export const professionalTools = [
   tool(
     "list_galleries",
-    "List your own private, shared and expired galleries.",
-    { page },
+    reads.list_galleries.description,
+    reads.list_galleries.inputSchema.shape,
     "read",
     async (a) => {
       const result = required(
@@ -91,7 +93,18 @@ export const professionalTools = [
     "Create a private gallery with retention in days.",
     { title: z.string().trim().min(1).max(100), days: days.default(90) },
     "edit",
-    async (a) => createGallery(form(a)),
+    async (a, c) => {
+      const id = required(await createGallery(form(a)));
+      return {
+        id,
+        url:
+          c.origin +
+          getPathname({
+            locale: c.locale,
+            href: { pathname: "/gallery/manage/[id]", params: { id } },
+          }),
+      };
+    },
   ),
   tool(
     "gallery",
@@ -139,9 +152,8 @@ export const professionalTools = [
     },
     "edit",
     async (a) => {
-      await manage(a.galleryId, a.revision, form(a));
-      const next = await describe(a.galleryId);
-      return next.revision === a.revision + 1 ? next : false;
+      if (!(await manage(a.galleryId, a.revision, form(a)))) return false;
+      return describe(a.galleryId);
     },
   ),
   tool(
@@ -156,11 +168,11 @@ export const professionalTools = [
     },
     "review",
     async (a, c) => {
-      await manage(a.galleryId, a.revision, form(a));
-      const next = await describe(a.galleryId);
-      return next.revision === a.revision + 1
-        ? { ...next, manageAt: c.origin + "/en/gallery/manage/" + a.galleryId }
-        : false;
+      if (!(await manage(a.galleryId, a.revision, form(a)))) return false;
+      return {
+        ...(await describe(a.galleryId)),
+        manageAt: c.origin + "/en/gallery/manage/" + a.galleryId,
+      };
     },
     {
       review: async (a) => ({

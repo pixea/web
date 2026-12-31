@@ -1,7 +1,9 @@
+import { exportResult } from "./report";
+import { reads } from "./reads";
 import { z } from "zod";
 import { sequence } from "@/shop/sequence";
 import { rewardTestsEnabled } from "@/shop/rewards";
-import { GET as inventory } from "@/app/api/gallery/inventory/route";
+import { photoInventory } from "@/studios/storage";
 import { eq, desc } from "drizzle-orm";
 import getDb from "@/db";
 import {
@@ -12,29 +14,35 @@ import {
   users,
   invoices,
 } from "@/db/schema";
-import { checks } from "@/app/[locale]/orders/attention/checks";
-import { findOrders } from "@/app/[locale]/orders/lookup";
-import { review } from "@/app/[locale]/orders/feedback/actions";
-import { history, send } from "@/app/[locale]/orders/messages/actions";
+import { checks } from "@/shop/attention-checks";
+import { findOrders } from "@/shop/search-orders";
+import { review } from "@/shop/moderation";
+import { history, send } from "@/shop/messages";
 import { inboxRows, threadRows } from "@/shop/support-reads";
 import { markHandled, inboxEnabled } from "@/shop/support-mail";
-import { settleOrder } from "@/app/[locale]/orders/actions";
-import { recordMaterials } from "@/app/[locale]/orders/[id]/record";
-import { printJob, missingPhotos } from "@/app/[locale]/orders/photos";
-import { setPhotographer } from "@/app/[locale]/gallery/actions";
-import { saveCustomerPrice } from "@/app/[locale]/users/[id]/save-price";
-import { saveUserAction, deleteUserAction } from "@/app/[locale]/users/actions";
+import { settleOrder } from "@/shop/settlement";
+import { recordMaterials } from "@/shop/record-materials";
+import { printJob, missingPhotos } from "@/shop/print-job";
+import { setPhotographer } from "@/studios/actions";
+import { saveCustomerPrice } from "@/shop/save-price";
+import { saveUserAction, deleteUserAction } from "@/shop/users";
 import {
-  saveProductAction,
+  saveProduct,
   deleteProductAction,
   generateProductDraftAction,
-} from "@/app/[locale]/products/actions";
-import { saveFeedbackPolicy } from "@/app/[locale]/rewards/actions";
-import * as transfers from "@/app/[locale]/orders/transfers/actions";
-import { exportMonth } from "@/app/[locale]/orders/accounting/actions";
+} from "@/shop/products/actions";
+import { saveFeedbackPolicy } from "@/shop/reward-policy";
+import * as transfers from "@/shop/transfer-actions";
+import { exportEdition } from "@/shop/accounting/export";
+import {
+  advanceJob,
+  cancelJob,
+  resolveThrough,
+  setHold,
+} from "@/shop/fulfilment";
 import { monthly, saved } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
-import { groupAttention, stages } from "@/shop/attention";
+import { groupAttention } from "@/shop/attention";
 import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
@@ -65,7 +73,7 @@ import {
 const order = { orderId: id };
 const versioned = { ...order, revision };
 const optional = z.string().max(254).optional();
-const queue = { stage: z.enum(stages).optional(), page };
+
 const period = z.string().regex(/^\d{4}-\d{2}$/);
 async function current(orderId: string) {
   return required(await findOrder(orderId));
@@ -104,21 +112,12 @@ export const staffTools = [
     "Inspect storage, retention and orphan counts with optional cursor.",
     { cursor: z.string().max(4096).optional() },
     "read",
-    async (a, c) => {
-      const res = await inventory(
-        new Request(
-          c.origin +
-            "/api/gallery/inventory?" +
-            new URLSearchParams(a.cursor ? { cursor: a.cursor } : {}),
-        ),
-      );
-      return res.ok ? res.json() : null;
-    },
+    (a) => photoInventory(a.cursor),
   ),
   tool(
     "pending_orders",
-    "Print queue, oldest first within each stage. Totals in euro cents.",
-    queue,
+    reads.pending_orders.description,
+    reads.pending_orders.inputSchema.shape,
     "read",
     async (a) =>
       listStaffOrders(db(), (await auth())?.user, {
@@ -130,8 +129,8 @@ export const staffTools = [
   ),
   tool(
     "order_history",
-    "Delivered and cancelled jobs, newest first.",
-    { page },
+    reads.order_history.description,
+    reads.order_history.inputSchema.shape,
     "read",
     async (a) =>
       listStaffOrders(db(), (await auth())?.user, {
@@ -228,23 +227,17 @@ export const staffTools = [
   ),
   tool(
     "update_order",
-    "Advance the job or send a note at its current stage. Use the latest revision.",
+    "Advance the job or send a note at its current stage. Use the latest revision. This leaves replies unread. Use resolve_replies separately.",
     {
       ...versioned,
       status: z.enum(sequence),
       note: z.string().max(2000).optional(),
     },
     "review",
-    async (a) => {
-      const o = await current(a.orderId);
-      if (o.revision !== a.revision) throw new Problem("Order changed");
-      const latest = (await conversation(o.id)).findLast((m) => m.pending)?.id;
-      await production.update(o.id, a.revision, latest ?? null, form(a));
-      const next = await current(o.id);
-      return next.revision === a.revision + 1 && next.status === a.status
-        ? { status: next.status, revision: next.revision }
-        : false;
-    },
+    (a, c) =>
+      advanceJob(a.orderId, a.revision, a.status, a.note ?? "", {
+        messageId: c.operationId,
+      }),
     confirm,
   ),
   tool(
@@ -252,14 +245,7 @@ export const staffTools = [
     "Cancel an unpaid new job with an optional message.",
     { ...versioned, message: optional },
     "review",
-    async (a) => {
-      await production.cancelOrder(
-        a.orderId,
-        a.revision,
-        form({ ...a, confirmed: "yes" }),
-      );
-      return !!(await current(a.orderId)).cancelledAt;
-    },
+    (a) => cancelJob(a.orderId, a.revision, a.message ?? ""),
     confirm,
   ),
   tool(
@@ -267,10 +253,7 @@ export const staffTools = [
     "Keep photos available or release a retention hold.",
     { ...order, hold: z.boolean() },
     "review",
-    async (a) => {
-      await production.holdOrder(a.orderId, !a.hold);
-      return (await current(a.orderId)).photoHold === a.hold;
-    },
+    (a) => setHold(a.orderId, !a.hold),
     confirm,
   ),
   tool(
@@ -323,7 +306,7 @@ export const staffTools = [
     { ...order, latest: id },
     "review",
     async (a) => {
-      await production.markRead(a.orderId, a.latest);
+      if (!(await resolveThrough(a.orderId, a.latest))) return false;
       return {
         remaining: (await conversation(a.orderId)).filter((m) => m.pending)
           .length,
@@ -384,7 +367,7 @@ export const staffTools = [
       body: text,
     },
     "review",
-    async (a) => send({ ...a, nonce: crypto.randomUUID() }),
+    async (a, c) => send({ ...a, nonce: required(c.operationId) }),
   ),
   tool(
     "outbox",
@@ -506,9 +489,9 @@ export const staffTools = [
     "Check, dispatch or resend an issued document.",
     { ...order, id, operation: z.enum(["check", "dispatch", "resend"]) },
     "review",
-    async (a) =>
+    async (a, c) =>
       a.operation === "resend"
-        ? resend(a.orderId, a.id, crypto.randomUUID())
+        ? resend(a.orderId, a.id, required(c.operationId))
         : reviewDelivery(a.orderId, a.id, a.operation === "dispatch"),
     confirm,
   ),
@@ -543,15 +526,12 @@ export const staffTools = [
     "Capture the reviewed monthly accounting export.",
     { period, revision: id },
     "review",
-    async (a, c) => ({
-      report: await exportMonth(a.period, a.revision),
-      download:
-        c.origin +
-        "/en/orders/accounting?period=" +
-        a.period +
-        "&version=" +
-        encodeURIComponent(a.revision),
-    }),
+    async (a, c) => {
+      const edition = await exportEdition(a.period, a.revision);
+      return edition
+        ? exportResult(c.origin, a.period, edition)
+        : { error: "changed" };
+    },
   ),
   tool(
     "margin_report",
@@ -636,16 +616,7 @@ export const staffTools = [
     "Grant a verified user studio access or disable it and revoke gallery shares.",
     { userId: id, enabled: z.boolean() },
     "review",
-    async (a) => {
-      await setPhotographer(a.userId, a.enabled);
-      return (
-        (
-          await getDb().query.photographers.findFirst({
-            where: eq(photographers.userId, a.userId),
-          })
-        )?.enabled === a.enabled
-      );
-    },
+    async (a) => setPhotographer(a.userId, a.enabled),
     { review: async (a) => ({ user: await getUser(a.userId), change: a }) },
   ),
   tool(
@@ -698,8 +669,8 @@ export const staffTools = [
       settingsOnly: z.boolean().optional(),
     },
     "review",
-    async (a) =>
-      saveProductAction(
+    async (a, c) => {
+      const result = await saveProduct(
         null,
         form({
           ...a,
@@ -707,7 +678,11 @@ export const staffTools = [
           values: JSON.stringify(a.values),
           materialRules: JSON.stringify(a.materialRules),
         }),
-      ),
+      );
+      return "url" in result
+        ? { id: result.id, url: c.origin + result.url }
+        : result;
+    },
   ),
   tool(
     "draft_product",

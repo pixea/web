@@ -3,7 +3,7 @@ import { Button } from "@radix-ui/themes";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formats, maxBytes } from "@/studios/delivery";
-import { reservePhotos } from "../../actions";
+import { reservePhotos } from "@/studios/actions";
 
 type Task = { id: string; file: File };
 

@@ -5,8 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import { leaveSharedCartAction } from "@/hooks/useCart/sharing";
-import type { EditorView } from "@/hooks/useCart/editor";
+import { leaveSharedCartAction } from "@/shop/cart/sharing";
+import type { EditorView } from "@/shop/cart/editor";
 
 export function LiveCart({
   saved,

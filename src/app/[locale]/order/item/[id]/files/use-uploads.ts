@@ -4,8 +4,8 @@ import {
   addFileToCartItemAction,
   removeFileFromCartItemAction,
   stageUploadsAction,
-} from "@/hooks/useCart/actions";
-import type { EditorView } from "@/hooks/useCart/editor";
+} from "@/shop/cart/actions";
+import type { EditorView } from "@/shop/cart/editor";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { retry } from "@/utils/retry";
 import type { createUploader } from "./uppy";

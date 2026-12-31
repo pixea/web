@@ -6,7 +6,7 @@ import { accountRoles, type AccountRole } from "@/components/account-role";
 import { readPage } from "@/components/shop-info";
 import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
-import { getCurrentCartItemCountAction } from "@/hooks/useCart/actions";
+import { getCurrentCartItemCountAction } from "@/shop/cart/actions";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, hasListing } from "@/lib/catalog";
 import { getTiles } from "@/lib/tiles";

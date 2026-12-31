@@ -1,7 +1,7 @@
 import { Container } from "@radix-ui/themes";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { editorView, printOptions } from "@/hooks/useCart/editor";
+import { editorView, printOptions } from "@/shop/cart/editor";
 import type { ActiveCart } from "@/db/cart";
 import type { Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";

@@ -7,7 +7,7 @@ import {
   PrintPreview,
   type PreviewPhoto,
 } from "@/components/shop/print-preview";
-import type { Suggestion } from "@/hooks/useCart/instructions";
+import type { Suggestion } from "@/shop/cart/instructions";
 import type { OrderPlan } from "@/shop/instructions/plan";
 import { rangeLabel } from "@/shop/request";
 

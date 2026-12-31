@@ -60,7 +60,7 @@ export function StepBar({
           {t("back")}
         </StepLink>
       )}
-      <div aria-live="polite" className="ml-auto min-w-0 text-right">
+      <div aria-live="polite" className="ml-auto text-right">
         {info}
       </div>
       {children}

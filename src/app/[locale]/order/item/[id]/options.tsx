@@ -3,7 +3,7 @@ import { useState } from "react";
 import { RadioCards } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import type { OrderItemPayload } from "@/db/validation";
-import type { PrintOptions } from "@/hooks/useCart/editor";
+import type { PrintOptions } from "@/shop/cart/editor";
 import type { Locales } from "@/i18n/locales";
 
 type Option = PrintOptions["configuration"][number];

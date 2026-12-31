@@ -1,10 +1,10 @@
 # Order in a sentence · #161
 
-An empty order starts with **Choose photos**. Customers can pick files, drop them on the page, or sign in on another device to use the same bag. Once a selection is in the bag, they can describe the order or choose size and finish manually while the photos upload. The header opens the full basket.
+An order has four steps: **Files**, **Print**, **Delivery** and **Review**. Customers first pick files or drop them on the page, and each file gets a number. They can also sign in on another device to use the same bag. In the next step one request describes the whole order and can refer to files by number. The header opens the full basket.
 
 Three quick choices stay visible while the customer writes. Selecting one adds text to the draft, changing the choice replaces just that addition and tapping it again restores the draft. The customer can edit any wording. Only submitting sends a request. The privacy line expands to explain what OpenAI receives.
 
-**Use these settings** confirms the displayed quote and opens **Delivery**. Choosing a priced idea follows the same path. **Edit item** reopens the print settings. Changed prices or cart contents invalidate the quote. Other items still need their own confirmation.
+The answer becomes separate items with their files, settings and price. Size, finish and copies stay editable on each item, and the request stays visible for further changes. Files the request leaves out are listed as not printed. **Continue** confirms the displayed prices and opens **Delivery**. Changed prices or cart contents invalidate the quote.
 
 Protected previews without shipping settings show example rates and allow review. The final order button is disabled. Production still requires configured shipping and approved terms.
 
@@ -17,8 +17,9 @@ The screenshots below use the built Worker in Chromium, a local test catalog and
 | Step | Slovak | English |
 | --- | --- | --- |
 | Select photos | [Phone](sk-picker.png) | [Desktop](en-picker.png) |
-| Write or switch to manual settings before the first upload finishes | [Phone](sk-while-uploading.png) | [Desktop](en-while-uploading.png) |
-| Choose how to order | [Phone](sk-start.png) | [Desktop](en-start.png) |
+| Number the files as they upload | [Phone](sk-files.png) | [Desktop](en-files.png) |
+| Write before the first upload finishes | [Phone](sk-while-uploading.png) | [Desktop](en-while-uploading.png) |
+| Describe the order | [Phone](sk-start.png) | [Desktop](en-start.png) |
 | Expand the note to see what goes to OpenAI | [Phone](sk-privacy.png) | [Desktop](en-privacy.png) |
 | Write while 18 of 80 originals are uploaded | [Phone](sk-upload.png) | [Desktop](en-upload.png) |
 | Review four matte prints and their price | [Phone](sk-choice.png) | [Desktop](en-choice.png) |
