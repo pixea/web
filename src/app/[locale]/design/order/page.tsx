@@ -56,6 +56,10 @@ export default function OrderScreen() {
       </>
     );
 
+  const edit = (hash: string) => () => {
+    editLine(lines.at(-1)!);
+    router.push(("/design/photos" + hash) as "/design/photos");
+  };
   const total = lines.reduce((sum, line) => sum + linePrice(line), 0);
   return (
     <CheckoutForm
@@ -64,10 +68,7 @@ export default function OrderScreen() {
           {order("addItem")}
         </Link>
       }
-      back={() => {
-        editLine(lines.at(-1)!);
-        router.push("/design/photos");
-      }}
+      steps={[edit(""), edit("#print")]}
       locale={locale}
       config={delivery}
       subtotal={total * 100}

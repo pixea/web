@@ -24,21 +24,19 @@ export const actions = {
       savePiecesAction: "set_copies",
       switchProductAction: "switch_product",
       removeCartItemAction: "remove_item",
+      removeNumberedFileAction: "remove_photo",
       saveCropAction: "set_crop",
     },
     "shop/cart/instructions": {
       suggest: "print_instructions",
       saveNote: "print_note",
       confirmSettings: "confirm_settings",
+      confirmOrder: "confirm_settings",
     },
     "shop/cart/mix": {
       mixSizesAction: "mix_sizes",
       batchCopiesAction: "batch_copies",
       undoPrintAction: "undo_print",
-    },
-    "shop/cart/sharing": {
-      inviteAction: "pair_phone",
-      endSharingAction: "end_sharing",
     },
     "shop/corrections/actions": { reviewCorrection: "respond_to_correction" },
     "shop/inquiry": { sendInquiry: "ask_shop" },
@@ -174,8 +172,7 @@ export const protectedSteps = {
     POST: "identity provider",
   },
   "shop/cart/sharing": {
-    joinAction: "scan private QR",
-    leaveSharedCartAction: "paired device session",
+    leaveSharedCartAction: "return from a reminder email",
   },
   "app/api/cart-return/route": { POST: "private cart recovery link" },
   "app/api/order-access/route": { POST: "private order recovery link" },

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { unzipSync } from "fflate";
+import { leaveFiles } from "./files.mjs";
 import { startShop } from "./local.mjs";
 
 async function upload(page, names) {
@@ -30,6 +31,8 @@ async function upload(page, names) {
     target.files = files.files;
     target.dispatchEvent(new Event("change", { bubbles: true }));
   }, names);
+  if (await page.locator("main #settings, main #photos").count()) return;
+  await leaveFiles(page);
 }
 
 async function setup(t, options) {
@@ -481,8 +484,8 @@ test("ten originals give eight small prints and three large prints through sign-
   await dialog.getByRole("button", { name: "Save crop" }).click();
   await dialog.getByText(/cut off the top and 0 cm off the bottom/).waitFor();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await main.getByRole("button", { name: "Open on another device" }).click();
-  await dialog.getByRole("link", { name: "Sign in with email" }).click();
+  await main.getByRole("button", { name: /Files/ }).click();
+  await main.getByRole("link", { name: "Sign in", exact: true }).click();
   await main.locator("input[type=email]").fill("prints@example.invalid");
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
@@ -747,6 +750,7 @@ for (const locale of ["sk", "en"]) {
           "public/design/butterfly.jpg",
           "public/products/canvas.jpg",
         ]);
+      await leaveFiles(page);
       await ready.waitFor();
       assert.doesNotMatch(await main.innerText(), /sharp|ostrá|PPI/i);
       await showPhotos(main);

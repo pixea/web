@@ -202,7 +202,6 @@ export async function resolveReview(
     confirmation,
     logo: pickLogo && logo instanceof File ? logo : undefined,
   };
-  let privatePhone: string | undefined;
   let result: Outcome;
   let started = false;
   try {
@@ -214,14 +213,6 @@ export async function resolveReview(
       throw new Problem("Details changed. Request a new review.");
     started = true;
     const response = await tool.run(args, ctx);
-    if (
-      tool.name === "pair_phone" &&
-      response &&
-      typeof response === "object" &&
-      "privatePhone" in response &&
-      typeof response.privatePhone === "string"
-    )
-      privatePhone = response.privatePhone;
     result = outcome(cleaned(response));
   } catch (e) {
     result = started
@@ -247,7 +238,7 @@ export async function resolveReview(
     return reviewStatus(id, grant);
   }
   try {
-    return { ...(await finish(r, result.state, result.result)), privatePhone };
+    return await finish(r, result.state, result.result);
   } catch {
     // The effect may already be committed. Only inspect the receipt.
     return reviewStatus(id, grant);

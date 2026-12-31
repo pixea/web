@@ -370,6 +370,12 @@ test(
     assert(!customer.names.includes("pending_orders"));
     assert(!studio.names.includes("checkout"));
     assert(!customer.names.includes("update_order"));
+    // Devices share a bag by signing in. No connection may invite another one.
+    for (const { names } of [customer, studio, staff])
+      assert.deepEqual(
+        names.filter((name) => /pair|phone|qr|end_sharing/.test(name)),
+        [],
+      );
     assert(!studio.names.includes("update_order"));
     assert.match(
       (
@@ -489,6 +495,39 @@ test(
     await upload(customer, "buyer", { productId: "sample" });
     const bag = await customer.call("cart");
     const { itemId } = bag.items[0];
+    assert(!JSON.stringify(bag).includes("share"));
+    assert.deepEqual(bag.fileNumbers, {
+      described: [],
+      new: { itemId, numbers: [[1, 1]] },
+    });
+    const described = {
+      itemId,
+      saved: bag.saved,
+      request: "File 1 once",
+      order: {
+        budget: null,
+        items: [
+          {
+            product: "sample",
+            size: [100, 150],
+            options: [],
+            files: [
+              { from: 1, to: 1, each: 1, landscape: null, portrait: null },
+            ],
+          },
+        ],
+      },
+    };
+    const offer = await customer.call("print_instructions", described);
+    assert.equal(offer.applied, false);
+    const applied = await customer.call("print_instructions", {
+      ...described,
+      confirmation: offer.confirmation,
+    });
+    assert.equal(applied.applied, true);
+    assert.deepEqual((await customer.call("cart")).fileNumbers.described, [
+      [1, 1],
+    ]);
     const view = await customer.call("print_item", { itemId });
     assert.equal(view.item.files.items[0].size, original.length);
     assert(!JSON.stringify(view).includes("s3Key"));

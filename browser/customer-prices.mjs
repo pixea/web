@@ -191,7 +191,10 @@ test("staff compare real variants, save and remove one customer's price and a ch
     .bind(JSON.stringify(content))
     .run();
   await customer.goto("/en/order?bag=1");
-  await buyer.getByText(/102\.50/).waitFor();
+  await buyer
+    .getByText(/102\.50/)
+    .first()
+    .waitFor();
   assert.doesNotMatch(await buyer.innerText(), /Your discount/);
   for (const path of [
     "/en/order",

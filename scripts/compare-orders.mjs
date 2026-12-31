@@ -1,5 +1,6 @@
 import { payload, readResult } from "../src/shop/instructions/interpret.ts";
-import { prepare } from "../src/shop/instructions/plan.ts";
+import { prepareOrder } from "../src/shop/instructions/plan.ts";
+import { scope } from "../src/shop/request.ts";
 
 const cases = [
   ["Two matte 10 × 15 cm prints", "Dve matné fotky 10 × 15 cm", 1, "direct", 2],
@@ -19,7 +20,21 @@ const cases = [
     "direct",
     130,
   ],
-  ["Skip the last photo", "Vynechajte poslednú fotku", 80, "clarify"],
+  [
+    "One matte print of each, skip the last photo",
+    "Z každej jednu matnú, poslednú vynechajte",
+    80,
+    "direct",
+    79,
+  ],
+  [
+    "Files 1 to 3 matte twice, file 5 glossy",
+    "Súbory 1 až 3 matné dvakrát, súbor 5 lesklý",
+    6,
+    "direct",
+    7,
+    2,
+  ],
   ["A small gift under €10", "Niečo pre mamu do kuchyne do 10 €", 1, "idea"],
 ];
 const product = {
@@ -66,7 +81,7 @@ const results = new Map();
 for (const variant of variants) {
   const { model, effort } = variant;
   for (const locale of ["sk", "en"]) {
-    for (const [en, sk, count, kind, quantity] of cases) {
+    for (const [en, sk, count, kind, quantity, parts = 1] of cases) {
       const item = {
         id: "test",
         productId: product.id,
@@ -80,11 +95,12 @@ for (const variant of variants) {
           })),
         },
       };
+      const source = scope({ id: "cart", saved: "", items: [item] }, item.id);
       const request = payload(
         model,
         locale,
         locale === "sk" ? sk : en,
-        item,
+        source,
         [product],
         effort,
       );
@@ -104,13 +120,15 @@ for (const variant of variants) {
       const ms = Math.round(performance.now() - start);
       const result = readResult(body);
       const plan = result?.choices[0];
-      const quote = plan && prepare(product, item, plan)?.quote;
+      const order = plan && prepareOrder([product], source, plan);
+      const total = order?.lines.reduce((n, l) => n + l.quote.quantity, 0);
       const correct =
         result?.kind === kind &&
         (!quantity ||
-          (quote?.quantity === quantity &&
-            quote.item.configuration[0].value === "matte")) &&
-        (kind !== "idea" || (plan?.budget === 1000 && quote?.cents <= 1000));
+          (total === quantity &&
+            order.lines.length === parts &&
+            order.lines[0].quote.item.configuration[0].value === "matte")) &&
+        (kind !== "idea" || (plan?.budget === 1000 && order?.cents <= 1000));
       const usage = body.usage;
       const cached = usage.input_tokens_details?.cached_tokens ?? 0;
       const cost =

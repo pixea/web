@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -103,7 +104,6 @@ for (const locale of ["en", "sk"]) {
       const again = action(
         sk ? "Objednať s novými fotografiami" : "Reorder with new photos",
       );
-      const stop = action(sk ? "Ukončiť zdieľanie" : "Stop sharing");
       const back = action(sk ? "Použiť môj košík" : "Use my bag");
       const shot = async (name) => {
         await customer.evaluate(() => document.fonts.ready);
@@ -121,77 +121,47 @@ for (const locale of ["en", "sk"]) {
       };
       await again.waitFor();
       const { AUTH_SECRET } = await mf.getBindings();
-      const join = async (account, cart, device) => {
-        const share = {
-          id: crypto.randomUUID(),
-          item: cart.items[0]?.id ?? "new",
-          device: crypto.randomUUID(),
-          expires: Date.now() + 600000,
-        };
-        await store(account, { ...cart, share });
-        const access = await encode({
-          secret: AUTH_SECRET,
-          salt: "pixea:cart:access",
-          maxAge: 600,
-          token: { source: "user", account, cart: cart.id, id: share.device },
-        });
-        await device
-          .context()
-          .addCookies([{ url: origin, name: "pixea-cart", value: access }]);
-        return share;
-      };
-      const first = await join("customer", own, admin);
+      // A reminder link opened in this browser shows somebody else's bag.
+      const borrow = async (account, cart) =>
+        customer.context().addCookies([
+          {
+            url: origin,
+            name: "pixea-cart",
+            value: await encode({
+              secret: AUTH_SECRET,
+              salt: "pixea:cart:access",
+              maxAge: 600,
+              token: {
+                source: "user",
+                account,
+                cart: cart.id,
+                id: crypto.randomUUID(),
+                resume: { email: "admin@example.invalid", previous: false },
+              },
+            }),
+          },
+        ]);
       const stranger = await (await admin.request.get(receipt)).text();
       assert.doesNotMatch(stranger, /private-0.jpg|archive-only|id="reorder"/);
-      await again.click();
-      await stop.waitFor();
-      assert.deepEqual(await read("customer"), { ...own, share: first });
-      await shot("owner");
-      const replacement = await join("customer", own, admin);
-      const click = async (button) => {
-        const updated = customer.waitForResponse(
-          (r) => r.request().method() === "POST" && r.url().includes(id),
-        );
-        await button.click();
-        await updated;
-      };
-      await click(stop);
-      assert.deepEqual(await read("customer"), { ...own, share: replacement });
-      await customer.reload();
-      await stop.click();
-      await again.waitFor();
-      assert.equal((await admin.request.get("/api/phone")).status(), 410);
-      assert.deepEqual((await read("customer")).items, own.items);
-      const borrowed = await join("admin", other, customer);
-      await again.click();
-      await back.waitFor();
-      assert.deepEqual(await read("admin"), { ...other, share: borrowed });
-      await shot("joined");
-      await back.click();
-      await again.waitFor();
-      assert.deepEqual((await read("admin")).items, other.items);
-      assert.deepEqual((await read("customer")).items, own.items);
-      await shot("private");
-      for (const grant of ["0", "revoked"]) {
-        if (grant === "revoked") {
-          await join("admin", other, customer);
-          await store("admin", other);
-        } else {
+      for (const expired of [false, true]) {
+        if (expired)
           await customer
             .context()
-            .addCookies([{ url: origin, name: "pixea-cart", value: grant }]);
-        }
+            .addCookies([{ url: origin, name: "pixea-cart", value: "0" }]);
+        else await borrow("admin", other);
         assert.equal(
           (await customer.request.get("/api/phone?item=current")).status(),
           410,
         );
         await again.click();
         await back.waitFor();
+        if (!expired) await shot("joined");
         await back.click();
         await again.waitFor();
         assert.deepEqual((await read("customer")).items, own.items);
         assert.deepEqual((await read("admin")).items, other.items);
       }
+      await shot("private");
       await store("customer", { ...own, items: [] });
       await db
         .prepare(
@@ -214,6 +184,7 @@ for (const locale of ["en", "sk"]) {
           buffer: readFileSync("public/" + path),
         })),
       );
+      await leaveFiles(customer);
       await main
         .getByText(sk ? "6 výtlačkov" : "6 prints", { exact: true })
         .waitFor();

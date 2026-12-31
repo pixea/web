@@ -25,7 +25,7 @@ import BillingFields, {
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
 import PickupPoint from "./pickup-point";
-import { Steps, type Target } from "./steps";
+import { StepBar, Steps, type Target } from "./steps";
 
 export type CheckoutProps = {
   config: Shipping;
@@ -45,8 +45,8 @@ export type CheckoutProps = {
   /** The exact terms and privacy texts the customer agrees to. */
   terms: string;
   liveCart?: ReactNode;
-  /** Where the photos can be changed. */
-  back: Target;
+  /** Where the files and the print settings can be changed. */
+  steps: [files: Target, print: Target];
   /** The title and anything above the items. */
   /** Leads to the other products. */
   addItem?: ReactNode;
@@ -86,7 +86,7 @@ function Fields(props: CheckoutProps) {
     email,
     items,
     liveCart,
-    back,
+    steps,
     addItem,
     place,
   } = props;
@@ -306,10 +306,10 @@ function Fields(props: CheckoutProps) {
         {!pending && !recovering && liveCart}
         <Steps
           current={review ? 3 : 2}
-          back={
+          links={
             pending || recovering
               ? undefined
-              : { to: review ? editDetails : back }
+              : [...steps, review ? editDetails : undefined]
           }
         />
         <h2 ref={top} tabIndex={-1} className="mb-6 outline-none">
@@ -619,6 +619,8 @@ function Fields(props: CheckoutProps) {
             </div>
           </div>
         )}
+      </OrderSummary>
+      <div className="sticky bottom-0 z-[2] -mx-4 bg-[var(--page)] px-4 md:col-span-2 md:mx-0 md:px-0">
         {changed && !error && <p role="status">{t.changed}</p>}
         {recovering && (
           <p role="status" className="flex gap-2 text-sm text-[var(--muted)]">
@@ -636,30 +638,44 @@ function Fields(props: CheckoutProps) {
             {t[error]}
           </p>
         )}
-        <button
-          type="submit"
-          className="btn btn-main mt-1"
-          formNoValidate={error === "offline"}
-          aria-busy={pending}
-          disabled={
-            !ready ||
-            pending ||
-            (review && !place) ||
-            error === "changed" ||
-            error === "missing"
+        <StepBar
+          className="static mt-2"
+          back={
+            pending || recovering ? undefined : review ? editDetails : steps[1]
+          }
+          info={
+            !review && (
+              <p className="whitespace-nowrap text-2xl font-bold leading-tight tabular-nums max-[359px]:hidden">
+                {currency(total)}
+              </p>
+            )
           }
         >
-          <span aria-live="polite">
-            {checking
-              ? t.checking
-              : error === "offline"
-                ? t.checkAgain
-                : review
-                  ? t.place
-                  : t.confirm}
-          </span>
-        </button>
-      </OrderSummary>
+          <button
+            type="submit"
+            className="btn btn-main min-w-0 shrink"
+            formNoValidate={error === "offline"}
+            aria-busy={pending}
+            disabled={
+              !ready ||
+              pending ||
+              (review && !place) ||
+              error === "changed" ||
+              error === "missing"
+            }
+          >
+            <span aria-live="polite">
+              {checking
+                ? t.checking
+                : error === "offline"
+                  ? t.checkAgain
+                  : review
+                    ? t.place
+                    : t.confirm}
+            </span>
+          </button>
+        </StepBar>
+      </div>
     </form>
   );
 }

@@ -15,7 +15,9 @@ import {
   undoPrintAction,
 } from "@/shop/cart/mix";
 import { saveNote, confirmSettings, suggest } from "@/shop/cart/instructions";
-import { plan } from "@/shop/instructions/plan";
+import { orderPlan } from "@/shop/instructions/plan";
+import { requestLimit } from "@/shop/instructions/check";
+import { draftOf, planned, ranges, scope } from "@/shop/request";
 import { saveAccount } from "@/shop/account";
 import { acceptCheckout, recoverOrder } from "@/shop/checkout";
 import { printSelection } from "@/studios/print";
@@ -42,7 +44,6 @@ import { reviewCorrection } from "@/shop/corrections/actions";
 import { draft } from "@/shop/corrections/compare";
 import { selectPhotos, splitDelivery } from "@/studios/delivery";
 import { originals, sharedGallery } from "@/studios/server";
-import { inviteAction, endSharingAction } from "@/shop/cart/sharing";
 import en from "../../content/en.json";
 import sk from "../../content/sk.json";
 import { db } from "./oauth";
@@ -95,6 +96,11 @@ async function cartView(c: Context) {
   const cart = await readCart();
   if (!cart) return { items: [] };
   const q = await quoteCart(cart);
+  const draft =
+    draftOf(cart.content) ??
+    cart.content.items?.findLast((i) => !planned(cart.content, i.id));
+  const numbered = scope(cart.content);
+  const added = draft && scope(cart.content, draft.id);
   return {
     cartId: cart.content.id,
     saved: cart.content.saved,
@@ -106,11 +112,17 @@ async function cartView(c: Context) {
       needsConfirmation: i.needsConfirmation,
       total: q?.lines.find((l) => l.item.id === i.id)?.cents,
     })),
+    fileNumbers: {
+      described: ranges(numbered?.numbers ?? []),
+      new: added && {
+        itemId: draft.id,
+        numbers: ranges(added.numbers),
+      },
+    },
     revision: q?.revision,
     subtotal: q?.subtotal,
     currency: "EUR",
     web: c.origin + "/en/order?bag=1",
-    shareId: cart.content.share?.id,
     undoId: cart.content.undo?.id,
   };
 }
@@ -465,14 +477,33 @@ export const customerTools = [
   ),
   tool(
     "print_instructions",
-    "Preview structured printing instructions. Pass the approved confirmation from the preview to apply.",
-    { itemId: id, saved: id, plan, confirmation: id.optional() },
+    "Preview what the numbered files in the cart become. One order can hold several items. Pass itemId for new files, or leave it out to change the order described so far. Files left out are not printed. Pass the approved confirmation from the preview to apply.",
+    {
+      itemId: id.optional(),
+      saved: id,
+      request: z.string().trim().min(1).max(requestLimit),
+      order: orderPlan,
+      confirmation: id.optional(),
+    },
     "edit",
     async (a) => {
-      const { token, ...result } = required(
-        await suggest(a.itemId, a.saved, a.plan, a.confirmation),
+      const result = await suggest(
+        {
+          draft: a.itemId,
+          saved: a.saved,
+          text: a.request,
+          order: a.order,
+        },
+        a.confirmation ? { token: a.confirmation } : undefined,
       );
-      return { ...result, confirmation: token };
+      if ("error" in result)
+        throw new Problem(
+          result.error === "changed"
+            ? "The cart or price changed. Preview again."
+            : "Use listed products, sizes and options, and file numbers from cart.",
+        );
+      const { token, ...preview } = result;
+      return { ...preview, confirmation: token };
     },
   ),
   tool(
@@ -494,31 +525,6 @@ export const customerTools = [
     "edit",
     async (a, c) => {
       await confirmSettings(a.itemId, a.saved, a.cents);
-      return cartView(c);
-    },
-  ),
-  tool(
-    "pair_phone",
-    "Grant a phone temporary upload access to this item. After approval Pixea shows the private QR code only in your browser.",
-    item,
-    "review",
-    async (a, c) => {
-      const { token } = await inviteAction(a.itemId, a.productId, a.cartId);
-      return {
-        paired: false,
-        invitationCreated: true,
-        privatePhone: c.origin + "/phone/" + c.locale + "#" + token,
-      };
-    },
-    { review: async (a, c) => ({ ...a, cart: await cartView(c) }) },
-  ),
-  tool(
-    "end_sharing",
-    "Stop a linked phone from editing your cart.",
-    { shareId: id },
-    "edit",
-    async (a, c) => {
-      await endSharingAction(a.shareId);
       return cartView(c);
     },
   ),

@@ -1,17 +1,18 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
-import { getPathname } from "@/i18n/routing";
-import Phone from "./item/[id]/files/phone";
 import { Link } from "@/i18n/navigation";
 import { Container } from "@radix-ui/themes";
 import { getTranslations, getLocale } from "next-intl/server";
-import { AccessControl, LiveCart, PreviousCart } from "./shared-cart";
+import { EndedCart, LiveCart, PreviousCart } from "./shared-cart";
 import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
-import { activeProducts, shareView } from "@/shop/cart/editor";
-import { reviewCart } from "@/shop/orders";
-import { Steps } from "@/components/shop/steps";
+import { activeProducts } from "@/shop/cart/editor";
+import { editorPhoto } from "@/utils/photo-fit";
+import { priceCart, reviewCart } from "@/shop/orders";
+import { service } from "@/shop/instructions/service";
+import { draftOf, planned, unusedFiles } from "@/shop/request";
 import OrderEditor from "./item/[id]/editor";
-import OrderItems from "./items";
+import { reviewItems } from "./items";
+import Review from "./review";
 import { Undo } from "./item/[id]/changes";
 import { RemovalNotice } from "./remove";
 import Checkout from "./checkout";
@@ -19,23 +20,17 @@ import Checkout from "./checkout";
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bag?: string }>;
+  searchParams: Promise<{ bag?: string; step?: string }>;
 }) {
   const t = await getTranslations("Order");
   const locale = (await getLocale()) as Locales;
   const current = await readCart();
-  if (!current && (await hasSharedCart()))
-    return (
-      <div className="mx-auto max-w-lg p-6">
-        <AccessControl shared />
-      </div>
-    );
+  if (!current && (await hasSharedCart())) return <EndedCart />;
   const cart = current ?? (await startCart());
-  const share = shareView(cart.content);
-  const sharing = await getTranslations("Phone");
   const items = cart.content.items ?? [];
   const products = await activeProducts(locale);
-  const { bag } = await searchParams;
+  const { bag, step } = await searchParams;
+  const { request } = cart.content;
 
   const review = reviewCart(cart, products);
   const { lines } = review;
@@ -48,11 +43,19 @@ export default async function OrderPage({
     </div>
   );
   const notice = <RemovalNotice key="notice" count={lines.length} />;
-  // An empty bag is the photo picker itself, with nothing to click in between.
-  if (
-    !items.length ||
-    (items.length === 1 && bag !== "1" && !(bag === "resume" && ready))
-  ) {
+  // New files wait in an item of their own until the customer says what they
+  // should become. An empty bag is the file picker itself.
+  const files = step === "files";
+  const single =
+    items.length === 1 &&
+    !planned(cart.content, items[0].id) &&
+    !step &&
+    bag !== "1" &&
+    !(bag === "resume" && ready);
+  if (!items.length || files || single) {
+    const item = files
+      ? (draftOf(cart.content) ?? (request ? undefined : items.at(-1)))
+      : items[0];
     return (
       <>
         {notice}
@@ -64,19 +67,14 @@ export default async function OrderPage({
         <OrderEditor
           cart={cart}
           products={products}
-          item={
-            items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
-          }
+          files={files}
+          bag={files && items.some((line) => line.id !== item?.id)}
+          item={item ?? { id: crypto.randomUUID(), productId: products[0]?.id }}
         />
       </>
     );
   }
 
-  const first = items.find(
-    (line) =>
-      line.id && products.some((product) => product.id === line.productId),
-  );
-  const otherDevice = !!first && !cart.access;
   const addItem = products.length > 0 && (
     <Link href="/order/selection" className="text-link gap-1.5">
       <PlusIcon aria-hidden className="size-5" />
@@ -86,60 +84,54 @@ export default async function OrderPage({
   const liveCart = (
     <LiveCart
       saved={cart.content.saved}
-      shared={!!cart.access}
-      expires={share?.expires}
+      resumed={!!cart.access}
       authenticated={cart.source === "user"}
     />
   );
-  const device = otherDevice && !share?.joined && (
-    <div className="other-device mt-8 border-t border-[var(--line)] pt-4">
-      <Phone
-        view={{
-          cartId: cart.content.id,
-          share,
-          item: { id: first!.id!, productId: first!.productId! },
-        }}
-        authenticated={cart.source === "user"}
-        shared={false}
-        redirect={getPathname({
-          locale,
-          href: { pathname: "/order", query: { bag: 1 } },
-        })}
-      />
-    </div>
-  );
+  const checkout = ready && step !== "print";
+  const quote = checkout ? undefined : await priceCart(review);
   return (
     <>
       {notice}
       <Container className="w-full" mt="4">
-        {cart.access?.resume
-          ? cart.access.resume.previous && <PreviousCart />
-          : share &&
-            (!otherDevice || share.joined) && (
-              <AccessControl share={share} shared={!!cart.access} />
-            )}
-        {cart.access && !cart.access.resume && (
-          <p className="mb-4 text-sm">{sharing("owner")}</p>
-        )}
+        {cart.access?.resume.previous && <PreviousCart />}
         {undo}
-        {(!cart.access || cart.access.resume) && ready ? (
+        {checkout ? (
           <Checkout addItem={addItem} liveCart={liveCart} review={review} />
         ) : (
           <>
             {liveCart}
-            <Steps current={0} back={{ to: "/", place: "home" }} />
-            <div className="grid gap-4">
-              {!products.length && (
-                <Link className="text-link justify-self-start" href="/contact">
-                  {t("contact")}
-                </Link>
-              )}
-              <OrderItems lines={lines} />
-              {addItem}
-            </div>
+            {!products.length && (
+              <Link className="text-link" href="/contact">
+                {t("contact")}
+              </Link>
+            )}
+            <Review
+              cartId={cart.content.id}
+              saved={cart.content.saved}
+              assisted={!!service()}
+              items={await reviewItems(cart.content, lines, quote?.lines)}
+              files={(request?.files ?? []).map((file) => {
+                const { metadata } = editorPhoto(file);
+                return {
+                  id: file.id,
+                  number: file.number,
+                  src: file.hasThumbnail
+                    ? "/api/s3/thumbnail/" + file.s3Key
+                    : undefined,
+                  type: file.name.split(".").pop()?.toUpperCase(),
+                  width: metadata?.width as number | undefined,
+                  height: metadata?.height as number | undefined,
+                };
+              })}
+              unused={unusedFiles(cart.content).map(({ number }) => number)}
+              text={request?.text}
+              subtotal={quote?.subtotal}
+              waiting={items.some((item) => item.needsConfirmation)}
+              addItem={request ? undefined : addItem}
+            />
           </>
         )}
-        {device}
       </Container>
     </>
   );
