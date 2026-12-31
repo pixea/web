@@ -307,6 +307,7 @@ for (const locale of ["en", "sk"]) {
           "content-type": "image/jpeg",
         },
       };
+      assert.equal((await other.request.put(url, malformed)).status(), 404);
       assert.equal((await customer.request.put(url, malformed)).status(), 400);
       await edit.getByRole("button", { name: /^photo-98\.jpg/ }).click();
       const dialog = customer.getByRole("dialog");

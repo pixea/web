@@ -58,7 +58,9 @@ export async function PUT(request: Request, { params }: Context) {
   try {
     filename = decodeURIComponent(request.headers.get("x-photo-name") ?? "");
   } catch {
-    return new Response(null, { status: 400 });
+    // Let the shared operation check access and the open correction first.
+    // The filename schema rejects an empty name for authorized uploads.
+    filename = "";
   }
   const result = await storeCorrectionPhoto(
     id,
