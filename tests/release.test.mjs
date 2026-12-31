@@ -1,3 +1,4 @@
+import { machinePaths } from "../mcp/paths.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cliClient } from "../scripts/main.mjs";
@@ -70,6 +71,7 @@ test("storefront promotion checks main, Access and DNS before routing and conver
           bucket_name: "pixea-photos-production",
           jurisdiction: "eu",
         },
+        { name: "PIXEA_MCP", type: "plain_text", text: "private" },
         { name: "PIXEA_GOOGLE_CLIENT_ID", type: "plain_text", text: targets.production.googleClientId },
         { name: "AUTH_URL", type: "plain_text", text: "https://pixea.sk" },
         { name: "AUTH_TRUST_HOST", type: "plain_text", text: "true" },
@@ -161,6 +163,14 @@ test("storefront promotion checks main, Access and DNS before routing and conver
   const apex = apps[1].destinations[0];
   apex.overrides = [hook];
   await run();
+  const machine = machinePaths.map(path_pattern => ({ path_pattern, behavior:"public" }));
+  apex.overrides = [hook,...machine];
+  await run();
+  for (const bad of [machine.slice(1),[...machine, ...machine],[...machine,{...hook,path_pattern:"/api/connections"}],[...machine,{...hook,path_pattern:"/mcp/*"}]]) {
+    apex.overrides = [hook,...bad];
+    await assert.rejects(run(), /allowlist/);
+  }
+  apex.overrides = [hook];
   for (const name of [
     "PIXEA_INVOICES",
     "PIXEA_VERTECO_CLIENT_ID",

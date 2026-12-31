@@ -57,8 +57,13 @@ export function show(value: unknown, key = "", depth = 0): string {
   );
 }
 export function page(title: string, html: string, status = 200) {
+  const live = process.env.PIXEA_ENVIRONMENT === "production";
   return new Response(
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixea · Dev</title><style>body{font:16px/1.5 system-ui;color:#222;max-width:680px;margin:6vh auto;padding:20px;overflow-wrap:anywhere}dt{color:#686868;font-size:13px;text-transform:capitalize}dd{margin:0 0 10px;white-space:pre-wrap}section{border-top:1px solid #ccc;padding:6px 0}dl dl{border-left:2px solid #ccc;padding-left:14px}img{max-width:100%}pre{white-space:pre-wrap;background:#f6f6f6;padding:14px;border-radius:12px}button{border:none;background:#242424;color:white;padding:12px 22px;border-radius:24px;margin:8px 8px 8px 0;font:inherit;cursor:pointer}button+button{background:#eee;color:#222}a{color:inherit}small{color:#636363}</style><small>PIXEA · DEV · TEST DATA</small><h1>' +
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixea · ' +
+      (live ? "Live shop" : "Dev") +
+      "</title><style>body{font:16px/1.5 system-ui;color:#222;max-width:680px;margin:6vh auto;padding:20px;overflow-wrap:anywhere}dt{color:#686868;font-size:13px;text-transform:capitalize}dd{margin:0 0 10px;white-space:pre-wrap}section{border-top:1px solid #ccc;padding:6px 0}dl dl{border-left:2px solid #ccc;padding-left:14px}img{max-width:100%}pre{white-space:pre-wrap;background:#f6f6f6;padding:14px;border-radius:12px}button{border:none;background:#242424;color:white;padding:12px 22px;border-radius:24px;margin:8px 8px 8px 0;font:inherit;cursor:pointer}button+button{background:#eee;color:#222}a{color:inherit}small{color:#636363}</style><small>" +
+      (live ? "PIXEA · LIVE SHOP" : "PIXEA · DEV · TEST DATA") +
+      "</small><h1>" +
       escape(title) +
       "</h1>" +
       html +

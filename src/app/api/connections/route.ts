@@ -1,8 +1,8 @@
+import { approvedBrowser } from "@/mcp/access";
 import { guestInvitation, sharedGallery } from "@/studios/server";
 import { rememberRecipient } from "@/studios/recipient";
 import { getPathname } from "@/i18n/routing";
 import { exchangeDraft, target } from "@/mcp/drafts";
-import { json } from "@/mcp/oauth";
 import { word } from "@/shop/settings/fields";
 import { buttons, page, escape, show } from "@/mcp/connection-view";
 import { cookies } from "next/headers";
@@ -15,6 +15,7 @@ import {
   enabled,
   identity,
   issue,
+  json,
   principal,
   servers,
   valid,
@@ -36,6 +37,8 @@ async function handler(req: Request) {
   const url = new URL(req.url),
     q = url.searchParams;
   if (!enabled(url)) return new Response(null, { status: 404 });
+  const live = process.env.PIXEA_ENVIRONMENT === "production";
+  if (live && !(await approvedBrowser(req))) return denied();
   const post = req.method === "POST";
   if (post && req.headers.get("origin") !== url.origin) return denied();
   if (Number(req.headers.get("content-length")) > 33600000) return denied();
@@ -100,7 +103,9 @@ async function handler(req: Request) {
         account +
         "</p><p>" +
         scope +
-        "</p><p>Only approve if you started this connection. The app can read private data for up to seven days. Consequential actions require separate review.</p><p>Return to <strong>" +
+        "</p><p>Only approve if you started this connection. The app can read private data for up to " +
+        (live ? "24 hours" : "seven days") +
+        ". Consequential actions require separate review.</p><p>Return to <strong>" +
         escape(a.callbackUri) +
         "</strong></p>" +
         buttons("Allow connection"),
@@ -301,10 +306,20 @@ async function handler(req: Request) {
           (post
             ? ""
             : (checkout
-                ? '<p>Test order only. By submitting you agree to the <a target="_blank" href="/en/terms">terms</a> and acknowledge the <a target="_blank" href="/en/privacy">privacy policy</a>.</p>'
+                ? "<p>" +
+                  (live
+                    ? "This order is real and requires payment. "
+                    : "Test order only. ") +
+                  'By submitting you agree to the <a target="_blank" href="/en/terms">terms</a> and acknowledge the <a target="_blank" href="/en/privacy">privacy policy</a>.</p>'
                 : "") +
               buttons(
-                checkout ? "Agree and place test order" : "Approve once",
+                checkout
+                  ? live
+                    ? "Agree and place order with obligation to pay"
+                    : "Agree and place test order"
+                  : live
+                    ? "Approve live change once"
+                    : "Approve once",
                 pickLogo
                   ? '<p><label>Choose a logo up to 500 kB <input type="file" name="logo" accept="image/png,image/jpeg"></label></p>'
                   : "name" in result && result.name === "save_shop_details"

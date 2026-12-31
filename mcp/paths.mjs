@@ -14,11 +14,25 @@ export const machinePaths = ["customer", "professionals", "staff"].flatMap(
     ];
   },
 );
+// Set only on the private production target. A preview, custom studio domain
+// or local production build cannot opt in by changing the Host header.
+export function liveMcp(origin, env) {
+  return (
+    origin === "https://pixea.sk" &&
+    env.PIXEA_ENVIRONMENT === "production" &&
+    env.PIXEA_MCP === "private"
+  );
+}
+
 export async function machineRequest(request, env, handle) {
   const url = new URL(request.url);
   if (
-    env.PIXEA_ENVIRONMENT !== "preview" ||
-    url.origin !== "https://dev.pixea.sk" ||
+    !machinePaths.includes(url.pathname) ||
+    !(
+      (env.PIXEA_ENVIRONMENT === "preview" &&
+        url.origin === "https://dev.pixea.sk") ||
+      (liveMcp(url.origin, env) && env.TIMING_LIMIT)
+    ) ||
     url.search ||
     !["GET", "POST"].includes(request.method)
   )

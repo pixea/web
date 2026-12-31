@@ -62,6 +62,8 @@ test("production and branch builds use distinct DB, R2, hosts and secret policy"
   assert.equal(prod.d1_databases[0].database_id, ids.production);
   assert.equal(prod.r2_buckets[0].jurisdiction, "eu");
   assert.deepEqual(prod.secrets.required, ["AUTH_SECRET", "AUTH_RESEND_KEY"]);
+  assert.equal(prod.vars.PIXEA_MCP, "private");
+  assert.equal(preview.previews.vars.PIXEA_MCP, undefined);
   assert.equal(prod.vars.AUTH_URL, "https://pixea.sk");
   assert.match(prod.vars.PIXEA_GOOGLE_CLIENT_ID, /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
   assert.equal(preview.previews.vars.PIXEA_GOOGLE_CLIENT_ID, undefined);

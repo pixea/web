@@ -1,3 +1,4 @@
+import { liveMcp, machinePaths, machineRequest } from "../mcp/paths.mjs";
 import { abandonedMail } from "../src/shop/outbox.ts";
 import { sweep } from "./storage.mjs";
 import { reconcileDeliveries } from "../src/shop/verteco/queue.ts";
@@ -25,8 +26,26 @@ async function recoverMail(env, ctx, now) {
 export default {
   ...app,
   fetch(request, env, ctx) {
-    if (new URL(request.url).pathname === "/api/unsubscribe-bag")
-      return unsubscribe(request, env);
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (env.PIXEA_ENVIRONMENT === "production") {
+      if (machinePaths.includes(path))
+        return machineRequest(request, env, (clean) =>
+          app.fetch(clean, env, ctx),
+        );
+      if (path === "/api/connections") {
+        if (!liveMcp(url.origin, env))
+          return new Response(null, { status: 404 });
+        // Derive the consent origin from the verified Worker URL, never from
+        // a client or proxy override. Keep the browser session and Access JWT.
+        const headers = new Headers(request.headers);
+        headers.delete("x-forwarded-host");
+        headers.set("host", url.host);
+        headers.set("x-forwarded-proto", "https");
+        return app.fetch(new Request(request, { headers }), env, ctx);
+      }
+    }
+    if (path === "/api/unsubscribe-bag") return unsubscribe(request, env);
     return app.fetch(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
