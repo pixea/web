@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { loadShop } from "../src/lib/shop-details.ts";
-import { stages } from "../src/shop/attention.ts";
+import { stages, sequence } from "../src/shop/sequence.ts";
 import { listPrintProducts } from "../src/shop/print-products.ts";
 import {
   canListStaffOrders,
@@ -356,7 +356,7 @@ export function staffServer({ db, connection }) {
           orders: z.array(
             z.object({
               reference: z.string(),
-              status: z.enum([...stages, "delivered"]),
+              status: z.enum(sequence),
               paid: z.boolean(),
               cancelled: z.boolean().optional(),
             }),

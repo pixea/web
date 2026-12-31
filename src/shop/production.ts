@@ -3,7 +3,12 @@ import { sequence } from "./sequence";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
-import { cancellationId, flush } from "@/shop/mail";
+import {
+  cancelOrder as recordCancellation,
+  changeStatus,
+  togglePhotoHold,
+} from "./lifecycle";
+import { flush } from "@/shop/mail";
 import { findOrder } from "@/shop/orders";
 import { pendingMail, reconcile, type Pending } from "@/shop/outbox";
 import { recoverMail } from "@/shop/accepted-mail";
@@ -15,40 +20,13 @@ export async function cancelOrder(
   if ((await auth())?.user.role !== "admin" || form.get("confirmed") !== "yes")
     return;
   const message = String(form.get("message") ?? "").trim();
-  if (message.length > 2000) return;
-  const now = new Date().getTime();
-  const db = getDb().$client;
-  const [changed] = await db.batch([
-    db
-      .prepare(
-        `UPDATE "order" SET cancelledAt=?,photoExpires=?,revision=revision+1
-      WHERE id=? AND revision=? AND status='new' AND paid=0 AND cancelledAt IS NULL
-      AND NOT EXISTS(SELECT 1 FROM orderCorrection WHERE orderId=? AND submittedAt IS NULL)`,
-      )
-      .bind(now, now + 14 * 86400000, id, revision, id),
-    db
-      .prepare(
-        `INSERT INTO outbox(id,orderId,staff,status,revision,note,created)
-          SELECT ?,id,0,status,revision,?,? FROM "order" WHERE id=? AND changes()=1`,
-      )
-      .bind(
-        cancellationId(id),
-        message || null,
-        new Date(now).toISOString(),
-        id,
-      ),
-  ]);
-  if (changed.meta.changes) await flush(id);
+  if (await recordCancellation(getDb().$client, id, revision, message))
+    await flush(id);
   revalidatePath("/[locale]/orders", "layout");
 }
 export async function holdOrder(id: string, photoHold: boolean) {
   if ((await auth())?.user.role !== "admin") return;
-  await getDb()
-    .$client.prepare(
-      `UPDATE "order" SET photoHold=1-photoHold WHERE id=? AND photoHold=? AND (photoExpires IS NULL OR photoExpires>? OR photoHold=1)`,
-    )
-    .bind(id, Number(photoHold), new Date().getTime() - 7 * 86400000)
-    .run();
+  await togglePhotoHold(getDb().$client, id, photoHold);
   revalidatePath("/[locale]/orders/[id]", "page");
 }
 function review(id: string, latest: string) {
@@ -76,41 +54,8 @@ export async function update(
   const order = await findOrder(id);
   const note = String(form.get("note") ?? "").trim();
   const status = sequence.find((s) => s === form.get("status"));
-  if (
-    !order ||
-    !status ||
-    order.revision !== revision ||
-    order.cancelledAt ||
-    note.length > 2000
-  )
-    return;
-  if (
-    sequence.indexOf(status) < sequence.indexOf(order.status) ||
-    (!note && status === order.status)
-  )
-    return;
-  const db = getDb().$client;
-  const replying = order.status === "delivered";
-  const now = new Date().toISOString();
-  const [changed] = await db.batch([
-    db
-      .prepare(
-        `UPDATE "order" SET photoExpires=CASE WHEN status!='delivered' AND ?='delivered' THEN ? ELSE photoExpires END,status=?,revision=revision+1,updated=? WHERE id=? AND revision=? AND cancelledAt IS NULL`,
-      )
-      .bind(status, Date.now() + 60 * 86400000, status, now, id, revision),
-    db
-      .prepare(
-        `INSERT INTO outbox (id,orderId,staff,status,revision,note,created)
-      SELECT ?,id,0,status,revision,?,? FROM "order" WHERE id=? AND changes()=1`,
-      )
-      .bind(
-        (replying ? "note-" : "") + crypto.randomUUID(),
-        note || null,
-        now,
-        id,
-      ),
-  ]);
-  if (changed.meta.changes) {
+  if (!order || !status || order.revision !== revision) return;
+  if (await changeStatus(getDb().$client, order, status, note)) {
     if (latest && note) await review(id, latest).run();
     await flush(id);
   }

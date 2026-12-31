@@ -42,8 +42,8 @@ export async function recordReply(orderId: string, id: string, text: string) {
       ),
     db
       .prepare(
-        `INSERT INTO outbox(id, orderId, staff, revision, status)
-      SELECT ?, id, 1, revision, status FROM "order" WHERE id=? AND changes()=1`,
+        `INSERT INTO outbox(id, orderId, staff, revision, status, created)
+      SELECT ?, id, 1, revision, status, strftime('%Y-%m-%dT%H:%M:%fZ','now') FROM "order" WHERE id=? AND changes()=1`,
       )
       .bind("reply-" + id, orderId),
   ]);

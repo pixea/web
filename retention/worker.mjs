@@ -1,3 +1,5 @@
+import { abandonedMail } from "../src/shop/outbox.ts";
+import { sweep } from "./storage.mjs";
 import { reconcileDeliveries } from "../src/shop/verteco/queue.ts";
 import { runInvoices } from "../src/shop/invoices/run.ts";
 import { fioCron, pollFio } from "../src/shop/fio.ts";
@@ -6,6 +8,20 @@ export * from "../streaming/worker.js";
 import { attached, forApi } from "../src/emails/template.ts";
 import { runRetention, unsubscribe } from "./notifications.mjs";
 
+async function recoverMail(env, ctx, now) {
+  if (!env.AUTH_RESEND_KEY) return;
+  const messages = await abandonedMail(env.DB, now);
+  if (!messages.length) return;
+  // Run the existing Next mail composer with its own request-scoped bindings.
+  const response = await app.fetch(
+    new Request("https://pixea.sk/api/internal/order-mail", { method: "POST" }),
+    { ...env, recoverOrderMail: () => messages },
+    ctx,
+  );
+  if (response.status !== 204) throw Error("Order mail recovery unavailable");
+  console.log("Order mail recovery candidates", messages.length);
+}
+
 export default {
   ...app,
   fetch(request, env, ctx) {
@@ -13,8 +29,23 @@ export default {
       return unsubscribe(request, env);
     return app.fetch(request, env, ctx);
   },
-  async scheduled(event, env) {
+  async scheduled(event, env, ctx) {
     if (env.PIXEA_ENVIRONMENT !== "production") return;
+    if (event.cron === "*/5 * * * *") {
+      const now = event.scheduledTime;
+      // The hourly run already visits a page and handles global maintenance.
+      if (
+        env.PIXEA_RETENTION === "apply" &&
+        new Date(now).getUTCMinutes() !== 0
+      )
+        ctx.waitUntil(
+          sweep(env, now, true, false).then((summary) =>
+            console.log("Photo retention", summary),
+          ),
+        );
+      await recoverMail(env, ctx, now);
+      return;
+    }
     if (event.cron === fioCron) {
       const result = await pollFio(env);
       if (result === "synced") await runInvoices(env);

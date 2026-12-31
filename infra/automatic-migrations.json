@@ -17,5 +17,6 @@
   "0016_customer_prices.sql": "5a3daac929756712d05d51db50c06bf59dff0bdfa282e45f9a1c3b197a5bd490",
   "0017_monthly_accounting.sql": "29aa85e67ddbb79ffa17fcd4624b18fc34f78ee226693e0fd8f990fba92b96fc",
   "0018_invoice_failures.sql": "914946bd75b8680c802a944e1b48adf563d126842620c15bed63e146d3b3f3c3",
-  "0019_shop_details.sql": "21dc5b543d38514c2435fee828b4898b107846b9a5e8d1fdd1a0d6a12ebf3429"
+  "0019_shop_details.sql": "21dc5b543d38514c2435fee828b4898b107846b9a5e8d1fdd1a0d6a12ebf3429",
+  "0020_order_photos.sql": "8764d82ede99ef58f52e511ae88ae25a145d539c7bb14aa9d8cd286280be7036"
 }

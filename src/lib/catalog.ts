@@ -4,7 +4,11 @@ import { cache } from "react";
 import getDb from "@/db";
 import { products } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
-import { hasListing, hasPrintSizes } from "@/shop/print-products";
+import {
+  hasListing,
+  hasPrintSizes,
+  hasPrintPrice,
+} from "@/shop/print-products";
 
 export { hasListing };
 
@@ -32,7 +36,7 @@ const activeProducts = cache(async () => {
 });
 
 export const getCatalog = cache(async () =>
-  (await activeProducts()).filter((product) => product.pricing.formula?.trim()),
+  (await activeProducts()).filter(hasPrintPrice),
 );
 
 export async function getProduct(slug: string, locale: Locales) {

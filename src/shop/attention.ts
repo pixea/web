@@ -1,3 +1,4 @@
+import { stages } from "./sequence.ts";
 import { DateTime } from "luxon";
 
 const zone = "Europe/Bratislava";
@@ -76,7 +77,7 @@ export function businessMinutes(since: number, now: number) {
   return Math.floor(duration / 60000);
 }
 
-export const stages = ["new", "processed", "prepared", "delivery"] as const;
+export { stages };
 export const receiptHours = 6;
 export type Stage = (typeof stages)[number];
 

@@ -8,7 +8,7 @@ import { AccessControl, LiveCart, PreviousCart } from "./shared-cart";
 import { readCart, startCart, hasSharedCart } from "@/db/cart";
 import type { Locales } from "@/i18n/locales";
 import { activeProducts, shareView } from "@/hooks/useCart/editor";
-import { quoteItem } from "@/utils/pricing";
+import { reviewCart } from "@/shop/orders";
 import { Steps } from "@/components/shop/steps";
 import OrderEditor from "./item/[id]/editor";
 import OrderItems from "./items";
@@ -37,10 +37,8 @@ export default async function OrderPage({
   const products = await activeProducts(locale);
   const { bag } = await searchParams;
 
-  const lines = items.map((item) => {
-    const product = products.find((entry) => entry.id === item.productId);
-    return { item, product, quote: quoteItem(product, item) };
-  });
+  const review = reviewCart(cart, products);
+  const { lines } = review;
   const ready =
     lines.length > 0 &&
     lines.every(({ quote, item }) => quote.ok && !item.needsConfirmation);
@@ -125,7 +123,7 @@ export default async function OrderPage({
         )}
         {undo}
         {(!cart.access || cart.access.resume) && ready ? (
-          <Checkout addItem={addItem} liveCart={liveCart} lines={lines} />
+          <Checkout addItem={addItem} liveCart={liveCart} review={review} />
         ) : (
           <>
             {liveCart}

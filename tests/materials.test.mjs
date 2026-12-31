@@ -231,5 +231,7 @@ test("D1 freezes costs separately from accepted item data and rejects concurrent
   ]);
   assert.equal(order.materialActuals, null);
   assert.deepEqual(JSON.parse(order.snapshot), snapshot);
-  assert.deepEqual(JSON.parse(order.items), [item]);
+  // The immutable snapshot holds the full item. Legacy orders keep their items column.
+  assert.deepEqual(JSON.parse(order.items), []);
+  assert.deepEqual(JSON.parse(order.snapshot).lines[0].item, item);
 });

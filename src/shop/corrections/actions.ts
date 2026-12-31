@@ -16,8 +16,8 @@ import { changes, draft, draftItem, type RequestItem } from "./compare";
 function message(order: string, id: string, staff: boolean) {
   return getDb()
     .$client.prepare(
-      `INSERT INTO outbox (id,orderId,staff,status,revision)
-    SELECT ?,id,?,status,revision FROM "order" WHERE id=? AND changes()=1`,
+      `INSERT INTO outbox (id,orderId,staff,status,revision,created)
+    SELECT ?,id,?,status,revision,strftime('%Y-%m-%dT%H:%M:%fZ','now') FROM "order" WHERE id=? AND changes()=1`,
     )
     .bind("correction-" + id + "-" + Number(staff), Number(staff), order);
 }

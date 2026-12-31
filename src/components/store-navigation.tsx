@@ -118,7 +118,7 @@ export function OrderLink({
     <Button
       variant="soft"
       size="3"
-      className="font-semibold max-[359px]:px-2 max-[359px]:gap-1"
+      className="font-semibold max-[499px]:!px-2 max-[499px]:!gap-1"
       asChild
     >
       <Link

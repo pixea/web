@@ -219,6 +219,10 @@ for (const locale of ["en", "sk"]) {
         .click();
       const waiting = en ? "Waiting for customer" : "Čaká sa na zákazníka";
       await main.getByText(waiting, { exact: true }).waitFor();
+      const delivered = main.locator(
+        "select[name=status] option[value=delivered]",
+      );
+      assert.equal(await delivered.count(), 0);
       assert.equal(mail.length, 1);
       await staff.goto(queue);
       await main.getByText(waiting, { exact: true }).waitFor();
@@ -415,6 +419,7 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(submitted, { exact: true }).click();
       await main.locator("summary").filter({ hasText: submitted }).waitFor();
       await checkPrice(main.locator("#corrections"), difference);
+      assert.equal(await delivered.count(), 1);
       await capture(staff, "desktop-03-comparison");
       await staff.emulateMedia({ colorScheme: "dark" });
       await staff.locator("html.dark").waitFor();
