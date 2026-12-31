@@ -41,10 +41,29 @@ test(
   "remote Pixea OAuth and print workflow",
   { skip: !existsSync(".open-next/test-bundle/worker.js") },
   async (t) => {
-    const { db, origin, close } = await startShop({
+    const original = readFileSync("public/family.jpg");
+    const downloads = [];
+    const { db, origin, close, mf } = await startShop({
       pricingTests: true,
       checkout: true,
       corrections: true,
+      attachment(request, Response) {
+        const path = new URL(request.url).pathname;
+        downloads.push(path);
+        assert(!request.headers.has("authorization"));
+        assert(!request.headers.has("cookie"));
+        if (path === "/redirect")
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://files.oaiusercontent.com/other" },
+          });
+        return new Response(original, {
+          headers: {
+            "content-type": "image/jpeg",
+            "content-length": String(original.length),
+          },
+        });
+      },
     });
     t.after(close);
     for (const sql of readFileSync("mcp/preview.sql", "utf8").split(";"))
@@ -271,7 +290,6 @@ test(
       (await studio.call("list_galleries")).galleries[0].id,
       gallery.id,
     );
-    const original = readFileSync("public/family.jpg");
     async function upload(client, id, args) {
       const { picker } = await client.call("upload_photo", args);
       const data = new FormData();
@@ -437,6 +455,31 @@ test(
       (await customer.call("receipt", { orderId })).status,
       "processed",
     );
+    const attachment = (path) => ({
+      productId: "sample",
+      file: {
+        file_id: "file-synthetic",
+        file_name: "print.jpg",
+        download_url: "https://files.oaiusercontent.com/" + path,
+      },
+    });
+    const bucket = await mf.getR2Bucket("PHOTOS");
+    const keys = async () =>
+      (await bucket.list({ prefix: "original/" })).objects.map((o) => o.key);
+    const before = new Set(await keys());
+    const blocked = await customer.client.callTool({
+      name: "upload_photo",
+      arguments: attachment("redirect"),
+    });
+    assert.equal(blocked.isError, true);
+    const added = await customer.call("upload_photo", attachment("original"));
+    assert.deepEqual(downloads, ["/redirect", "/original"]);
+    assert.equal(added.size, original.length);
+    assert(added.width > 0 && added.height > 0);
+    const newKeys = (await keys()).filter((key) => !before.has(key));
+    assert.equal(newKeys.length, 1);
+    const stored = await bucket.get(newKeys[0]);
+    assert.deepEqual(Buffer.from(await stored.arrayBuffer()), original);
     await db.prepare("UPDATE user SET role='customer' WHERE id='staff'").run();
     const denied = async (server, c) =>
       assert.equal(
