@@ -8,7 +8,7 @@ import type { Audience } from "./oauth";
 
 const status = tool(
   "review_status",
-  "Check a requested change after the user reviews it in Pixea.",
+  "Check the outcome after review. If needs_verification, open verifyAt in Pixea. Never repeat an uncertain change.",
   { reviewId: id },
   "read",
   async (a, c) => reviewStatus(a.reviewId, c.grant),

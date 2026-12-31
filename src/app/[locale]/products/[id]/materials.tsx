@@ -17,7 +17,7 @@ import {
 } from "@/shop/materials";
 import { money } from "@/shop/copy";
 import { quoteItem } from "@/utils/pricing";
-import { parseProduct } from "../validation";
+import { parseProduct } from "@/shop/products/validation";
 import type { Product } from "@/db/schema";
 
 type Draft = MaterialDraft & Pick<MaterialRule, "dimensions" | "choices">;

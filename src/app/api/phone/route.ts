@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import getDb from "@/db";
 import { readCart } from "@/db/cart";
 import { products } from "@/db/schema";
-import { editorView } from "@/hooks/useCart/editor";
+import { editorView } from "@/shop/cart/editor";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;

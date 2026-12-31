@@ -17,12 +17,8 @@ import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import { PrintPreview } from "@/components/shop/print-preview";
 import type { EditorPhoto } from "@/components/shop/print-editor";
-import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
-import {
-  suggest,
-  saveNote,
-  type Suggestion,
-} from "@/hooks/useCart/instructions";
+import type { EditorView, PrintOptions } from "@/shop/cart/editor";
+import { suggest, saveNote, type Suggestion } from "@/shop/cart/instructions";
 import { ask } from "@/shop/instructions/ask";
 import { isPrivate } from "@/shop/instructions/check";
 import { afterPaint, type orderTiming } from "@/shop/instructions/timing";

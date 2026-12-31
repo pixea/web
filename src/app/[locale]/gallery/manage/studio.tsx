@@ -3,7 +3,7 @@ import { FieldLabel } from "@/components/field-label";
 import { useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
 import { useToastAfter } from "@/components/toast/toast";
-import { saveStudio } from "./brand";
+import { saveStudio } from "@/studios/brand";
 
 export default function Studio({
   sk,

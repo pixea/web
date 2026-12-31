@@ -1,7 +1,8 @@
 // OpenNext wraps the request body in a plain stream. R2 requires a
 // known length, so stream through the Workers length check without buffering
 // the whole photo. Only the local Node dev server lacks FixedLengthStream.
-export async function uploadBody(request: Request, size: number) {
+export type UploadSource = Pick<Request, "body" | "arrayBuffer">;
+export async function uploadBody(request: UploadSource, size: number) {
   if (typeof FixedLengthStream === "undefined") {
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength !== size) throw new Error("Incorrect upload size");

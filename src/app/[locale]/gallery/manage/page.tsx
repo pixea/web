@@ -9,7 +9,7 @@ import Expiration from "./expiration";
 import Studio from "./studio";
 import { site, studioUser } from "@/studios/server";
 import { createGallery } from "../actions";
-import { deadlineLabel } from "../deadline";
+import { deadlineLabel } from "@/studios/deadline";
 
 export default async function GalleriesPage() {
   const result = await listGalleries(getDb(), await studioUser());

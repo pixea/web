@@ -8,7 +8,7 @@ import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { reviewLimit, reviewQueue } from "@/shop/feedback";
 import StaffHeading from "../heading";
-import { staff } from "../labels";
+import { staff } from "@/shop/staff-labels";
 import Form from "./form";
 
 export default async function ReviewPage({

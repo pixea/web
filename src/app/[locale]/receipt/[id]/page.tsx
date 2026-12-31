@@ -6,7 +6,7 @@ import Documents from "@/components/invoices/documents";
 import { MadeForYou } from "@/components/shop/guarantee";
 import { redirect as navigate } from "next/navigation";
 import { CartExpired, hasSharedCart } from "@/db/cart";
-import { leaveSharedCartAction } from "@/hooks/useCart/sharing";
+import { leaveSharedCartAction } from "@/shop/cart/sharing";
 import { enabled, requests } from "@/shop/corrections/records";
 import CorrectionPanel from "@/components/corrections/panel";
 import { getLocale, getTranslations } from "next-intl/server";

@@ -10,7 +10,7 @@ import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { margin, marginReport, pageSize, type MarginRow } from "@/shop/margin";
-import { staff } from "../orders/labels";
+import { staff } from "@/shop/staff-labels";
 
 const fieldClass =
   "h-11 min-w-0 max-w-full rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal";

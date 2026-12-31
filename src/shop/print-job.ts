@@ -3,7 +3,7 @@ import type { AcceptedOrder } from "@/shop/orders";
 import { printCrop } from "@/utils/photo-fit";
 import { printFile } from "@/shop/archive";
 import { getPhotos } from "@/utils/s3";
-import { staff } from "./labels";
+import { staff } from "@/shop/staff-labels";
 
 export function printJob(order: AcceptedOrder, locale: Locales) {
   const t = staff[locale];

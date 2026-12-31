@@ -2,10 +2,10 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { activeProducts } from "@/hooks/useCart/editor";
+import { activeProducts } from "@/shop/cart/editor";
 import type { Locales } from "@/i18n/locales";
 import { originals, sharedGallery, site } from "@/studios/server";
-import { deadlineLabel } from "../deadline";
+import { deadlineLabel } from "@/studios/deadline";
 import View from "./view";
 
 export default async function GalleryPage({

@@ -12,7 +12,7 @@ import MaterialFields, {
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { materialRecord, type MaterialRecord } from "@/shop/materials";
-import { recordMaterials } from "./record";
+import { recordMaterials } from "@/shop/record-materials";
 import { useToastAfter } from "@/components/toast/toast";
 
 export default function Usage({

@@ -2,7 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { record, type ProviderOutcome } from "@/shop/instructions/metrics";
 import { z } from "zod";
 import { readCart } from "@/db/cart";
-import { activeProducts } from "@/hooks/useCart/editor";
+import { activeProducts } from "@/shop/cart/editor";
 import { payload, readResult } from "@/shop/instructions/interpret";
 import { isPrivate, requestLimit } from "@/shop/instructions/check";
 import { scope } from "@/shop/request";

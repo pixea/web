@@ -2,7 +2,7 @@ import { and, eq, or, lte, isNotNull, sql } from "drizzle-orm";
 import { firstAttemptDelay, leaseMs } from "@/shop/outbox";
 import { enabled } from "@/shop/corrections/records";
 import getDb from "@/db";
-import { reason } from "../transfers/reason";
+import { reason } from "@/shop/transfer-reason";
 import { orders } from "@/db/schema";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";

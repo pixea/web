@@ -3,7 +3,7 @@
 import { Button } from "@radix-ui/themes";
 import { useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { review } from "./actions";
+import { review } from "@/shop/moderation";
 
 export default function Form({
   id,

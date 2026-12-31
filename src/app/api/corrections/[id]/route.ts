@@ -1,21 +1,10 @@
-import { z } from "zod";
-import getDb from "@/db";
-import {
-  correctionOrder,
-  requests,
-  previewFile,
-} from "@/shop/corrections/records";
-import type { OrderItemFilePayload } from "@/db/validation";
-import { MAX_UNAUTHENTICATED_FILE_SIZE } from "@/utils/file";
+import { correctionOrder, requests } from "@/shop/corrections/records";
+import { raster, storeCorrectionPhoto } from "@/shop/corrections/upload";
 import { getPhotos } from "@/utils/s3";
-import { uploadBody } from "@/utils/upload-body";
-import { uploadDetails } from "@/utils/thumbnail";
 import { digest } from "@/shop/orders";
 
 type Context = { params: Promise<{ id: string }> };
 const deny = () => new Response(null, { status: 404 });
-const raster = /^image\/(?:jpeg|png|gif|webp|heic|heif|avif|tiff)$/;
-
 export async function GET(request: Request, { params }: Context) {
   const { id } = await params;
   const query = new URL(request.url).searchParams;
@@ -65,65 +54,26 @@ export async function GET(request: Request, { params }: Context) {
 
 export async function PUT(request: Request, { params }: Context) {
   const { id } = await params;
-  const order = await correctionOrder(id);
-  if (!order || order.status === "delivered") return deny();
-  const [record] = await requests(id);
-  if (
-    !record ||
-    record.response ||
-    request.headers.get("x-correction") !== record.id
-  )
-    return deny();
   let filename;
   try {
     filename = decodeURIComponent(request.headers.get("x-photo-name") ?? "");
   } catch {
-    return new Response(null, { status: 400 });
+    // Let the shared operation check access and the open correction first.
+    // The filename schema rejects an empty name for authorized uploads.
+    filename = "";
   }
-  const input = z
-    .object({
-      id: z.uuid(),
-      name: z.string().min(1).max(512),
-      type: z.string().regex(raster),
-      size: z.number().int().positive().max(MAX_UNAUTHENTICATED_FILE_SIZE),
-    })
-    .safeParse({
+  const result = await storeCorrectionPhoto(
+    id,
+    request.headers.get("x-correction"),
+    {
       id: request.headers.get("x-upload-id"),
       name: filename,
       type: request.headers.get("content-type"),
       size: Number(request.headers.get("content-length")),
-    });
-  if (!request.body || !input.success)
-    return new Response(null, { status: 400 });
-  const { id: upload, name, type, size } = input.data;
-  const existing = record.uploads.find((file) => file.id === upload);
-  if (existing) return Response.json(previewFile(existing));
-
-  const s3Key = "corrections/" + record.id + "/" + upload;
-  const photos = getPhotos();
-  const path = "original/" + s3Key;
-  const stored = await photos.put(path, await uploadBody(request, size), {
-    onlyIf: { etagDoesNotMatch: "*" },
-    httpMetadata: { contentType: type },
-  });
-  const photo = stored ?? (await photos.head(path));
-  if (photo?.size !== size || photo.httpMetadata?.contentType !== type)
-    return deny();
-  const file: OrderItemFilePayload = {
-    id: upload,
-    s3Key,
-    name,
-    size,
-    pieces: 1,
-    ...(await uploadDetails(photo, true)),
-  };
-  const result = await getDb()
-    .$client.prepare(
-      `UPDATE orderCorrection SET uploads=json_insert(uploads,'$[#]',json(?))
-    WHERE id=? AND submittedAt IS NULL AND NOT EXISTS (SELECT 1 FROM json_each(uploads) WHERE json_extract(value,'$.id')=?)`,
-    )
-    .bind(JSON.stringify(file), record.id, upload)
-    .run();
-  if (!result.meta.changes) return deny();
-  return Response.json(previewFile(file));
+    },
+    request,
+  );
+  return result.status === 200
+    ? Response.json(result.file)
+    : new Response(null, { status: result.status });
 }

@@ -8,7 +8,7 @@ import type { Product } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
 import { money, percentage } from "@/shop/copy";
 import { priceExample, type CustomerPrice } from "@/shop/customer-prices";
-import { saveCustomerPrice } from "./save-price";
+import { saveCustomerPrice } from "@/shop/save-price";
 
 const select =
   "h-10 min-w-0 w-full rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal";

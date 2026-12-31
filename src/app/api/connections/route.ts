@@ -1,6 +1,5 @@
 import { buttons, page, escape, show } from "@/mcp/connection-view";
 import { cookies } from "next/headers";
-import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { guestCartId } from "@/db/cart";
 import {
@@ -15,8 +14,8 @@ import {
   valid,
   type Grant,
 } from "@/mcp/oauth";
-import { caller } from "@/mcp/context";
-import { resolveReview } from "@/mcp/reviews";
+import { caller } from "@/lib/request-actor";
+import { resolveReview, verifyReview } from "@/mcp/reviews";
 import { registry } from "@/mcp/registry";
 import { destination, putPhoto } from "@/mcp/upload";
 import { Problem } from "@/mcp/tools";
@@ -36,7 +35,15 @@ async function handler(req: Request) {
   if (Number(req.headers.get("content-length")) > 21000000) return denied();
   const data = post ? await req.formData() : undefined;
   const decision = data?.get("decision");
-  if (post && decision !== "approve" && decision !== "deny") return denied();
+  const verify = q.get("verify");
+  if (q.has("verify") && (!verify || q.size !== 1)) return denied();
+  if (
+    post &&
+    (verify
+      ? decision !== "verified" && decision !== "absent"
+      : decision !== "approve" && decision !== "deny")
+  )
+    return denied();
   const user = (await auth())?.user;
   const server = q.get("server");
   let guest = await guestCartId();
@@ -85,15 +92,15 @@ async function handler(req: Request) {
     upload = q.get("upload"),
     remove = q.get("remove");
   const d = db();
-  if (id || upload || remove) {
+  if (id || verify || upload || remove) {
     const grant = await d
       .prepare(
         "SELECT * FROM mcpGrant WHERE id=" +
-          (id ? "(SELECT grantId FROM mcpReview WHERE id=?)" : "?") +
+          (id || verify ? "(SELECT grantId FROM mcpReview WHERE id=?)" : "?") +
           " AND principal=? AND identity=? AND origin=? AND expires>? AND access IS NOT NULL",
       )
       .bind(
-        id || upload || remove,
+        id || verify || upload || remove,
         who.principal,
         who.identity,
         url.origin,
@@ -112,6 +119,23 @@ async function handler(req: Request) {
     }
     const actor = await identity(grant);
     if (!actor) return denied();
+    if (verify) {
+      const result = await caller.run(actor, () =>
+        verifyReview(verify, grant, decision?.toString()),
+      );
+      return page(
+        "Verify an interrupted action",
+        "<p>" +
+          account +
+          " · " +
+          servers[grant.server] +
+          "</p>" +
+          show(result) +
+          ("name" in result
+            ? '<p>Check the actual record in Pixea first. This only records what you saw. It will never run the action again. If uncertain, leave this open.</p><form method="post"><button name="decision" value="verified">I verified it was applied</button><button name="decision" value="absent">I verified it was not applied</button></form>'
+            : ""),
+      );
+    }
     if (id) {
       const result = await caller.run(actor, () =>
         resolveReview(id, grant, registry[grant.server], decision?.toString()),
@@ -150,24 +174,12 @@ async function handler(req: Request) {
     const files = data?.getAll("original") ?? [];
     const original = files[0];
     if (!(original instanceof File) || decision !== "approve") return denied();
-    const locale = (await getLocale()) === "en" ? "en" : "sk";
     const result = await caller.run(actor, async () => {
       const rows = [];
       for (const file of files) {
         if (!(file instanceof File)) throw new Problem("Invalid file");
         try {
-          rows.push(
-            await putPhoto(
-              {
-                grant,
-                origin: url.origin,
-                userId: who.principal.slice(2),
-                locale,
-              },
-              dest,
-              file,
-            ),
-          );
+          rows.push(await putPhoto(dest, file));
         } catch {
           rows.push({
             file: file.name,

@@ -19,8 +19,8 @@ import {
   receiptHours,
   type Stage,
 } from "@/shop/attention";
-import { staff } from "../labels";
-import { checks } from "./checks";
+import { staff } from "@/shop/staff-labels";
+import { checks } from "@/shop/attention-checks";
 
 const pageSize = 40;
 async function resolveInbound(reference: string) {

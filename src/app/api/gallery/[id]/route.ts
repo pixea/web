@@ -1,22 +1,14 @@
+import { storeGalleryPhoto } from "@/studios/upload";
 import { download } from "@/shop/download";
 import { auth } from "@/auth";
-import { createHash } from "node:crypto";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import getDb from "@/db";
 import { galleryPhotos } from "@/db/schema";
 import { fitsZip, photoFilename, streamArchive } from "@/shop/archive";
 import { managedGallery, originals, sharedGallery } from "@/studios/server";
-import {
-  formats,
-  keyFor,
-  maxBytes,
-  selectPhotos,
-  splitDelivery,
-} from "@/studios/delivery";
+import { keyFor, selectPhotos, splitDelivery } from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
-import { camera, headerBytes } from "@/utils/camera";
 
 type Context = { params: Promise<{ id: string }> };
 const privateHeaders = {
@@ -55,104 +47,21 @@ export async function POST(request: Request, { params }: Context) {
 
 export async function PUT(request: Request, { params }: Context) {
   const { id } = await params;
-  const current = await managedGallery(id);
-  const photoId = new URL(request.url).searchParams.get("photo");
-  if (
-    !current ||
-    !photoId ||
-    request.headers.get("origin") !== new URL(request.url).origin
-  )
-    return denied();
-  const db = getDb();
-  const photo = await db.query.galleryPhotos.findFirst({
-    where: and(
-      eq(galleryPhotos.id, photoId),
-      eq(galleryPhotos.galleryId, id),
-      sql`(ready=1 or julianday(created)>julianday('now','-1 hour'))`,
-    ),
-  });
-  if (!photo) return denied();
-  if (photo.ready) return success();
-  const type = request.headers.get("content-type") ?? "";
-  if (
-    current.gallery.share ||
-    photo.size > maxBytes ||
-    photo.size !== Number(request.headers.get("content-length")) ||
-    !formats.includes(type)
-  )
-    return new Response(null, { status: 400 });
-
-  const data = await request.arrayBuffer();
-  if (data.byteLength !== photo.size)
-    return new Response(null, { status: 400 });
-  const images = getCloudflareContext().env.IMAGES;
-  if (!images) return new Response(null, { status: 503 });
-  const info = await images
-    .info(new Response(data).body!)
-    .catch(() => undefined);
-  if (!info || !("width" in info)) return new Response(null, { status: 422 });
-  const thumb = await images
-    .input(new Response(data).body!)
-    .transform({ width: 1200, height: 1200, fit: "scale-down" })
-    .output({ format: "image/jpeg", anim: false })
-    .catch(() => undefined);
-  if (thumb?.contentType() !== "image/jpeg")
-    return new Response(null, { status: 422 });
-  const bytes = await thumb.response().arrayBuffer();
-  const key = keyFor(id, photo.id);
-  const bucket = getPhotos();
-  const checksum = createHash("sha256")
-    .update(new Uint8Array(data))
-    .digest("hex");
-  const settings =
-    type === "image/jpeg" ? await camera(data.slice(0, headerBytes)) : {};
-  const original = await bucket.put("original/" + key, data, {
-    onlyIf: { etagDoesNotMatch: "*" },
-    httpMetadata: { contentType: type },
-    customMetadata: {
-      checksum,
-      ...(Object.keys(settings).length
-        ? { camera: JSON.stringify(settings) }
-        : {}),
-      width: String(info.width),
-      height: String(info.height),
-    },
-  });
-  if (
-    !original &&
-    (await bucket.head("original/" + key))?.customMetadata?.checksum !==
-      checksum
-  )
-    return new Response(null, { status: 409 });
-  await bucket.put("thumbnail/" + key, bytes, {
-    onlyIf: { etagDoesNotMatch: "*" },
-    httpMetadata: { contentType: "image/jpeg" },
-  });
-  const d1 = db.$client;
-  const [accepted] = await d1.batch([
-    d1
-      .prepare(
-        `UPDATE galleryPhoto SET ready=1 WHERE id=? AND galleryId=? AND ready=0 AND julianday(created)>julianday('now','-1 hour')
-      AND EXISTS(SELECT 1 FROM gallery JOIN photographer ON photographer.userId=gallery.photographerId WHERE gallery.id=? AND share IS NULL AND enabled=1)`,
-      )
-      .bind(photo.id, id, id),
-    d1
-      .prepare(
-        "UPDATE gallery SET revision=revision+1 WHERE id=? AND changes()=1",
-      )
-      .bind(id),
-  ]);
-  if (
-    accepted.meta.changes ||
-    (await d1
-      .prepare(
-        "SELECT id FROM galleryPhoto WHERE id=? AND galleryId=? AND ready=1",
-      )
-      .bind(photo.id, id)
-      .first())
-  )
-    return success();
-  return denied();
+  const url = new URL(request.url);
+  const photoId = url.searchParams.get("photo");
+  if (!photoId || request.headers.get("origin") !== url.origin) return denied();
+  const status = await storeGalleryPhoto(
+    id,
+    photoId,
+    request.headers.get("content-type") ?? "",
+    Number(request.headers.get("content-length")),
+    () => request.arrayBuffer(),
+  );
+  return status === 204
+    ? success()
+    : status === 404
+      ? denied()
+      : new Response(null, { status });
 }
 
 export async function GET(request: Request, { params }: Context) {

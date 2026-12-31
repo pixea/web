@@ -12,7 +12,7 @@ import { galleryPhotos } from "@/db/schema";
 import { capacity } from "@/studios/delivery";
 import { invitation, managedGallery, site } from "@/studios/server";
 import { manage } from "../../actions";
-import { deadlineLabel } from "../../deadline";
+import { deadlineLabel } from "@/studios/deadline";
 import Confirm from "./confirm";
 import CopyLink from "./copy";
 import Upload from "./upload";

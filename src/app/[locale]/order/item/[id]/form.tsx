@@ -14,9 +14,9 @@ import {
   saveCartItemSizeAction,
   saveCropAction,
   switchProductAction,
-} from "@/hooks/useCart/actions";
-import { removeNumberedFileAction } from "@/hooks/useCart/actions";
-import type { EditorView } from "@/hooks/useCart/editor";
+  removeNumberedFileAction,
+} from "@/shop/cart/actions";
+import type { EditorView } from "@/shop/cart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
 import { percentage } from "@/shop/copy";
@@ -39,7 +39,7 @@ import MixSizes from "./mixSizes";
 import Options, { isRare } from "./options";
 import { Instructions, Note, type Offer } from "./instructions";
 import { afterPaint, orderTiming } from "@/shop/instructions/timing";
-import { confirmSettings } from "@/hooks/useCart/instructions";
+import { confirmSettings } from "@/shop/cart/instructions";
 import type { NumberedFile } from "@/shop/request";
 
 import { toPhoto, usePhotoSelection } from "./use-photo-selection";
