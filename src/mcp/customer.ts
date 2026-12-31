@@ -292,6 +292,7 @@ export const customerTools = [
         : undefined;
       return {
         label: p.name[c.locale],
+        set,
         quantity: q.quantity,
         cents: q.cents,
         ...fees,
