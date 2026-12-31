@@ -132,8 +132,13 @@ export async function PUT(request: Request, { params }: Context) {
 
 export async function GET(request: Request, { params }: Context) {
   if ((await params).segment !== "download") return denied();
-  const key = new URL(request.url).searchParams.get("key");
+  const query = new URL(request.url).searchParams;
   const cart = await readCart();
+  const key = query.has("photo")
+    ? cart?.content.items
+        ?.find((line) => line.id === query.get("item"))
+        ?.files?.items.find((photo) => photo.id === query.get("photo"))?.s3Key
+    : query.get("key");
   if (!key || !cart || !canViewPhoto(cart, key)) return denied();
   const original = await getPhotos().get("original/" + key);
   if (!original) return denied();

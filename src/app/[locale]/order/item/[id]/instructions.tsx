@@ -41,6 +41,7 @@ export function Instructions({
   photos,
   onFiles,
   products,
+  settling,
   errors,
   message,
   setMessage,
@@ -52,6 +53,8 @@ export function Instructions({
   photos: EditorPhoto[];
   onFiles: () => void;
   products: Offer[];
+  /** Uploads or changes are still being saved. */
+  settling: boolean;
   errors: boolean;
   /** Kept by the page, so a look at the files loses nothing. */
   message: string;
@@ -82,7 +85,7 @@ export function Instructions({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const stale = !!answer && answer.selection !== key;
-  const ready = !!answer && !stale && !pendingUploads.length;
+  const ready = !!answer && !stale && !settling;
   const result =
     stale || reason === "inputChanged" || reason === "changed"
       ? "stale"

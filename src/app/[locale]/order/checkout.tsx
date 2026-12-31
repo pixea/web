@@ -67,6 +67,7 @@ export default async function Checkout({
       subtotal={quote.subtotal}
       reward={quote.reward}
       revision={quote.revision}
+      draftCartId={cart.access ? undefined : cart.content.id}
       cartKey={digest([cart.source, cart.content.id])}
       firstItem={digest([
         quote.lines[0].item.id,

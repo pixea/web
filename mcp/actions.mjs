@@ -1,0 +1,182 @@
+// Every exported Next action, inline action, UI route and form command is
+// indexed by its source. Account and device secrets belong in Pixea.
+export const actions = {
+  customer: {
+    "app/[locale]/auth/actions": { saveAccountAction: "update_account" },
+    "app/[locale]/gallery/[id]/print": { printSelection: "print_selection" },
+    "app/[locale]/order/actions": {
+      placeOrder: "checkout",
+      recoverOrder: "recover_order",
+    },
+    "app/[locale]/receipt/[id]/page": {
+      checkPayment: "receipt",
+      respond: "feedback",
+      revoke: "withdraw_feedback",
+      reorder: "reorder",
+    },
+    "shop/cart/actions": {
+      getCurrentCartItemCountAction: "cart",
+      stageUploadsAction: "upload_photo",
+      addFileToCartItemAction: "upload_photo",
+      removeFileFromCartItemAction: "remove_photo",
+      saveCartItemConfigurationAction: "set_option",
+      saveCartItemSizeAction: "set_size",
+      savePiecesAction: "set_copies",
+      switchProductAction: "switch_product",
+      removeCartItemAction: "remove_item",
+      removeNumberedFileAction: "remove_photo",
+      saveCropAction: "set_crop",
+    },
+    "shop/cart/instructions": {
+      suggest: "print_instructions",
+      saveNote: "print_note",
+      confirmSettings: "confirm_settings",
+      confirmOrder: "confirm_settings",
+    },
+    "shop/cart/mix": {
+      mixSizesAction: "mix_sizes",
+      batchCopiesAction: "batch_copies",
+      undoPrintAction: "undo_print",
+    },
+    "shop/corrections/actions": { reviewCorrection: "respond_to_correction" },
+    "shop/inquiry": { sendInquiry: "ask_shop" },
+    "shop/reply": { reply: "reply_to_shop" },
+    "app/api/corrections/[id]/route": {
+      GET: "correction_draft",
+      PUT: "correction_upload",
+    },
+    "app/api/gallery/[id]/route": {
+      POST: "open_invitation",
+      GET: "shared_photos download_selection gallery_preview",
+    },
+    "app/api/invoices/[order]/[id]/route": { GET: "receipt" },
+    "app/api/order-intent/route": { POST: "print_instructions" },
+    "app/api/phone/route": { GET: "print_item" },
+    "app/api/s3/[segment]/route": {
+      GET: "print_item",
+      POST: "upload_photo",
+      PUT: "upload_photo",
+      DELETE: "upload_photo",
+    },
+    "app/api/s3/thumbnail/[...key]/route": { GET: "crop_preview" },
+    "app/api/connections/route": {
+      GET: "checkout_draft shared_photos",
+      POST: "save_checkout_draft save_favourites open_invitation",
+    },
+  },
+  professionals: {
+    "app/[locale]/gallery/actions": {
+      createGallery: "create_gallery",
+      manage: "edit_gallery manage_gallery",
+    },
+    "studios/actions": {
+      createGallery: "create_gallery",
+      manage: "edit_gallery manage_gallery",
+      reservePhotos: "upload_photo",
+    },
+    "studios/brand": { saveStudio: "save_studio" },
+    "app/api/gallery/[id]/route": {
+      GET: "gallery gallery_preview",
+      PUT: "upload_photo",
+    },
+    "app/api/studio/logo/route": { GET: "studio" },
+    "app/[locale]/gallery/manage/[id]/page": {
+      "operation:cover": "edit_gallery",
+      "operation:rename": "edit_gallery",
+      "operation:extend": "manage_gallery",
+      "operation:share": "manage_gallery",
+      "operation:remove": "manage_gallery",
+    },
+    "app/[locale]/gallery/manage/[id]/confirm": {
+      "operation:stop": "manage_gallery",
+      "operation:remove": "manage_gallery",
+    },
+  },
+  staff: {
+    "app/[locale]/gallery/actions": { setPhotographer: "approve_professional" },
+    "studios/actions": { setPhotographer: "approve_professional" },
+    "app/[locale]/orders/accounting/actions": { exportMonth: "export_month" },
+    "app/[locale]/orders/[id]/page": {
+      recordCancellation: "cancel_order",
+      toggleHold: "set_photo_hold",
+    },
+    "app/[locale]/orders/attention/page": { resolveInbound: "resolve_inbound" },
+    "app/[locale]/orders/messages/inbox": { resolve: "resolve_support" },
+    "app/[locale]/orders/feedback/form": {
+      "action:publish": "moderate_feedback",
+      "action:hide": "moderate_feedback",
+    },
+    "app/[locale]/users/[id]/prices": { "action:remove": "customer_price" },
+    "app/[locale]/products/actions": {
+      saveProductAction: "save_product",
+      generateProductDraftAction: "draft_product",
+      deleteProductAction: "delete_product",
+    },
+    "app/[locale]/users/actions": {
+      saveUserAction: "save_user",
+      deleteUserAction: "delete_user",
+    },
+    "shop/corrections/actions": { requestCorrection: "request_correction" },
+    "shop/invoices/actions": {
+      confirmIssue: "issue_invoice",
+      resend: "invoice_delivery",
+      reviewDelivery: "invoice_delivery",
+    },
+    "shop/messages": {
+      history: "message_history",
+      send: "send_message",
+      resolveInbound: "resolve_inbound",
+    },
+    "shop/moderation": { review: "moderate_feedback" },
+    "shop/production": {
+      cancelOrder: "cancel_order",
+      holdOrder: "set_photo_hold",
+      markRead: "resolve_replies",
+      update: "update_order",
+      verify: "outbox",
+      retry: "outbox",
+      resolve: "outbox",
+    },
+    "shop/record-materials": { recordMaterials: "record_materials" },
+    "shop/refunds/actions": { changeRefund: "refund" },
+    "shop/reward-policy": { saveFeedbackPolicy: "save_reward_policy" },
+    "shop/save-price": { saveCustomerPrice: "customer_price" },
+    "shop/search-orders": { findOrders: "search_orders" },
+    "shop/settings/actions": {
+      checkDetails: "check_shop_details",
+      saveDetails: "save_shop_details",
+    },
+    "shop/settlement": { settleOrder: "record_payment" },
+    "shop/transfer-actions": {
+      review: "review_transfer",
+      findOrder: "bank_transfer",
+      confirmLink: "link_transfer",
+    },
+    "app/api/staff/orders/[id]/route": { GET: "print_files print_preview" },
+    "app/api/gallery/inventory/route": { GET: "photo_inventory" },
+    "app/api/invoices/[order]/[id]/route": { GET: "invoices order_documents" },
+  },
+};
+export const protectedSteps = {
+  "app/[locale]/auth/actions": {
+    sendCodeAction: "email login",
+    resendCodeAction: "email login",
+    logoutAction: "local session",
+  },
+  "app/[locale]/auth/google-actions": {
+    startGoogle: "identity provider",
+    finishGoogle: "identity provider",
+  },
+  "app/api/auth/[...nextauth]/route": {
+    GET: "identity provider",
+    POST: "identity provider",
+  },
+  "shop/cart/sharing": {
+    leaveSharedCartAction: "return from a reminder email",
+  },
+  "app/api/cart-return/route": { POST: "private cart recovery link" },
+  "app/api/order-access/route": { POST: "private order recovery link" },
+  "app/api/order-timing/route": { POST: "client performance metrics" },
+  "app/api/internal/order-mail/route": { POST: "internal email worker" },
+  "app/api/webhooks/resend/route": { POST: "provider callback" },
+};

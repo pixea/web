@@ -98,7 +98,10 @@ export async function manage(id: string, revision: number, form: FormData) {
     update.host = null;
   } else if (operation === "share") {
     const { root } = await site();
-    update.host = owner.slug ? owner.slug + "." + root : root;
+    // The persistent preview has one protected origin. No wildcard dev
+    // subdomains or OAuth grants exist for individual studio slugs there.
+    update.host =
+      owner.slug && root !== "dev.pixea.sk" ? owner.slug + "." + root : root;
     update.expiresAt =
       gallery.expiresAt ?? Date.now() + gallery.retentionDays * 86400000;
     update.share = randomBytes(32).toString("base64url");

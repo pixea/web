@@ -19,6 +19,18 @@ export async function history(input: string, page: number) {
   return messageHistory(getDb().$client, input, page);
 }
 
+export async function resolveInbound(reference: string) {
+  if ((await auth())?.user.role !== "admin") return;
+  const saved = await getDb()
+    .$client.prepare(
+      "UPDATE orderReply SET reviewed=? WHERE id=? AND body IS NULL AND reviewed IS NULL",
+    )
+    .bind(new Date().toISOString(), "resend-" + reference)
+    .run();
+  revalidatePath("/[locale]/orders/attention", "page");
+  return saved.meta.changes === 1;
+}
+
 const draft = z.object({
   nonce: z.uuid(),
   replyId: z.uuid().optional(),
