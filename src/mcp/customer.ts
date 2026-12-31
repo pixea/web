@@ -29,7 +29,7 @@ import { shipping, shippingQuote, merchant } from "@/shop/delivery";
 import { billing } from "@/shop/invoices/model";
 import { getShop } from "@/db/shop";
 import { addressLine, fill } from "@/lib/shop-details";
-import { termsVersion } from "@/lib/policies";
+import { policyPage, termsVersion } from "@/lib/policies";
 import { policies } from "@/lib/shop-content";
 import { conversation } from "@/shop/conversation";
 import { repeatExpired } from "@/shop/reorder";
@@ -238,12 +238,15 @@ export const customerTools = [
       const cfg = shipping();
       const shop = await getShop();
       const locale = a.locale ?? c.locale;
-      const policy = a.policy && { en, sk }[locale][a.policy];
+      const policy =
+        a.policy && (await policyPage(a.policy, locale))
+          ? { en, sk }[locale][a.policy]
+          : undefined;
       return {
         support: { email: shop.email, phone: shop.phone },
         seller: shop.seller,
         shopAddress: addressLine(shop.shop),
-        checkout: !!cfg,
+        checkout: !!cfg && !!(await termsVersion(locale)),
         methods: methods(cfg),
         currency: "EUR",
         courier: cfg?.courier,

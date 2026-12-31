@@ -2,6 +2,18 @@
 
 The web app and MCP tools call the same TypeScript operations. The operations own data access and business rules. The adapters identify the caller and format the response for a page or an agent. The target is full UI parity for each audience in [#73](https://github.com/pixea/web/issues/73).
 
+## Private production
+
+Only existing approved storefront testers can authorize a client. Sign in at [Pixea](https://pixea.sk/en/auth), then add a remote Streamable HTTP server with OAuth and dynamic registration. Select the connection you need.
+
+| Connection | Server | Who can approve |
+| --- | --- | --- |
+| Customer | `https://pixea.sk/mcp/customer` | A verified customer or the guest cart in this browser |
+| Professionals | `https://pixea.sk/mcp/professionals` | An approved photographer |
+| Back Office | `https://pixea.sk/mcp/staff` | An administrator |
+
+The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Revoke active grants as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
+
 ## Connect on dev
 
 Use one remote Streamable HTTP connection per audience. Choose OAuth with dynamic registration. The dev issuer accepts ChatGPT and Google account-linking redirects. The browser step still requires Cloudflare Access. First sign in to [the dev site](https://dev.pixea.sk/en/auth) as the intended tester. Approve only the requested audience and expected callback. A customer can instead connect a guest cart from the same browser.
@@ -12,7 +24,7 @@ Use one remote Streamable HTTP connection per audience. Choose OAuth with dynami
 | Customer | `https://dev.pixea.sk/mcp/customer` | Quote four copies of one 10 × 15 cm print and three of another. |
 | Professionals | `https://dev.pixea.sk/mcp/professionals` | Create a private gallery, upload a test photo and select its cover. |
 
-Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. There is no production MCP listener. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
+Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
 
 - [Manage or revoke individual connections](https://dev.pixea.sk/api/connections). Each connection lasts up to seven days. The OAuth flow binds a single-use two-minute code to its client, callback, resource and S256 proof. Access tokens last up to 15 minutes. Refresh rotates both credentials. Discovery and calls check the active role.
 - [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/lib/request-actor.ts) supplies the actor to the same web operations. A customer connection cannot invoke staff operations even for an administrator.
@@ -41,9 +53,12 @@ For other actions or missing evidence, keep checking while the state is `process
 
 ## Deployment and verification
 
-Use [preview.sql](preview.sql) on the verified preview D1 only. Apply the idempotent SQL before enabling access and again when upgrading from a version without the connection-scoped mcpDraft table. Rebuild and deploy main through the regular preview trigger. Check the exact main SHA and Worker tag. In the **Pixea main preview** Access destination only, [machinePaths](paths.mjs) lists the literal machine endpoints that may reach the Worker without an Access cookie. Keep the consent, review and upload routes protected. Restore an empty overrides list to close external access. Do not copy these settings to the apex or feature previews.
+1. Use the normal reviewed main deployment. [Migration 0021](../drizzle/d1/0021_mcp_connections.sql) creates the grant and review tables. [Migration 0022](../drizzle/d1/0022_mcp_drafts.sql) adds private draft transfers. Both preserve legacy dev records. [preview.sql](preview.sql) is a test fixture for that legacy schema. Never apply it manually to production.
+2. Verify the commit, Worker version, DB fingerprint, D1 journal and each environment's bindings. Production requires `PIXEA_MCP=private`, the production environment, the exact apex origin and the rate limiter. The dev issuer works only on `dev.pixea.sk`. Feature previews stay closed.
+3. On the existing private storefront Access application, preserve all policies and the Resend webhook. The only additional public overrides are the exact [machinePaths](paths.mjs). No wildcard or browser path is required. Discovery and registration are public. Tool calls require a scoped bearer token. Browser consent, approvals and uploads require Access. Check each challenge, issuer, registration, protected redirect and an unauthenticated tool call. Use disposable storage for approved writes.
+4. To stop external access immediately, remove only those machine path overrides. Preserve the webhook and the tester policy. Verify Access redirects. Disable the production binding on the next release to stop even authenticated use. Revoke outstanding grants before reopening if needed. Leave the additive schema in place.
 
-After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. Worker tests skip when the bundle is absent. The production-mode test checks that the storefront works and every machine endpoint and the connections page return 404.
+After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. Worker tests skip when the bundle is absent. Production-mode tests cover the disabled default, explicit private rollout, signed browser consent, expiry, revocation and host isolation. They use local signing fixtures and a disposable Worker.
 
 ## Shared architecture
 
@@ -101,6 +116,6 @@ To verify the same records across surfaces, run `npm run cf:check`, follow the [
 2. Call it from the UI and the appropriate server. Return only the fields needed for that task. Test both outcomes and denials against the same records. The local private read adapter expects a fresh trusted connection on every check. It checks audience, scope, expiry and identity before and after the operation. The demo supplies synthetic grants. It cannot authenticate a remote caller.
 3. Update [coverage.mjs](coverage.mjs), [actions.mjs](actions.mjs), this guide and the tests in the same change. The [source checks](parity.test.mjs) scan page paths, exported and inline Next server actions, API methods and named action and operation form commands. Document any browser credential step or internal endpoint explicitly. The [built SDK checks](remote.test.mjs) compare real discovery on each server and verify specific schema fields and operation variants. The browser CI job requires the Worker bundle. Cover new client-only controls, business rules and failure paths with behavioural tests as static discovery cannot infer their meaning.
 
-## Before any production release
+## Before wider distribution
 
-Keep production closed until the [security review](https://github.com/pixea/web/issues/74), cost measurements and provider checks are complete. Validate client attachment handoffs and original dimensions on real devices, review all remaining browser-only steps, and test enabled live workflows separately. Assess ChatGPT directory submission and Google Connected Apps eligibility for the shop separately. Keep staff private. Muse is on hold.
+Keep the storefront and authorizations private. The broader rollout still requires the [security review](https://github.com/pixea/web/issues/74), cost measurements and provider checks. Validate client attachment handoffs and original dimensions on real devices, review all remaining browser-only steps, and test enabled live workflows separately. Assess ChatGPT directory submission and Google Connected Apps eligibility for the shop separately. Keep staff private. Muse is on hold.

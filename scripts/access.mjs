@@ -1,3 +1,4 @@
+import { machinePaths } from "../mcp/paths.mjs";
 // Keep the team list out of Git. The apex has a separate policy so its
 // eventual public launch cannot remove preview protection.
 export function storefrontAccess(request, emails, apply = false) {
@@ -11,6 +12,23 @@ export async function previewAccess(
 ) {
   return verifyAccess(request, workerName, emails, apply, false);
 }
+// Only complete, literal machine routes may be public. The consent/review
+// screen, human login and storefront remain protected during rollout and rollback.
+function validStorefrontPaths(overrides) {
+  const paths = new Set(overrides.map((rule) => rule?.path_pattern));
+  if (
+    paths.size !== overrides.length ||
+    overrides.some((rule) => rule?.behavior !== "public")
+  )
+    return false;
+  paths.delete("/api/webhooks/resend");
+  return (
+    paths.size === 0 ||
+    (paths.size === machinePaths.length &&
+      machinePaths.every((path) => paths.has(path)))
+  );
+}
+
 async function verifyAccess(request, workerName, emails, apply, storefront) {
   const get = (path) => request({ method: "GET", path });
   const create = (path, body) => request({ method: "POST", path, body });
@@ -102,11 +120,7 @@ async function verifyAccess(request, workerName, emails, apply, storefront) {
     live.name !== appName ||
     live.destinations?.length !== 1 ||
     !Array.isArray(overrides) ||
-    (overrides.length &&
-      (!storefront ||
-        overrides.length !== 1 ||
-        overrides[0]?.path_pattern !== "/api/webhooks/resend" ||
-        overrides[0].behavior !== "public")) ||
+    (storefront ? !validStorefrontPaths(overrides) : overrides.length !== 0) ||
     (storefront
       ? dest.type !== "public" ||
         dest.uri !== "pixea.sk" ||

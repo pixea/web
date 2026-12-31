@@ -15,6 +15,7 @@ export async function startShop({
   fio,
   rejectMail,
   attachment,
+  mcpAccessKeys,
   interpret,
   google,
   loseMailResponse,
@@ -55,12 +56,27 @@ export async function startShop({
       r2Buckets: ["PHOTOS"],
       images: { binding: "IMAGES" },
       ratelimits: Object.fromEntries(
-        config.ratelimits
+        [
+          ...config.ratelimits,
+          ...(mcpAccessKeys
+            ? [
+                {
+                  name: "TIMING_LIMIT",
+                  namespace_id: "1003",
+                  simple: { limit: 90, period: 60 },
+                },
+              ]
+            : []),
+        ]
           .filter(({ name }) => !preview || name === "ORDER_LIMIT")
           .map(({ name, ...config }) => [name, config]),
       ),
       bindings: {
         AUTH_TRUST_HOST: "true",
+        ...(mcpAccessKeys && {
+          PIXEA_MCP: "private",
+          AUTH_URL: "https://pixea.sk",
+        }),
         ...(google && { PIXEA_GOOGLE_CLIENT_ID: google.client }),
         ...(matchedBank && {
           PIXEA_IBAN: "SK5983300000000000000001",
@@ -114,6 +130,12 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (
+          mcpAccessKeys &&
+          request.url ===
+            "https://black-firefly-94bf.cloudflareaccess.com/cdn-cgi/access/certs"
+        )
+          return Response.json({ keys: mcpAccessKeys });
         if (
           attachment &&
           new URL(request.url).hostname === "files.oaiusercontent.com"

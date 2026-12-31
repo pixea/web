@@ -148,6 +148,20 @@
       "when": 1798727406811,
       "tag": "0020_order_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798733619941,
+      "tag": "0021_mcp_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798734321143,
+      "tag": "0022_mcp_drafts",
+      "breakpoints": true
     }
   ]
 }
