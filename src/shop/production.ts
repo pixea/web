@@ -3,13 +3,8 @@ import { sequence } from "./sequence";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
-import {
-  cancelOrder as recordCancellation,
-  changeStatus,
-  togglePhotoHold,
-} from "./lifecycle";
+import { advanceJob, cancelJob, resolveThrough, setHold } from "./fulfilment";
 import { flush } from "@/shop/mail";
-import { findOrder } from "@/shop/orders";
 import { pendingMail, reconcile, type Pending } from "@/shop/outbox";
 import { recoverMail } from "@/shop/accepted-mail";
 export async function cancelOrder(
@@ -17,48 +12,29 @@ export async function cancelOrder(
   revision: number,
   form: FormData,
 ) {
-  if ((await auth())?.user.role !== "admin" || form.get("confirmed") !== "yes")
-    return;
-  const message = String(form.get("message") ?? "").trim();
-  if (await recordCancellation(getDb().$client, id, revision, message))
-    await flush(id);
+  if (form.get("confirmed") !== "yes") return;
+  await cancelJob(id, revision, String(form.get("message") ?? ""));
   revalidatePath("/[locale]/orders", "layout");
 }
 export async function holdOrder(id: string, photoHold: boolean) {
-  if ((await auth())?.user.role !== "admin") return;
-  await togglePhotoHold(getDb().$client, id, photoHold);
+  await setHold(id, photoHold);
   revalidatePath("/[locale]/orders/[id]", "page");
 }
-function review(id: string, latest: string) {
-  return getDb()
-    .$client.prepare(
-      `UPDATE orderReply SET reviewed=? WHERE orderId=? AND body IS NOT NULL AND reviewed IS NULL
-      AND rowid<=(SELECT rowid FROM orderReply WHERE orderId=? AND id=?)`,
-    )
-    .bind(new Date().toISOString(), id, id, latest);
-}
-
 export async function markRead(id: string, latest: string) {
-  if ((await auth())?.user.role !== "admin") return;
-  await review(id, latest).run();
+  await resolveThrough(id, latest);
   revalidatePath("/[locale]/orders", "layout");
 }
-
 export async function update(
   id: string,
   revision: number,
   latest: string | null,
   form: FormData,
 ) {
-  if ((await auth())?.user.role !== "admin") return;
-  const order = await findOrder(id);
-  const note = String(form.get("note") ?? "").trim();
   const status = sequence.find((s) => s === form.get("status"));
-  if (!order || !status || order.revision !== revision) return;
-  if (await changeStatus(getDb().$client, order, status, note)) {
-    if (latest && note) await review(id, latest).run();
-    await flush(id);
-  }
+  if (!status) return;
+  await advanceJob(id, revision, status, String(form.get("note") ?? ""), {
+    seenThrough: latest,
+  });
   revalidatePath("/[locale]/orders", "layout");
 }
 

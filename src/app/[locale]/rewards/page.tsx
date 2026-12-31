@@ -6,7 +6,7 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import { staff } from "../orders/labels";
+import { staff } from "@/shop/staff-labels";
 import { rewardTestsEnabled } from "@/shop/rewards";
 import Calculator from "./calculator";
 import PolicyForm from "./form";

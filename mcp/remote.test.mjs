@@ -1,4 +1,6 @@
 import { verifyCoverage, remoteCoverage } from "./coverage.mjs";
+import { createRequire } from "node:module";
+import { reads } from "../src/mcp/reads.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -37,9 +39,42 @@ test("dev ingress drops browser credentials, persona and Next headers", async ()
   );
 });
 
+const built = existsSync(".open-next/test-bundle/worker.js");
+
 test(
-  "remote Pixea OAuth and print workflow",
-  { skip: !existsSync(".open-next/test-bundle/worker.js") },
+  "the production Worker serves the shop with all MCP endpoints disabled",
+  { skip: !built },
+  async (t) => {
+    const { origin, close } = await startShop();
+    t.after(close);
+    assert.equal((await fetch(origin + "/en/order")).status, 200);
+    for (const path of [...machinePaths, "/api/connections"]) {
+      const method = path.includes(".well-known") ? "GET" : "POST";
+      const response = await fetch(origin + path, {
+        method,
+        redirect: "manual",
+        headers: { origin },
+      });
+      assert.equal(response.status, 404, path);
+    }
+    for (const path of [
+      "/mcp/staff",
+      "/mcp/customer",
+      "/mcp/professionals",
+      "/api/connections",
+    ]) {
+      assert.equal(
+        (await fetch(origin + path, { redirect: "manual" })).status,
+        404,
+        path,
+      );
+    }
+  },
+);
+
+test(
+  "remote Pixea OAuth, print workflow and interrupted approvals",
+  { skip: !built },
   async (t) => {
     const original = readFileSync("public/family.jpg");
     const downloads = [];
@@ -93,6 +128,34 @@ test(
     await db
       .prepare("INSERT INTO photographer(userId,enabled) VALUES('editor',1)")
       .run();
+    let pageFor;
+    if (process.env.PIXEA_MCP_BROWSER === "1") {
+      const { chromium } = createRequire(
+        new URL("../browser/package.json", import.meta.url),
+      )("playwright");
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH,
+      });
+      t.after(() => browser.close());
+      pageFor = async (id, path) => {
+        const page = await browser.newPage({ baseURL: origin });
+        page.setDefaultTimeout(15000);
+        await page.route("**/*", (route) =>
+          new URL(route.request().url()).origin === origin
+            ? route.continue()
+            : route.abort(),
+        );
+        await page.context().addCookies([
+          {
+            name: "authjs.session-token",
+            value: tokens[id].split("=")[1],
+            url: origin,
+          },
+        ]);
+        await page.goto(path);
+        return page;
+      };
+    }
     const post = (path, body, cookie) =>
       fetch(path, {
         method: "POST",
@@ -222,6 +285,7 @@ test(
         call,
         headers: connectHeaders,
         names,
+        tools,
         client,
         revoke: () =>
           post(
@@ -256,6 +320,26 @@ test(
       },
       remoteCoverage,
     );
+    for (const [name, definition] of Object.entries(reads)) {
+      const published = [
+        ...staff.tools,
+        ...customer.tools,
+        ...studio.tools,
+      ].filter((tool) => tool.name === name);
+      assert.equal(published.length, 1, name);
+      for (const field of Object.keys(definition.inputSchema.shape))
+        assert(
+          field in published[0].inputSchema.properties,
+          name + "." + field,
+        );
+    }
+    const miss = await customer.client.callTool({
+      name: "recover_order",
+      arguments: { revision: "unknown" },
+    });
+    assert.equal(miss.isError, true);
+    assert.equal(miss.structuredContent.error, "changed");
+    assert.equal(miss.structuredContent.message, miss.content[0].text);
     assert(!customer.names.includes("pending_orders"));
     assert(!studio.names.includes("checkout"));
     assert(!customer.names.includes("update_order"));
@@ -285,11 +369,45 @@ test(
     });
     assert.equal(updated.quantity, 8);
     assert.equal(updated.cents, 1600);
+    const products = await customer.call("list_products", { locale: "en" });
+    const bySlug = await customer.call("quote_prints", {
+      locale: "en",
+      slug: products.products.find((p) => p.productId === "sample").slug,
+      dimensions: [100, 150],
+      copies: [4, 3],
+      shipping: { delivery: "zbox", point: "Z001", payment: "transfer" },
+    });
+    assert.equal(bySlug.cents, quote.cents);
+    assert.equal(bySlug.total, quote.cents + 250);
     const gallery = await studio.call("create_gallery", { title: "Demo" });
     assert.equal(
       (await studio.call("list_galleries")).galleries[0].id,
       gallery.id,
     );
+    if (pageFor) {
+      const page = await pageFor("editor", "/en/gallery/manage/" + gallery.id);
+      await page.getByRole("heading", { name: "Demo", exact: true }).waitFor();
+      await page.getByText("Rename", { exact: true }).click();
+      await page.locator("main input[name=title]").fill("Winter in the Tatras");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page
+        .getByRole("heading", { name: "Winter in the Tatras" })
+        .waitFor();
+      const fromWeb = await studio.call("gallery", { galleryId: gallery.id });
+      assert.equal(fromWeb.title, "Winter in the Tatras");
+      await studio.call("edit_gallery", {
+        galleryId: gallery.id,
+        revision: fromWeb.revision,
+        operation: "rename",
+        title: "Summer in the Tatras",
+      });
+      await page.reload();
+      await page
+        .getByRole("heading", { name: "Summer in the Tatras" })
+        .waitFor();
+      await page.close();
+      t.diagnostic("Gallery edits verified in both directions");
+    }
     async function upload(client, id, args) {
       const { picker } = await client.call("upload_photo", args);
       const data = new FormData();
@@ -361,7 +479,28 @@ test(
         .revision,
       operation: "share",
     });
-    assert.equal((await approve(studio, "editor", share)).shared, true);
+    const shared = await approve(studio, "editor", share);
+    assert.equal(shared.shared, true);
+    const extension = await studio.call("manage_gallery", {
+      galleryId: gallery.id,
+      revision: shared.revision,
+      deadline: shared.expiresAt,
+      operation: "extend",
+      extra: 2,
+    });
+    const extended = await approve(studio, "editor", extension);
+    assert.equal(extended.revision, shared.revision);
+    assert.equal(extended.expiresAt, shared.expiresAt + 2 * 86400000);
+    const staleEdit = await studio.client.callTool({
+      name: "edit_gallery",
+      arguments: {
+        galleryId: gallery.id,
+        revision: shared.revision - 1,
+        operation: "rename",
+        title: "Stale",
+      },
+    });
+    assert.equal(staleEdit.isError, true);
     const orderInputs = { details, revision: cart.revision };
     const cancelled = await customer.call("checkout", orderInputs);
     await post(
@@ -383,8 +522,20 @@ test(
         .status,
       403,
     );
+    // Simulate a lost result write after the business transaction. Keep the
+    // real encrypted processing receipt and make approval replay impossible.
+    await db
+      .prepare(
+        `CREATE TRIGGER lose_result BEFORE UPDATE OF result ON mcpReview
+        WHEN NEW.tool IN ('checkout','update_order','export_month','record_materials','reply_to_shop')
+        AND NEW.state='completed' BEGIN SELECT RAISE(IGNORE); END`,
+      )
+      .run();
+    const status = (client, review) =>
+      client.call("review_status", { reviewId: review.reviewId });
     const { id: orderId } = await approve(customer, "buyer", pending);
     assert(orderId);
+    assert.equal((await status(customer, pending)).recovered, true);
     assert.equal(
       (await customer.call("recover_order", { revision: cart.revision })).id,
       orderId,
@@ -406,17 +557,105 @@ test(
       itemId: accepted.snapshot.lines[0].item.id,
       entries: [{ name: "Paper", unit: "sheet", quantity: 1, unitCost: 0.25 }],
     });
-    assert.equal(await approve(staff, "staff", materials), "saved");
+    const decide = (url, decision, id = "staff") =>
+      post(url, new URLSearchParams({ decision }), tokens[id]);
+    assert.equal((await decide(materials.approveAt, "approve")).status, 200);
+    assert.equal((await status(staff, materials)).state, "processing");
+    assert.equal((await decide(materials.approveAt, "approve")).status, 400);
+    // No reliable proof is available for this operation. Simulate the
+    // interrupted state after the grace period, then verify as the owner.
+    await db
+      .prepare(
+        "UPDATE mcpReview SET state='needs_verification' WHERE id=? AND state='processing'",
+      )
+      .bind(materials.reviewId)
+      .run();
+    const check = await status(staff, materials);
+    assert.equal(check.state, "needs_verification");
+    assert.equal(
+      (await decide(check.verifyAt, "verified", "buyer")).status,
+      403,
+    );
+    assert.equal((await decide(check.verifyAt, "approve")).status, 403);
+    const confirmation = await fetch(check.verifyAt, {
+      headers: { cookie: tokens.staff },
+    });
+    assert.equal(confirmation.status, 200);
+    assert.match(await confirmation.text(), /Paper/);
+    assert.equal((await decide(check.verifyAt, "verified")).status, 200);
+    assert.equal((await decide(check.verifyAt, "absent")).status, 400);
+    assert.equal((await status(staff, materials)).state, "verified_applied");
     const step = await staff.call("update_order", {
       orderId,
       revision: accepted.revision,
       status: "processed",
+      note: "Printing today",
     });
     const stale = await staff.call("cancel_order", {
       orderId,
       revision: accepted.revision,
     });
-    await approve(staff, "staff", step);
+    // A reply arriving after the staff review was prepared must stay unread.
+    const incoming = await customer.call("reply_to_shop", {
+      orderId,
+      message: "Please wait for my change of address.",
+    });
+    await approve(customer, "buyer", incoming);
+    const unread = async () =>
+      (await staff.call("order_messages", { orderId })).entries.filter(
+        (m) => m.pending,
+      );
+    const [reply] = await unread();
+    assert(reply);
+    const processed = await approve(staff, "staff", step);
+    assert.equal(processed.status, "processed");
+    assert.equal((await status(staff, step)).recovered, true);
+    assert.equal(
+      (
+        await customer.client.callTool({
+          name: "review_status",
+          arguments: { reviewId: step.reviewId },
+        })
+      ).isError,
+      true,
+    );
+    assert.equal(
+      await db
+        .prepare("SELECT count(*) n FROM outbox WHERE orderId=? AND note=?")
+        .bind(orderId, "Printing today")
+        .first("n"),
+      1,
+    );
+    const staffPage =
+      pageFor && (await pageFor("staff", "/en/orders/" + orderId));
+    const mark = staffPage?.getByRole("button", {
+      name: "Mark resolved",
+      exact: true,
+    });
+    if (staffPage) {
+      await staffPage
+        .getByText("Please wait for my change of address.", { exact: true })
+        .first()
+        .waitFor();
+      await mark.waitFor();
+    }
+    assert.deepEqual(await unread(), [reply]);
+    await approve(
+      staff,
+      "staff",
+      await staff.call("resolve_replies", { orderId, latest: reply.id }),
+    );
+    assert.deepEqual(await unread(), []);
+    if (staffPage) {
+      await staffPage.reload();
+      await staffPage
+        .getByText("Please wait for my change of address.", { exact: true })
+        .first()
+        .waitFor();
+      assert.equal(await mark.count(), 0);
+      await staffPage.close();
+      t.diagnostic("Staff inbox state verified against the website");
+    }
     await post(
       stale.approveAt,
       new URLSearchParams({ decision: "approve" }),
@@ -455,6 +694,51 @@ test(
       (await customer.call("receipt", { orderId })).status,
       "processed",
     );
+    // Change the month after requesting the export. A stale report has no URL.
+    const period = new Intl.DateTimeFormat("sv-SE", {
+      year: "numeric",
+      month: "2-digit",
+      timeZone: "Europe/Bratislava",
+    }).format(new Date());
+    const month = () => staff.call("accounting_month", { period });
+    const archive = (revision) =>
+      staff.call("export_month", { period, revision });
+    const first = await month();
+    const planned = await archive(first.revision);
+    await approve(
+      staff,
+      "staff",
+      await staff.call("record_payment", {
+        orderId,
+        method: "collection",
+        cents: accepted.total,
+      }),
+    );
+    const current = await month();
+    assert.notEqual(current.revision, first.revision);
+    await post(
+      planned.approveAt,
+      new URLSearchParams({ decision: "approve" }),
+      tokens.staff,
+    );
+    const refused = await staff.call("review_status", {
+      reviewId: planned.reviewId,
+    });
+    assert.equal(refused.state, "rejected");
+    assert.equal(refused.result.download, undefined);
+    assert.equal(
+      await db
+        .prepare("SELECT count(*) n FROM accountingReport WHERE revision=?")
+        .bind(first.revision)
+        .first("n"),
+      0,
+    );
+    const fresh = await archive(current.revision);
+    const exported = await approve(staff, "staff", fresh);
+    assert.equal((await status(staff, fresh)).recovered, true);
+    assert.equal(exported.report.revision, current.revision);
+    assert(exported.download.endsWith(current.revision));
+
     const attachment = (path) => ({
       productId: "sample",
       file: {

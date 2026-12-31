@@ -8,8 +8,8 @@ import type { Locales } from "@/i18n/locales";
 import {
   endSharingAction,
   leaveSharedCartAction,
-} from "@/hooks/useCart/sharing";
-import type { EditorView } from "@/hooks/useCart/editor";
+} from "@/shop/cart/sharing";
+import type { EditorView } from "@/shop/cart/editor";
 
 export function LiveCart({
   saved,

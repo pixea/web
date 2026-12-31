@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { orderItemSchema, orderItemFileSchema } from "@/db/validation";
-import { activeProducts } from "@/hooks/useCart/editor";
+import { activeProducts } from "@/shop/cart/editor";
 import { quoteItem } from "@/utils/pricing";
 import { shipping, shippingQuote } from "@/shop/delivery";
 import { digest, options } from "@/shop/orders";

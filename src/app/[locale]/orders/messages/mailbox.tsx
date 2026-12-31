@@ -11,7 +11,7 @@ import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
 import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
-import { history, send } from "./actions";
+import { history, send } from "@/shop/messages";
 import { useToast } from "@/components/toast/toast";
 
 type Reply = { id: string; email: string; subject: string };

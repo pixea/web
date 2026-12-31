@@ -3,8 +3,8 @@ import { auth } from "@/auth";
 import { getPhotos } from "@/utils/s3";
 import { findOrder } from "@/shop/orders";
 import { fitsZip, printFile, streamArchive } from "@/shop/archive";
-import { staff } from "@/app/[locale]/orders/labels";
-import { missingPhotos, printJob } from "@/app/[locale]/orders/photos";
+import { staff } from "@/shop/staff-labels";
+import { missingPhotos, printJob } from "@/shop/print-job";
 
 function index(value: string | null) {
   return value && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : -1;

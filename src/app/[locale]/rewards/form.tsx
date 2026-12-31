@@ -4,7 +4,7 @@ import { FieldLabel } from "@/components/field-label";
 import { Button, TextField } from "@radix-ui/themes";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { saveFeedbackPolicy } from "./actions";
+import { saveFeedbackPolicy } from "@/shop/reward-policy";
 import { useToastAfter } from "@/components/toast/toast";
 
 export default function PolicyForm({

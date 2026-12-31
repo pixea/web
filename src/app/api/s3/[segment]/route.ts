@@ -1,43 +1,9 @@
-import { addFileToCartItemAction } from "@/hooks/useCart/actions";
-import type { ActiveCart } from "@/db/cart";
-
+import { attach, singlePartLimit, storeCartPhoto } from "@/shop/cart-upload";
 import { uploadBody } from "@/utils/upload-body";
 import { readCart } from "@/db/cart";
-import {
-  MAX_FILE_SIZE,
-  MAX_UNAUTHENTICATED_FILE_SIZE,
-  MULTIPART_THRESHOLD,
-  PART_SIZE,
-} from "@/utils/file";
+import { MAX_FILE_SIZE, PART_SIZE } from "@/utils/file";
 import { getPhotos, canViewPhoto, ownsUpload, photoPrefix } from "@/utils/s3";
 import { z } from "zod";
-
-async function attach(
-  cart: ActiveCart,
-  key: string,
-  id: string | null | undefined,
-  size: number,
-) {
-  if (!id) return;
-  const item = cart.content.items?.find((i) =>
-    i.pendingUploads?.some((f) => f.id === id),
-  );
-  const pending = item?.pendingUploads?.find((f) => f.id === id);
-  if (
-    !pending ||
-    !item?.id ||
-    !item.productId ||
-    (cart.access && !cart.access.resume && cart.content.share?.item !== item.id)
-  )
-    return;
-  await addFileToCartItemAction(item.id, item.productId, {
-    id,
-    name: pending.name,
-    s3Key: key,
-    size,
-    hasThumbnail: false,
-  });
-}
 
 type Context = { params: Promise<{ segment: string }> };
 const invalid = () => new Response("Invalid upload request", { status: 400 });
@@ -99,11 +65,7 @@ export async function POST(request: Request, { params }: Context) {
   const { fileSize, contentType } = data.data;
   const key = photoPrefix(cart) + crypto.randomUUID();
   if (segment === "single-part") {
-    if (
-      fileSize >
-      (authenticated ? MULTIPART_THRESHOLD : MAX_UNAUTHENTICATED_FILE_SIZE)
-    )
-      return invalid();
+    if (fileSize > singlePartLimit(cart)) return invalid();
     return Response.json({
       url:
         "/api/s3/single-part?key=" +
@@ -148,26 +110,21 @@ export async function PUT(request: Request, { params }: Context) {
     return new Response(null, { headers: { ETag: part.etag } });
   }
   if (segment !== "single-part") return denied();
-  if (
-    size > (authenticated ? MULTIPART_THRESHOLD : MAX_UNAUTHENTICATED_FILE_SIZE)
-  )
-    return invalid();
-  const object = await photos.put(
-    "original/" + key,
-    await uploadBody(request, size),
-    {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: {
-        contentType:
-          request.headers.get("content-type") || "application/octet-stream",
-      },
-    },
+  const result = await storeCartPhoto(
+    cart,
+    key,
+    query.get("staged"),
+    size,
+    request.headers.get("content-type") || "application/octet-stream",
+    request,
   );
-  if (!object) return new Response("Already uploaded", { status: 409 });
-  await attach(cart, key, query.get("staged"), size);
+  if (result.status === 400) return invalid();
+  if (result.status === 404) return denied();
+  if (result.status === 409)
+    return new Response("Already uploaded", { status: 409 });
   return new Response(null, {
     headers: {
-      ETag: object.httpEtag,
+      ETag: result.etag,
       Location: "/api/s3/download?key=" + encodeURIComponent(key),
     },
   });

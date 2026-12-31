@@ -1,245 +1,33 @@
 "use server";
-
-import { auth } from "@/auth";
-import getDb from "@/db";
-import { products } from "@/db/schema";
-import { productSchema } from "@/db/validation";
-import { error, success } from "@/lib/utils";
-import {
-  generateText,
-  GenerateTextResult,
-  jsonSchema,
-  JSONSchema7,
-  Output,
-  ToolSet,
-} from "ai";
-import { google } from "@ai-sdk/google";
-import { and, eq } from "drizzle-orm";
-import { getPathname } from "@/i18n/routing";
-import type { Locales } from "@/i18n/locales";
-import { rulesSchema, validRules } from "@/shop/materials";
-import { parseProduct } from "./validation";
-import { getLocale } from "next-intl/server";
-import { revalidatePath } from "next/cache";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import {
+  saveProduct,
+  generateProductDraftAction as generate,
+  deleteProductAction as remove,
+  type GenerateProductDraftState,
+} from "@/shop/products/actions";
 
-export const saveProductAction = async (
-  _prevState: unknown,
-  formData: FormData,
-) => {
-  const session = await auth();
-  if (session?.user.role !== "admin") return error("forbidden");
+export async function saveProductAction(prev: unknown, form: FormData) {
+  const result = await saveProduct(prev, form);
+  if ("url" in result) redirect(result.url);
+  return result;
+}
 
-  const locale = (await getLocale()) as Locales;
-  const id = formData.get("id");
-  const values = formData.get("values");
-  const updated = formData.get("updated");
-  if (typeof id !== "string" || typeof values !== "string")
-    return error("invalid");
-  const result = parseProduct(values);
-  if (!result.ok) return error(result.issue);
-  let input: unknown;
-  try {
-    input = JSON.parse(String(formData.get("materialRules")));
-  } catch {
-    return error("invalidMaterial");
-  }
-  const parsed = rulesSchema.safeParse(input);
-  if (!parsed.success || !validRules(result.product, parsed.data))
-    return error("invalidMaterial");
-  const materialRules = parsed.data.length ? parsed.data : null;
-
-  try {
-    const db = getDb();
-    if (id) {
-      if (typeof updated !== "string") return error("stale");
-      const { size, configuration } = result.product;
-      const changes =
-        formData.get("settingsOnly") === "true"
-          ? { size, configuration }
-          : result.product;
-      const saved = await db
-        .update(products)
-        .set({ ...changes, materialRules })
-        .where(and(eq(products.id, id), eq(products.updated, updated)))
-        .returning({ updated: products.updated });
-      if (!saved.length) return error("stale");
-      revalidatePath("/[locale]", "layout");
-      return success();
-    }
-    const [product] = await db
-      .insert(products)
-      .values(result.product)
-      .returning({ id: products.id });
-    redirect(
-      getPathname({
-        locale,
-        href: { pathname: "/products/[id]", params: { id: product.id } },
-      }),
-    );
-  } catch (e) {
-    if (isRedirectError(e)) throw e;
-    return error("saveFailed");
-  }
-};
-
-export type GenerateProductDraftState = {
-  result?: "success" | "error";
-  message?: string;
-  values?: string;
-  issues?: string[];
-};
-
-const DEFAULT_GENERATE_PRODUCT_STATE: GenerateProductDraftState = {};
-const DEFAULT_MODEL = "gemini-2.5-flash";
-
-const productModelSchema = jsonSchema(
-  productSchema.toJSONSchema() as JSONSchema7,
-);
-const MAX_GENERATION_ATTEMPTS = 2;
-
-export const generateProductDraftAction = async (
-  _prevState: GenerateProductDraftState = DEFAULT_GENERATE_PRODUCT_STATE,
-  formData: FormData,
-): Promise<GenerateProductDraftState> => {
-  void _prevState;
-
-  const session = await auth();
-  const locale = await getLocale();
-  if (session?.user.role !== "admin") {
+export type { GenerateProductDraftState };
+async function requireAccess<T extends { message?: string }>(result: T) {
+  if (result.message === "forbidden") {
+    const locale = await getLocale();
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
   }
-
-  const prompt = (formData.get("prompt") as string | null)?.trim();
-  const mode = formData.get("mode") === "update" ? "update" : "create";
-  const currentValues = (formData.get("currentValues") as string | null) || "";
-
-  if (!prompt) {
-    return { result: "error", message: "Prompt is required." };
-  }
-
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    return {
-      result: "error",
-      message:
-        "Missing GOOGLE_GENERATIVE_AI_API_KEY. Configure it in your environment.",
-    };
-  }
-
-  let baseProduct: unknown = {};
-  if (mode === "update" && currentValues.trim()) {
-    try {
-      baseProduct = JSON.parse(currentValues);
-    } catch {
-      return {
-        result: "error",
-        message: "Current product JSON is invalid. Fix it before AI update.",
-      };
-    }
-  }
-
-  try {
-    const basePromptPayload = {
-      mode,
-      request: prompt,
-      existingProduct: mode === "update" ? baseProduct : undefined,
-    };
-
-    const systemPrompt = `You are an assistant that writes valid JSON for a print product catalog.
-Return only data that matches the provided schema.
-If mode is "update", keep existing values unless user explicitly asks to change them.
-Use safe defaults when needed:
-- status: "draft"
-- include at least one size option
-- every size option dimensions must be a tuple with exactly two numbers: [width, height]
-- keep configuration as an array (can be empty)
-- include files.piecePerFile
-- include translated fields (sk, en) for slug, name, description`;
-
-    let lastIssues: string[] = [];
-    let previousFailedJson: string | undefined = undefined;
-
-    for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt++) {
-      const response: GenerateTextResult<
-        ToolSet,
-        Output.Output<unknown, unknown, never>
-      > =
-        await generateText({
-          model: google(
-            process.env.GOOGLE_GENERATIVE_AI_MODEL || DEFAULT_MODEL,
-          ),
-          output: Output.object({ schema: productModelSchema }),
-          providerOptions: {
-            google: { structuredOutputs: true },
-          },
-          system: systemPrompt,
-          prompt:
-            attempt === 1 && !previousFailedJson
-              ? JSON.stringify(basePromptPayload, null, 2)
-              : JSON.stringify(
-                  {
-                    ...basePromptPayload,
-                    correctionRequest:
-                      "The previous attempt produced invalid JSON. Fix it so it validates against the schema. Return a full corrected object.",
-                    previousFailedJson,
-                    validationIssues: lastIssues,
-                  },
-                  null,
-                  2,
-                ),
-          temperature: 0,
-        });
-
-      const parsed = productSchema.safeParse(response.output);
-
-      if (parsed.success) {
-        return {
-          result: "success",
-          values: JSON.stringify(parsed.data, null, 2),
-        };
-      }
-
-      lastIssues = parsed.error.issues.map(
-        (issue) => `${issue.path.join(".")}: ${issue.message}`,
-      );
-      previousFailedJson = JSON.stringify(response.output);
-    }
-
-    return {
-      result: "error",
-      message: "AI response did not match the product schema.",
-      issues: lastIssues,
-    };
-  } catch (err) {
-    console.error(err);
-
-    return {
-      result: "error",
-      message: "Unable to generate product draft right now.",
-    };
-  }
-};
-
-export const deleteProductAction = async (
-  _prevState: unknown,
-  formData: FormData,
-) => {
-  const locale = await getLocale();
-  const session = await auth();
-  if (session?.user.role !== "admin") {
-    redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
-  }
-
-  const id = formData.get("id") as string;
-
-  try {
-    await getDb().delete(products).where(eq(products.id, id));
-  } catch (e) {
-    return error("error", e);
-  }
-
-  revalidatePath("/[locale]", "layout");
-
-  return success();
-};
+  return result;
+}
+export async function generateProductDraftAction(
+  prev: GenerateProductDraftState | undefined,
+  form: FormData,
+) {
+  return requireAccess(await generate(prev, form));
+}
+export async function deleteProductAction(prev: unknown, form: FormData) {
+  return requireAccess(await remove(prev, form));
+}

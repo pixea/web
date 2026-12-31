@@ -4,7 +4,7 @@ import { AlertDialog, Button } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { removeCartItemAction } from "@/hooks/useCart/actions";
+import { removeCartItemAction } from "@/shop/cart/actions";
 import { useToast } from "@/components/toast/toast";
 
 export function RemovalNotice({ count }: { count: number }) {

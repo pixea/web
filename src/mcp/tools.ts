@@ -3,6 +3,7 @@ import type { Grant } from "./oauth";
 
 export type Context = {
   grant: Grant;
+  operationId?: string;
   origin: string;
   userId: string;
   locale: "sk" | "en";

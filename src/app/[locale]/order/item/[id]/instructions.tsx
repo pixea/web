@@ -14,8 +14,8 @@ import {
 import { AiOrb } from "@/components/shop/ai-orb";
 import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
-import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
-import { suggest, saveNote } from "@/hooks/useCart/instructions";
+import type { EditorView, PrintOptions } from "@/shop/cart/editor";
+import { suggest, saveNote } from "@/shop/cart/instructions";
 import { afterPaint, type orderTiming } from "@/shop/instructions/timing";
 import type { Plan, Interpretation } from "@/shop/instructions/plan";
 

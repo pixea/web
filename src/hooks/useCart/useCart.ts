@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { EditorView } from "./editor";
+import type { EditorView } from "@/shop/cart/editor";
 
 export default function useCart(initial: EditorView) {
   const [view, setView] = useState(initial);

@@ -1,7 +1,8 @@
+import { toolError as unavailable } from "../src/mcp/outcome.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { loadShop } from "../src/lib/shop-details.ts";
-import { stages, sequence } from "../src/shop/sequence.ts";
+import { sequence } from "../src/shop/sequence.ts";
 import { listPrintProducts } from "../src/shop/print-products.ts";
 import {
   canListStaffOrders,
@@ -11,15 +12,9 @@ import {
   approvedPhotographer,
   listGalleries,
 } from "../src/studios/gallery-list.ts";
-import { deadlineLabel } from "../src/app/[locale]/gallery/deadline.ts";
-import {
-  deliveryFees,
-  shipping as shopShipping,
-} from "../src/shop/delivery.ts";
-import { indexPoints, matchPoints } from "../src/shop/locations.ts";
-import { quoteItem } from "../src/utils/pricing.ts";
-
-const locale = z.enum(["sk", "en"]);
+import { deadlineLabel } from "../src/studios/deadline.ts";
+import { shipping as shopShipping } from "../src/shop/delivery.ts";
+import { reads, estimate, methods, pickup } from "../src/mcp/reads.ts";
 const readOnly = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -29,11 +24,6 @@ const result = (data) => ({
   content: [{ type: "text", text: JSON.stringify(data) }],
   structuredContent: data,
 });
-const unavailable = (message) => ({
-  content: [{ type: "text", text: message }],
-  isError: true,
-});
-
 export function customerServer({ db, loadShipping = shopShipping }) {
   const catalog = (locale) => listPrintProducts(db, locale);
   const server = new McpServer(
@@ -44,195 +34,79 @@ export function customerServer({ db, loadShipping = shopShipping }) {
     },
   );
   // An SDK handler exception would otherwise expose provider errors to the client.
-  const register = (name, spec, read) => {
-    server.registerTool(name, spec, async (input) => {
-      try {
-        return await read(input);
-      } catch {
-        return unavailable("Pixea could not complete this read. Try again.");
-      }
-    });
+  const register = (name, read) => {
+    server.registerTool(
+      name,
+      { ...reads[name], annotations: readOnly },
+      async (input) => {
+        try {
+          return await read(input);
+        } catch {
+          return unavailable("Pixea could not complete this read. Try again.");
+        }
+      },
+    );
   };
-  register(
-    "list_products",
-    {
-      description:
-        "List available prints, dimensions in millimetres and file limits.",
-      inputSchema: { locale },
-      annotations: readOnly,
-    },
-    async ({ locale }) =>
-      result({
-        products: (await catalog(locale)).map((product) => ({
-          slug: product.slug[locale],
-          name: product.name[locale],
-          path:
-            "/" +
-            locale +
-            (locale === "sk" ? "/produkt/" : "/product/") +
-            product.slug[locale],
-          sizes: product.size.options.map((o) => o.dimensions),
-          perPhoto: product.files.piecePerFile !== false,
-          min: product.files.min ?? 1,
-          max: product.files.max ?? null,
-          choices: product.configuration.map((c) => ({
-            id: c.id,
-            name: c.name[locale],
-            required: c.required,
-            options: c.options?.map((o) => ({
-              id: o.id,
-              name: o.name[locale],
-            })),
+  register("list_products", async ({ locale = "en", page }) => {
+    const rows = await catalog(locale);
+    return result({
+      nextPage: rows.length > page * 25 ? page + 1 : null,
+      products: rows.slice((page - 1) * 25, page * 25).map((product) => ({
+        productId: product.id,
+        slug: product.slug[locale],
+        name: product.name[locale],
+        path:
+          "/" +
+          locale +
+          (locale === "sk" ? "/produkt/" : "/product/") +
+          product.slug[locale],
+        sizes: product.size.options.map((o) => o.dimensions),
+        perPhoto: product.files.piecePerFile !== false,
+        min: product.files.min ?? 1,
+        max: product.files.max ?? null,
+        choices: product.configuration.map((c) => ({
+          id: c.id,
+          name: c.name[locale],
+          required: c.required,
+          options: c.options?.map((o) => ({
+            id: o.id,
+            name: o.name[locale],
           })),
         })),
-      }),
-  );
-  register(
-    "shop_information",
-    {
-      description:
-        "Get public support details and configured delivery and payment fees in euro cents. A paused checkout has no methods.",
-      inputSchema: { locale },
-      annotations: readOnly,
-    },
-    async ({ locale }) => {
-      const config = await loadShipping();
-      const methods = [];
-      if (config) {
-        for (const delivery of ["zbox", "courier"]) {
-          if (delivery === "zbox" && !config.points.length) continue;
-          for (const payment of ["transfer", "collection"]) {
-            const fees = deliveryFees(config, delivery, payment);
-            if (fees) methods.push({ delivery, payment, ...fees });
-          }
-        }
-      }
-      const sk = locale === "sk";
-      const { email, phone } = await loadShop(db.$client);
-      return result({
-        support: { email, phone },
-        contactPath: sk ? "/sk/kontakt" : "/en/contact",
-        orderPath: sk ? "/sk/objednavka" : "/en/order",
-        currency: "EUR",
-        methods,
-      });
-    },
-  );
-  register(
-    "find_pickup_points",
-    {
-      description:
-        "Find available Z-BOXes by town, street or postcode. Use the returned ID and confirm it with the customer before quoting.",
-      inputSchema: {
-        query: z.string().trim().min(1).max(100),
-        offset: z.int().nonnegative().default(0),
-      },
-      annotations: readOnly,
-    },
-    async ({ query, offset }) => {
-      const config = await loadShipping();
-      if (!config?.zbox || !config.points.length)
-        return unavailable(
-          "No pickup points are available. Check shop_information.",
-        );
-      const found = matchPoints(indexPoints(config.points), query);
-      const points = found
-        .slice(offset, offset + 20)
-        .map(({ id, label }) => ({ id, label }));
-      return result({
-        points,
-        nextOffset:
-          offset + points.length < found.length ? offset + points.length : null,
-      });
-    },
-  );
-  register(
-    "quote_prints",
-    {
-      description:
-        "Quote in euro cents. Give one copy count per photo, repeating the same set count for set products. Optionally add delivery and payment to this single line. No order is saved.",
-      inputSchema: {
-        locale,
-        slug: z.string().min(1).max(130),
-        dimensions: z.tuple([z.number().positive(), z.number().positive()]),
-        copies: z.array(z.int().positive().max(999)).min(1).max(500),
-        shipping: z
-          .discriminatedUnion("delivery", [
-            z.strictObject({
-              delivery: z.literal("courier"),
-              payment: z.enum(["transfer", "collection"]),
-            }),
-            z.strictObject({
-              delivery: z.literal("zbox"),
-              payment: z.enum(["transfer", "collection"]),
-              point: z.string().min(1).max(160),
-            }),
-          ])
-          .optional(),
-        configuration: z
-          .array(
-            z.object({ id: z.string().max(120), value: z.string().max(512) }),
-          )
-          .max(50)
-          .default([]),
-      },
-      annotations: readOnly,
-    },
-    async ({ locale, slug, dimensions, copies, configuration, shipping }) => {
-      const product = (await catalog(locale)).find(
-        (p) => p.slug[locale] === slug,
-      );
-      if (!product)
-        return unavailable("Choose an available product from list_products.");
-      const set = product.files.piecePerFile === false;
-      if (set && copies.some((n) => n !== copies[0]))
-        return unavailable("Use the same set count for every photo.");
-      if (new Set(configuration.map((c) => c.id)).size !== configuration.length)
-        return unavailable("Choose each option once.");
-      const q = quoteItem(product, {
-        id: "quote",
-        productId: product.id,
-        size: { dimensions },
-        configuration,
-        files: {
-          pieces: set ? copies[0] : 1,
-          items: copies.map((pieces, i) => ({ id: String(i), pieces })),
-        },
-      });
-      if (!q.ok)
-        return unavailable("Check the selected product and " + q.error + ".");
-      const quote = { quantity: q.quantity, cents: q.cents, currency: "EUR" };
-      if (!shipping) return result(quote);
-      const config = await loadShipping();
-      const fees =
-        config && deliveryFees(config, shipping.delivery, shipping.payment);
-      if (!fees)
-        return unavailable(
-          "Choose an available delivery and payment pair from shop_information.",
-        );
-      const point =
-        shipping.delivery === "zbox"
-          ? config.points.find((p) => p.id === shipping.point)
-          : undefined;
-      if (shipping.delivery === "zbox" && !point)
-        return unavailable(
-          "Choose an available Z-BOX from find_pickup_points.",
-        );
-      const total = q.cents + fees.deliveryFee + fees.paymentFee;
-      if (!Number.isSafeInteger(total) || total > 2147483647)
-        return unavailable("Choose a smaller quantity.");
-      return result({
-        ...quote,
-        ...fees,
-        total,
-        ...(point ? { destination: point.label } : {}),
-      });
-    },
-  );
+      })),
+    });
+  });
+  register("shop_information", async ({ locale = "en" }) => {
+    const config = await loadShipping();
+    const sk = locale === "sk";
+    const { email, phone } = await loadShop(db.$client);
+    return result({
+      support: { email, phone },
+      contactPath: sk ? "/sk/kontakt" : "/en/contact",
+      orderPath: sk ? "/sk/objednavka" : "/en/order",
+      currency: "EUR",
+      methods: methods(config),
+    });
+  });
+  register("find_pickup_points", async (input) => {
+    const data = pickup(await loadShipping(), input);
+    return data
+      ? result(data)
+      : unavailable("No pickup points are available. Check shop_information.");
+  });
+  register("quote_prints", async (input) => {
+    const locale = input.locale ?? "en";
+    const q = estimate(
+      await catalog(locale),
+      locale,
+      input,
+      input.shipping ? await loadShipping() : undefined,
+    );
+    return q.quote ? result(q.quote) : unavailable(q.error);
+  });
   return server;
 }
 
-const page = z.int().min(1).max(9_999_999).default(1);
 const nextPage = z.int().positive().nullable();
 
 // The transport supplies a fresh, verified grant and account on each check.
@@ -289,9 +163,7 @@ export function professionalsServer({ db, connection }) {
   server.registerTool(
     "list_galleries",
     {
-      description:
-        "List your studio's galleries, newest first, with sharing status and Bratislava deadlines. No invitation links or photos.",
-      inputSchema: z.strictObject({ locale, page }),
+      ...reads.list_galleries,
       outputSchema: {
         galleries: z.array(
           z.object({
@@ -305,7 +177,7 @@ export function professionalsServer({ db, connection }) {
       },
       annotations: readOnly,
     },
-    ({ locale, page }) =>
+    ({ locale = "en", page }) =>
       privateRead(
         connection,
         "professionals",
@@ -346,12 +218,7 @@ export function staffServer({ db, connection }) {
     server.registerTool(
       history ? "order_history" : "pending_orders",
       {
-        description: history
-          ? "Review completed and cancelled prints, newest first."
-          : "Review pending print order references, payment flags and stages, in production order.",
-        inputSchema: z.strictObject(
-          history ? { page } : { page, stage: z.enum(stages).optional() },
-        ),
+        ...reads[history ? "order_history" : "pending_orders"],
         outputSchema: {
           orders: z.array(
             z.object({

@@ -10,7 +10,7 @@ import type { Locales } from "@/i18n/locales";
 import { EMAIL, whole } from "@/shop/contact";
 import { copy } from "@/shop/copy";
 import type { Match } from "@/shop/order-lookup";
-import { findOrders } from "./lookup";
+import { findOrders } from "@/shop/search-orders";
 
 export type Recipient = { email: string; locale: Locales; order?: Match };
 
