@@ -14,6 +14,7 @@ export async function startShop({
   verteco,
   fio,
   rejectMail,
+  attachment,
   interpret,
   google,
   loseMailResponse,
@@ -113,6 +114,11 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (
+          attachment &&
+          new URL(request.url).hostname === "files.oaiusercontent.com"
+        )
+          return attachment(request, Response);
         if (
           verteco &&
           request.url.startsWith("https://peppol.verteco.digital/sapi/")
