@@ -239,6 +239,8 @@ test(
     );
     assert(!customer.names.includes("pending_orders"));
     assert(!studio.names.includes("checkout"));
+    assert(!customer.names.includes("update_order"));
+    assert(!studio.names.includes("update_order"));
     assert.match(
       (
         await customer.client.readResource({
@@ -404,6 +406,31 @@ test(
     );
     assert.equal(
       (await staff.call("review_status", { reviewId: stale.reviewId })).state,
+      "failed",
+    );
+    assert.equal(
+      (await customer.call("receipt", { orderId })).status,
+      "processed",
+    );
+    const delivery = await staff.call("update_order", {
+      orderId,
+      revision: accepted.revision + 1,
+      status: "delivered",
+    });
+    await db
+      .prepare(
+        "INSERT INTO orderCorrection(id,orderId,version,flags) VALUES('request',?,1,'[]')",
+      )
+      .bind(orderId)
+      .run();
+    await post(
+      delivery.approveAt,
+      new URLSearchParams({ decision: "approve" }),
+      tokens.staff,
+    );
+    assert.equal(
+      (await staff.call("review_status", { reviewId: delivery.reviewId }))
+        .state,
       "failed",
     );
     assert.equal(

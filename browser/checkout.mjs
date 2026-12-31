@@ -361,12 +361,13 @@ for (const locale of ["en", "sk"]) {
       const lookup = actionId("recoverOrder");
       let attempts = 0,
         checks = 0;
-      let lookupBody;
+      let lookupBody, reviewedOrder;
       await page.route("**/*", async (route) => {
         const request = route.request();
         const action = request.headers()["next-action"];
         if (action === submit) {
           attempts++;
+          if (attempts === 1) reviewedOrder = request.postData();
           if (attempts === 2) {
             const response = await route.fetch();
             assert.equal(response.status(), 200);
@@ -440,6 +441,43 @@ for (const locale of ["en", "sk"]) {
         0,
       );
       assert.ok(await agree.isChecked());
+      if (guest) {
+        // Replay the reviewed request against two concurrent cart edits, including
+        // a photo replacement at the same price and with the same saved timestamp.
+        const { id, content } = await db
+          .prepare(
+            `SELECT id,content FROM "guest-cart" WHERE json_array_length(content,'$.items')>0`,
+          )
+          .first();
+        const store = (value) =>
+          db
+            .prepare('UPDATE "guest-cart" SET content=? WHERE id=?')
+            .bind(value, id)
+            .run();
+        for (const edit of ["copies", "photo"]) {
+          const cart = JSON.parse(content);
+          const file = cart.items[0].files.items[0];
+          if (edit === "copies") file.pieces = (file.pieces ?? 1) + 1;
+          else file.s3Key = file.s3Key.slice(0, -36) + crypto.randomUUID();
+          await store(JSON.stringify(cart));
+          const response = await page.request.post(path + "?bag=1", {
+            headers: {
+              "next-action": submit,
+              "content-type": "text/plain;charset=UTF-8",
+              accept: "text/x-component",
+              origin,
+            },
+            data: reviewedOrder,
+          });
+          assert.equal(response.status(), 200);
+          assert.match(await response.text(), /"error":"changed"/);
+        }
+        await store(content);
+        assert.equal(
+          await db.prepare('SELECT count(*) n FROM "order"').first("n"),
+          0,
+        );
+      }
       await capture("retry");
       await viewport("unsent", summaryHeading);
       await place.click();

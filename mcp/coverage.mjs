@@ -53,7 +53,7 @@ export const coverage = [
       "orders/transfers",
     ],
     [],
-    "Production, communications, downloads and payments",
+    "Production including correction and delivery checks, communications, downloads and payments",
   ],
   ["staff", ["orders/feedback"], [], "Anonymous feedback moderation"],
   [
