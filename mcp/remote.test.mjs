@@ -449,7 +449,7 @@ test(
     assert.equal(
       (await staff.call("review_status", { reviewId: delivery.reviewId }))
         .state,
-      "failed",
+      "rejected",
     );
     assert.equal(
       (await customer.call("receipt", { orderId })).status,
