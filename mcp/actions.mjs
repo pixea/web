@@ -19,12 +19,12 @@ export const actions = {
       stageUploadsAction: "upload_photo",
       addFileToCartItemAction: "upload_photo",
       removeFileFromCartItemAction: "remove_photo",
-      removeNumberedFileAction: "remove_photo",
       saveCartItemConfigurationAction: "set_option",
       saveCartItemSizeAction: "set_size",
       savePiecesAction: "set_copies",
       switchProductAction: "switch_product",
       removeCartItemAction: "remove_item",
+      removeNumberedFileAction: "remove_photo",
       saveCropAction: "set_crop",
     },
     "shop/cart/instructions": {
@@ -172,7 +172,7 @@ export const protectedSteps = {
     POST: "identity provider",
   },
   "shop/cart/sharing": {
-    leaveSharedCartAction: "bag opened from a reminder email",
+    leaveSharedCartAction: "return from a reminder email",
   },
   "app/api/cart-return/route": { POST: "private cart recovery link" },
   "app/api/order-access/route": { POST: "private order recovery link" },

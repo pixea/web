@@ -41,8 +41,8 @@ export function Instructions({
   photos,
   onFiles,
   products,
+  settling,
   errors,
-  confirming,
   message,
   setMessage,
 }: Props & {
@@ -53,9 +53,9 @@ export function Instructions({
   photos: EditorPhoto[];
   onFiles: () => void;
   products: Offer[];
+  /** Uploads or changes are still being saved. */
+  settling: boolean;
   errors: boolean;
-  /** A photo is still being added to the bag, which changes its version. */
-  confirming: boolean;
   /** Kept by the page, so a look at the files loses nothing. */
   message: string;
   setMessage: (text: string) => void;
@@ -85,7 +85,7 @@ export function Instructions({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const stale = !!answer && answer.selection !== key;
-  const ready = !!answer && !stale && !pendingUploads.length && !confirming;
+  const ready = !!answer && !stale && !settling;
   const result =
     stale || reason === "inputChanged" || reason === "changed"
       ? "stale"

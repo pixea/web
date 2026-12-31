@@ -445,11 +445,13 @@ test(
       const { picker } = await client.call("upload_photo", args);
       if (pageFor) {
         const page = await pageFor(id, picker);
-        await page.locator("input[name=original]").setInputFiles({
-          name: "photo.jpg",
-          mimeType: "image/jpeg",
-          buffer: original,
-        });
+        await page
+          .locator("input[name=original]")
+          .setInputFiles({
+            name: "photo.jpg",
+            mimeType: "image/jpeg",
+            buffer: original,
+          });
         await page.getByRole("button", { name: "Upload photo" }).click();
         await page.getByRole("heading", { name: "Upload results" }).waitFor();
         await page.close();

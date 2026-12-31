@@ -177,15 +177,13 @@ export default function Form({
     setFilter,
     keepSize,
   } = usePhotoSelection(view, save, urls, printSize, numberOf);
-  // The bag can list a photo before its own upload has been confirmed.
-  const attaching =
-    saving || Object.values(uploads).some((upload) => upload && !upload.error);
-  const busy =
-    attaching ||
-    editingNote ||
-    confirming ||
-    waiting ||
-    pendingUploads.length > 0;
+  // The server attaches a photo before the browser hears about it, so the last
+  // confirmation can still change the bag once nothing is pending.
+  const settling =
+    saving ||
+    pendingUploads.length > 0 ||
+    Object.values(uploads).some((upload) => upload && !upload.error);
+  const busy = settling || editingNote || confirming || waiting;
 
   const [switched, setSwitched] = useState(false);
   const hasSelection = !!(files.items.length || pendingUploads.length);
@@ -405,10 +403,10 @@ export default function Form({
               products={products}
               manual={manual}
               onApplied={() => leaveTo(list)}
+              settling={settling}
               errors={pendingUploads.some(
                 (f) => !!uploads[f.id]?.error || !uploads[f.id],
               )}
-              confirming={attaching}
             />
           ))
         }

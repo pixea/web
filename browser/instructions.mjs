@@ -776,6 +776,41 @@ test("an example submitted before the first byte applies to the whole selection 
   assert.equal((await read()).price, 8);
 });
 
+test("a request waits for the last upload to be confirmed", async (t) => {
+  const { page, request, upload, send, main, read } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [order()] }),
+    390,
+  );
+  // The server attaches both photos at once. The browser hears about both
+  // when it confirms the first, while the second confirmation is on its way.
+  let confirmed = 0;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.after(() => release());
+  await page.route("**/*", async (route) => {
+    const call = route.request();
+    if (call.method() === "POST" && call.postData()?.includes('"s3Key"')) {
+      if (++confirmed === 1)
+        while ((await read()).files?.items.length !== 2)
+          await new Promise((r) => setTimeout(r, 50));
+      else await gate;
+    }
+    await route.fallback();
+  });
+  await upload();
+  await request.fill("Two matte prints of each.");
+  await send();
+  await main.locator("progress").waitFor({ state: "detached" });
+  // Long enough for a request that doesn't wait to go out.
+  await page.waitForTimeout(1000);
+  release();
+  await main.locator(".review-item").waitFor();
+  assert.equal(confirmed, 2);
+  assert.equal(await main.getByText(/selection or price changed/i).count(), 0);
+});
+
 test("the protected order rehearsal reaches delivery without placing an order", async (t) => {
   const { page, origin, read, db } = await setup(
     t,
