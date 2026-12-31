@@ -144,8 +144,8 @@ export async function commitOrder(
   const insert = db
     .prepare(
       `
-    INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,items,delivery,deliveryAddress,materialEstimates)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
+    INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,delivery,deliveryAddress,materialEstimates)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
     AND (${priceSnapshot})=?
     AND (SELECT json_array(orderId,percent) FROM (${checkoutReward()})) IS ?
     AND ${catalogMatches}
@@ -169,7 +169,6 @@ export async function commitOrder(
       email,
       phone,
       user && !resume ? account : null,
-      JSON.stringify(snapshot.lines.map((line) => line.item)),
       JSON.stringify({
         type: delivery === "zbox" ? "pickup" : "courier",
         destination: snapshot.destination,
@@ -217,6 +216,14 @@ export async function commitOrder(
   const [accepted] = await db.batch([
     insert,
     consume,
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO orderPhoto(objectKey,orderId)
+      SELECT json_extract(f.value,'$.s3Key'),o.id FROM "order" o,
+        json_each(o.snapshot,'$.lines') l,json_each(l.value,'$.item.files.items') f
+      WHERE o.id=?`,
+      )
+      .bind(id),
     ...(offer
       ? [
           db
@@ -239,7 +246,7 @@ export async function commitOrder(
     ...[0, 1].map((staff) =>
       db
         .prepare(
-          'INSERT INTO outbox (id,orderId,staff,status,revision) SELECT ?,id,?,status,0 FROM "order" WHERE id=?',
+          'INSERT INTO outbox (id,orderId,staff,status,revision,created) SELECT ?,id,?,status,0,created FROM "order" WHERE id=?',
         )
         .bind(crypto.randomUUID(), staff, id),
     ),

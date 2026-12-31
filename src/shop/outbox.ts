@@ -8,7 +8,8 @@ export type Message = Pick<
 
 export const cancellationId = (orderId: string) => "cancelled-" + orderId;
 
-const leaseMs = 120_000;
+export const leaseMs = 120_000;
+export const firstAttemptDelay = 5 * 60_000;
 // Allow a full lease for the last request before Resend forgets the key.
 const retryMs = 24 * 3_600_000 - leaseMs;
 const pending = `FROM outbox q JOIN "order" o ON o.id=q.orderId
@@ -16,6 +17,28 @@ const pending = `FROM outbox q JOIN "order" o ON o.id=q.orderId
     AND o.reference IS NOT NULL AND o.total IS NOT NULL
     AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id OR q.id LIKE 'invoice-%')`;
 const orderHead = `SELECT q.id ${pending} AND q.staff=? ORDER BY q.revision,q.rowid LIMIT 1`;
+
+// Recover only queue heads that never reached the provider. A persisted payload
+// may have been accepted even if the Worker never received the response.
+export async function abandonedMail(db: D1Database, now: number) {
+  const { results } = await db
+    .prepare(
+      `SELECT q.orderId,q.id,q.staff
+    FROM outbox q JOIN "order" o ON o.id=q.orderId
+    WHERE q.sent IS NULL AND q.payload IS NULL AND q.id NOT LIKE 'invoice-%'
+      AND coalesce(q.tried,q.created,o.created)<=?
+      AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
+      AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id)
+      AND NOT EXISTS (SELECT 1 FROM outbox prev WHERE prev.orderId=q.orderId
+        AND prev.staff=q.staff AND prev.sent IS NULL
+        AND (o.cancelledAt IS NULL OR prev.id='cancelled-'||o.id OR prev.id LIKE 'invoice-%')
+        AND (prev.revision,prev.rowid)<(q.revision,q.rowid))
+    ORDER BY coalesce(q.tried,q.created,o.created),q.rowid LIMIT 8`,
+    )
+    .bind(new Date(now - firstAttemptDelay).toISOString())
+    .all<{ orderId: string; id: string; staff: number }>();
+  return results;
+}
 
 export function queue(id: string) {
   return id.startsWith("direct-")
@@ -133,6 +156,7 @@ export async function deliver<T>(
     error: ErrorResponse | null;
   }>,
   onlyId?: string,
+  firstOnly = false,
 ) {
   const { table, head, columns } = queue(orderId);
   while (true) {
@@ -142,6 +166,7 @@ export async function deliver<T>(
       .prepare(
         `UPDATE ${table} SET lease=?,tried=? WHERE id=(${head})
           AND (${retryable}) AND (lease IS NULL OR tried<?) AND id=coalesce(?,id)
+          ${firstOnly ? "AND payload IS NULL" : ""}
           RETURNING id,${columns},note,subject,locale,payload,tag`,
       )
       .bind(

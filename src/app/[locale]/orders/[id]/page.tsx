@@ -81,10 +81,12 @@ export default async function OrderPage({
         .bind(sourceKeys, sourceKeys)
         .first<{ failed: number; removed: number; last: number }>()
     : null;
-  const [missing, corrections] = await Promise.all([
+  const [missing, history] = await Promise.all([
     expired ? new Set(originals.map((x) => x.key)) : missingPhotos(originals),
-    !order.cancelledAt && !expired && enabled() ? requests(id) : [],
+    !order.cancelledAt && !expired ? requests(id) : [],
   ]);
+  const corrections = enabled() ? history : [];
+  const pendingCorrection = history.some((request) => !request.submittedAt);
   async function recordCancellation(form: FormData) {
     "use server";
     await cancelOrder(id, revision, form);
@@ -400,7 +402,7 @@ export default async function OrderPage({
             )}
           </section>
           <Documents order={order} locale={locale} staff />
-          <Fulfilment order={order} />
+          <Fulfilment order={order} pendingCorrection={pendingCorrection} />
           <form
             action={toggleHold}
             className="grid justify-items-start gap-3 border-t border-gray-6 pt-5"
@@ -445,43 +447,53 @@ export default async function OrderPage({
               </Button>
             )}
           </form>
-          {!order.cancelledAt && order.status === "new" && !order.paid && (
-            <details className="border-t border-gray-6 pt-3">
-              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center font-medium text-red-11 hover:underline">
-                {sk ? "Zaznamenať zrušenie" : "Record cancellation"}
-              </summary>
-              <form
-                action={recordCancellation}
-                className="grid justify-items-start gap-3 pt-2"
-              >
-                <label className="flex min-h-11 items-center gap-3">
-                  <input
-                    required
-                    name="confirmed"
-                    value="yes"
-                    type="checkbox"
-                    className="size-5 shrink-0"
-                  />
-                  <span>
-                    <FieldLabel required>
-                      {sk
-                        ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
-                        : "I confirm cancellation. Photo access ends in 14 days."}
-                    </FieldLabel>
-                  </span>
-                </label>
-                <label className="grid w-full gap-2 text-sm font-medium">
-                  {sk
-                    ? "Správa pre zákazníka (nepovinné)"
-                    : "Message to customer (optional)"}
-                  <TextArea size="3" rows={2} name="message" maxLength={2000} />
-                </label>
-                <Button type="submit" size="3" color="red" highContrast>
-                  {sk ? "Zrušiť a poslať e-mail" : "Cancel and email customer"}
-                </Button>
-              </form>
-            </details>
-          )}
+          {!order.cancelledAt &&
+            order.status === "new" &&
+            !order.paid &&
+            !pendingCorrection && (
+              <details className="border-t border-gray-6 pt-3">
+                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center font-medium text-red-11 hover:underline">
+                  {sk ? "Zaznamenať zrušenie" : "Record cancellation"}
+                </summary>
+                <form
+                  action={recordCancellation}
+                  className="grid justify-items-start gap-3 pt-2"
+                >
+                  <label className="flex min-h-11 items-center gap-3">
+                    <input
+                      required
+                      name="confirmed"
+                      value="yes"
+                      type="checkbox"
+                      className="size-5 shrink-0"
+                    />
+                    <span>
+                      <FieldLabel required>
+                        {sk
+                          ? "Potvrdzujem zrušenie. Fotografie budú dostupné ešte 14 dní."
+                          : "I confirm cancellation. Photo access ends in 14 days."}
+                      </FieldLabel>
+                    </span>
+                  </label>
+                  <label className="grid w-full gap-2 text-sm font-medium">
+                    {sk
+                      ? "Správa pre zákazníka (nepovinné)"
+                      : "Message to customer (optional)"}
+                    <TextArea
+                      size="3"
+                      rows={2}
+                      name="message"
+                      maxLength={2000}
+                    />
+                  </label>
+                  <Button type="submit" size="3" color="red" highContrast>
+                    {sk
+                      ? "Zrušiť a poslať e-mail"
+                      : "Cancel and email customer"}
+                  </Button>
+                </form>
+              </details>
+            )}
         </aside>
       </div>
       <Materials order={order} locale={locale} />

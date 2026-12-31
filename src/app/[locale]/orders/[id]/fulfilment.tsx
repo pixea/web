@@ -1,4 +1,4 @@
-import { sequence } from "@/shop/sequence";
+import { nextStatuses } from "@/shop/sequence";
 import { update, markRead } from "@/shop/production";
 import { FieldLabel } from "@/components/field-label";
 import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
@@ -13,7 +13,13 @@ import { conversation } from "@/shop/conversation";
 import { OrderConversation } from "@/components/order-conversation";
 import type { Locales } from "@/i18n/locales";
 
-export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
+export default async function Fulfilment({
+  order,
+  pendingCorrection,
+}: {
+  order: AcceptedOrder;
+  pendingCorrection: boolean;
+}) {
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
   const { status } = copy[locale];
@@ -54,12 +60,19 @@ export default async function Fulfilment({ order }: { order: AcceptedOrder }) {
                 name="status"
                 defaultValue={order.status}
               >
-                {sequence.slice(sequence.indexOf(order.status)).map((s) => (
+                {nextStatuses(order.status, pendingCorrection).map((s) => (
                   <option key={s} value={s}>
                     {status[s]}
                   </option>
                 ))}
               </select>
+              {pendingCorrection && (
+                <span className="text-sm font-normal text-gray-11">
+                  {sk
+                    ? "Objednávku môžete označiť ako doručenú až po odoslaní opravy zákazníkom."
+                    : "Wait for the customer to submit the correction before marking this order delivered."}
+                </span>
+              )}
             </label>
           )}
           <label className="grid gap-2 text-sm font-medium">

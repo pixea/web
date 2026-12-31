@@ -338,6 +338,17 @@ for (const locale of ["en", "sk"]) {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       );
+      if (!guest) {
+        for (const width of [320, 359, 360, 430, 500, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+            "Slovak review at " + width,
+          );
+        }
+      }
       await capture("review");
       const manifest = JSON.parse(
         readFileSync(".next/server/server-reference-manifest.json", "utf8"),
@@ -684,7 +695,7 @@ for (const locale of ["en", "sk"]) {
         });
         await secondReceipt.getByRole("button", { name: "Copy IBAN" }).click();
         await secondReceipt
-          .getByText("Copy the selected value manually.")
+          .getByText("Copy the selected value manually.", { exact: true })
           .waitFor();
         assert.equal(
           await secondReceipt.evaluate(() => getSelection().toString()),

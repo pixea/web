@@ -1,3 +1,4 @@
+import { sequence } from "../shop/sequence.ts";
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
 import type { Snapshot } from "@/shop/model";
@@ -42,14 +43,6 @@ const translatedColumn = () =>
 
 const roles = ["customer", "admin"] as const;
 const productStatuses = ["active", "draft"] as const;
-const orderStatuses = [
-  "new",
-  "processed",
-  "prepared",
-  "delivery",
-  "delivered",
-] as const;
-
 export const users = sqliteTable(
   "user",
   {
@@ -187,7 +180,7 @@ export const orders = sqliteTable(
   {
     id: id(),
 
-    status: text({ enum: orderStatuses }).notNull().default("new"),
+    status: text({ enum: sequence }).notNull().default("new"),
     paid: integer({ mode: "boolean" }).notNull().default(false),
 
     items: json().notNull().default([]).$type<OrderItemPayload[]>(),
@@ -312,7 +305,7 @@ export const outbox = sqliteTable(
       .references(() => orders.id),
     staff: integer({ mode: "boolean" }).notNull(),
     revision: integer().notNull(),
-    status: text({ enum: orderStatuses }).notNull(),
+    status: text({ enum: sequence }).notNull(),
     note: text(),
     created: text(),
     subject: text(),
@@ -323,6 +316,9 @@ export const outbox = sqliteTable(
     index("order_mail_sent")
       .on(table.sent, table.id)
       .where(sql`${table.staff}=0 and ${table.sent} is not null`),
+    index("pending_mail")
+      .on(table.created, table.orderId)
+      .where(sql`${table.sent} is null`),
     index("mail_queue").on(
       table.orderId,
       table.staff,
@@ -566,6 +562,20 @@ export const galleryRecipients = sqliteTable(
   (t) => [primaryKey({ columns: [t.galleryId, t.userId] })],
 );
 
+export const orderPhotos = sqliteTable(
+  "orderPhoto",
+  {
+    objectKey: text().notNull(),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.objectKey, table.orderId] }),
+    index("photos_by_order").on(table.orderId),
+  ],
+);
+
 export const retentionLog = sqliteTable("retentionLog", {
   key: text().primaryKey(),
   since: integer().notNull(),
@@ -632,8 +642,7 @@ export const refundDrafts = sqliteTable(
     orderId: text()
       .notNull()
       .references(() => orders.id),
-    paymentId: text()
-      .references(() => bankMovements.id),
+    paymentId: text().references(() => bankMovements.id),
     cents: integer().notNull(),
     beneficiary: text().notNull(),
     iban: text().notNull(),

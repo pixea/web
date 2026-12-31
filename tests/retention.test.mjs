@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { migrations } from "../scripts/migrations.mjs";
-import { day, sweep, inspect } from "../retention/storage.mjs";
+import {
+  day,
+  sweep,
+  inspect,
+  indexSql,
+  inventorySql,
+} from "../retention/storage.mjs";
 import { notify, bagStage, runRetention } from "../retention/notifications.mjs";
 const now = Date.now(),
   g = crypto.randomUUID(),
@@ -362,20 +368,18 @@ test("a bag reminder reserves its interval once even if the provider response is
   const { env, sql } = fixture(t);
   sql.exec("UPDATE gallery SET share=NULL");
   const save = (when) =>
-    sql
-      .prepare("UPDATE user SET reminderLocale='sk',cart=? WHERE id='a'")
-      .run(
-        JSON.stringify({
-          id: "bag",
-          locale: "sk",
-          saved: new Date(when).toISOString(),
-          items: [
-            {
-              files: { items: [{ s3Key: key, name: "private.jpg", size: 5 }] },
-            },
-          ],
-        }),
-      );
+    sql.prepare("UPDATE user SET reminderLocale='sk',cart=? WHERE id='a'").run(
+      JSON.stringify({
+        id: "bag",
+        locale: "sk",
+        saved: new Date(when).toISOString(),
+        items: [
+          {
+            files: { items: [{ s3Key: key, name: "private.jpg", size: 5 }] },
+          },
+        ],
+      }),
+    );
   save(now);
   const sent = [];
   const run = (days) =>
@@ -451,4 +455,72 @@ test("opt-out, checkout, edits and missing originals veto reminders during the l
   sql.exec("UPDATE user SET cart=NULL");
   await notify(env, now + 7 * day, (...args) => sent.push(args));
   assert.equal(sent.length, 1);
+});
+
+test("the index only skips protected keys, including legacy backfill, and never authorizes deletion", async (t) => {
+  const { env, sql } = fixture(t);
+  sql.exec("DELETE FROM galleryPhoto");
+  const order = sql.prepare(
+    `INSERT INTO "order"(id,email,snapshot,items) VALUES(?,'test@example.invalid',?,?)`,
+  );
+  for (let i = 0; i < 20; i++) order.run(String(i), null, "[]");
+  order.run(
+    "legacy",
+    null,
+    JSON.stringify([{ files: { items: [{ s3Key: key }] } }]),
+  );
+  const first = await sweep(env, now, true);
+  assert.equal(first.indexed, 0);
+  assert.equal(first.protected, 2);
+  const second = await sweep(env, now + day, true);
+  assert.equal(second.indexed, 2);
+  assert.equal(second.indexMismatch, 0);
+  assert.equal(sql.prepare("SELECT count(*) n FROM orderPhoto").get().n, 1);
+  const plan = sql
+    .prepare("EXPLAIN QUERY PLAN " + indexSql)
+    .all(JSON.stringify([key]))
+    .map((row) => row.detail)
+    .join(" ");
+  assert.match(plan, /SEARCH r USING COVERING INDEX .*objectKey/);
+  assert.match(plan, /SEARCH p USING INDEX .*id/);
+  const inventory = () =>
+    sql
+      .prepare(inventorySql)
+      .get(JSON.stringify([{ path: "original/" + key, key }]), now).reason;
+  assert.equal(inventory(), "order");
+  sql.exec(
+    `UPDATE "order" SET paid=1,status='delivered',photoExpires=${now - 10 * day}`,
+  );
+  sql
+    .prepare("INSERT INTO 'guest-cart'(id,content) VALUES('bag',?)")
+    .run(JSON.stringify({ key, saved: new Date(now).toISOString() }));
+  assert.equal(inventory(), "cart");
+  const shared = await sweep(env, now + day, true);
+  assert.equal(shared.indexed, 0);
+  assert.equal(shared.removed, 0);
+  sql.exec("DELETE FROM 'guest-cart'");
+  assert.equal((await sweep(env, now + day, true)).removed, 2);
+});
+
+test("extra pages advance the cursor and measure a full pass without repeating maintenance", async (t) => {
+  const { env, sql, objects } = fixture(t);
+  let pages = 0;
+  env.PHOTOS.list = ({ cursor }) => {
+    pages++;
+    const entries = [...objects.values()];
+    return cursor
+      ? { objects: [entries[1]], truncated: false }
+      : { objects: [entries[0]], truncated: true, cursor: "next" };
+  };
+  assert.equal((await sweep(env, now, true)).complete, false);
+  const second = await sweep(env, now + 300000, true, false);
+  assert.equal(second.scanAgeMs, 300000);
+  assert.equal(second.complete, true);
+  assert.equal(
+    sql.prepare("SELECT reason FROM retentionLog WHERE key='lastScan'").get()
+      .reason,
+    "300000",
+  );
+  await sweep(env, now + 600000, true, false);
+  assert.equal(pages, 2);
 });

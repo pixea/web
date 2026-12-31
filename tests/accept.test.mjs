@@ -13,7 +13,13 @@ test("D1 accepts only the reviewed revision, with two durable mail intents", asy
     const source = user ? "user" : "guest";
     const content = {
       id: crypto.randomUUID(),
-      items: [{ id: "test", productId: "sample" }],
+      items: [
+        {
+          id: "test",
+          productId: "sample",
+          files: { items: [{ s3Key: "shared" }, { s3Key: "shared" }] },
+        },
+      ],
       saved: new Date().toISOString(),
     };
     const cart = { content, source };
@@ -76,6 +82,15 @@ test("D1 accepts only the reviewed revision, with two durable mail intents", asy
     assert.equal(order.paid, 0);
     assert.equal(order.status, "new");
     assert.deepEqual(JSON.parse(order.snapshot), snapshot);
+    assert.deepEqual(
+      (
+        await db
+          .prepare("SELECT objectKey FROM orderPhoto WHERE orderId=?")
+          .bind(order.id)
+          .all()
+      ).results,
+      [{ objectKey: "shared" }],
+    );
     assert.equal(
       await db
         .prepare("SELECT count(DISTINCT staff) n FROM outbox WHERE orderId=?")

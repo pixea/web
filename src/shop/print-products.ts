@@ -25,6 +25,10 @@ export function hasPrintSizes(product: Pick<Product, "size">) {
   );
 }
 
+export function hasPrintPrice(product: Pick<Product, "pricing">) {
+  return !!product.pricing.formula?.trim();
+}
+
 export async function listPrintProducts(
   db: ReturnType<typeof getDb>,
   locale: Locales,
@@ -37,7 +41,7 @@ export async function listPrintProducts(
   return rows.filter(
     (product) =>
       hasListing(product, locale) &&
-      product.pricing.formula?.trim() &&
+      hasPrintPrice(product) &&
       hasPrintSizes(product),
   );
 }

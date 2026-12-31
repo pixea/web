@@ -345,7 +345,7 @@ async function direct(message: Message) {
   };
 }
 
-export async function flush(id: string) {
+export async function flush(id: string, first?: { id: string; staff: number }) {
   if (
     process.env.PIXEA_ENVIRONMENT === "preview" ||
     !process.env.AUTH_RESEND_KEY
@@ -354,23 +354,26 @@ export async function flush(id: string) {
   const db = getDb().$client;
   const independent = queue(id).table === "directMail";
   await Promise.all(
-    (independent ? [false] : [false, true]).map((staff) =>
-      deliver(
-        db,
-        id,
-        staff,
-        async (row) => {
-          if (independent) return direct(row);
-          const order = await findOrder(id);
-          if (!order) throw Error("Order unavailable");
-          return compose(order, row, staff);
-        },
-        (payload, idempotencyKey) =>
-          getResend().emails.send(payload, {
-            idempotencyKey,
-            signal: AbortSignal.timeout(60_000),
-          }),
-      ),
+    (first ? [!!first.staff] : independent ? [false] : [false, true]).map(
+      (staff) =>
+        deliver(
+          db,
+          id,
+          staff,
+          async (row) => {
+            if (independent) return direct(row);
+            const order = await findOrder(id);
+            if (!order) throw Error("Order unavailable");
+            return compose(order, row, staff);
+          },
+          (payload, idempotencyKey) =>
+            getResend().emails.send(payload, {
+              idempotencyKey,
+              signal: AbortSignal.timeout(60_000),
+            }),
+          first?.id,
+          !!first,
+        ),
     ),
   );
 }
