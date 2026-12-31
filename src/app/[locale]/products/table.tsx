@@ -6,7 +6,7 @@ import { Badge } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import type { Product } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
-import { ActionToasts } from "@/components/actionToasts";
+import { useActionToast } from "@/components/toast/toast";
 import { Records, RecordActions, RecordDates } from "../orders/records";
 import { deleteProductAction } from "./actions";
 
@@ -21,6 +21,7 @@ export default function ProductsTable({ products }: { products: Row[] }) {
   const [state, remove, pending] = useActionState(deleteProductAction, {
     message: "",
   });
+  useActionToast(state);
   return (
     <>
       <Records
@@ -77,7 +78,6 @@ export default function ProductsTable({ products }: { products: Row[] }) {
           </>
         )}
       </Records>
-      <ActionToasts state={state} />
     </>
   );
 }

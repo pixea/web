@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
+import { useToastAfter } from "@/components/toast/toast";
 import {
   startTransition,
   useActionState,
@@ -87,6 +89,10 @@ const ProductForm = ({
   );
 
   const saved = !changed && !actionPending && actionState.result === "success";
+  useToastAfter(actionPending, () => {
+    if (changed || actionState.result !== "error") return null;
+    return { type: "error", message: labels(actionState.message) };
+  });
 
   function edit(value: string) {
     setChanged(true);
@@ -132,11 +138,6 @@ const ProductForm = ({
             </span>
           </Button>
         </div>
-        {!changed && !actionPending && actionState.result === "error" && (
-          <Text as="p" mt="2" color="red" highContrast role="alert">
-            {labels(actionState.message)}
-          </Text>
-        )}
       </div>
       {advanced && enableDrafts && (
         <>
@@ -157,7 +158,11 @@ const ProductForm = ({
           >
             <Flex direction="column" gap="3">
               <Text as="label" htmlFor="prompt" size="2" weight="medium">
-                {mode === "create" ? t("aiPromptCreate") : t("aiPromptUpdate")}
+                <FieldLabel required>
+                  {mode === "create"
+                    ? t("aiPromptCreate")
+                    : t("aiPromptUpdate")}
+                </FieldLabel>
               </Text>
 
               <TextArea

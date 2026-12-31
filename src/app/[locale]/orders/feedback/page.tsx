@@ -33,7 +33,7 @@ export default async function ReviewPage({
     timeZone: "Europe/Bratislava",
   });
   return (
-    <Container className="w-full" size="2" mt="5">
+    <Container className="w-full" mt="5">
       <StaffHeading
         title={t("title")}
         back={{ href: "/orders", label: s.title }}

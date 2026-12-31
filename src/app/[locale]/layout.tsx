@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Head from "next/head";
-import "@fontsource-variable/raleway";
+import "@pixea/brand/fonts.css";
 import "../globals.css";
 import { Flex, Theme } from "@radix-ui/themes";
 import { ThemeProvider } from "next-themes";
 
 import { NextIntlClientProvider } from "next-intl";
 import { routing } from "@/i18n/routing";
+import { siteIcons } from "@/lib/icons";
 import { notFound } from "next/navigation";
 import { getMessages } from "next-intl/server";
 import { LoadingBar } from "@/components/loading-bar";
 import { PullGradient } from "@/components/pull-gradient";
+import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
 import Studio from "./studio";
 import Footer from "./footer";
@@ -21,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pixea",
+  ...siteIcons,
   robots: { index: false, follow: false },
   description: "Pixea",
 };
@@ -47,38 +50,44 @@ export default async function RootLayout({
       </Head>
 
       <body className="bg-[var(--page)] antialiased">
-        <PullGradient />
-        <LoadingBar />
         <ThemeProvider attribute="class">
           <Theme {...themeConfig} className="shop flex flex-col">
             <NextIntlClientProvider messages={messages}>
-              <a
-                href="#main"
-                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
-              >
-                {messages.Header.skip}
-              </a>
-              <Header />
-              <Studio locale={locale} />
+              <ToastProvider>
+                {/* Pulling past the top moves this wrapper, not <body>, so
+                    fixed toasts and dialogs stay on the viewport. */}
+                <div className="page-shift">
+                  <PullGradient />
+                  <LoadingBar />
+                  <a
+                    href="#main"
+                    className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
+                  >
+                    {messages.Header.skip}
+                  </a>
+                  <Header />
+                  <Studio locale={locale} />
 
-              <Flex
-                direction="column"
-                align="center"
-                gap="4"
-                m="4"
-                className="flex-1"
-                asChild
-              >
-                <main
-                  id="main"
-                  tabIndex={-1}
-                  className="min-w-0 focus:outline-none"
-                >
-                  {children}
-                </main>
-              </Flex>
+                  <Flex
+                    direction="column"
+                    align="center"
+                    gap="4"
+                    m="4"
+                    className="flex-1"
+                    asChild
+                  >
+                    <main
+                      id="main"
+                      tabIndex={-1}
+                      className="min-w-0 focus:outline-none"
+                    >
+                      {children}
+                    </main>
+                  </Flex>
 
-              <Footer />
+                  <Footer />
+                </div>
+              </ToastProvider>
             </NextIntlClientProvider>
           </Theme>
         </ThemeProvider>

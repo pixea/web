@@ -1,12 +1,17 @@
+"use client";
+
+import { CheckIcon, DocumentIcon } from "@heroicons/react/24/outline";
 import { useTranslations } from "next-intl";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { Photo } from "./photo";
 
-/** Centimetres of wall to show, so the print and an A4 sheet always fit. */
-export const wallSpan = (width: number) => Math.max(62, width * 1.2 + 36);
+/** Centimetres of wall to show, so the print always fits, and an A4 sheet
+ *  beside it when asked for. */
+const wallSpan = (width: number, height: number, sheet: boolean) =>
+  Math.max(sheet ? 62 : 48, width * 1.2 + (sheet ? 36 : 14), height * 1.7);
 
-/** A photo at its real printed size, on a wall beside an A4 sheet. */
+/** A photo at its real printed size, with an A4 sheet to compare on request. */
 export function PrintRoom({
   src,
   alt,
@@ -33,10 +38,12 @@ export function PrintRoom({
   className?: string;
 }) {
   const t = useTranslations("Print");
+  const [sheet, setSheet] = useState(false);
+  const Icon = sheet ? CheckIcon : DocumentIcon;
   const view = {
     "--w": width,
     "--h": height,
-    "--span": wallSpan(Math.max(width, height * 0.9)),
+    "--span": wallSpan(width, height, sheet),
   } as CSSProperties;
   return (
     <div className={cn("room", className)}>
@@ -70,12 +77,23 @@ export function PrintRoom({
               </span>
             )}
           </div>
-          <div aria-hidden className="room-a4">
-            <span>A4</span>
-            {t("scale")}
+          <div aria-hidden className="room-a4" data-shown={sheet}>
+            <div>
+              <span>A4</span>
+              {t("scale")}
+            </div>
           </div>
         </div>
       </div>
+      <button
+        type="button"
+        className="room-compare"
+        aria-pressed={sheet}
+        onClick={() => setSheet(!sheet)}
+      >
+        <Icon aria-hidden className="size-5" />
+        {t("a4")}
+      </button>
     </div>
   );
 }

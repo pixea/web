@@ -215,10 +215,12 @@ test("staff settings persist for one print and feed the customer editor", async 
       mimeType: "image/jpeg",
       buffer: Buffer.from(photo, "base64"),
     });
+  await main.getByRole("button", { name: "Edit photos" }).click();
   await main
     .locator('img[src*="/api/s3/thumbnail/"]')
     .first()
     .waitFor({ timeout: 20000 });
+  await main.getByRole("button", { name: "Done" }).click();
   await main.getByRole("radio", { name: /Glossy/ }).waitFor();
   await login("admin");
   await page.goto("/sk/produkty/panel");

@@ -1,8 +1,9 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { PrintEditor } from "@/components/shop/print-editor";
+import { PrintEditor, type Panel } from "@/components/shop/print-editor";
 import { useRouter } from "@/i18n/navigation";
 import {
   linePrice,
@@ -16,9 +17,8 @@ import {
 } from "../sample";
 import { useCopy, useDesign } from "../state";
 
-async function readPhoto(file: File): Promise<Photo> {
-  // The preview keeps the file in this tab. It is never uploaded.
-  const src = URL.createObjectURL(file);
+async function readPhoto(photo: Photo): Promise<Photo> {
+  const { src } = photo;
   const image = new window.Image();
   image.src = src;
   try {
@@ -28,9 +28,7 @@ async function readPhoto(file: File): Promise<Photo> {
     throw error;
   }
   return {
-    id: crypto.randomUUID(),
-    name: file.name,
-    src,
+    ...photo,
     width: image.naturalWidth,
     height: image.naturalHeight,
   };
@@ -39,112 +37,129 @@ async function readPhoto(file: File): Promise<Photo> {
 export default function PhotosScreen() {
   const { t, money } = useCopy();
   const print = useTranslations("Print");
-  const order = useTranslations("Order");
   const item = useTranslations("OrderItem");
   const { draft, setDraft, saveDraft } = useDesign();
   const router = useRouter();
   const [failed, setFailed] = useState<string[]>([]);
-  const [opening, setOpening] = useState(0);
+  const [opening, setOpening] = useState<Photo[]>([]);
+  const [panel, setPanel] = useState<Panel>("settings");
 
   const addFiles = async (files: File[]) => {
     setFailed([]);
-    setOpening(files.length);
-    const results = await Promise.allSettled(files.map(readPhoto));
-    setOpening(0);
+    // Give each file its final slot and URL before decoding starts.
+    const pending = files.map((file) => ({
+      id: crypto.randomUUID(),
+      name: file.name,
+      src: URL.createObjectURL(file),
+      width: 0,
+      height: 0,
+    }));
+    setOpening(pending);
+    const results = await Promise.allSettled(pending.map(readPhoto));
+    setOpening([]);
     const added = results.flatMap((r) =>
       r.status === "fulfilled" ? [r.value] : [],
     );
     setFailed(
-      files.filter((_, i) => results[i].status === "rejected").map((f) => f.name),
+      files
+        .filter((_, i) => results[i].status === "rejected")
+        .map((f) => f.name),
     );
     if (added.length) setDraft({ photos: [...draft.photos, ...added] });
   };
 
-  const count = printCount(draft);
+  const busy = opening.length > 0;
+  const preview = { ...draft, photos: [...draft.photos, ...opening] };
+  const count = printCount(preview);
 
   return (
-    <PrintEditor
-      title={order("title")}
-      hint={t.photos.hint}
-      photos={draft.photos.map((photo) => ({
-        ...photo,
-        thumb: photo.src,
-        copies: photo.copies ?? 1,
-      }))}
-      uploads={Array.from({ length: opening }, (_, index) => (
-        <span key={index} className="skeleton h-14 rounded-[0.875rem]" />
-      ))}
-      accept="image/*"
-      problem={
-        failed.length > 0 && (
-          <p>
-            {print("failed")} {failed.join(", ")}
-          </p>
-        )
-      }
-      onAdd={(files) => void addFiles(files)}
-      onRemove={(id) =>
-        setDraft({ photos: draft.photos.filter((photo) => photo.id !== id) })
-      }
-      onPhotoCopies={(id, copies) =>
-        setDraft({
-          photos: draft.photos.map((photo) =>
-            photo.id === id ? { ...photo, copies } : photo,
-          ),
-        })
-      }
-      addExtra={
-        !draft.photos.length && (
+    <div className="contents" inert={busy} aria-busy={busy}>
+      <PrintEditor
+        title={print("settings")}
+        panel={panel}
+        onPanel={setPanel}
+        back={{ to: "/design/home", place: "home" }}
+        hint={t.photos.hint}
+        preparing={busy}
+        photos={preview.photos.map((photo) => ({
+          ...photo,
+          thumb: photo.src,
+          copies: photo.copies ?? 1,
+        }))}
+        accept="image/*"
+        problem={
+          failed.length > 0 && (
+            <p>
+              {print("failed")} {failed.join(", ")}
+            </p>
+          )
+        }
+        onAdd={(files) => void addFiles(files)}
+        onRemove={(id) =>
+          setDraft({ photos: draft.photos.filter((photo) => photo.id !== id) })
+        }
+        onPhotoCopies={(id, copies) =>
+          setDraft({
+            photos: draft.photos.map((photo) =>
+              photo.id === id ? { ...photo, copies } : photo,
+            ),
+          })
+        }
+        addExtra={
+          !draft.photos.length && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => setDraft({ photos: samplePhotos })}
+            >
+              {t.photos.sample}
+            </button>
+          )
+        }
+        product={
+          <label className="flex flex-col gap-2.5">
+            <span className="text-xl font-bold leading-snug">
+              <FieldLabel required>{item("product")}</FieldLabel>
+            </span>
+            <select
+              className="input"
+              value={draft.product}
+              onChange={({ target }) =>
+                setDraft({ product: target.value as ProductId })
+              }
+            >
+              {products.map(({ id }) => (
+                <option key={id} value={id}>
+                  {t.products[id][0]}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+        sizes={sizes.map((size) => ({
+          ...size,
+          detail: print("each", {
+            price: money(unitPrice(draft.product, size.id)),
+          }),
+        }))}
+        size={draft.size}
+        onSize={(size) => setDraft({ size })}
+        count={item("printCount", { count })}
+        price={money(linePrice(preview))}
+        action={
           <button
             type="button"
-            className="btn btn-quiet"
-            onClick={() => setDraft({ photos: samplePhotos })}
+            className="btn btn-main shrink-0"
+            disabled={busy || !count}
+            onClick={() => {
+              saveDraft();
+              router.push("/design/order");
+            }}
           >
-            {t.photos.sample}
+            {item("continue")}
           </button>
-        )
-      }
-      product={
-        <label className="flex flex-col gap-2.5">
-          <span className="text-xl font-bold leading-snug">
-            {item("product")}
-          </span>
-          <select
-            className="input"
-            value={draft.product}
-            onChange={({ target }) =>
-              setDraft({ product: target.value as ProductId })
-            }
-          >
-            {products.map(({ id }) => (
-              <option key={id} value={id}>
-                {t.products[id][0]}
-              </option>
-            ))}
-          </select>
-        </label>
-      }
-      sizes={sizes.map((size) => ({
-        ...size,
-        detail: print("each", { price: money(unitPrice(draft.product, size.id)) }),
-      }))}
-      size={draft.size}
-      onSize={(size) => setDraft({ size })}
-      count={item("printCount", { count })}
-      price={money(linePrice(draft))}
-      action={
-        <button
-          type="button"
-          className="btn btn-main shrink-0"
-          disabled={!count}
-          onClick={() => {
-            saveDraft();
-            router.push("/design/order");
-          }}
-        >
-          {item("continue")}
-        </button>
-      }
-    />
+        }
+      />
+    </div>
   );
 }

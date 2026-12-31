@@ -14,11 +14,11 @@ import { placeOrder, recoverOrder } from "./actions";
 import OrderItems, { type OrderItem } from "./items";
 
 export default async function Checkout({
-  header,
+  addItem,
   liveCart,
   lines,
 }: {
-  header: React.ReactNode;
+  addItem: React.ReactNode;
   liveCart: React.ReactNode;
   lines: OrderItem[];
 }) {
@@ -26,10 +26,10 @@ export default async function Checkout({
   const waiting = (note?: React.ReactNode) => (
     <>
       {liveCart}
-      <Steps current={0} />
-      {header}
-      <div className="grid gap-6">
+      <Steps current={0} back={{ to: "/", place: "home" }} />
+      <div className="grid gap-4">
         <OrderItems lines={lines} />
+        {addItem}
         {note}
       </div>
     </>
@@ -58,8 +58,12 @@ export default async function Checkout({
   const country = user?.address?.country?.toLowerCase();
   return (
     <CheckoutForm
-      header={header}
+      addItem={addItem}
       liveCart={liveCart}
+      back={{
+        pathname: "/order/item/[id]",
+        params: { id: lines.at(-1)!.item.id! },
+      }}
       place={sample ? undefined : placeOrder}
       recover={sample ? undefined : recoverOrder}
       items={<OrderItems lines={lines} priced={quote.lines} />}

@@ -105,9 +105,9 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     const cart = sk ? "/sk/objednavka" : "/en/order";
     await db
       .prepare(
-        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES(?,?,1,'auto')",
+        "INSERT INTO user(id,email,emailVerified,reminderLocale) VALUES(?,?,1,?)",
       )
-      .bind(id, email)
+      .bind(id, email, locale)
       .run();
     const preference = () =>
       db
@@ -219,7 +219,7 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     const optOut = await stop.getAttribute("href");
     await stop.click();
     await page.getByRole("button").waitFor();
-    assert.equal(await preference(), "auto");
+    assert.equal(await preference(), locale);
     await capture(page, locale + "-confirm");
     await page.getByRole("button").click();
     await page.getByRole("link").waitFor();
@@ -336,11 +336,12 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
       .waitFor();
     await visitor.reload();
     await visitor.locator("main input[name=email]").waitFor();
-    if (!sk)
-      await visitor
-        .locator('main .photo[data-state="ready"]:visible')
-        .nth(5)
-        .waitFor();
+    // Both products are back; their photos stay out of the delivery step.
+    const edits = visitor
+      .locator("main")
+      .getByRole("link", { name: sk ? "Upraviť položku" : "Edit item" });
+    await edits.nth(items.length - 1).waitFor();
+    assert.equal(await visitor.locator("main .photo:visible").count(), 0);
     if (process.env.REMINDER_SHOTS)
       await visitor.screenshot({
         path: process.env.REMINDER_SHOTS + "/" + locale + "-return.png",
@@ -467,8 +468,10 @@ test("cart email fits small screens, confirms opt-out and returns verified custo
     if (sk) {
       const main = visitor.locator("main");
       await main.getByRole("link", { name: "Upraviť položku" }).last().click();
+      await main.getByRole("button", { name: "Upraviť fotky" }).last().click();
       await main.getByRole("textbox", { name: /IMG_/ }).first().fill("2");
       await main.getByText("3 výtlačky", { exact: true }).waitFor();
+      await main.getByRole("button", { name: "Hotovo" }).click();
       await main
         .getByRole("button", {
           name: "Pokračovať",

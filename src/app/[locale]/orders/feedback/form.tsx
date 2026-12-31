@@ -2,7 +2,7 @@
 
 import { Button } from "@radix-ui/themes";
 import { useActionState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { review } from "./actions";
 
 export default function Form({
@@ -20,6 +20,7 @@ export default function Form({
     review.bind(null, id, revision),
     null,
   );
+  const sk = useLocale() === "sk";
   const t = useTranslations("Feedback");
   return (
     <form action={action} className="space-y-3">
@@ -29,7 +30,10 @@ export default function Form({
         </blockquote>
       ) : (
         <label className="grid gap-1">
-          <span className="text-sm text-gray-11">{t("excerpt")}</span>
+          <span className="text-sm text-gray-11">
+            {t("excerpt")} ·{" "}
+            {sk ? "povinné pri zverejnení" : "required to publish"}
+          </span>
           <textarea
             name="excerpt"
             defaultValue={response}

@@ -24,7 +24,7 @@ const useScreen = () => {
 /** Moves between preview screens. Not part of the shop's own design. */
 export function DesignHeader() {
   const { t } = useCopy();
-  const other = useLocale() === "en" ? "sk" : "en";
+  const locale = useLocale();
   const [current, path] = useScreen();
   return (
     <div className="design-header">
@@ -37,15 +37,19 @@ export function DesignHeader() {
             </span>
           </p>
           <div className="flex shrink-0 text-sm font-semibold">
-            <Link
-              href={path}
-              locale={other}
-              lang={other}
-              aria-label={other === "en" ? "EN · English" : "SK · Slovenčina"}
-              className="flex min-h-11 min-w-11 items-center justify-center hover:underline"
-            >
-              {other.toUpperCase()}
-            </Link>
+            {(["sk", "en"] as const).map((code) => (
+              <Link
+                key={code}
+                href={path}
+                locale={code}
+                lang={code}
+                aria-current={code === locale || undefined}
+                aria-label={code === "en" ? "EN · English" : "SK · Slovenčina"}
+                className="flex min-h-11 min-w-9 items-center justify-center text-[var(--tool-muted)] hover:underline aria-[current]:text-white aria-[current]:underline aria-[current]:underline-offset-4"
+              >
+                {code.toUpperCase()}
+              </Link>
+            ))}
             <Link
               href="/"
               className="flex min-h-11 items-center pl-3 hover:underline"
@@ -75,7 +79,13 @@ export function DesignHeader() {
 }
 
 /** A dotted border around anything that is a picture of the future shop. */
-export function Mockup({ name, children }: { name?: string; children: ReactNode }) {
+export function Mockup({
+  name,
+  children,
+}: {
+  name?: string;
+  children: ReactNode;
+}) {
   const { t } = useCopy();
   return (
     <div className="mockup">

@@ -14,6 +14,8 @@ export function PullGradient() {
     if (navigator.vendor.startsWith("Apple")) return;
     // Two bounces at once would fight. Touch keeps its pull to refresh.
     const root = document.documentElement;
+    const page = document.querySelector<HTMLElement>(".page-shift");
+    if (!page) return;
     if (matchMedia("(hover: hover) and (pointer: fine)").matches)
       root.style.overscrollBehaviorY = "none";
     let pull = 0;
@@ -26,7 +28,7 @@ export function PullGradient() {
       if (!held) pull *= 0.88;
       shown += (LIMIT * (1 - Math.exp(-pull / 170)) - shown) * 0.28;
       const moving = held || pull > 1 || shown > 0.4;
-      document.body.style.transform = moving
+      page.style.transform = moving
         ? `translate3d(0, ${shown.toFixed(1)}px, 0)`
         : "";
       if (!moving) pull = shown = 0;
@@ -91,7 +93,7 @@ export function PullGradient() {
       window.removeEventListener("touchend", release);
       window.removeEventListener("touchcancel", release);
       cancelAnimationFrame(frame);
-      document.body.style.transform = "";
+      page.style.transform = "";
       root.style.overscrollBehaviorY = "";
     };
   }, []);

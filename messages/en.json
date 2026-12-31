@@ -3,10 +3,11 @@
     "done": "Done",
     "error": "Error",
     "noChanges": "No changes",
+    "close": "Close",
     "message": {
-      "done": "The action was successfully performed.",
-      "error": "An error occurred while performing the action.",
-      "noChanges": "No changes were made."
+      "done": "Your changes have been saved.",
+      "error": "The action couldn’t be completed. Please try again.",
+      "noChanges": "Nothing was changed."
     }
   },
   "Header": {
@@ -21,6 +22,14 @@
     },
     "login": "Log in",
     "manageAccount": "Manage account",
+    "signedIn": "Signed in",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Photographer",
+      "customer": "Customer"
+    },
+    "guestAccount": "You are not signed in.",
+    "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
       "account": "Account",
       "orders": "Orders",
@@ -29,11 +38,17 @@
     },
     "logout": "Log out",
     "skip": "Skip to content",
-    "close": "Close menu"
+    "close": "Close menu",
+    "language": "Language",
+    "help": {
+      "title": "Not sure what to choose?",
+      "sizes": "Compare sizes",
+      "how": "How it works",
+      "advice": "Ask us for advice"
+    }
   },
   "Order": {
     "title": "Order",
-    "empty": "Your bag is empty.",
     "add": "Add",
     "item": "item",
     "dimensions": "Dimensions",
@@ -51,8 +66,7 @@
     "invalidPhone": "Enter a phone number with 7 to 15 digits.",
     "removeFailed": "Could not remove this item. Try again.",
     "contact": "Contact the shop",
-    "choose": "Choose photos",
-    "checkout": "Online payment and delivery are not available yet. Get in touch about your order.",
+    "checkout": "Online payment and delivery aren’t available yet. Contact us and we’ll arrange your order directly.",
     "invalidEmail": "Enter your email like this: name@example.com."
   },
   "OrderItemSelection": {
@@ -64,7 +78,7 @@
     "within": "Within your {amount} budget for prints.",
     "separate": "Each photo gets its own print.",
     "together": "All your photos go into one product.",
-    "private": "Please remove contact details before submitting.",
+    "private": "Please remove contact details from your request. We don’t need them to prepare your order.",
     "title": "What can we print for you?",
     "upload": "{done} of {total} uploaded",
     "example": "Two matte 10 × 15 cm prints, please.",
@@ -76,10 +90,10 @@
     "oneSize": "One {size} cm print",
     "gift": "A gift",
     "wall": "For my wall",
-    "privacy": "AI helps without seeing your photos.",
+    "privacy": "We use AI to fill in your order faster. It doesn’t see your photos.",
     "send": "Prepare my order",
     "wait": "Preparing your order…",
-    "checking": "We’ll check sizes and the price once every photo is uploaded.",
+    "checking": "Once every photo is uploaded, we’ll check the sizes and work out the price.",
     "planned": "Planned prints · {count}",
     "details": "Your order",
     "idea": "How about this?",
@@ -90,7 +104,7 @@
     "changed": "The selection or price changed. Review your order manually.",
     "apply": "Use these settings",
     "pick": "Choose this",
-    "delivery": "Delivery extra",
+    "delivery": "Price excludes delivery",
     "soft": "{count, plural, one {One photo may look blurry at this size.} other {# photos may look blurry at this size.}}",
     "note": "Order comment",
     "save": "Save comment",
@@ -98,7 +112,7 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "failed": "Couldn’t save your comment. Please try again.",
-    "fallback": "We saved your request as a comment for the print team. Choose your print settings below.",
+    "fallback": "We saved your request as a comment for the print team because it couldn’t be processed automatically. Please choose your print settings below.",
     "unsupported": "We can’t offer that combination. Try another size or edit your request.",
     "confirm": "Confirm settings",
     "review": "Check and confirm your print settings.",
@@ -109,10 +123,17 @@
     "landscape": "Landscape",
     "each": "Each",
     "inputChanged": "Your selection changed. Check your request and submit again.",
-    "processing": "OpenAI receives your text, photo count, orientations and print options. Leave out personal details.",
+    "processing": "We send OpenAI your request, the number and orientation of your photos and the available print options. Please leave out personal details. You review the suggested settings before ordering.",
     "copies": "Two copies",
     "giftRequest": "I’d like to give a gift. What would you suggest?",
-    "wallRequest": "What size would you suggest for my wall?"
+    "wallRequest": "What size would you suggest for my wall?",
+    "suggested": "AI suggested these settings from your request. Check them before you continue.",
+    "phase": {
+      "read": "Interpreting your request",
+      "photos": "Waiting for your photos to upload",
+      "price": "Checking sizes and price"
+    },
+    "photos": "Edit photos"
   },
   "Phone": {
     "title": "Open on another device",
@@ -121,7 +142,7 @@
     "shared": "Access on another device",
     "waiting": "Link active",
     "stop": "Revoke access",
-    "failed": "Please try again.",
+    "failed": "That didn’t work. Please try again.",
     "ended": "This link is no longer active. Get a new code on the original device.",
     "offline": "Updates paused. Reconnecting…",
     "copy": "Copy link",
@@ -135,11 +156,11 @@
     "owner": "Complete checkout on the original device.",
     "privacy": "Your own bag stays separate.",
     "once": "Single use · valid for 10 minutes",
-    "email": "Confirm your email",
-    "benefit": "For secure access to your whole bag, confirm the same email address on each device.",
-    "account": "Confirm the same email address on your other device to open your whole bag.",
+    "email": "Sign in with email",
+    "benefit": "Start on one device and continue on another. For example, add photos from your phone and finish the order on your computer. Just sign in with the same email on both.",
+    "account": "Sign in with the same email on your other device to open this bag with all your photos.",
     "qr": "Show QR code",
-    "qrHint": "24-hour access without email.",
+    "qrHint": "No sign-in needed. Access lasts 24 hours.",
     "here": "Continue on this device",
     "back": "Back",
     "expiry": "24-hour access"
@@ -274,10 +295,8 @@
   },
   "PhotoCheck": {
     "soft": "May look blurry",
-    "crop": "See what gets cut off",
-    "softCount": "May look blurry · {count} of {total}",
-    "cropCount": "Cropped · {count} of {total}",
-    "all": "Show all",
+    "crop": "Edges will be cut off",
+    "all": "All",
     "noPreview": "No preview available.",
     "sides": "About {size} cm will be cut off the left and right edges.",
     "ends": "About {size} cm will be cut off the top and bottom.",
@@ -294,7 +313,11 @@
     "leftRight": "About {start} cm will be cut off the left and {end} cm off the right.",
     "topBottom": "About {start} cm will be cut off the top and {end} cm off the bottom.",
     "stale": "Could not save this crop. Check the photo and try again.",
-    "softPhotos": "{count, plural, one {# photo may look blurry} other {# photos may look blurry}}"
+    "softPhotos": "{count, plural, one {# photo may look blurry} other {# photos may look blurry}}",
+    "cropNote": "{count, plural, one {# photo will lose its edges in print.} other {# photos will lose their edges in print.}} Tap to adjust.",
+    "filter": "Show photos:",
+    "filterSoft": "Blurry",
+    "filterCrop": "Cropped"
   },
   "Records": {
     "search": "Search",
@@ -326,7 +349,7 @@
     "aiPromptCreate": "Describe the product you want to create",
     "aiPromptUpdate": "Describe what should be changed on this product",
     "aiPromptPlaceholder": "Canvas prints in 30 × 40 and 40 × 60 cm",
-    "aiHelp": "AI creates a draft JSON. Review it in the editor before saving.",
+    "aiHelp": "AI prepares a product draft in JSON. Review it in the editor before saving.",
     "generateDraft": "Generate draft",
     "applyAiUpdate": "Apply AI update",
     "new": "New product",
@@ -361,8 +384,9 @@
     "stale": "This account changed since you opened it. Reload before saving."
   },
   "Auth": {
-    "title": "Sign in",
-    "description": "We’ll email you a code to open your saved photos and orders.",
+    "emails": "Emails from us",
+    "title": "Sign in without a password",
+    "description": "Enter your email and we’ll send you a one-time code. New here? We’ll create your account.",
     "my": "My",
     "account": "My account",
     "basic": "Basic information",
@@ -442,9 +466,9 @@
         "delivered": "Delivered"
       },
       "adminWarning": {
-        "bold": "This tab is not for managing all received orders!",
-        "desc": "This is the tab a casual customer sees. Therefore, a user with the \"admin\" role can use it for e.g. testing out the order process.",
-        "link": "Open management of all received orders"
+        "bold": "Customer orders aren’t managed here.",
+        "desc": "Every customer sees this tab. As an administrator, you can use it to try out the order process.",
+        "link": "Manage customer orders"
       }
     },
     "logout": "Log out",
@@ -454,8 +478,8 @@
       "InvalidEmail": "Enter a valid email address.",
       "Verification": "This code is invalid or has expired. Check it or request a new one.",
       "Default": "Couldn’t sign you in. Please try again.",
-      "Configuration": "We have encountered a configuration problem on our side. Please contact us if the problem persists.",
-      "AccessDenied": "We have encountered an access problem on our side. Please contact us if the problem persists."
+      "Configuration": "Sign-in isn’t working because of a problem on our side. If it continues, please contact us.",
+      "AccessDenied": "We couldn’t give you access to this account. If the problem continues, please contact us."
     },
     "orderLink": {
       "title": "Open your order",
@@ -468,17 +492,26 @@
       "failed": "Couldn’t open the link. Try again or sign in with your email.",
       "profile": "Go to account"
     },
-    "access": "Open your saved photos and orders.",
-    "resume": "Continue elsewhere",
-    "resumeHint": "Use the same email address on another device to open your whole bag.",
+    "access": "Use your email or Google account. New here? We’ll create your account.",
+    "resume": "You’ll then return to your order, with your photos still in the bag.",
     "or": "or",
     "googleError": "Google sign-in didn’t work. Try again or use your email.",
-    "savePrint": "We’ll send you a code. Confirm the same email address on another device to open your whole bag.",
-    "guest": "Continue as a guest",
     "view": "Use the email from your order to see its status.",
     "saved": "Changes saved.",
     "saveFailed": "Couldn’t save your changes. Try again.",
-    "nameHint": "Please fill in your name so we can recognise you easily."
+    "nameHint": "Please fill in your name so we can recognise you easily.",
+    "reasons": {
+      "title": "Your photos and orders in one place",
+      "password": "No password to remember",
+      "orders": "All your orders and their status",
+      "devices": "Start an order on your phone, finish on a computer"
+    },
+    "backToOrder": "Back to your order"
+  },
+  "Reminders": {
+    "signUp": "We email reminders and offers to new accounts. You can turn them off at any time.",
+    "agree": "Email me reminders and offers",
+    "note": "We’ll remind you of an unfinished order, sometimes with a discount. You can turn it off in any email or in your account."
   },
   "AuthVerify": {
     "linkGoogle": "Enter the code we sent to <address>{email}</address>. Next time you can sign in directly with Google.",
@@ -489,8 +522,7 @@
     "back": "Back",
     "resend": "Send a new code",
     "sent": "New code sent.",
-    "cartCode": "Verification code",
-    "openCart": "Open bag"
+    "spam": "Didn’t get it? Check your spam folder too."
   },
   "VerificationEmail": {
     "subject": "Sign in to Pixea",
@@ -520,7 +552,9 @@
     "printedInvoice": "You will also receive a printed copy.",
     "agree": "I agree to the <terms>terms and conditions</terms>, I have read the <privacy>privacy policy</privacy>, and I confirm that my order comes with an obligation to pay.",
     "agreeFirst": "Please tick this box to send your order.",
-    "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect."
+    "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect.",
+    "where": "Where should we deliver it?",
+    "review": "Check your order"
   },
   "404": {
     "title": "Page not found",
@@ -533,8 +567,12 @@
     "home": "Return home"
   },
   "Contact": {
-    "title": "How can",
-    "help": "we help?",
+    "title": "Contact",
+    "lead": "Questions about materials, sizes or an existing order? Write to us or call.",
+    "mail": "Email",
+    "phone": "Phone",
+    "shop": "Shop and address for complaints",
+    "company": "Company",
     "write": "Send us a message",
     "email": "Your email",
     "order": "Order number",
@@ -549,7 +587,7 @@
     "preview": "Preview only. No message will be sent.",
     "invalid": "Check your email address, order number and message.",
     "failed": "We couldn’t confirm delivery. Try again or contact us directly.",
-    "limited": "Please wait a minute before trying again.",
+    "limited": "You’ve sent several messages in a short time. Please wait a minute before trying again.",
     "errors": {
       "email": "Enter a valid email address.",
       "order": "Use up to 10 digits.",
@@ -576,7 +614,9 @@
     "frame": "One for the frame.",
     "gift": "One for Mum.",
     "from": "From {price}",
-    "draft": "Draft. The shop hasn’t approved this text yet, so customers can’t see it."
+    "draft": "Draft. The shop hasn’t approved this text yet, so customers can’t see it.",
+    "companyMore": "Show more company details",
+    "companyLess": "Hide company details"
   },
   "Settings": {
     "settings": "Settings",
@@ -743,19 +783,19 @@
       }
     },
     "try": "See the real size before you buy",
-    "tryText": "Pick a size and see it next to an ordinary A4 sheet. Even better, try it with your own photo.",
+    "tryText": "Pick a size and see how big the print will be. You can compare it with an A4 sheet and try your own photo.",
     "how": "Three steps and you’re done",
     "stepText": {
-      "photos": "See how big each print really is before you order.",
+      "photos": "Choose your photos, size and finish. You see the price and size straight away.",
       "delivery": "By courier to your door in Slovakia, or to a Z-BOX.",
-      "check": "One clear price, then we start printing."
+      "check": "Check your order and the final price, then send it."
     },
     "delivery": {
       "title": "From our printer to your hands",
       "text": "A courier brings it to your door anywhere in Slovakia, or you pick it up from a Packeta Z-BOX whenever it suits you."
     },
     "visit": {
-      "title": "Or talk to a real person",
+      "title": "We’re happy to advise you in person",
       "text": "We’re a print shop you can visit or call. DPD Pickup and Balíkovo parcels are here too."
     },
     "promises": {
@@ -763,20 +803,21 @@
       "private": {
         "big": "60 days",
         "title": "Then your photos are deleted",
-        "text": "We count from delivery, so there’s time for a reprint. We follow GDPR."
+        "text": "The period starts at delivery, so you can still ask for a reprint. We handle your data in line with the GDPR."
       },
       "experience": {
         "big": "10+ years",
         "title": "Of printing experience",
-        "text": "Real people who look after your photos."
+        "text": "Our print shop team looks after every order."
       },
       "sharp": {
         "big": "0 surprises",
-        "title": "We warn you before it prints blurry",
+        "title": "We warn you if a photo may print blurry",
         "text": "You see the size, the crop and the price before you order."
       }
     },
     "questions": {
+      "label": "Frequently asked questions",
       "title": "Good to know",
       "account": {
         "q": "Do I need an account?",
@@ -816,7 +857,7 @@
     },
     "contact": {
       "title": "Contact",
-      "description": "We are more than happy to answer any of your questions, help you out, or give advise."
+      "description": "We’re happy to answer your questions and help you choose."
     },
     "partners": "Partners",
     "privacy": "Privacy Policy",
@@ -832,7 +873,8 @@
   "Print": {
     "progress": "Order progress",
     "steps": {
-      "photos": "Selection",
+      "photos": "Photos",
+      "print": "Print",
       "delivery": "Delivery",
       "check": "Review"
     },
@@ -849,7 +891,7 @@
     "copies": "Copies",
     "fewer": "Fewer copies",
     "more": "More copies",
-    "a4": "next to an A4 sheet",
+    "a4": "Compare with A4",
     "scale": "to scale",
     "quality": {
       "soft": "May look blurry"
@@ -866,7 +908,19 @@
     "next": "Next step",
     "total": "Total so far",
     "copiesOf": "Copies of {name}",
-    "settings": "Print settings"
+    "settings": "Print settings",
+    "back": {
+      "home": "Back to home",
+      "bag": "Back to your bag",
+      "photos": "Back to photos",
+      "delivery": "Back to delivery",
+      "settings": "Back",
+      "print": "Back to print settings"
+    },
+    "editPhotos": "Edit photos",
+    "done": "Done",
+    "editing": "Edit your photos",
+    "editingCopies": "Choose how many you want of each."
   },
   "Try": {
     "size": "Print size",
@@ -921,8 +975,8 @@
       }
     },
     "sizes": "Find the right size",
-    "sizesText": "Everything is to scale with an ordinary A4 sheet. Try it with your own photo.",
-    "sizeText": "See it to scale with an ordinary A4 sheet. Try it with your own photo.",
+    "sizesText": "See every size to scale, compare it with an A4 sheet and try your own photo.",
+    "sizeText": "See the print to scale, compare it with an A4 sheet and try your own photo.",
     "options": "Make it yours",
     "optionsText": "You’ll choose these when you order."
   },
@@ -952,8 +1006,12 @@
     "text": "LEGAL GUARANTEE Minimum two-year legal guarantee protection for goods sold in the European Union. Consumers can claim their rights under the legal guarantee of conformity, for example if goods: do not match the description; do not function as intended. Sellers are liable for any lack of conformity which existed when the goods were delivered, and which becomes apparent within the legal guarantee period. Sellers in such a situation are required to offer: free repair or free replacement; in some cases, a price reduction or full reimbursement. What to do if you receive non-conforming goods: Contact the seller as soon as possible to report the issue; Provide proof of purchase, such as a receipt, invoice, or bank statement. Some countries have a longer legal guarantee period. For second-hand goods, a shorter period may apply, but not less than one year. For more information on your rights in a specific country, scan the QR code below or ask the seller. europa.eu/youreurope/guarantees Sellers and producers may also offer commercial guarantees, which apply independently from the legal guarantee. For example, you may see this GARAN label representing a commercial guarantee of durability offered by the producer at no additional cost and covering the entire good."
   },
   "Retention": {
-    "goneTitle": "The photos from this order have expired",
-    "gone": "Your order and its details stay here. To print again, add your photos and we’ll use the same settings at today’s prices.",
+    "goneTitle": "These photos are no longer available",
+    "gone": "Add new photos. We’ll use your original settings and today’s prices.",
+    "joined": "Switch to your own bag to reorder. The items in both bags will stay in place.",
+    "own": "Use my bag",
+    "sharing": "To reorder privately, stop sharing your bag. The other device will lose access.",
+    "stop": "Stop sharing",
     "again": "Reorder with new photos"
   },
   "Feedback": {

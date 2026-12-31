@@ -7,11 +7,7 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { auth, signIn } from "@/auth";
 import { hasSharedCart } from "@/db/cart";
-import {
-  consumeChallenge,
-  googleCustomer,
-  pendingGoogleLink,
-} from "@/db/google";
+import { consumeChallenge, googleUser, pendingGoogleLink } from "@/db/google";
 import { createSession, sessionAge } from "@/db/sign-in";
 import { googleClient } from "@/lib/google";
 import { destination } from "./destination";
@@ -89,21 +85,24 @@ export async function finishGoogle(credential: string, path: string) {
   jar.delete({ name: google.cookie, secure: google.secure, path: "/" });
 
   const { email, sub } = identity;
-  const customer = await googleCustomer({ email, sub });
-  if (!customer) return;
   const locale = await getLocale();
+  const user = await googleUser(
+    { email, sub },
+    locale === "en" ? "en" : "sk",
+  );
+  if (!user) return;
   const target = destination(path, locale);
-  if (customer.confirm) {
+  if (user.confirm) {
     await signIn("resend", { email, redirect: false, redirectTo: target });
-    await pendingGoogleLink({ email, sub }, customer.confirm, google.secure);
+    await pendingGoogleLink({ email, sub }, user.confirm, google.secure);
     return (
       `/${locale}/auth/verify?` +
       new URLSearchParams({ redirect: target, google: "1" })
     );
   }
-  if (!customer.id) return;
+  if (!user.id) return;
   const session = await createSession({
-    userId: customer.id,
+    userId: user.id,
     sessionToken: crypto.randomUUID(),
     expires: new Date(Date.now() + sessionAge * 1000),
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import {
   useEffect,
   useEffectEvent,
@@ -25,7 +26,7 @@ import BillingFields, {
 import { Field } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
 import PickupPoint from "./pickup-point";
-import { Steps } from "./steps";
+import { Steps, type Target } from "./steps";
 
 const limits = {
   email: 254,
@@ -87,8 +88,11 @@ type Props = {
   /** The exact terms and privacy texts the customer agrees to. */
   terms: string;
   liveCart?: ReactNode;
+  /** Where the photos can be changed. */
+  back: Target;
   /** The title and anything above the items. */
-  header: ReactNode;
+  /** Leads to the other products. */
+  addItem?: ReactNode;
   place?: (
     values: Details,
     revision: string,
@@ -131,7 +135,8 @@ function Fields({
   items,
   terms,
   liveCart,
-  header,
+  back,
+  addItem,
   place,
   recover,
   storageKey = "pixea.checkout",
@@ -168,6 +173,7 @@ function Fields({
   const [checking, setChecking] = useState(false);
   const [pending, start] = useTransition();
   const details = useRef<HTMLFieldSetElement>(null);
+  const top = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef<boolean | "recipient">(false);
   useEffect(() => {
     if (!moveFocus.current || pending) return;
@@ -179,8 +185,9 @@ function Fields({
         ?.focus();
       return;
     }
-    details.current?.querySelector("legend")?.focus({ preventScroll: true });
-    details.current?.scrollIntoView({ block: "nearest" });
+    // Each step starts at its title, at the top of the page.
+    top.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }, [review, pending]);
   // The browser's own Back leads from the check to the delivery details.
   useEffect(() => {
@@ -322,6 +329,10 @@ function Fields({
     window.addEventListener("online", online);
     return () => window.removeEventListener("online", online);
   }, []);
+  function editDetails() {
+    setError(undefined);
+    window.history.back();
+  }
   function submit(e: FormEvent) {
     e.preventDefault();
     if (pending) return;
@@ -481,33 +492,34 @@ function Fields({
     <form
       ref={restore}
       onSubmit={submit}
+      data-review={review || undefined}
       className="grid min-w-0 items-start gap-x-14 gap-y-7 md:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
     >
       <div className="-mb-7 md:col-span-2">
         {!pending && !recovering && liveCart}
-        <Steps current={review ? 2 : 1} />
-        {header}
+        <Steps
+          current={review ? 3 : 2}
+          back={
+            pending || recovering
+              ? undefined
+              : { to: review ? editDetails : back }
+          }
+        />
+        <h2 ref={top} tabIndex={-1} className="mb-6 outline-none">
+          {labels(review ? "review" : "where")}
+        </h2>
         {!place && (
           <p className="mb-5 text-sm text-[var(--muted)]">{labels("sample")}</p>
         )}
       </div>
       <div className="grid min-w-0 gap-8">
-        {/* On a phone the details come first, so the photo list waits. */}
-        <div
-          className={
-            review
-              ? "grid gap-8"
-              : "grid gap-8 max-md:[&_details]:hidden max-md:[&_ul]:hidden"
-          }
-        >
-          {items}
-        </div>
+        {review && <div className="grid gap-4">{items}</div>}
         <fieldset
           ref={details}
           disabled={!ready || pending}
           className="min-w-0 scroll-mt-24"
         >
-          <legend tabIndex={-1} className={heading}>
+          <legend className={heading}>
             {review ? labels("address") : labels("contact")}
           </legend>
           {review ? (
@@ -542,10 +554,7 @@ function Fields({
               <button
                 type="button"
                 className="btn btn-quiet"
-                onClick={() => {
-                  setError(undefined);
-                  window.history.back();
-                }}
+                onClick={editDetails}
               >
                 {t.edit}
               </button>
@@ -577,7 +586,9 @@ function Fields({
                 </div>
               )}
               <fieldset className="min-w-0">
-                <legend className={heading}>{t.delivery}</legend>
+                <legend className={heading}>
+                  <FieldLabel required>{t.delivery}</FieldLabel>
+                </legend>
                 <div className={options}>
                   {(["zbox", "courier"] as const).map((method) => {
                     const shipping = config[method];
@@ -658,7 +669,9 @@ function Fields({
                 />
               )}
               <fieldset className="min-w-0">
-                <legend className={heading}>{t.payment}</legend>
+                <legend className={heading}>
+                  <FieldLabel required>{t.payment}</FieldLabel>
+                </legend>
                 <div className={options}>
                   {config.transfer &&
                     choice("payment", "transfer", 0, () =>
@@ -679,10 +692,18 @@ function Fields({
         title={labels("summary")}
         rows={
           <>
-            <SummaryRow
-              label={t.products}
-              price={currency(subtotal + (reward?.cents ?? 0))}
-            />
+            {!review && (
+              <div className="order-lines">
+                {items}
+                {addItem}
+              </div>
+            )}
+            {(review || reward) && (
+              <SummaryRow
+                label={t.products}
+                price={currency(subtotal + (reward?.cents ?? 0))}
+              />
+            )}
             {reward && <RewardLine reward={reward} locale={locale} />}
             <SummaryRow label={t[values.delivery]} price={currency(rate.fee)} />
             {values.payment === "collection" && (
@@ -724,7 +745,7 @@ function Fields({
                     setAgreed(event.target.checked);
                   }}
                 />
-                <span>
+                <FieldLabel required>
                   {labels.rich(config.billing ? "agreeInvoice" : "agree", {
                     terms: (text) => (
                       <Link href="/terms" target="_blank" className={policy}>
@@ -737,7 +758,7 @@ function Fields({
                       </Link>
                     ),
                   })}
-                </span>
+                </FieldLabel>
               </label>
               {config.billing && (
                 <p className="ml-8 text-[var(--muted)]">

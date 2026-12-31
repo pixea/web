@@ -29,25 +29,27 @@ export function ThemeSwitch() {
   );
   const current = ready ? (theme ?? "system") : "system";
   return (
-    <fieldset className="flex shrink-0">
+    <fieldset className="flex max-w-full flex-wrap items-center text-[0.8125rem] text-[var(--muted)]">
       <legend className="sr-only">{t("label")}</legend>
+      <span aria-hidden className="mr-1.5">
+        {t("label")}:
+      </span>
       {options.map(([value, Icon]) => (
         <label
           key={value}
-          title={t(value)}
-          className="group/theme flex size-8 cursor-pointer items-center justify-center [@media(pointer:coarse)]:size-11"
+          className="group/theme flex h-8 cursor-pointer items-center [@media(pointer:coarse)]:h-11"
         >
           <input
             type="radio"
             name={id}
             value={value}
-            aria-label={t(value)}
             checked={current === value}
             onChange={() => setTheme(value)}
             className="peer sr-only"
           />
-          <span className="flex size-7 items-center justify-center rounded-full text-[var(--muted)] group-hover/theme:text-[var(--ink)] peer-checked:bg-[var(--tint)] peer-checked:text-[var(--link)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-[var(--link)]">
-            <Icon aria-hidden className="size-4" />
+          <span className="flex h-7 items-center gap-1 rounded-full px-2 font-medium group-hover/theme:text-[var(--ink)] peer-checked:bg-[var(--tint)] peer-checked:text-[var(--link)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-[var(--link)]">
+            <Icon aria-hidden className="size-4 shrink-0" />
+            {t(value)}
           </span>
         </label>
       ))}

@@ -94,7 +94,7 @@ export default async function Messages({
   );
   if (incoming)
     return (
-      <Container className="w-full" size="2" mt="5">
+      <Container className="w-full" mt="5">
         {header}
         {typeof thread === "string" ? (
           <Thread locale={locale} id={thread} />
@@ -122,7 +122,7 @@ export default async function Messages({
     })),
   );
   return (
-    <Container className="w-full" size="2" mt="5">
+    <Container className="w-full" mt="5">
       {header}
       <Mailbox
         write={write === "1"}

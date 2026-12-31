@@ -1,7 +1,9 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useActionState } from "react";
 import { reply } from "./reply-action";
+import { useToastAfter } from "@/components/toast/toast";
 
 export default function Reply({
   id,
@@ -15,10 +17,27 @@ export default function Reply({
   const [state, send, pending] = useActionState(reply.bind(null, id), {
     nonce,
   });
+  useToastAfter(pending, () => {
+    if (state.sent === true)
+      return {
+        type: "success",
+        message: sk ? "Správa odoslaná." : "Message sent.",
+      };
+    if (state.sent === false)
+      return {
+        type: "error",
+        message: sk
+          ? "Správu sa nepodarilo odoslať. Skúste to znova."
+          : "Couldn’t send your message. Please try again.",
+      };
+    return null;
+  });
   return (
     <form action={send} className="grid gap-3">
       <label className="grid gap-2 font-semibold">
-        {sk ? "Správa pre Pixea" : "Message Pixea"}
+        <FieldLabel required>
+          {sk ? "Správa pre Pixea" : "Message Pixea"}
+        </FieldLabel>
         <textarea
           key={state.nonce}
           name="message"
@@ -33,16 +52,6 @@ export default function Reply({
         <button type="submit" className="btn btn-main" disabled={pending}>
           {sk ? "Odoslať správu" : "Send message"}
         </button>
-        {!pending && state.sent === true && (
-          <p role="status">{sk ? "Správa odoslaná." : "Message sent."}</p>
-        )}
-        {!pending && state.sent === false && (
-          <p role="alert">
-            {sk
-              ? "Správu sa nepodarilo odoslať. Skúste to znova."
-              : "Couldn’t send your message. Please try again."}
-          </p>
-        )}
       </div>
     </form>
   );

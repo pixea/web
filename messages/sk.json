@@ -3,10 +3,11 @@
     "done": "Hotovo",
     "error": "Chyba",
     "noChanges": "Žiadne zmeny",
+    "close": "Zavrieť",
     "message": {
-      "done": "Akcia bola úspešne vykonaná.",
-      "error": "Počas vykonávania akcie nastala chyba.",
-      "noChanges": "Žiadne zmeny neboli vykonané."
+      "done": "Zmeny sme uložili.",
+      "error": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
+      "noChanges": "Nič sa nezmenilo."
     }
   },
   "Header": {
@@ -21,6 +22,14 @@
     },
     "login": "Prihlásiť sa",
     "manageAccount": "Spravovať účet",
+    "signedIn": "Prihlásený",
+    "role": {
+      "admin": "Admin",
+      "photographer": "Fotograf",
+      "customer": "Zákazník"
+    },
+    "guestAccount": "Nie ste prihlásený.",
+    "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {
       "account": "Účet",
       "orders": "Objednávky",
@@ -29,11 +38,17 @@
     },
     "logout": "Odhlásiť sa",
     "skip": "Prejsť na obsah",
-    "close": "Zavrieť menu"
+    "close": "Zavrieť menu",
+    "language": "Jazyk",
+    "help": {
+      "title": "Neviete si vybrať?",
+      "sizes": "Porovnať rozmery",
+      "how": "Ako to funguje",
+      "advice": "Poraďte sa s nami"
+    }
   },
   "Order": {
     "title": "Objednávka",
-    "empty": "V košíku zatiaľ nič nemáte.",
     "add": "Pridať",
     "item": "položku",
     "dimensions": "Rozmer",
@@ -51,8 +66,7 @@
     "invalidPhone": "Zadajte telefónne číslo so 7 až 15 číslicami.",
     "removeFailed": "Položku sa nepodarilo odstrániť. Skúste to znova.",
     "contact": "Kontaktujte nás",
-    "choose": "Vybrať fotky",
-    "checkout": "Platba a doručenie online ešte nie sú dostupné. Ozvite sa nám ohľadom objednávky.",
+    "checkout": "Online platba a doručenie zatiaľ nie sú dostupné. Objednávku s vami radi dohodneme priamo.",
     "invalidEmail": "Zadajte e-mail v tvare meno@priklad.sk."
   },
   "OrderItemSelection": {
@@ -64,7 +78,7 @@
     "within": "V rámci vášho rozpočtu {amount} na tlač.",
     "separate": "Každú fotku vytlačíme samostatne.",
     "together": "Všetky fotky budú spolu v jednom produkte.",
-    "private": "Pred odoslaním odstráňte kontaktné údaje.",
+    "private": "Zo zadania, prosím, odstráňte kontaktné údaje. Na prípravu objednávky ich nepotrebujeme.",
     "title": "Čo vám vytlačíme?",
     "upload": "Nahrané {done} z {total}",
     "example": "Prosím si dve matné fotky 10 × 15 cm.",
@@ -76,10 +90,10 @@
     "oneSize": "Jednu fotku {size} cm",
     "gift": "Na darček",
     "wall": "Na stenu",
-    "privacy": "AI pomáha s objednávkou. Fotky nevidí.",
+    "privacy": "Využívame AI, aby ste objednávku vyplnili rýchlejšie. Vaše fotky nevidí.",
     "send": "Pripraviť objednávku",
     "wait": "Pripravujeme objednávku…",
-    "checking": "Po nahratí overíme rozmery a cenu všetkých fotiek.",
+    "checking": "Keď sa nahrajú všetky fotky, overíme rozmery a vypočítame cenu.",
     "planned": "Plánovaný počet výtlačkov · {count}",
     "details": "Vaša objednávka",
     "idea": "Čo poviete na toto?",
@@ -90,7 +104,7 @@
     "changed": "Výber alebo cena sa zmenili. Skontrolujte objednávku ručne.",
     "apply": "Použiť nastavenia",
     "pick": "Vybrať",
-    "delivery": "Bez dopravy",
+    "delivery": "Cena bez dopravy",
     "soft": "{count, plural, one {Pri tomto rozmere môže byť jedna fotka neostrá.} few {Pri tomto rozmere môžu byť # fotky neostré.} other {Pri tomto rozmere môže byť # fotiek neostrých.}}",
     "note": "Poznámka k objednávke",
     "save": "Uložiť poznámku",
@@ -98,7 +112,7 @@
     "cancel": "Zrušiť",
     "edit": "Upraviť",
     "failed": "Poznámku sa nepodarilo uložiť. Skúste to znova.",
-    "fallback": "Zadanie sme uložili ako poznámku pre tlačiareň. Vyberte si nastavenia tlače.",
+    "fallback": "Zadanie sme uložili ako poznámku pre tlačiareň, pretože sa ho nepodarilo spracovať automaticky. Nastavenia tlače, prosím, vyberte nižšie.",
     "unsupported": "Takúto kombináciu nevieme ponúknuť. Skúste iný rozmer alebo zmeňte zadanie.",
     "confirm": "Potvrdiť nastavenia",
     "review": "Skontrolujte a potvrďte nastavenia tlače.",
@@ -109,10 +123,17 @@
     "landscape": "Na šírku",
     "each": "Z každej",
     "inputChanged": "Výber sa zmenil. Skontrolujte zadanie a odošlite ho znova.",
-    "processing": "OpenAI dostane váš text, počet a orientáciu fotiek a možnosti tlače. Osobné údaje vynechajte.",
+    "processing": "Službe OpenAI posielame text zadania, počet a orientáciu fotiek a ponuku možností tlače. Osobné údaje do zadania, prosím, nepíšte. Navrhnuté nastavenia pred objednaním skontrolujete vy.",
     "copies": "Dve kópie",
     "giftRequest": "Chcem niečo na darček. Čo odporúčate?",
-    "wallRequest": "Chcem niečo na stenu. Aký rozmer odporúčate?"
+    "wallRequest": "Chcem niečo na stenu. Aký rozmer odporúčate?",
+    "suggested": "Nastavenia navrhla AI podľa vášho zadania. Pred použitím ich skontrolujte.",
+    "phase": {
+      "read": "Spracúvame vaše zadanie",
+      "photos": "Čakáme na nahratie fotiek",
+      "price": "Overujeme rozmery a cenu"
+    },
+    "photos": "Upraviť fotky"
   },
   "Phone": {
     "title": "Otvoriť na inom zariadení",
@@ -121,7 +142,7 @@
     "shared": "Prístup z iného zariadenia",
     "waiting": "Odkaz je aktívny",
     "stop": "Zrušiť prístup",
-    "failed": "Skúste to znova.",
+    "failed": "Akciu sa nepodarilo dokončiť. Skúste to znova.",
     "ended": "Tento odkaz už neplatí. Na pôvodnom zariadení si zobrazte nový kód.",
     "offline": "Zmeny sa teraz nesynchronizujú. Skúšame to znova.",
     "copy": "Kopírovať odkaz",
@@ -135,11 +156,11 @@
     "owner": "Objednávku dokončíte na pôvodnom zariadení.",
     "privacy": "Váš vlastný košík zostane uložený.",
     "once": "Jedno použitie · platí 10 minút",
-    "email": "Overiť e-mail",
-    "benefit": "Pre bezpečný prístup k celému košíku overte rovnaký e-mail na každom zariadení.",
-    "account": "Na druhom zariadení overte rovnaký e-mail. Otvorí sa vám celý košík.",
+    "email": "Prihlásiť sa e-mailom",
+    "benefit": "Začnite na jednom zariadení a pokračujte na druhom. Napríklad pridajte fotky z mobilu a objednávku dokončite na počítači. Stačí sa na oboch prihlásiť rovnakým e-mailom.",
+    "account": "Na druhom zariadení sa prihláste rovnakým e-mailom. Otvorí sa vám tento istý košík aj s fotkami.",
     "qr": "Zobraziť QR kód",
-    "qrHint": "Prístup na 24 hodín bez e-mailu.",
+    "qrHint": "Bez prihlásenia. Prístup platí 24 hodín.",
     "here": "Pokračovať na tomto zariadení",
     "back": "Späť",
     "expiry": "Prístup na 24 hodín"
@@ -274,10 +295,8 @@
   },
   "PhotoCheck": {
     "soft": "Môže byť neostrá",
-    "crop": "Čo sa odreže",
-    "softCount": "Nižšia ostrosť · {count} z {total}",
-    "cropCount": "Orez · {count} z {total}",
-    "all": "Zobraziť všetky",
+    "crop": "Okraje sa orežú",
+    "all": "Všetky",
     "noPreview": "Náhľad nie je k dispozícii.",
     "sides": "Zľava aj sprava sa odreže približne {size} cm.",
     "ends": "Zhora aj zdola sa odreže približne {size} cm.",
@@ -294,7 +313,11 @@
     "leftRight": "Zľava sa odreže približne {start} cm, sprava {end} cm.",
     "topBottom": "Zhora sa odreže približne {start} cm, zdola {end} cm.",
     "stale": "Orez sa nepodarilo uložiť. Skontrolujte fotku a skúste znova.",
-    "softPhotos": "{count, plural, one {# fotka môže byť neostrá} few {# fotky môžu byť neostré} other {# fotiek môže byť neostrých}}"
+    "softPhotos": "{count, plural, one {# fotka môže byť neostrá} few {# fotky môžu byť neostré} other {# fotiek môže byť neostrých}}",
+    "cropNote": "{count, plural, one {# fotke sa pri tlači orežú okraje.} other {# fotkám sa pri tlači orežú okraje.}} Klepnutím orez upravíte.",
+    "filter": "Zobraziť fotky:",
+    "filterSoft": "Neostré",
+    "filterCrop": "S orezom"
   },
   "Records": {
     "search": "Hľadať",
@@ -326,7 +349,7 @@
     "aiPromptCreate": "Popíšte produkt, ktorý chcete vytvoriť",
     "aiPromptUpdate": "Popíšte, čo sa má na tomto produkte zmeniť",
     "aiPromptPlaceholder": "Fotoplátno v rozmeroch 30 × 40 a 40 × 60 cm",
-    "aiHelp": "AI vytvorí návrh JSON. Pred uložením ho skontrolujte v editore.",
+    "aiHelp": "AI pripraví návrh produktu vo formáte JSON. Pred uložením ho skontrolujte v editore.",
     "generateDraft": "Vygenerovať návrh",
     "applyAiUpdate": "Použiť AI úpravu",
     "new": "Nový produkt",
@@ -361,8 +384,9 @@
     "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku."
   },
   "Auth": {
-    "title": "Prihlásenie",
-    "description": "Pošleme vám kód na prístup k uloženým fotografiám a objednávkam.",
+    "emails": "E-maily od nás",
+    "title": "Prihláste sa bez hesla",
+    "description": "Zadajte e-mail a pošleme vám jednorazový kód. Ak účet ešte nemáte, vytvoríme vám ho.",
     "my": "Moja",
     "account": "Môj účet",
     "basic": "Základné informácie",
@@ -442,9 +466,9 @@
         "delivered": "Doručená"
       },
       "adminWarning": {
-        "bold": "Tento tab neslúži na správu všetkých prijatých objednávok!",
-        "desc": "Ide o tab, ktorý vidí aj bežný zákazník. Tým pádom používateľ s rolou \"admin\" cez neho dokáže napríklad testovať objednávkový proces.",
-        "link": "Otvoriť správu všetkých prijatých objednávok"
+        "bold": "Tu nespravujete objednávky zákazníkov.",
+        "desc": "Túto záložku vidí každý zákazník. Ako správca si v nej môžete vyskúšať priebeh objednávky.",
+        "link": "Otvoriť správu objednávok"
       }
     },
     "logout": "Odhlásiť sa",
@@ -454,8 +478,8 @@
       "InvalidEmail": "Zadajte platnú e-mailovú adresu.",
       "Verification": "Kód je nesprávny alebo už neplatí. Skontrolujte ho alebo si vyžiadajte nový.",
       "Default": "Prihlásenie sa nepodarilo. Skúste to znova.",
-      "Configuration": "Narazili sme na problém s konfiguráciou. Ak problém pretrváva, kontaktujte nás, prosím.",
-      "AccessDenied": "Narazili sme na problém s prístupom. Ak problém pretrváva, kontaktujte nás, prosím."
+      "Configuration": "Prihlásenie momentálne nefunguje pre chybu na našej strane. Ak problém pretrváva, kontaktujte nás.",
+      "AccessDenied": "K tomuto účtu sa nepodarilo získať prístup. Ak problém pretrváva, kontaktujte nás."
     },
     "orderLink": {
       "title": "Otvoriť objednávku",
@@ -468,17 +492,26 @@
       "failed": "Odkaz sa nepodarilo otvoriť. Skúste to znova alebo sa prihláste e-mailom.",
       "profile": "Prejsť na účet"
     },
-    "access": "Otvorte si uložené fotky a objednávky.",
-    "resume": "Pokračovať inde",
-    "resumeHint": "S rovnakým e-mailom otvoríte celý košík aj na inom zariadení.",
+    "access": "Stačí e-mail alebo účet Google. Ak účet ešte nemáte, vytvoríme vám ho.",
+    "resume": "Potom sa vrátite k objednávke a fotky zostanú v košíku.",
     "or": "alebo",
     "googleError": "Prihlásenie cez Google sa nepodarilo. Skúste to znova alebo použite e-mail.",
-    "savePrint": "Pošleme vám overovací kód. S rovnakým e-mailom otvoríte celý košík aj na inom zariadení.",
-    "guest": "Pokračovať bez prihlásenia",
     "view": "Zadajte e-mail z objednávky a skontrolujte jej stav.",
     "saved": "Zmeny sme uložili.",
     "saveFailed": "Zmeny sa nepodarilo uložiť. Skúste to znova.",
-    "nameHint": "Prosím vyplňte svoje meno, aby sme vás vedeli ľahko identifikovať."
+    "nameHint": "Prosím vyplňte svoje meno, aby sme vás vedeli ľahko identifikovať.",
+    "reasons": {
+      "title": "Vaše fotky a objednávky pokope",
+      "password": "Žiadne heslo, ktoré by ste si museli pamätať",
+      "orders": "Prehľad objednávok a ich stavu",
+      "devices": "Rozpracovaná objednávka v mobile aj v počítači"
+    },
+    "backToOrder": "Späť k objednávke"
+  },
+  "Reminders": {
+    "signUp": "Novým zákazníkom posielame e-mailom pripomienky a ponuky. Môžete ich kedykoľvek vypnúť.",
+    "agree": "Chcem dostávať e-mailom pripomienky a ponuky",
+    "note": "Pripomenieme vám nedokončenú objednávku, niekedy aj so zľavou. Viete to vypnúť v každom e-maile alebo vo svojom účte."
   },
   "AuthVerify": {
     "linkGoogle": "Na <address>{email}</address> sme poslali kód. Zadajte ho a nabudúce sa prihlásite priamo cez Google.",
@@ -489,8 +522,7 @@
     "back": "Späť",
     "resend": "Poslať nový kód",
     "sent": "Nový kód sme odoslali.",
-    "cartCode": "Overovací kód",
-    "openCart": "Otvoriť košík"
+    "spam": "Neprišiel vám? Pozrite sa aj do spamu."
   },
   "VerificationEmail": {
     "subject": "Prihlásenie do Pixea",
@@ -520,7 +552,9 @@
     "printedInvoice": "Faktúru dostanete aj v tlačenej podobe.",
     "agree": "Súhlasím s <terms>obchodnými podmienkami</terms>, oboznámil(a) som sa s <privacy>ochranou osobných údajov</privacy> a potvrdzujem, že objednávka je spojená s povinnosťou platby.",
     "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
-    "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať."
+    "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať.",
+    "where": "Kam objednávku doručíme?",
+    "review": "Skontrolujte objednávku"
   },
   "404": {
     "title": "Stránka nebola nájdená",
@@ -533,8 +567,12 @@
     "home": "Naspäť domov"
   },
   "Contact": {
-    "title": "Ako vám",
-    "help": "pomôžeme?",
+    "title": "Kontakt",
+    "lead": "Potrebujete poradiť s materiálom, rozmerom alebo s objednávkou? Napíšte nám alebo zavolajte.",
+    "mail": "E-mail",
+    "phone": "Telefón",
+    "shop": "Predajňa a adresa na reklamácie",
+    "company": "Firma",
     "write": "Napíšte nám",
     "email": "Váš e-mail",
     "order": "Číslo objednávky",
@@ -549,7 +587,7 @@
     "preview": "V tejto ukážke sa správa neodošle.",
     "invalid": "Skontrolujte e-mailovú adresu, číslo objednávky a správu.",
     "failed": "Odoslanie sa nepodarilo potvrdiť. Skúste to znova alebo nás kontaktujte priamo.",
-    "limited": "Skúste to znova o minútu.",
+    "limited": "Odoslali ste viac správ krátko po sebe. Skúste to znova o minútu.",
     "errors": {
       "email": "Zadajte platnú e-mailovú adresu.",
       "order": "Zadajte najviac 10 číslic.",
@@ -576,7 +614,9 @@
     "frame": "Jedna do rámika.",
     "gift": "Jedna pre mamu.",
     "from": "Od {price}",
-    "draft": "Návrh. Obchod tento text zatiaľ neschválil, preto ho zákazníci nevidia."
+    "draft": "Návrh. Obchod tento text zatiaľ neschválil, preto ho zákazníci nevidia.",
+    "companyMore": "Rozbaliť viac podrobností o firme",
+    "companyLess": "Zbaliť podrobnosti o firme"
   },
   "Settings": {
     "settings": "Nastavenia",
@@ -743,19 +783,19 @@
       }
     },
     "try": "Pozrite si skutočnú veľkosť vopred",
-    "tryText": "Vyberte rozmer a porovnajte ho s bežným hárkom A4. Najlepšie rovno s vlastnou fotkou.",
+    "tryText": "Vyberte rozmer a pozrite sa, aký veľký bude výtlačok. Môžete ho porovnať s hárkom A4 a vyskúšať aj vlastnú fotku.",
     "how": "Tri kroky a hotovo",
     "stepText": {
-      "photos": "Ešte pred objednaním uvidíte, aký veľký výtlačok naozaj bude.",
+      "photos": "Vyberiete fotky, rozmer aj povrch. Cenu a veľkosť vidíte hneď.",
       "delivery": "Kuriérom domov v rámci Slovenska alebo do Z-BOXu.",
-      "check": "Jedna jasná cena a môžeme tlačiť."
+      "check": "Skontrolujete si objednávku aj konečnú cenu a odošlete ju."
     },
     "delivery": {
       "title": "Od našej tlačiarne až k vám",
       "text": "Kuriér vám zásielku prinesie domov kdekoľvek na Slovensku alebo si ju vyzdvihnete v Z-BOXe od Packety, kedy sa vám to hodí."
     },
     "visit": {
-      "title": "Alebo sa porozprávajte s nami",
+      "title": "Radi vám poradíme osobne",
       "text": "Sme tlačiareň, kam môžete prísť alebo zavolať. Nájdete tu aj DPD Pickup a Balíkovo."
     },
     "promises": {
@@ -763,20 +803,21 @@
       "private": {
         "big": "60 dní",
         "title": "Potom vaše fotky vymažeme",
-        "text": "Počítame od doručenia, aby zostal čas na dotlač. Dodržiavame GDPR."
+        "text": "Lehota plynie od doručenia, aby ste mohli požiadať o dotlač. Údaje spracúvame v súlade s GDPR."
       },
       "experience": {
         "big": "10+ rokov",
         "title": "Skúseností s tlačou",
-        "text": "O vaše fotky sa starajú skutoční ľudia."
+        "text": "O každú objednávku sa stará náš tím v tlačiarni."
       },
       "sharp": {
         "big": "0 prekvapení",
-        "title": "Na nižšiu ostrosť vás upozorníme",
+        "title": "Na nižšiu ostrosť vás vopred upozorníme",
         "text": "Rozmer, orez aj cenu vidíte ešte pred objednaním."
       }
     },
     "questions": {
+      "label": "Často kladené otázky",
       "title": "Dobré vedieť",
       "account": {
         "q": "Potrebujem účet?",
@@ -816,7 +857,7 @@
     },
     "contact": {
       "title": "Kontakt",
-      "description": "Veľmi radi zodpovieme akékoľvek vaše otázky, či pomôžeme alebo poradíme."
+      "description": "Radi odpovieme na vaše otázky a pomôžeme vám s výberom."
     },
     "partners": "Partneri",
     "privacy": "Ochrana osobných údajov",
@@ -832,9 +873,10 @@
   "Print": {
     "progress": "Priebeh objednávky",
     "steps": {
-      "photos": "Výber",
+      "photos": "Fotky",
+      "print": "Tlač",
       "delivery": "Dodanie",
-      "check": "Dokončenie"
+      "check": "Kontrola"
     },
     "photos": "Vaše fotky",
     "add": "Pridať fotky",
@@ -849,7 +891,7 @@
     "copies": "Počet kusov",
     "fewer": "Menej kusov",
     "more": "Viac kusov",
-    "a4": "vedľa hárka A4",
+    "a4": "Porovnať s A4",
     "scale": "na mierku",
     "quality": {
       "soft": "Môže byť neostrá"
@@ -866,7 +908,19 @@
     "next": "V ďalšom kroku",
     "total": "Zatiaľ spolu",
     "copiesOf": "Počet kópií súboru {name}",
-    "settings": "Nastavenia tlače"
+    "settings": "Nastavenia tlače",
+    "back": {
+      "home": "Späť na úvod",
+      "bag": "Späť do košíka",
+      "photos": "Späť na fotky",
+      "delivery": "Späť na dodanie",
+      "settings": "Späť",
+      "print": "Späť na nastavenia tlače"
+    },
+    "editPhotos": "Upraviť fotky",
+    "done": "Hotovo",
+    "editing": "Úprava fotiek",
+    "editingCopies": "Zvoľte počet kusov z každej fotky."
   },
   "Try": {
     "size": "Rozmer výtlačku",
@@ -921,8 +975,8 @@
       }
     },
     "sizes": "Nájdite správny rozmer",
-    "sizesText": "Všetko je v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
-    "sizeText": "Pozrite si ho v mierke s bežným hárkom A4. Vyskúšajte to s vlastnou fotkou.",
+    "sizesText": "Pozrite si každý rozmer v správnej mierke, porovnajte ho s hárkom A4 a vyskúšajte vlastnú fotku.",
+    "sizeText": "Pozrite si výtlačok v správnej mierke, porovnajte ho s hárkom A4 a vyskúšajte vlastnú fotku.",
     "options": "Upravte si ho podľa seba",
     "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
   },
@@ -952,8 +1006,12 @@
     "text": "ZÁKONNÁ ZÁRUKA Minimálne dvojročná zákonná záruka na tovar predávaný v Európskej únii. Spotrebitelia si môžu uplatniť svoje práva na základe zákonnej záruky súladu, napríklad ak tovar: nezodpovedá opisu, nefunguje tak, ako má. Predajcovia sú zodpovední za akýkoľvek nesúlad, ktorý existoval v čase dodania tovaru a ktorý sa prejaví v zákonnej záručnej lehote. Predajcovia sú v takejto situácii povinní ponúknuť: bezplatnú opravu alebo bezplatnú výmenu, v niektorých prípadoch zníženú cenu alebo úplné vrátenie peňazí. Čo robiť, ak dostanete tovar, ktorý nie je v súlade so zmluvou: čo najskôr kontaktujte predajcu a nahláste chybu; poskytnite doklad o kúpe, ako napríklad potvrdenie o zaplatení, faktúru alebo výpis z bankového účtu. Niektoré krajiny majú dlhšiu zákonnú záručnú lehotu. Na použitý tovar sa môže uplatňovať kratšia lehota, nie však kratšia než jeden rok. Ak sa chcete dozvedieť viac o svojich právach v konkrétnej krajine, naskenujte kód QR uvedený nižšie alebo sa opýtajte predajcu. europa.eu/youreurope/záruky_sk Predajcovia a výrobcovia môžu ponúkať aj obchodné záruky, ktoré sa uplatňujú nezávisle od zákonnej záruky. Môžete si napríklad všimnúť toto označenie GARAN. Predstavuje obchodnú záruku životnosti, ktorú ponúka výrobca bez dodatočných nákladov a ktorá sa vzťahuje na celý tovar."
   },
   "Retention": {
-    "goneTitle": "Platnosť fotiek z tejto objednávky sa skončila",
-    "gone": "Objednávka a jej údaje tu zostávajú. Ak chcete tlačiť znova, pridajte fotky a použijeme rovnaké nastavenia za aktuálne ceny.",
+    "goneTitle": "Fotky už nie sú dostupné",
+    "gone": "Pridajte nové fotky. Použijeme pôvodné nastavenia a aktuálne ceny.",
+    "joined": "Ak chcete objednať znova, vráťte sa do svojho košíka. Obsah oboch košíkov zostane zachovaný.",
+    "own": "Použiť môj košík",
+    "sharing": "Ak chcete objednať znova, ukončite zdieľanie košíka. Druhé zariadenie k nemu stratí prístup.",
+    "stop": "Ukončiť zdieľanie",
     "again": "Objednať s novými fotografiami"
   },
   "Feedback": {

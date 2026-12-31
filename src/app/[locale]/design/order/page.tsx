@@ -48,19 +48,10 @@ export default function OrderScreen() {
       </div>
     );
 
-  const header = (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4">
-      <h1>{order("title")}</h1>
-      <Link href="/design/photos" className="text-link font-semibold">
-        {order("addItem")}
-      </Link>
-    </div>
-  );
   if (!lines.length)
     return (
       <>
         <Steps current={0} />
-        {header}
         <EmptyOrder />
       </>
     );
@@ -68,7 +59,15 @@ export default function OrderScreen() {
   const total = lines.reduce((sum, line) => sum + linePrice(line), 0);
   return (
     <CheckoutForm
-      header={header}
+      addItem={
+        <Link href="/design/photos" className="text-link">
+          {order("addItem")}
+        </Link>
+      }
+      back={() => {
+        editLine(lines.at(-1)!);
+        router.push("/design/photos");
+      }}
       locale={locale}
       config={delivery}
       subtotal={total * 100}

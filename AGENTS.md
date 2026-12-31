@@ -2,6 +2,10 @@
 
 Pixea is a single Next.js 16 App Router project for photo printing. Use npm and Node.js 24. Start with [the local testing guide](CLOUD_AGENT_STARTER_SKILL.md) and [the setup and preview instructions](README.md).
 
+## Project name and pronunciation
+
+Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” as in “pics”, short for “pictures”. Say the final **-ea** as two separate vowels, “eh-ah”, exactly as in the Slovak word *orchidea*. When a voice transcript uses “Pixar” for the photo printing service, write **Pixea**.
+
 ## Local workflow
 
 1. Run `npm ci`. Generate a local `AUTH_SECRET` from `.env.template` using the README command for the first interactive run.
@@ -16,6 +20,10 @@ Pixea is a single Next.js 16 App Router project for photo printing. Use npm and 
 - Cart edits in `src/db/cart.ts` can retry. Keep network calls and writes to R2 outside the retryable callback. Preserve cart ownership checks on every photo operation.
 - Keep localized paths in `src/i18n/routing.ts`. OpenNext currently treats Node.js proxy support as experimental. Test `src/proxy.ts` changes in the built Worker.
 - Use only local credentials and synthetic data for routine tests. Keep `.env.local`, `.dev.vars`, build output and local Wrangler state out of commits.
+
+## Brand
+
+Colours, fonts, logos and app icons come from `@pixea/brand` in [pixea/resources](https://github.com/pixea/resources). Change them there. After installing a new version, run `node scripts/brand.mjs` to copy the logos and icons into `public/`.
 
 ## Remote effects
 

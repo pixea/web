@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { FieldLabel } from "@/components/field-label";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
@@ -8,8 +9,9 @@ import {
   InformationCircleIcon,
   GiftIcon,
   PhotoIcon,
+  CheckIcon,
 } from "@heroicons/react/24/outline";
-import { ColorStrip } from "@/components/shop/color-strip";
+import { AiOrb } from "@/components/shop/ai-orb";
 import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { EditorView, PrintOptions } from "@/hooks/useCart/editor";
@@ -40,6 +42,8 @@ export function Instructions({
   onApplied,
   timing,
   photos,
+  add,
+  onEdit,
   product,
   errors,
 }: Props & {
@@ -47,6 +51,10 @@ export function Instructions({
   manual: (fallback?: boolean) => void;
   onApplied: () => void;
   photos: { id: string; src?: string; thumb?: string; name: string }[];
+  /** The button for adding more photos. */
+  add: ReactNode;
+  /** Opens the photos with their copies. */
+  onEdit: () => void;
   product: PrintOptions;
   errors: boolean;
 }) {
@@ -262,8 +270,47 @@ export function Instructions({
     field.current?.focus();
   }
   const idea = answer?.decision.kind === "idea";
+  // What is really happening, in order. Uploads only count when they hold
+  // the answer up.
+  const phases = (["read", "photos", "price"] as const).filter(
+    (name) => name !== "photos" || pendingUploads.length > 0,
+  );
+  const phase = pending ? "read" : pendingUploads.length ? "photos" : "price";
+  const progress = (
+    <div role="status">
+      <ol className="grid gap-1.5">
+        {phases.map((name, i) => {
+          const done = i < phases.indexOf(phase);
+          return (
+            <li
+              key={name}
+              aria-hidden={name !== phase || undefined}
+              className={`flex items-center gap-2 ${name === phase ? "font-semibold" : "text-[var(--muted)]"}`}
+            >
+              <span className="grid size-5 shrink-0 place-items-center">
+                {done ? (
+                  <CheckIcon className="size-5 text-[var(--link)]" />
+                ) : (
+                  <span
+                    className={`size-2 rounded-full ${name === phase ? "bg-[var(--link)] motion-safe:animate-pulse" : "bg-[var(--edge)]"}`}
+                  />
+                )}
+              </span>
+              {t(`phase.${name}`)}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
   return (
-    <section className="mx-auto mt-5 grid w-full max-w-4xl items-start gap-5 md:mt-12 md:grid-cols-[4fr_5fr] md:gap-12">
+    <section className="grid w-full items-start gap-5 md:grid-cols-[4fr_5fr] md:gap-x-12">
+      <div className="flex items-start justify-between gap-4 md:col-span-2">
+        <h2>{t(answer ? (idea ? "idea" : "details") : "title")}</h2>
+        {answer && current && !stale && (
+          <AiOrb state="done" className="mr-1 mt-1" />
+        )}
+      </div>
       <div className="grid gap-3">
         <div className="flex gap-2 md:grid md:grid-cols-2 md:gap-3">
           {photos.slice(0, 4).map((photo, i) => (
@@ -306,6 +353,17 @@ export function Instructions({
             max={ids.length}
           />
         )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {add}
+          <button
+            type="button"
+            className="text-link"
+            disabled={applying}
+            onClick={onEdit}
+          >
+            {t("photos")}
+          </button>
+        </div>
         {errors && (
           <button
             type="button"
@@ -325,14 +383,23 @@ export function Instructions({
               void submit();
             }}
           >
-            <h1 className="text-2xl md:text-3xl">{t("title")}</h1>
+            <label htmlFor="print-request" className="text-sm font-semibold">
+              <FieldLabel required>{t("request")}</FieldLabel>
+            </label>
             <div className="relative overflow-hidden rounded-[1.25rem] border border-[var(--edge)] bg-[var(--page)] shadow-sm focus-within:border-[var(--link)] focus-within:ring-2 focus-within:ring-[var(--link)]">
-              <ColorStrip className="absolute right-6 top-0 w-20" />
+              {!pending && (
+                <AiOrb
+                  state={message.trim() ? "ready" : "idle"}
+                  className="!absolute right-4 top-4"
+                />
+              )}
               <textarea
                 ref={field}
+                id="print-request"
+                aria-required
                 rows={3}
                 aria-describedby="order-privacy"
-                className="block max-h-60 min-h-24 w-full resize-none bg-transparent px-4 pt-4 text-lg leading-snug outline-none [field-sizing:content] placeholder:text-[var(--muted)]"
+                className="block max-h-60 min-h-24 w-full resize-none bg-transparent pl-4 pr-14 pt-4 text-lg leading-snug outline-none [field-sizing:content] placeholder:text-[var(--muted)]"
                 aria-label={t("request")}
                 enterKeyHint="send"
                 onKeyDown={(event) => {
@@ -355,7 +422,16 @@ export function Instructions({
                   setReason(undefined);
                 }}
               />
-              <div className="flex flex-wrap gap-1 p-2 min-[375px]:gap-1.5 min-[375px]:p-2.5">
+              {pending && (
+                <div className="flex min-h-[6.25rem] items-center gap-6 px-6 py-4">
+                  <AiOrb state="working" />
+                  {progress}
+                </div>
+              )}
+              <div
+                hidden={pending}
+                className="flex flex-wrap gap-1 p-2 min-[375px]:gap-1.5 min-[375px]:p-2.5 [&[hidden]]:hidden"
+              >
                 {examples.map(({ label, text, icon: Icon }) => (
                   <button
                     key={label}
@@ -403,9 +479,6 @@ export function Instructions({
           </form>
         ) : (
           <>
-            <h1 className="text-2xl md:text-3xl">
-              {t(idea ? "idea" : "details")}
-            </h1>
             <p className="break-words text-[var(--muted)]">{message}</p>
             {stale ? (
               <p role="alert">{t("inputChanged")}</p>
@@ -463,6 +536,7 @@ export function Instructions({
                     {t("delivery")}
                   </span>
                 </div>
+                <p className="text-sm text-[var(--muted)]">{t("suggested")}</p>
                 <button
                   className="btn btn-main"
                   disabled={applying}
@@ -483,13 +557,17 @@ export function Instructions({
                 )}
               </>
             ) : (
-              <div role="status" className="grid gap-2">
+              <div className="my-2 grid gap-4 rounded-[1.25rem] bg-[var(--surface)] px-6 py-6">
+                <div className="flex items-center gap-6">
+                  <AiOrb state="working" />
+                  {progress}
+                </div>
                 {planned && !planned.landscape && !planned.portrait && (
                   <strong>
                     {t("planned", { count: planned.each * ids.length })}
                   </strong>
                 )}
-                {t("checking")}
+                {pendingUploads.length > 0 && <p>{t("checking")}</p>}
               </div>
             )}
             <button
@@ -572,7 +650,7 @@ export function Note({
       ) : (
         <>
           <label className="grid gap-2 font-semibold">
-            {t("note")}
+            <FieldLabel required={false}>{t("note")}</FieldLabel>
             <textarea
               autoFocus
               maxLength={3000}

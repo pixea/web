@@ -1,5 +1,12 @@
 import { deliver, type Message } from "../outbox.ts";
-import { contacts, link, button, render } from "../../../retention/layout.mjs";
+import {
+  imprint,
+  attached,
+  button,
+  contactLine,
+  contacts,
+  letter,
+} from "../../emails/template.ts";
 
 type Recipient = { id: string; email: string; reference: string };
 
@@ -26,28 +33,28 @@ export function invoiceNotice(
     "#documents";
   const href = origin + path;
   const help = contacts(locale);
-  const html = render(
+  const html = letter({
     locale,
-    subject,
-    `
-  <p>${summary}</p>
-  <a class="primary" ${button} href="${href}">${label}</a>
-  <footer style="margin-top:32px;padding-top:16px;border-top:1px solid #dfe1e8">
-    ${help.map(([name, url]) => `<a ${link} href="${url}">${name}</a>`).join(" &nbsp; ")}
-  </footer>`,
-  );
+    title: subject,
+    preview: summary,
+    aside: summary,
+    content: button(label, href),
+    links: help,
+  });
   return {
     from: "Pixea <no-reply@pixea.sk>",
     to: order.email,
-    replyTo: help[0][0],
+    replyTo: help[0].label,
     subject,
     text: [
       subject,
       summary,
       label + " " + href,
-      help.map(([name]) => name).join(" · "),
+      contactLine(help),
+      imprint(locale).join("\n"),
     ].join("\n\n"),
     html,
+    attachments: attached,
   };
 }
 

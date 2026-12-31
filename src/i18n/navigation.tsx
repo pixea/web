@@ -25,10 +25,20 @@ function LinkStatus() {
 /** The localized link. It tells the loading bar while its page is on the way. */
 export const Link = function Link({
   children,
+  onClick,
   ...props
 }: ComponentProps<typeof BaseLink> & { children?: ReactNode }) {
   return (
-    <BaseLink {...props}>
+    <BaseLink
+      {...props}
+      onClick={(event) => {
+        onClick?.(event);
+        // Next.js ignores a second click on a link to the same section.
+        const { hash, href } = event.currentTarget;
+        if (hash && href === location.href)
+          document.getElementById(hash.slice(1))?.scrollIntoView();
+      }}
+    >
       {children}
       <LinkStatus />
     </BaseLink>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { TextField } from "@radix-ui/themes";
 import { useState } from "react";
 
@@ -38,7 +39,9 @@ export default function Expiration({ sk }: { sk: boolean }) {
       </div>
       {duration === "custom" ? (
         <label className="mt-3 grid max-w-56 gap-1 text-sm">
-          {sk ? "Počet dní (1 – 365)" : "Number of days (1–365)"}
+          <FieldLabel required>
+            {sk ? "Počet dní (1 – 365)" : "Number of days (1–365)"}
+          </FieldLabel>
           <TextField.Root
             type="number"
             min="1"

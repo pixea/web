@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { useState } from "react";
 import { RadioCards } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
@@ -7,24 +8,26 @@ import type { Locales } from "@/i18n/locales";
 
 type Option = PrintOptions["configuration"][number];
 
+/** Choices such as glossy or matte stay in sight. Only notes are tucked away. */
+export const isRare = (option: Option) =>
+  option.type === "textarea" && !(option.required && !option.default);
+
 export default function Options({
   options,
   values,
   onChange,
+  rare,
 }: {
   options: Option[];
   values: OrderItemPayload["configuration"];
   onChange: (value: OrderItemPayload["configuration"][0]) => void;
+  /** Optional notes, which wait with the other rarely needed settings. */
+  rare?: boolean;
 }) {
   const t = useTranslations("OrderItem");
   const locale = useLocale() as Locales;
   const [draft, setDraft] = useState<{ id: string; value: string }>();
-  // Choices such as glossy or matte stay in sight. Only notes are tucked away.
-  const extra = options.filter(
-    (option) =>
-      option.type === "textarea" && !(option.required && !option.default),
-  );
-  const shown = options.filter((option) => !extra.includes(option));
+  const shown = options.filter((option) => isRare(option) === !!rare);
 
   const render = (option: Option) => {
     const { id } = option;
@@ -41,8 +44,10 @@ export default function Options({
           ]
         : [];
     return (
-      <section key={id} className="flex flex-col gap-2.5">
-        <h2>{label}</h2>
+      <section key={id} className="flex w-full flex-col gap-2.5">
+        <h2>
+          <FieldLabel required={!!option.required}>{label}</FieldLabel>
+        </h2>
         {option.type === "textarea" ? (
           <textarea
             className="input"
@@ -79,17 +84,5 @@ export default function Options({
     );
   };
 
-  return (
-    <>
-      {shown.map(render)}
-      {extra.length > 0 && (
-        <details>
-          <summary className="text-link !list-item cursor-pointer py-2.5">
-            {t("moreOptions")}
-          </summary>
-          <div className="mt-2 flex flex-col gap-5">{extra.map(render)}</div>
-        </details>
-      )}
-    </>
-  );
+  return shown.map(render);
 }

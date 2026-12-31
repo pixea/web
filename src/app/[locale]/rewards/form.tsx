@@ -1,9 +1,11 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { Button, TextField } from "@radix-ui/themes";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { saveFeedbackPolicy } from "./actions";
+import { useToastAfter } from "@/components/toast/toast";
 
 export default function PolicyForm({
   revision,
@@ -21,6 +23,10 @@ export default function PolicyForm({
   const [pending, start] = useTransition();
   const [result, setResult] = useState("");
   const [version, setVersion] = useState(revision);
+  useToastAfter(pending, () => {
+    if (!result || result === "saved") return null;
+    return { type: "error", message: t(result) };
+  });
   return (
     <form
       className="mt-6 grid gap-5"
@@ -44,7 +50,7 @@ export default function PolicyForm({
         disabled={pending}
       >
         <label className="grid min-w-0 content-start gap-2 font-medium">
-          {t("mode")}
+          <FieldLabel required>{t("mode")}</FieldLabel>
           <select
             className="h-10 min-w-0 rounded-3 border border-gray-7 bg-panel-solid px-2 font-normal"
             name="mode"
@@ -64,7 +70,9 @@ export default function PolicyForm({
               key={mode}
               className="grid min-w-0 content-start gap-2 font-medium"
             >
-              {t(mode === "fixed" ? "rate" : "rates")}
+              <FieldLabel required>
+                {t(mode === "fixed" ? "rate" : "rates")}
+              </FieldLabel>
               <TextField.Root
                 size="3"
                 name="rates"
@@ -81,7 +89,7 @@ export default function PolicyForm({
               )}
             </label>
             <label className="grid min-w-0 content-start gap-2 font-medium">
-              {t("minimum")}
+              <FieldLabel required>{t("minimum")}</FieldLabel>
               <TextField.Root
                 name="minimum"
                 size="3"
@@ -109,11 +117,6 @@ export default function PolicyForm({
       >
         {t(result === "saved" ? "saved" : "save")}
       </Button>
-      {result && result !== "saved" && (
-        <p role="alert" className="text-red-12">
-          {t(result)}
-        </p>
-      )}
     </form>
   );
 }

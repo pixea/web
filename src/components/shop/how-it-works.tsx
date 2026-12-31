@@ -2,7 +2,6 @@ import { CheckIcon } from "@heroicons/react/24/solid";
 import { useTranslations } from "next-intl";
 import { brandColors } from "./color-strip";
 import { Photo } from "./photo";
-import { stepIds } from "./steps";
 
 const pictures = {
   photos: (
@@ -30,6 +29,9 @@ const pictures = {
     </span>
   ),
 };
+
+/** What the customer does, told in three pictures. */
+const stepIds = ["photos", "delivery", "check"] as const;
 
 export function HowItWorks() {
   const t = useTranslations("Home");

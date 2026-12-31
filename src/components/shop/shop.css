@@ -1,21 +1,7 @@
-/* The one place Pixea's look is defined. Every page, menu and dialog reads
-   these tokens. Text pairs reach 7:1 and control edges 3:1 in both themes.
-   tests/contrast.test.mjs checks them. */
+/* The colours, fonts and control sizes come from @pixea/brand, shared by every
+   Pixea site and app. Only what is special to this shop is added here. Text
+   pairs reach 7:1 and control edges 3:1. tests/contrast.test.mjs checks them. */
 :root {
-  --ink: #14161c;
-  --muted: #454a55;
-  --page: #ffffff;
-  --surface: #eff2f8;
-  --tint: #e6edff;
-  --line: #d9dee7;
-  --edge: #727988;
-  --action: #1c47c7;
-  --action-hover: #163aa8;
-  --on-action: #ffffff;
-  --link: #173ba8;
-  --danger: #98121d;
-  --danger-tint: #fdecee;
-  --ok: #0a5c36;
   --wall: #e3e7ee;
   --wall-light: #f6f8fb;
   --glow: 0.42;
@@ -23,20 +9,6 @@
   --bone-light: #eaedf3;
 }
 .dark {
-  --ink: #f3f4f7;
-  --muted: #bcc2cd;
-  --page: #111111;
-  --surface: #1c1e24;
-  --tint: #1a2744;
-  --line: #32363f;
-  --edge: #858c9b;
-  --action: #a9c6ff;
-  --action-hover: #c6d9ff;
-  --on-action: #0a1533;
-  --link: #a9c6ff;
-  --danger: #ffabb0;
-  --danger-tint: #3a1518;
-  --ok: #86dfac;
   --wall: #1d2027;
   --wall-light: #2b2f39;
   --glow: 0.5;
@@ -56,6 +28,9 @@
   --green-11: var(--ok);
   --green-a11: var(--ok);
   --yellow-a11: var(--ink);
+  /* White text on top of a photo, the same in light and dark mode. */
+  --photo-label: rgb(20 22 28 / 88%);
+  --photo-shade: rgb(20 22 28 / 70%);
   --gray-1: var(--page);
   --gray-2: var(--surface);
   --gray-3: var(--surface);
@@ -69,17 +44,10 @@
   --gray-11: var(--muted);
   --gray-a11: var(--muted);
   --gray-12: var(--ink);
-  --control: 2.75rem;
 }
 .radix-themes {
   --color-background: var(--page);
   --color-panel-solid: var(--page);
-}
-@media (pointer: coarse) {
-  :root,
-  .radix-themes {
-    --control: 3rem;
-  }
 }
 /* Radix controls in the same size and shape as .btn and .input. */
 .radix-themes .rt-BaseButton:not(.rt-variant-ghost) {
@@ -175,11 +143,57 @@
 .btn-quiet:hover {
   background: var(--surface);
 }
-/* Unavailable still has to be readable. */
+/* Unavailable: faded and flat, so nobody takes it for a button that works. */
+.btn:disabled,
+.text-link:disabled {
+  color: color-mix(in srgb, var(--muted) 58%, var(--surface));
+  cursor: not-allowed;
+}
 .btn:disabled {
   background: var(--surface);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
+}
+.text-link:disabled {
+  text-decoration-color: transparent;
+}
+/* Every plain button in the site header, so they share one shape. */
+.nav-item {
+  display: inline-flex;
+  min-height: var(--control);
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.875rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.nav-item:hover,
+.nav-item[data-state="open"] {
+  background: var(--surface);
+}
+/* Signed-in account control: brand pink, darkened so the label stays readable,
+   without competing with the Order button. */
+.nav-item[data-signed-in="true"] {
+  --account: color-mix(in srgb, var(--brand-pink) 60%, #000);
+  --account-fill: color-mix(in srgb, var(--brand-pink) 12%, #fff);
+  background: var(--account-fill);
+  color: var(--account);
+  font-weight: 600;
+}
+.dark .nav-item[data-signed-in="true"] {
+  --account: color-mix(in srgb, var(--brand-pink) 56%, #fff);
+  --account-fill: color-mix(in srgb, var(--brand-pink) 18%, var(--page));
+}
+.nav-item[data-signed-in="true"]:hover,
+.nav-item[data-signed-in="true"][data-state="open"] {
+  background: color-mix(in srgb, var(--account-fill) 72%, var(--surface));
+}
+.nav-item[data-signed-in="true"]:focus-visible {
+  outline-color: var(--account);
 }
 .text-link {
   display: inline-flex;
@@ -228,6 +242,24 @@ textarea.input {
 .input[aria-invalid="true"] {
   border-color: var(--danger);
   box-shadow: inset 0 0 0 1px var(--danger);
+}
+/* Native selects pin the arrow to the border. Draw it with the same inset as the label. */
+.shop select {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%2314161c'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 1rem 1rem;
+}
+.dark .shop select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23f3f4f7'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+}
+.shop select:disabled {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23454a55'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+}
+.dark .shop select:disabled {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.75' stroke='%23bcc2cd'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
 }
 
 /* Snaps in at once, eases back, so even a quick tap is felt. */
@@ -355,7 +387,7 @@ textarea.input {
 }
 .room-view {
   position: absolute;
-  inset: 0;
+  inset: 0 0 3.25rem;
   --cm: calc(100cqw / (var(--span) * var(--zoom, 1)));
   transition:
     --span 0.9s cubic-bezier(0.22, 0.8, 0.24, 1),
@@ -378,7 +410,6 @@ textarea.input {
   top: var(--y, 50%);
   display: flex;
   align-items: center;
-  gap: calc(var(--cm) * 5);
   transform: translate(-50%, -50%);
 }
 .room-print {
@@ -415,14 +446,28 @@ textarea.input {
   justify-content: center;
   width: calc(var(--cm) * 21);
   height: calc(var(--cm) * 29.7);
+  margin-left: calc(var(--cm) * 5);
   border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   background: color-mix(in srgb, var(--page) 62%, transparent);
+  transition:
+    width 0.6s cubic-bezier(0.22, 0.8, 0.24, 1),
+    margin 0.6s cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 0.4s,
+    visibility 0.6s;
   color: var(--ink);
   font-size: clamp(0.8125rem, var(--cm) * 2.2, 1rem);
   line-height: 1.1;
   text-align: center;
 }
+.room-a4[data-shown="false"] {
+  width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+}
 .room-a4 span {
+  display: block;
   font-size: clamp(1.25rem, var(--cm) * 7, 3.25rem);
   font-weight: 650;
   letter-spacing: -0.03em;
@@ -443,5 +488,437 @@ textarea.input {
     opacity: 0;
     translate: 0 -1.75rem;
     rotate: 8deg;
+  }
+}
+
+.room-compare {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 50%;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--page);
+  padding: 0 1rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.room-compare:hover {
+  border-color: var(--link);
+}
+.room-compare[aria-pressed="true"] {
+  border-color: var(--link);
+  background: var(--tint);
+  color: var(--link);
+}
+
+/* The AI at work: ink in the logo's colours, always gently moving. While it
+   works the ink stirs faster and the drop pulses. Every layer is a circle of
+   the same size: some browsers cut moving, blended layers to a square. */
+.orb {
+  --s: 1.75rem;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  transition:
+    width 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
+    height 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
+    transform 0.4s;
+}
+.orb-ink {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  border-radius: 50%;
+  background: var(--brand-ink);
+  box-shadow:
+    inset 0 0 calc(var(--s) * 0.16) #ffffff80,
+    0 calc(var(--s) * 0.08) calc(var(--s) * 0.3) #3269ff4d;
+}
+.orb-ink i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at var(--at),
+    var(--c) 0 14%,
+    transparent 62%
+  );
+  /* Colours add up like light, so the middle glows. */
+  mix-blend-mode: screen;
+  animation: turn var(--t) linear infinite;
+}
+.orb-ink i:nth-child(2) {
+  animation-direction: reverse;
+}
+.orb-fast {
+  position: absolute;
+  inset: 0;
+}
+.orb-ink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffffa6, transparent 46%);
+}
+/* Soft light around the drop. Only seen while it works. */
+.orb::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--brand-blue),
+    var(--brand-pink),
+    var(--brand-yellow),
+    var(--brand-blue)
+  );
+  filter: blur(calc(var(--s) * 0.2));
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.orb[data-state="ready"] {
+  transform: scale(1.1);
+}
+.orb[data-state="working"] {
+  --s: 3rem;
+}
+.orb[data-state="working"]::before {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orb[data-state="working"] .orb-fast {
+    animation: turn 3.2s linear infinite;
+  }
+  .orb[data-state="working"] .orb-ink {
+    animation: pulse-ink 2.6s ease-in-out infinite;
+  }
+  .orb[data-state="working"]::before {
+    animation: pulse-glow 2.6s ease-in-out infinite;
+  }
+  .orb[data-state="done"] {
+    animation: settle 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .orb::before,
+  .room-a4 {
+    transition: none;
+  }
+  .orb-ink i {
+    animation: none;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+/* Uneven on purpose, like a voice, and the glow follows a moment later. */
+@keyframes pulse-ink {
+  0%,
+  100% {
+    transform: scale(0.92);
+  }
+  22% {
+    transform: scale(1.1);
+  }
+  42% {
+    transform: scale(0.98);
+  }
+  64% {
+    transform: scale(1.16);
+  }
+}
+@keyframes pulse-glow {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.88) rotate(0);
+  }
+  28% {
+    opacity: 0.65;
+    transform: scale(1.12) rotate(90deg);
+  }
+  48% {
+    opacity: 0.45;
+    transform: scale(0.98) rotate(180deg);
+  }
+  70% {
+    opacity: 0.8;
+    transform: scale(1.24) rotate(270deg);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(0.88) rotate(1turn);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+/* The products panel under the header, as wide as the page. It hangs on the
+   sticky header, not on the button that opens it. */
+[data-radix-popper-content-wrapper]:has(> .products-menu) {
+  position: absolute !important;
+  inset: 100% 0 auto !important;
+  min-width: 0 !important;
+  transform: none !important;
+}
+.products-menu {
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+  padding-inline: 1rem;
+  border-block: 1px solid var(--line);
+  background: var(--page);
+  box-shadow: 0 1.5rem 2.5rem -1.25rem rgb(0 0 0 / 0.28);
+}
+.products-menu:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .products-menu[data-state="open"] {
+    animation: products-menu 0.22s ease-out;
+  }
+}
+@keyframes products-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+/* A count in a circle. Always as wide as it is tall. */
+.count {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--on-action);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.count[data-long] {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* One ordered product: specs, notices, photos, then the actions. */
+.order-line {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1rem 1.125rem 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.order-line-photos {
+  margin-inline: -1.125rem;
+  border-block: 1px solid var(--line);
+}
+.order-line-photos ul,
+.order-line-photos summary {
+  padding-inline: 1.125rem;
+}
+.order-line-photos details[open] ul {
+  border-top: 1px solid var(--line);
+}
+.order-line-actions {
+  margin-top: -0.25rem;
+}
+
+/* The delivery step only names what is ordered. Every photo is shown again on
+   the last step. */
+.order-lines {
+  display: grid;
+  gap: 0.75rem;
+}
+.order-lines .order-line {
+  gap: 0.5rem;
+  padding: 0 0 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.order-lines .order-line:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.order-lines .order-line-photos,
+.order-lines :is(ul, details) {
+  display: none;
+}
+.order-lines .order-line-actions {
+  margin-top: 0;
+}
+/* Nothing but the check itself on the last step. */
+form[data-review] ~ .other-device {
+  display: none;
+}
+
+/* One toast for every short confirmation or failure that leaves the page in place.
+   It portals onto <body>, which the pull bounce no longer transforms. */
+.toast-viewport {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 2147483647;
+  display: flex;
+  width: min(26rem, calc(100vw - 1.5rem));
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.75rem 0.5rem 0.7rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 70%) inset,
+    0 16px 36px rgb(20 22 28 / 12%);
+  pointer-events: auto;
+}
+.toast::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--brand-blue),
+    var(--brand-pink),
+    var(--brand-yellow)
+  );
+}
+.dark .toast {
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 6%) inset,
+    0 18px 40px rgb(0 0 0 / 38%);
+}
+.toast[data-type="success"] {
+  border-color: color-mix(in srgb, var(--ok) 28%, var(--line));
+}
+.toast[data-type="error"] {
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--line));
+}
+.toast-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  justify-self: center;
+  color: var(--muted);
+}
+.toast[data-type="success"] .toast-icon {
+  color: var(--ok);
+}
+.toast[data-type="error"] .toast-icon {
+  color: var(--danger);
+}
+.toast-message {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+.toast-close {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  justify-self: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toast-close:hover,
+.toast-close:focus-visible {
+  background: var(--surface);
+  color: var(--ink);
+}
+.toast[data-state="open"] {
+  animation: toast-in 380ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.toast[data-state="closed"] {
+  animation: toast-out 260ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.toast[data-swipe="move"] {
+  transform: translateX(var(--radix-toast-swipe-move-x));
+}
+.toast[data-swipe="cancel"] {
+  transform: translateX(0);
+  transition: transform 220ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.toast[data-swipe="end"] {
+  animation: toast-swipe 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.85rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0.55rem) scale(0.98);
+  }
+}
+@keyframes toast-swipe {
+  from {
+    transform: translateX(var(--radix-toast-swipe-end-x));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(100% + 1.25rem));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast[data-state="open"],
+  .toast[data-state="closed"],
+  .toast[data-swipe="end"] {
+    animation: none;
   }
 }

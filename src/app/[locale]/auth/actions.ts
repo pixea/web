@@ -1,16 +1,19 @@
 "use server";
 
+import { caller } from "@/mcp/context";
 import { auth, signIn, signOut, unstable_update } from "@/auth";
 import getDb from "@/db";
 import { googleLinkCookie } from "@/db/google";
 import { users } from "@/db/schema";
 import { error, success } from "@/lib/utils";
 import { eq } from "drizzle-orm";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { agree, withdraw } from "@/shop/consent";
 import { destination } from "./destination";
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 async function requestCode(formData: FormData) {
   const address = z.string().trim().email().safeParse(formData.get("email"));
@@ -52,6 +55,16 @@ export const sendCodeAction = async (
   );
 };
 
+async function agreeToReminders(id: string) {
+  const t = await getTranslations("Reminders");
+  await agree(
+    getDb().$client,
+    id,
+    (await getLocale()) === "en" ? "en" : "sk",
+    t("agree") + "\n" + t("note"),
+  );
+}
+
 export const saveAccountAction = async (
   _prevState: unknown,
   formData: FormData,
@@ -84,11 +97,18 @@ export const saveAccountAction = async (
         },
       })
       .where(eq(users.id, session.user?.id));
+    // Act only on a change made here, so an old tab can't undo an opt-out.
+    const wanted = formData.has("reminders");
+    if (wanted !== formData.has("remindersBefore")) {
+      if (wanted) await agreeToReminders(session.user.id);
+      else await withdraw(getDb().$client, session.user.id);
+    }
   } catch (e) {
     return error("error", e);
   }
 
-  await unstable_update({});
+  if (!caller.getStore()) await unstable_update({});
+  revalidatePath("/[locale]/auth", "page");
 
   return success();
 };

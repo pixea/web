@@ -1,5 +1,6 @@
 "use client";
-import { useState, useTransition, type ReactNode } from "react";
+import { FieldLabel } from "@/components/field-label";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Button, TextField, TextArea } from "@radix-ui/themes";
 import {
   PaperAirplaneIcon,
@@ -11,6 +12,7 @@ import { copy } from "@/shop/copy";
 import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
 import { history, send } from "./actions";
+import { useToast } from "@/components/toast/toast";
 
 type Reply = { id: string; email: string; subject: string };
 type Props = {
@@ -37,6 +39,7 @@ export default function Mailbox({
   tabbed,
 }: Props) {
   const sk = locale === "sk";
+  const { show } = useToast();
   const [target, setTarget] = useState<Recipient>();
   const [compose, setCompose] = useState(!!write);
   const [subject, setSubject] = useState("");
@@ -53,6 +56,13 @@ export default function Mailbox({
       visible.some(
         (item) => item.id === (target?.order ? "note-" : "direct-") + nonce,
       ));
+  useEffect(() => {
+    if (!accepted) return;
+    show({
+      type: "success",
+      message: sk ? "E-mail odoslaný." : "Email sent.",
+    });
+  }, [accepted, show, sk]);
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -114,9 +124,6 @@ export default function Mailbox({
           {sk ? "Odpovedať" : "Reply"}
         </Button>
         {children}
-        {status === "sent" && (
-          <span role="status">{sk ? "E-mail odoslaný." : "Email sent."}</span>
-        )}
       </div>
     );
   const email = sk ? "Príjemca" : "Recipient";
@@ -176,7 +183,9 @@ export default function Mailbox({
               <>
                 <div className="flex flex-wrap items-end gap-3">
                   <label className="grid min-w-[12rem] flex-1 gap-1.5 text-sm font-medium">
-                    {sk ? "Predmet" : "Subject"}
+                    <FieldLabel required>
+                      {sk ? "Predmet" : "Subject"}
+                    </FieldLabel>
                     <TextField.Root
                       size="3"
                       value={subject}
@@ -187,7 +196,7 @@ export default function Mailbox({
                     />
                   </label>
                   <label className="grid gap-1.5 text-sm font-medium">
-                    {language}
+                    <FieldLabel required>{language}</FieldLabel>
                     <select
                       className="h-11 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base"
                       value={target.locale}
@@ -204,7 +213,7 @@ export default function Mailbox({
                   </label>
                 </div>
                 <label className="grid gap-1.5 text-sm font-medium">
-                  {sk ? "Správa" : "Message"}
+                  <FieldLabel required>{sk ? "Správa" : "Message"}</FieldLabel>
                   <TextArea
                     size="3"
                     rows={6}
@@ -298,11 +307,6 @@ export default function Mailbox({
           {title}
         </Button>
       </div>
-      {accepted && (
-        <p role="status" className="mt-3">
-          {sk ? "E-mail odoslaný." : "Email sent."}
-        </p>
-      )}
       {status === "pending" && !accepted && (
         <p role="status" className="mt-3">
           {sk

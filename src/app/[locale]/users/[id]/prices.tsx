@@ -1,5 +1,7 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useActionState, useState } from "react";
+import { useToastAfter } from "@/components/toast/toast";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, TextField } from "@radix-ui/themes";
 import type { Product } from "@/db/schema";
@@ -121,10 +123,14 @@ function PriceForm({
     example.cost !== undefined &&
     example.net < example.cost;
   const unchanged = price?.percent === Number(rate);
+  useToastAfter(pending, () => {
+    if (!state || state === "saved") return null;
+    return { type: "error", message: t(state) };
+  });
   return (
     <form className="space-y-4" action={action}>
       <label className="grid gap-1.5">
-        {t("discount")}
+        <FieldLabel required>{t("discount")}</FieldLabel>
         <TextField.Root
           size="3"
           type="number"
@@ -161,7 +167,9 @@ function PriceForm({
             (field, i) =>
               field.type === "radio-card" && (
                 <label key={field.id} className="grid min-w-0 gap-1.5">
-                  {field.name[locale]}
+                  <FieldLabel required={!!field.required}>
+                    {field.name[locale]}
+                  </FieldLabel>
                   <select
                     className={select}
                     value={options[i]}
@@ -224,11 +232,6 @@ function PriceForm({
         )}
         <p className="font-normal text-gray-11">{t("only")}</p>
       </div>
-      {state && state !== "saved" && (
-        <p role="alert" className="text-red-12">
-          {t(state)}
-        </p>
-      )}
       <div className="flex flex-wrap gap-3">
         <Button
           size="3"

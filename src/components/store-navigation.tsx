@@ -1,15 +1,25 @@
 "use client";
 
-import { ShoppingBagIcon } from "@heroicons/react/24/outline";
-import { Badge, Button } from "@radix-ui/themes";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  GlobeAltIcon,
+  ShoppingBagIcon,
+} from "@heroicons/react/24/outline";
+import { Button, DropdownMenu } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import type { NavigationProps } from "@/app/[locale]/header";
+import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
-import { usePathname } from "@/i18n/routing";
+import { routing, usePathname } from "@/i18n/routing";
 
-export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
-  const locale = useLocale() === "en" ? "sk" : "en";
+const languages = { sk: "Slovenčina", en: "English" };
+
+/** Shows the language in use and offers every language by its own name. */
+export function LanguageMenu({ products }: Pick<NavigationProps, "products">) {
+  const t = useTranslations("Header");
+  const current = useLocale() as Locales;
   const pathname = usePathname();
   const params = useParams();
   const search = useSearchParams();
@@ -43,22 +53,58 @@ export function LanguageLink({ products }: Pick<NavigationProps, "products">) {
       case "/order/selection":
         return pathname;
       default:
-        return null;
+        // Every other page keeps its place too. An unknown address goes home.
+        return Object.hasOwn(routing.pathnames, pathname)
+          ? ({ pathname, params } as unknown as "/")
+          : "/";
     }
   };
   const href = target();
   return (
-    href && (
-      <Link
-        href={href}
-        locale={locale}
-        lang={locale}
-        aria-label={locale === "en" ? "EN · English" : "SK · Slovenčina"}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-gray-11 hover:underline"
-      >
-        {locale.toUpperCase()}
-      </Link>
-    )
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger>
+        <button
+          type="button"
+          aria-label={`${t("language")}: ${languages[current]}`}
+          className="group/language nav-item max-[399px]:!px-2 max-[359px]:!gap-1 max-[359px]:!px-1"
+        >
+          <GlobeAltIcon aria-hidden className="size-5 max-[399px]:hidden" />
+          {current.toUpperCase()}
+          <ChevronDownIcon
+            aria-hidden
+            className="size-4 motion-safe:transition-transform group-data-[state=open]/language:rotate-180"
+          />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end" size="2" className="min-w-52">
+        <DropdownMenu.Label className="!text-[var(--muted)]">
+          {t("language")}
+        </DropdownMenu.Label>
+        {(Object.keys(languages) as Locales[]).map((locale) => (
+          <DropdownMenu.Item
+            key={locale}
+            asChild
+            className="!h-11 !text-base data-[current=true]:font-semibold"
+          >
+            <Link
+              href={href}
+              locale={locale}
+              lang={locale}
+              aria-current={locale === current || undefined}
+              data-current={locale === current}
+            >
+              <span className="w-7 text-sm font-semibold">
+                {locale.toUpperCase()}
+              </span>
+              {languages[locale]}
+              {locale === current && (
+                <CheckIcon aria-hidden className="ml-auto size-5" />
+              )}
+            </Link>
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   );
 }
 
@@ -88,9 +134,9 @@ export function OrderLink({
           t("order")
         )}
         {cartItemCount > 0 && (
-          <Badge variant="solid" radius="full">
-            {cartItemCount}
-          </Badge>
+          <span className="count" data-long={cartItemCount > 99 || undefined}>
+            {cartItemCount > 99 ? "99+" : cartItemCount}
+          </span>
         )}
       </Link>
     </Button>

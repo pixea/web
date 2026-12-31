@@ -5,6 +5,7 @@
 @import "./_themes/blue.css";
 @import "./_themes/pink.css";
 @import "./_themes/yellow.css";
+@import "@pixea/brand/dist/brand.css";
 @import "../components/shop/shop.css";
 @import "../components/shop/print-3d.css";
 @import "../components/shop/home.css";
@@ -14,14 +15,27 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
-  scroll-padding-block: 5.5rem 6rem;
+/* Keeps anything scrolled to clear of the sticky header and bottom bars. Set on
+   the content, not as padding on the page: that would also count the header's
+   own buttons as hidden, and closing a menu there would move the page. */
+:where(main)
+  :where(a, button, input, select, textarea, summary, [id], [tabindex]) {
+  scroll-margin-block: 5.5rem 6rem;
 }
 
 .radix-themes {
   --heading-font-family: "Raleway Variable", var(--default-font-family);
 }
 
+/* The pull bounce moves this wrapper, so position:fixed chrome on <body>
+   stays put. See pull-gradient.tsx. */
+.page-shift {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex: 1;
+  flex-direction: column;
+}
 /* Sits above the page, out of reach of normal scrolling. The browser's own
    bounce reveals it. See pull-gradient.tsx for browsers without one. */
 .pull-gradient {
@@ -42,15 +56,15 @@ html {
   width: 266.67%;
   background: linear-gradient(
     90deg,
-    #3269ff,
-    #f43072 12.5%,
-    #ffc640 25%,
-    #14161c 37.5%,
-    #3269ff 50%,
-    #f43072 62.5%,
-    #ffc640 75%,
-    #14161c 87.5%,
-    #3269ff
+    var(--brand-blue),
+    var(--brand-pink) 12.5%,
+    var(--brand-yellow) 25%,
+    var(--brand-ink) 37.5%,
+    var(--brand-blue) 50%,
+    var(--brand-pink) 62.5%,
+    var(--brand-yellow) 75%,
+    var(--brand-ink) 87.5%,
+    var(--brand-blue)
   );
 }
 @media (prefers-reduced-motion: no-preference) {

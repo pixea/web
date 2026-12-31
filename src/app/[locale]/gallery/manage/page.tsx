@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { Container, Heading, Button, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ export default async function GalleriesPage() {
   const locale = await getLocale();
   const sk = locale === "sk";
   return (
-    <Container size="2" className="w-full mt-6">
+    <Container className="w-full mt-6">
       <Heading as="h1" size="7">
         {sk ? "Moje galérie" : "My galleries"}
       </Heading>
@@ -26,7 +27,9 @@ export default async function GalleriesPage() {
         action={createGallery}
       >
         <label className="grid min-w-0 grow gap-2 font-medium">
-          {sk ? "Názov novej galérie" : "New gallery name"}
+          <FieldLabel required>
+            {sk ? "Názov novej galérie" : "New gallery name"}
+          </FieldLabel>
           <TextField.Root
             size="3"
             name="title"

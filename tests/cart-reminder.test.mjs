@@ -97,7 +97,8 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
       },
     ],
   });
-  for (const locale of ["auto", "en"]) {
+  // "auto" was switched on for everyone. Nobody agreed to it, so it sends nothing.
+  for (const locale of ["auto", "sk", "en"]) {
     await db
       .prepare(
         "INSERT INTO user(id,email,emailVerified,reminderLocale,cart) VALUES(?,?,1,?,?)",
@@ -114,10 +115,10 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
   await advance(day, 2);
   const preference = () =>
     db
-      .prepare("SELECT reminderLocale FROM user WHERE id='private-auto'")
+      .prepare("SELECT reminderLocale FROM user WHERE id='private-sk'")
       .first("reminderLocale");
   for (const { html, text, headers, to } of mail) {
-    const sk = to === "auto@example.invalid";
+    const sk = to === "sk@example.invalid";
     const title = sk ? "Pokračovať v objednávke" : "Continue my order";
     const url =
       "https://pixea.sk/" +
@@ -130,7 +131,7 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
       assert.ok(body.includes("15 × 21 cm"));
       assert.doesNotMatch(
         body,
-        /private-|family\.jpg|example\.invalid|<img|dev\.pixea\.sk/,
+        /private-|family\.jpg|example\.invalid|<img[^>]* src="http|dev\.pixea\.sk/,
       );
       assert.ok(!body.includes(s3Key));
       assert.equal(body.match(/\/api\/unsubscribe-bag/g)?.length, 1);
@@ -162,12 +163,12 @@ test("production cart notices have a private, scanner-safe opt-out at 24 hours a
       (await mf.dispatchFetch(stop, { method: "POST" })).status,
       400,
     );
-    if (sk) assert.equal(await preference(), "auto");
+    if (sk) assert.equal(await preference(), "sk");
     if (sk) {
       for (let i = 0; i < 2; i++) {
         const response = await mf.dispatchFetch(stop, post);
         assert.equal(response.status, 200);
-        assert.match(await response.text(), /Pripomienky sú vypnuté/);
+        assert.match(await response.text(), /Pripomienky a ponuky sú vypnuté/);
         assert.equal(await preference(), null);
       }
     }

@@ -1,57 +1,93 @@
+"use client";
+
 import { Link } from "@/i18n/navigation";
-import { ArrowLeftEndOnRectangleIcon } from "@heroicons/react/24/outline";
-import { UserCircleIcon } from "@heroicons/react/24/solid";
-import { Button, DropdownMenu, Tooltip } from "@radix-ui/themes";
+import {
+  ArrowLeftEndOnRectangleIcon,
+  ChevronDownIcon,
+  UserCircleIcon,
+} from "@heroicons/react/24/outline";
+import { UserCircleIcon as UserCircleSolidIcon } from "@heroicons/react/24/solid";
+import { DropdownMenu } from "@radix-ui/themes";
 import { Session } from "next-auth";
 import { useTranslations } from "next-intl";
 import { logoutAction } from "@/app/[locale]/auth/actions";
+import { RoleBadge, type AccountRole } from "@/components/account-role";
 import useAccountItems from "@/hooks/useAccountItems";
 import useAuthUrl from "@/hooks/useAuthUrl";
 
-const Personalized = ({ session }: { session?: Session | null }) => {
+const Personalized = ({
+  session,
+  role,
+  compact = false,
+}: {
+  session?: Session | null;
+  role: AccountRole;
+  compact?: boolean;
+}) => {
   const t = useTranslations("Header");
   const items = useAccountItems(session);
   const authUrl = useAuthUrl();
+  const labelClass = compact ? "sr-only" : "hidden lg:inline";
 
-  const name = session?.user?.name;
-  const firstLetter = name ? Array.from(name)[0].toUpperCase() : undefined;
-  const role = session?.user.role;
-
-  const accountButton = (
-    <Tooltip content={t("login")}>
-      <Button
-        variant="ghost"
-        color="gray"
-        size="3"
-        radius="full"
-        className="p-2.5"
-        asChild
+  if (!session) {
+    return (
+      <Link
+        href={authUrl}
+        aria-label={t("login")}
+        className={`nav-item ${compact ? "max-[399px]:!px-2 max-[359px]:!px-1.5" : ""}`}
+        data-signed-in="false"
       >
-        <Link href={authUrl} aria-label={t("login")}>
-          <UserCircleIcon className="size-5" />
-        </Link>
-      </Button>
-    </Tooltip>
-  );
+        <UserCircleIcon className="size-5" aria-hidden />
+        <span className={labelClass}>{t("login")}</span>
+      </Link>
+    );
+  }
 
-  const accountDropdown = (
-    <DropdownMenu.Root>
-      <Tooltip content={t("manageAccount")}>
-        <DropdownMenu.Trigger className="w-10">
-          <Button
-            aria-label={t("manageAccount")}
-            variant="solid"
-            color={role === "admin" ? "yellow" : "pink"}
-            size="3"
-            radius="full"
-          >
-            {firstLetter ? firstLetter : <UserCircleIcon className="size-5 shrink-0" />}
-          </Button>
-        </DropdownMenu.Trigger>
-      </Tooltip>
-      <DropdownMenu.Content>
+  const name = session.user.name?.trim();
+  const email = session.user.email?.trim();
+  const identity = name || email || t("accountItems.account");
+
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger>
+        <button
+          type="button"
+          aria-label={`${t("accountItems.account")}: ${identity}`}
+          className={`group/account nav-item ${compact ? "max-[399px]:!px-2 max-[359px]:!gap-1 max-[359px]:!px-1.5" : ""}`}
+          data-signed-in="true"
+        >
+          <UserCircleSolidIcon className="size-5" aria-hidden />
+          <span className={labelClass}>{t("accountItems.account")}</span>
+          <ChevronDownIcon
+            aria-hidden
+            className={`size-4 motion-safe:transition-transform group-data-[state=open]/account:rotate-180 ${compact ? "max-[359px]:hidden" : ""}`}
+          />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end" size="2" className="min-w-64 max-w-[min(20rem,calc(100vw-1.5rem))]">
+        <DropdownMenu.Label className="max-w-[min(18rem,calc(100vw-3.5rem))] !flex !h-auto !flex-col !items-stretch !gap-0.5 !whitespace-normal !py-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+            {t("signedIn")}
+          </span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 text-base font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
+              {identity}
+            </span>
+            <RoleBadge role={role} />
+          </span>
+          {name && email && (
+            <span className="truncate text-sm font-normal text-[var(--muted)]">
+              {email}
+            </span>
+          )}
+        </DropdownMenu.Label>
+        <DropdownMenu.Separator />
         {items.map((item) => (
-          <DropdownMenu.Item key={item.name} asChild>
+          <DropdownMenu.Item
+            key={item.name}
+            asChild
+            className="!h-11 !text-base"
+          >
             <Link href={item.href}>
               <item.icon className="size-4" aria-hidden /> {t(item.name)}
             </Link>
@@ -61,17 +97,20 @@ const Personalized = ({ session }: { session?: Session | null }) => {
         <DropdownMenu.Separator />
 
         <form action={logoutAction}>
-          <DropdownMenu.Item color="red" className="w-full" asChild>
+          <DropdownMenu.Item
+            color="red"
+            className="!h-11 w-full !text-base"
+            asChild
+          >
             <button type="submit">
-              <ArrowLeftEndOnRectangleIcon className="size-4" /> {t("logout")}
+              <ArrowLeftEndOnRectangleIcon className="size-4" aria-hidden />{" "}
+              {t("logout")}
             </button>
           </DropdownMenu.Item>
         </form>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
   );
-
-  return session ? accountDropdown : accountButton;
 };
 
 export default Personalized;

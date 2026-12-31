@@ -1,5 +1,7 @@
 # Pixea
 
+Pixea is pronounced **PIK-seh-ah**. The ending *-ea* sounds like the last two vowels in the Slovak word *orchidea*.
+
 Pixea is a photo printing storefront with English and Slovak routes. Next.js 16 runs on Cloudflare Workers through OpenNext. A fresh installation starts with an empty database and a private photo bucket. Production and branch previews run under one Cloudflare Worker, `pixea-production`. They use separate databases, photo buckets and credentials. See [production setup and rollback](infra/README.md).
 
 ## Run locally
@@ -66,7 +68,7 @@ Uppy uploads to the Worker on the same origin. The `/api/s3` routes validate the
 
 ## MCP servers
 
-[Run the local MCP demos and parity checks](mcp/README.md) for customers, professionals and back-office staff. The demos use synthetic records. Live connections are disabled.
+[Connect a dev MCP client or run the local demos](mcp/README.md) for customers, Professionals and Back Office. Production MCP access is disabled.
 
 ## Verify a change
 

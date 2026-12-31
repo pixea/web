@@ -2,42 +2,66 @@ import { Container } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
+import { accountRole, type AccountRole } from "@/components/account-role";
 import { readPage } from "@/components/shop-info";
 import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
 import { getCurrentCartItemCountAction } from "@/hooks/useCart/actions";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, hasListing } from "@/lib/catalog";
+import { getTiles } from "@/lib/tiles";
+import { photographer } from "@/studios/server";
 
 export type NavigationProps = {
-  products: { name: string; slug: string; translatedSlug?: string }[];
+  products: {
+    name: string;
+    slug: string;
+    translatedSlug?: string;
+    description?: string;
+    image: string | null;
+    price?: string;
+  }[];
   hasAbout: boolean;
   session: Session | null;
+  accountRole: AccountRole;
   cartItemCount: number;
 };
 
 export default async function Header() {
-  const [session, cartItemCount, catalog, about, locale] = await Promise.all([
-    auth(),
-    getCurrentCartItemCountAction(),
-    getCatalog(),
-    readPage("about"),
-    getLocale() as Promise<Locales>,
-  ]);
+  const [session, studio, cartItemCount, catalog, tiles, about, locale] =
+    await Promise.all([
+      auth(),
+      photographer(),
+      getCurrentCartItemCountAction(),
+      getCatalog(),
+      // A broken product must not take the header down with it.
+      getTiles().catch(() => []),
+      readPage("about"),
+      getLocale() as Promise<Locales>,
+    ]);
   const other = locale === "en" ? "sk" : "en";
   const navigation: NavigationProps = {
-    products: catalog.map(({ name, slug }) => ({
+    products: catalog.map(({ name, slug }, index) => ({
       name: name[locale],
       slug: slug[locale],
       translatedSlug: hasListing({ name, slug }, other)
         ? slug[other]
         : undefined,
+      description: tiles[index]?.description,
+      image: tiles[index]?.image ?? null,
+      price: tiles[index]?.price,
     })),
     hasAbout: !!about,
     session: session && {
       expires: session.expires,
-      user: { name: session.user.name, role: session.user.role, verified: session.user.verified },
+      user: {
+        name: session.user.name,
+        email: session.user.email,
+        role: session.user.role,
+        verified: session.user.verified,
+      },
     },
+    accountRole: accountRole(session?.user.role, !!studio),
     cartItemCount,
   };
 

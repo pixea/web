@@ -1,7 +1,20 @@
-import { contacts, render, button, link } from "./layout.mjs";
+import {
+  advert,
+  imprint,
+  button,
+  contactLine,
+  contacts,
+  letter,
+  link,
+  muted,
+  rows,
+  submit,
+  text as paragraph,
+} from "../src/emails/template.ts";
 import { createHmac } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { deadline, money } from "../src/shop/copy.ts";
+import { withdraw } from "../src/shop/consent.ts";
 import { returnToken } from "./resume.mjs";
 import support from "../content/contact.json" with { type: "json" };
 
@@ -10,9 +23,9 @@ const words = {
     private: "Jednorazový odkaz platí 48 hodín.",
     resume: "Pokračovať v objednávke",
     stop: "Vypnúť pripomienky",
-    confirm: "Vypnúť pripomienky košíka?",
+    confirm: "Vypnúť pripomienky a ponuky?",
     detail: "Správy o objednávkach vám budeme posielať aj naďalej.",
-    done: "Pripomienky sú vypnuté",
+    done: "Pripomienky a ponuky sú vypnuté",
     error: "Tento odkaz už neplatí",
     help: "Ak chcete vypnúť pripomienky, napíšte nám.",
     back: "Späť na Pixea",
@@ -21,9 +34,9 @@ const words = {
     private: "This one-time link works for 48 hours.",
     resume: "Continue my order",
     stop: "Stop reminders",
-    confirm: "Stop cart reminders?",
+    confirm: "Stop reminders and offers?",
     detail: "You’ll still receive updates about your orders.",
-    done: "Reminders are off",
+    done: "Reminders and offers are off",
     error: "This link is no longer valid",
     help: "Contact us to stop cart reminders.",
     back: "Back to Pixea",
@@ -32,27 +45,6 @@ const words = {
 
 function key(secret) {
   return createHmac("sha256", secret).update("pixea/cart-reminder").digest();
-}
-
-function escape(value) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-function recap(lines) {
-  if (!lines.length) return "";
-  return `<table role="presentation" width="100%" class="summary" cellspacing="0" cellpadding="0" style="border-radius:16px;background:#f2f5fc;margin:0 0 24px;padding:8px 18px;font:16px/22px Arial,sans-serif">
-  ${lines
-    .map(
-      ({ name, units, detail }) => `<tr>
-  <td style="padding:10px 0;overflow-wrap:anywhere"><strong>${escape(name)}</strong>
-  ${detail ? `<div class="muted" style="font-size:15px;color:#454a55;margin-top:3px">${escape(detail)}</div>` : ""}</td>
-  <td valign="top" align="right" style="padding:10px 0 10px 10px;white-space:nowrap;font-weight:bold">${units}</td>
-  </tr>`,
-    )
-    .join("")}</table>`;
 }
 
 function offerCopy(locale, offer) {
@@ -72,6 +64,18 @@ function offerCopy(locale, offer) {
       ];
 }
 
+/** Switches off everything we send beyond the customer's own orders. */
+export async function stopLink(origin, locale, secret, id, email) {
+  const code = await new EncryptJWT({ id, email })
+    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+    .encrypt(key(secret));
+  return (
+    origin +
+    "/api/unsubscribe-bag?" +
+    new URLSearchParams({ lang: locale, code })
+  );
+}
+
 export async function reminder(
   origin,
   locale,
@@ -88,34 +92,28 @@ export async function reminder(
     locale === "sk" ? "/sk/objednavka/pokracovat" : "/en/order/resume";
   const resume =
     origin + path + "#" + (await returnToken(secret, id, email, bag, now));
-  const code = await new EncryptJWT({ id, email })
-    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
-    .encrypt(key(secret));
-  const stop =
-    origin +
-    "/api/unsubscribe-bag?" +
-    new URLSearchParams({ lang: locale, code });
+  const stop = await stopLink(origin, locale, secret, id, email);
   const help = contacts(locale);
   const [promotion, deadline] = offer ? offerCopy(locale, offer) : [];
-  const html = render(
+  const html = letter({
     locale,
     title,
-    `
-    ${intro ? `<p style="margin:0 0 22px">${intro}</p>` : ""}
-    ${recap(lines)}
-    ${
-      promotion
-        ? `<p style="font-weight:bold;margin:0 0 4px">${promotion}</p>
-    <p class="muted" style="font-size:15px;line-height:21px;color:#454a55;margin:0 0 18px">${deadline}</p>`
-        : ""
-    }
-    <a class="primary" ${button} href="${resume}">${t.resume}</a>
-    <p class="muted" style="font-size:14px;line-height:20px;margin:12px 0 0;color:#60646c">${t.private}</p>
-    <footer style="margin-top:30px;border-top:1px solid #e1e2e5;padding-top:16px;font-size:14px;line-height:22px">
-      <a ${link} href="${stop.replaceAll("&", "&amp;")}">${t.stop}</a>
-      <p style="margin:12px 0 0">${help.map(([label, url]) => `<a ${link} href="${url}">${label}</a>`).join("&nbsp;&nbsp;&nbsp;")}</p>
-    </footer>`,
-  );
+    preview: intro || title,
+    content:
+      (intro ? paragraph(intro) : "") +
+      rows(
+        lines.map(({ name, detail, units }) => ({
+          name,
+          detail,
+          value: units,
+        })),
+      ) +
+      (promotion ? rows([{ name: promotion, detail: deadline }]) : "") +
+      button(t.resume, resume) +
+      muted(t.private),
+    footer: advert[locale],
+    links: [{ label: t.stop, href: stop }, ...help],
+  });
   const text = [
     title,
     intro,
@@ -127,32 +125,55 @@ export async function reminder(
     t.resume + "\n" + resume,
     t.private,
     t.stop + "\n" + stop,
-    help.map(([label]) => label).join(" · "),
+    advert[locale],
+    contactLine(help),
+    imprint(locale).join("\n"),
   ]
     .filter(Boolean)
     .join("\n\n");
   return { subject: title, html, text };
 }
 
+/** The law asks us to confirm in writing that someone's consent has ended. */
+export function stopped(locale) {
+  const t = words[locale];
+  const help = contacts(locale);
+  return {
+    subject: "Pixea · " + t.done,
+    text: [
+      t.done,
+      t.detail,
+      contactLine(help),
+      imprint(locale).join("\n"),
+    ].join("\n\n"),
+    html: letter({
+      locale,
+      title: t.done,
+      preview: t.detail,
+      content: paragraph(t.detail),
+      links: help,
+    }),
+  };
+}
+
 export async function stopReminders(request, env, params) {
   const locale = params.get("lang") === "en" ? "en" : "sk";
   const t = words[locale];
-  const home = `<a ${link} href="/${locale}">${t.back}</a>`;
+  const home = link(t.back, "/" + locale);
   function page(title, detail, action, status = 200) {
     return new Response(
-      render(
+      letter({
         locale,
         title,
-        `
-      <p style="margin:0 0 22px">${detail}</p>
-      ${action}`,
-      ),
+        content: paragraph(detail) + action,
+        page: true,
+      }),
       {
         status,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Content-Security-Policy":
-            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
           "Cache-Control": "private, no-store",
           "Referrer-Policy": "no-referrer",
           "X-Robots-Tag": "noindex, nofollow",
@@ -164,7 +185,7 @@ export async function stopReminders(request, env, params) {
     return page(
       t.error,
       t.help,
-      `<a ${link} href="mailto:${support.email}">${support.email}</a>`,
+      link(support.email, "mailto:" + support.email),
       400,
     );
   }
@@ -191,21 +212,11 @@ export async function stopReminders(request, env, params) {
     .first();
   if (!account) return invalid();
   if (account.reminderLocale && request.method === "GET") {
-    return page(
-      t.confirm,
-      t.detail,
-      `<form method="post">
-      <button ${button} type="submit" name="action" value="stop">${t.stop}</button>
-    </form>`,
-    );
+    return page(t.confirm, t.detail, submit(t.stop, "action", "stop"));
   }
   if (account.reminderLocale) {
     if ((await request.text()) !== "action=stop") return invalid();
-    await env.DB.prepare(
-      "UPDATE user SET reminderLocale=NULL WHERE id=? AND email=?",
-    )
-      .bind(user.id, user.email)
-      .run();
+    await withdraw(env.DB, user.id);
   }
   return page(t.done, t.detail, home);
 }

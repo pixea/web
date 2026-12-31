@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { User } from "@/db/schema";
 import { Locales } from "@/i18n/locales";
-import { ActionToasts } from "@/components/actionToasts";
+import { useActionToast } from "@/components/toast/toast";
 
 import { deleteUserAction } from "./actions";
 import { ActionState } from "@/lib/utils";
@@ -27,6 +27,7 @@ const UsersTable = ({ users }: { users: Row[] }) => {
     deleteUserAction,
     {} as ActionState,
   );
+  useActionToast(deleteState);
 
   return (
     <>
@@ -112,7 +113,6 @@ const UsersTable = ({ users }: { users: Row[] }) => {
           </>
         )}
       </Records>
-      <ActionToasts state={deleteState} />
     </>
   );
 };

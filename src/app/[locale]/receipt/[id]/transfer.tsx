@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locales } from "@/i18n/locales";
+import { useToast } from "@/components/toast/toast";
 
 export default function Transfer({
   locale,
@@ -97,21 +98,23 @@ export function BankValue({
 }) {
   const t = useTranslations("Checkout");
   const field = useRef<HTMLSpanElement>(null);
-  const [notice, setNotice] = useState<"copied" | "manual">();
+  const [copied, setCopied] = useState(false);
+  const { show } = useToast();
   useEffect(() => {
-    if (!notice) return;
-    const timeout = setTimeout(() => setNotice(undefined), 3500);
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 3500);
     return () => clearTimeout(timeout);
-  }, [notice]);
+  }, [copied]);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(copyValue);
-      setNotice("copied");
+      setCopied(true);
+      show({ type: "success", message: t("copied") });
     } catch {
       if (field.current)
         window.getSelection()?.selectAllChildren(field.current);
-      setNotice("manual");
+      show({ type: "error", message: t("manual") });
     }
   }
 
@@ -136,20 +139,12 @@ export function BankValue({
         aria-label={t("copy", { field: label })}
         title={t("copy", { field: label })}
       >
-        {notice === "copied" ? (
+        {copied ? (
           <CheckIcon className="size-5" />
         ) : (
           <Square2StackIcon className="size-5" />
         )}
       </button>
-      {notice && (
-        <span
-          role="status"
-          className="absolute right-0 bottom-full rounded-lg bg-gray-12 py-1 px-2 text-sm text-gray-1"
-        >
-          {t(notice)}
-        </span>
-      )}
     </div>
   );
 }

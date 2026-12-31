@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { useLocale, useTranslations } from "next-intl";
 import type { Details, Shipping } from "@/shop/model";
 import type { Locales } from "@/i18n/locales";
@@ -36,7 +37,7 @@ export default function Contact({
       >
         {(["email", "phone"] as const).map((field) => (
           <label key={field}>
-            {labels[field]}
+            <FieldLabel required>{labels[field]}</FieldLabel>
             {mark(original[field] !== details[field])}
             <input
               type={field === "email" ? "email" : "tel"}
@@ -49,7 +50,7 @@ export default function Contact({
           </label>
         ))}
         <label>
-          {labels.delivery}
+          <FieldLabel required>{labels.delivery}</FieldLabel>
           {mark(details.delivery !== original.delivery)}
           <select
             className={input}
@@ -85,7 +86,11 @@ export default function Contact({
           </select>
         </label>
         <label>
-          {labels.payment}
+          {paid ? (
+            labels.payment
+          ) : (
+            <FieldLabel required>{labels.payment}</FieldLabel>
+          )}
           {mark(details.payment !== original.payment)}
           <select
             className={input}
@@ -108,7 +113,7 @@ export default function Contact({
         </label>
         {details.delivery === "zbox" ? (
           <label>
-            {labels.point}
+            <FieldLabel required>{labels.point}</FieldLabel>
             {mark(details.point !== original.point)}
             <select
               className={input}
@@ -128,7 +133,9 @@ export default function Contact({
         ) : (
           (["street", "additional", "zip", "city"] as const).map((field) => (
             <label key={field}>
-              {labels[field]}
+              <FieldLabel required={field !== "additional"}>
+                {labels[field]}
+              </FieldLabel>
               {mark(details.address[field] !== original.address[field])}
               <input
                 className={input}

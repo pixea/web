@@ -39,7 +39,7 @@ export async function startShop({
             static UTC(...args){return RealDate.UTC(...args)}
             constructor(...args){super(...(args.length?args:[globalThis.Date.now()]))}
           };
-          ${readFileSync(worker,"utf8")}`,
+          ${readFileSync(worker, "utf8")}`,
       }),
       cf: false,
       host: "127.0.0.1",
@@ -113,12 +113,18 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
-        if (verteco && request.url.startsWith("https://peppol.verteco.digital/sapi/")) {
+        if (
+          verteco &&
+          request.url.startsWith("https://peppol.verteco.digital/sapi/")
+        ) {
           const result = await verteco.fetch(request.url, {
             headers: Array.from(request.headers.entries()),
             body: await request.text(),
           });
-          return new Response(await result.text(), {status:result.status,headers:{"Content-Type":"application/json"}});
+          return new Response(await result.text(), {
+            status: result.status,
+            headers: { "Content-Type": "application/json" },
+          });
         }
         if (
           fio &&
@@ -239,4 +245,13 @@ export async function startShop({
     await close();
     throw error;
   }
+}
+
+/** Picks a language by its own name in the header. */
+export async function language(page, name) {
+  await page
+    .getByRole("button", { name: /^(Jazyk|Language):/ })
+    .filter({ visible: true })
+    .click();
+  await page.getByRole("menuitem", { name }).click();
 }

@@ -1,13 +1,28 @@
+import { subscribed } from "./consent";
+import { stopLink } from "../../retention/reminder.mjs";
 import { documentById, credited } from "./invoices/ledger";
 import { invoiceNotice } from "./invoices/notice";
-import { render } from "@react-email/render";
-import { OrderEmail } from "../../emails/_order";
 import getDb from "@/db";
 import { createOrderLink } from "@/db/order-access";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import { guaranteeFile, termsFile } from "@/lib/policies";
 import { support, supportLinks } from "@/lib/support";
 import { getResend } from "@/emails";
+import {
+  steps,
+  advert,
+  imprint,
+  attached,
+  button,
+  contactLine,
+  letter as compile,
+  link,
+  muted,
+  quote,
+  rows,
+  text,
+  type Row,
+} from "@/emails/template";
 import { copy, money } from "./copy";
 import type { Line } from "./model";
 import { findOrder, type AcceptedOrder } from "./orders";
@@ -27,12 +42,16 @@ const letters = {
     correction: "Please check your order",
     review: "Open your order to review the marked items.",
     delivery: "Your prints are on their way!",
+    delivered: "Your order has been delivered",
     prints: (n: number) => (n === 1 ? "1 print" : n + " prints"),
     sets: (n: number) => (n === 1 ? "1 set" : n + " sets"),
     more: (n: number) => "+ " + n + " more",
     feedback: "Leave feedback",
-    privacy:
-      "Your feedback is private and helps us improve our service. If you let us quote it anonymously, you’ll get 5% off your next prints, whatever you say.",
+    stop: "Stop offers",
+    steps: ["Review", "Printing", "On the way", "Delivered"],
+    privacy: "Your feedback is private and helps us improve our service.",
+    offer:
+      "If you let us quote it anonymously, you’ll get 5% off your next prints, whatever you say.",
   },
   sk: {
     confirmed: "Ďakujeme za objednávku!",
@@ -43,16 +62,22 @@ const letters = {
     correction: "Skontrolujte objednávku",
     review: "Otvorte objednávku a skontrolujte označené položky.",
     delivery: "Vaše fotografie sú na ceste!",
+    delivered: "Vaša objednávka je doručená",
     prints: (n: number) => n + " ks",
     sets: (n: number) =>
       n + (n === 1 ? " súprava" : n < 5 ? " súpravy" : " súprav"),
     more: (n: number) =>
       "+ " + n + (n === 1 ? " položka" : n < 5 ? " položky" : " položiek"),
     feedback: "Ohodnotiť objednávku",
-    privacy:
-      "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby. Ak nám dovolíte anonymne ho citovať, získate 5 % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.",
+    stop: "Vypnúť ponuky",
+    steps: ["Kontrola", "Výroba", "Na ceste", "Doručená"],
+    privacy: "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby.",
+    offer:
+      "Ak nám dovolíte anonymne ho citovať, získate 5 % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.",
   },
 };
+
+const stage = { new: 0, processed: 1, prepared: 1, delivery: 2, delivered: 3 };
 
 async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   const origin = process.env.PIXEA_MAIL_ORIGIN;
@@ -96,14 +121,20 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
   let intro: string = t.progress[status];
   let action: string = t.view;
   let replyByEmail = false;
-  let amount: string | undefined;
-  const shipment: string[] = [];
-  const details: string[] = [];
+  let amount: Row | undefined;
+  const shipment: Row[] = [];
+  const details: Row[] = [];
+  let terms = "";
+  let hint = "";
+  let stop: string | undefined;
 
-  function describe(line: Line) {
+  function describe(line: Line): Row {
     const size = sizeLabel(toSize(line.item.size.dimensions), locale);
     const count = line.perPhoto ? letter.prints : letter.sets;
-    return `${line.name[locale]} · ${size} cm · ${count(line.quantity)}`;
+    return {
+      name: line.name[locale],
+      detail: `${size} cm · ${count(line.quantity)}`,
+    };
   }
 
   if (alert) {
@@ -126,19 +157,45 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       title = letter.confirmed;
       intro = t.next;
       if (!adjusted && !order.paid && payment === "transfer")
-        intro += " " + letter.transfer;
+        hint = letter.transfer;
       details.push(
-        ...snapshot.lines.map(
-          (line) => `${describe(line)} · ${money(line.cents, locale)}`,
-        ),
-        `${t[snapshot.checkout.delivery]} · ${money(snapshot.deliveryFee, locale)}`,
-        snapshot.destination,
+        ...snapshot.lines.map((line) => ({
+          ...describe(line),
+          value: money(line.cents, locale),
+        })),
+        {
+          name: t[snapshot.checkout.delivery],
+          detail: snapshot.destination,
+          value: money(snapshot.deliveryFee, locale),
+        },
       );
       if (snapshot.paymentFee)
-        details.push(`${t.collection} · ${money(snapshot.paymentFee, locale)}`);
-      if (snapshot.terms) details.push(t.attached);
+        details.push({
+          name: t.collection,
+          value: money(snapshot.paymentFee, locale),
+        });
+      if (snapshot.terms) terms = t.attached;
     } else if (status === "delivered" && !standalone) {
       intro += " " + letter.privacy;
+      // The discount belongs to an account, and it is advertising: only
+      // people who have offers switched on get it, with a way to stop them.
+      const account = await getDb()
+        .$client.prepare(
+          `SELECT id FROM user WHERE email=? AND emailVerified IS NOT NULL AND ${subscribed}`,
+        )
+        .bind(to)
+        .first<{ id: string }>();
+      if (account && process.env.AUTH_SECRET) {
+        hint = letter.offer;
+        stop = await stopLink(
+          origin,
+          locale,
+          process.env.AUTH_SECRET,
+          account.id,
+          to,
+        );
+      }
+      title = letter.delivered;
       action = letter.feedback;
     } else if (note) {
       title = message.locale && message.subject ? message.subject : letter.note;
@@ -149,7 +206,7 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       intro = "";
       shipment.push(...snapshot.lines.slice(0, 3).map(describe));
       const remaining = snapshot.lines.length - shipment.length;
-      if (remaining) shipment.push(letter.more(remaining));
+      if (remaining) shipment.push({ name: letter.more(remaining) });
     }
     if (
       first ||
@@ -162,8 +219,11 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
           ? t.due
           : t.transfer;
       if (!adjusted)
-        amount =
-          label + " · " + money(order.settledCents ?? order.total, locale);
+        amount = {
+          name: label,
+          value: money(order.settledCents ?? order.total, locale),
+          strong: true,
+        };
     }
   }
 
@@ -185,42 +245,58 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     (staff
       ? "/sk/objednavky/" + order.id + (alert ? "#conversation" : "")
       : await createOrderLink(order.id, locale, undefined, personal));
-  const html = await render(
-    OrderEmail({
-      locale,
-      title,
-      reference,
-      summary,
-      note,
-      intro,
-      shipment,
-      href,
-      action,
-      replyByEmail,
-      details,
-      amount,
-    }),
-  );
+  const help = staff ? [] : supportLinks(locale, reference);
+  const underway = !staff && !cancelled && !correction && !personal;
+  const listed = [...shipment, ...details, ...(amount ? [amount] : [])];
+  const html = compile({
+    locale,
+    title,
+    preview: intro || summary,
+    aside: t.order + " " + reference,
+    content: [
+      underway
+        ? steps(letter.steps, stage[status])
+        : summary.includes(" · ") && muted(t.status[status]),
+      note && quote(note),
+      intro && text(intro),
+      rows(listed),
+      hint && muted(hint),
+      replyByEmail ? link(action, href) : button(action, href),
+      terms && muted(terms),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    footer: stop ? advert[locale] : staff ? undefined : t.help,
+    links: stop ? [{ label: letter.stop, href: stop }, ...help] : help,
+  });
   return {
     from: "Pixea <no-reply@pixea.sk>",
     replyTo: address,
     to,
     subject,
     html,
-    ...(first &&
-      snapshot.terms && {
-        attachments: [termsFile(locale), await guaranteeFile(locale)],
-      }),
+    attachments: [
+      ...attached,
+      ...(first && snapshot.terms
+        ? [termsFile(locale), await guaranteeFile(locale)]
+        : []),
+    ],
     text: [
       title,
       summary,
       note,
       intro,
-      shipment.join("\n"),
-      amount,
+      hint,
+      listed
+        .map(({ name, detail, value }) =>
+          [name, detail, value].filter(Boolean).join(" · "),
+        )
+        .join("\n"),
       action + " " + href,
-      ...details,
-      [t.help, ...supportLinks(locale).map((link) => link.label)].join(" "),
+      terms,
+      stop && [advert[locale], letter.stop + " " + stop].join("\n"),
+      !staff && [t.help, contactLine(help)].join(" "),
+      imprint(locale).join("\n"),
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -250,26 +326,19 @@ async function direct(message: Message) {
     headers: reply?.headers,
     to,
     subject,
-    html: await render(
-      OrderEmail({
-        locale,
-        title: subject,
-        summary: "",
-        note,
-        intro,
-        shipment: [],
-        action: "",
-        replyByEmail: true,
-        details: [],
-      }),
-    ),
+    html: compile({
+      locale,
+      title: subject,
+      content: quote(note) + (intro && text(intro)),
+      links: supportLinks(locale),
+    }),
+    attachments: attached,
     text: [
       subject,
       note,
       intro,
-      supportLinks(locale)
-        .map((link) => link.label)
-        .join(" "),
+      contactLine(supportLinks(locale)),
+      imprint(locale).join("\n"),
     ]
       .filter(Boolean)
       .join("\n\n"),

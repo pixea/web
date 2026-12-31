@@ -1,7 +1,9 @@
 "use client";
+import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
 import { review } from "./actions";
+import { useToastAfter } from "@/components/toast/toast";
 
 export default function ReviewForm({
   id,
@@ -16,6 +18,16 @@ export default function ReviewForm({
   const [text, setText] = useState("");
   const [closing, setClosing] = useState(false);
   const [failed, setFailed] = useState(false);
+  useToastAfter(pending, () =>
+    failed
+      ? {
+          type: "error",
+          message: sk
+            ? "Zmenu sa nepodarilo uložiť. Skontrolujte poslednú poznámku."
+            : "Changes could not be saved. Check the latest note.",
+        }
+      : null,
+  );
   return (
     <form
       className="mt-5 grid gap-3 peer-open:hidden"
@@ -35,13 +47,15 @@ export default function ReviewForm({
       }}
     >
       <label className="grid gap-2 font-medium">
-        {closing
-          ? sk
-            ? "Dôvod uzavretia"
-            : "Reason for closing"
-          : sk
-            ? "Interná poznámka"
-            : "Internal note"}
+        <FieldLabel required>
+          {closing
+            ? sk
+              ? "Dôvod uzavretia"
+              : "Reason for closing"
+            : sk
+              ? "Interná poznámka"
+              : "Internal note"}
+        </FieldLabel>
         <TextArea
           required
           maxLength={500}
@@ -57,13 +71,6 @@ export default function ReviewForm({
           {sk
             ? "Prevod zmizne zo zoznamu Na riešenie. Stav úhrady sa nezmení."
             : "This transfer will leave Needs attention. The payment status stays unchanged."}
-        </p>
-      )}
-      {failed && (
-        <p role="alert" className="text-sm text-red-11">
-          {sk
-            ? "Zmenu sa nepodarilo uložiť. Skontrolujte poslednú poznámku."
-            : "Changes could not be saved. Check the latest note."}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

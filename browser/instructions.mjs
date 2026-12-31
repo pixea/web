@@ -154,11 +154,12 @@ for (const locale of ["sk", "en"]) {
       await request.getAttribute("aria-describedby"),
       "order-privacy",
     );
+    // A full sentence, in two lines at most on a phone.
     assert.ok(
       await note.evaluate(
         (el) =>
           el.offsetHeight <=
-          Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+          Math.ceil(2 * parseFloat(getComputedStyle(el).lineHeight)),
       ),
     );
     assert.ok((await privacy.boundingBox()).height >= 44);
@@ -197,6 +198,7 @@ for (const locale of ["sk", "en"]) {
       })
       .waitFor();
     assert.equal((await read()).configuration[0].value, "matte");
+    await button(sk ? "Upraviť fotky" : "Edit photos").click();
     await button(
       sk ? "Odstrániť butterfly.jpg" : "Remove butterfly.jpg",
     ).click();
@@ -260,8 +262,8 @@ for (const locale of ["sk", "en"]) {
         await main.locator('[aria-current="step"]').innerText(),
         sk ? /Dodanie/ : /Delivery/,
       );
-      if (!sk)
-        await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
+      // The delivery step names the prints and leaves the photos out.
+      assert.equal(await main.locator(".photo:visible").count(), 0);
       await capture("delivery");
       const item = await read();
       assert.equal(item.configuration[0].value, "matte");
@@ -348,6 +350,7 @@ test("accepting one quote leaves other items unconfirmed and invalidates older q
   await main
     .getByRole("button", { name: "Confirm settings", disabled: false })
     .waitFor();
+  await main.locator("summary", { hasText: "More options" }).click();
   await button("Describe my order").click();
   await request.fill("Two matte prints");
   await send();
@@ -417,7 +420,7 @@ test("clarification and a failed interpretation keep words editable and out of p
   assert.equal((await read()).price, 4);
   assert.equal(requests, 2);
   await button("Open on another device").click();
-  await page.getByRole("link", { name: "Confirm your email" }).click();
+  await page.getByRole("link", { name: "Sign in with email" }).click();
   await page.waitForURL(/\/en\/auth\?/);
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
@@ -460,6 +463,8 @@ test("manual works immediately without a model and can clear a comment", async (
     320,
   );
   await upload();
+  const more = main.locator("summary", { hasText: "More options" });
+  await more.click();
   await button("Add a comment").click();
   assert.equal(await request.count(), 0);
   await main.getByRole("textbox", { name: "Order comment" }).fill("Leave flat");
@@ -474,6 +479,7 @@ test("manual works immediately without a model and can clear a comment", async (
   await page.reload();
   await button("Edit").click();
   await button("Remove comment").click();
+  await more.click();
   await button("Add a comment").waitFor();
   assert.equal((await read()).comment, undefined);
 });
@@ -668,10 +674,14 @@ test("an example submitted before the first byte applies to the whole selection 
   assert.equal(await request.inputValue(), "Two of each");
   await send();
   await main.getByText("Planned prints · 4").waitFor();
+  const status = main.getByRole("status");
+  await status.getByText("Waiting for your photos to upload").waitFor();
+  assert.equal(await main.locator('.orb[data-state="working"]').count(), 1);
   assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
   assert.equal((await read()).pendingUploads.length, 2);
   assert.equal(await button("Use these settings").count(), 0);
   release();
+  await main.locator('.orb[data-state="done"]').waitFor();
   await button("Use these settings").click();
   await main.locator("input[name=phone]:enabled").waitFor();
   assert.equal(calls.length, 1);
@@ -762,4 +772,92 @@ test("the editor sends bounded order timings without customer fields", async (t)
   assert.equal(await post({ ...event, comment: "secret" }), 400);
   assert.equal(await post({ ...event, stage: "openai" }), 400);
   assert.equal(await post({ ...event, text: "x".repeat(900) }), 413);
+});
+
+test("photos can be added after choosing and every step leads back", async (t) => {
+  const { page, main, button, request, upload, send, read, origin } =
+    await setup(
+      t,
+      "en",
+      async () => ({ kind: "direct", choices: [print] }),
+      390,
+    );
+  await upload();
+  await request.waitFor();
+  // Every layer is round by itself, so the dot never depends on clipping.
+  assert.deepEqual(
+    await main.locator(".orb-ink").evaluate((ball) => {
+      const width = ball.offsetWidth;
+      return [ball, ...ball.querySelectorAll("i")].map(
+        (layer) =>
+          layer.offsetWidth === width &&
+          layer.offsetHeight === width &&
+          getComputedStyle(layer).borderRadius === "50%",
+      );
+    }),
+    [true, true, true, true],
+  );
+  await main.getByLabel("Add photos").setInputFiles(["public/family.jpg"]);
+  await main.getByText("3 photos", { exact: true }).waitFor();
+  // Looking at the photos keeps what was typed.
+  await request.fill("Matte, please");
+  await button("Edit photos").click();
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  await main
+    .locator("#photos")
+    .getByText("3 photos", { exact: true })
+    .waitFor();
+  // Every step reads the same: the order title, the progress, the way back,
+  // then the step title.
+  const tops = await main.evaluate((el) =>
+    ["h1", "nav", ".text-link", "h2"].map((name) =>
+      Math.round(
+        [...el.querySelectorAll(name)]
+          .find((node) => node.checkVisibility())
+          .getBoundingClientRect().top,
+      ),
+    ),
+  );
+  assert.deepEqual(
+    tops,
+    tops.toSorted((a, b) => a - b),
+  );
+  // Each one joins the grid as soon as its upload is done.
+  await main.locator("#photos li").nth(2).waitFor();
+  assert.equal(await main.locator("#photos li").count(), 3);
+  await button("Done").click();
+  await request.waitFor();
+  assert.equal(await request.inputValue(), "Matte, please");
+  await button("Two of each").click();
+  await send();
+  await button("Use these settings").click();
+  await main.locator("input[name=phone]:enabled").waitFor();
+  assert.equal((await read()).files.items.length, 3);
+  await main.getByRole("link", { name: "Back to print settings" }).click();
+  await page.waitForURL("**/en/order/item/*");
+  await main.getByText("3 photos", { exact: true }).waitFor();
+  await button("Continue").click();
+  await main.locator("input[name=phone]:enabled").waitFor();
+  await main
+    .getByRole("listitem")
+    .getByRole("link", { name: "Print", exact: true })
+    .click();
+  await page.waitForURL("**/en/order/item/*");
+  // The first step is where the photos are, and Done returns to the prints.
+  await main
+    .getByRole("listitem")
+    .getByRole("button", { name: "Photos", exact: true })
+    .click();
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  assert.equal(
+    await main.locator('[aria-current="step"]').innerText(),
+    "1\nPhotos",
+  );
+  await button("Done").click();
+  await main.locator("#settings").waitFor();
+  await main.getByRole("button", { name: "Back to photos" }).click();
+  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
+  await main.getByRole("button", { name: "Back to print settings" }).click();
+  await main.locator("#settings").waitFor();
+  assert.equal((await read()).files.items.length, 3);
 });

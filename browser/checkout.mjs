@@ -1,3 +1,4 @@
+import { onlyLogo } from "../tests/letter.mjs";
 import { sweep } from "../retention/storage.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -132,6 +133,9 @@ for (const locale of ["en", "sk"]) {
         disabled: false,
       });
       await proceed.waitFor();
+      await main
+        .getByRole("button", { name: guest ? "Edit photos" : "Upraviť fotky" })
+        .click();
       for (const [name, value] of [
         ["family.jpg", "2"],
         ["studio.jpg", "3"],
@@ -140,6 +144,9 @@ for (const locale of ["en", "sk"]) {
       await main.getByText(guest ? "5 prints" : "5 výtlačkov").waitFor();
       await main.getByRole("textbox", { name: /family.jpg/ }).fill("4");
       await main.getByText(guest ? "7 prints" : "7 výtlačkov").waitFor();
+      await main
+        .getByRole("button", { name: guest ? "Done" : "Hotovo" })
+        .click();
       await proceed.click();
       const form = main.locator("form").filter({
         has: page.locator("input[name=delivery], input[name=terms]"),
@@ -255,6 +262,12 @@ for (const locale of ["en", "sk"]) {
         await form.locator("input[name=phone]").fill("0900/123 456");
       }
       await review.click();
+      await main
+        .getByRole("heading", {
+          name: guest ? "Check your order" : "Skontrolujte objednávku",
+        })
+        .waitFor();
+      assert.equal(await page.evaluate(() => scrollY), 0);
       const place = main.getByRole("button", {
         name: guest
           ? "Order with obligation to pay"
@@ -486,7 +499,7 @@ for (const locale of ["en", "sk"]) {
           ["Variable symbol", accepted.reference],
         ]) {
           await main.getByRole("button", { name: "Copy " + label }).click();
-          await main.getByText("Copied").first().waitFor();
+          await page.getByText("Copied", { exact: true }).first().waitFor();
           await eventually(
             async () =>
               (await page.evaluate(() => navigator.clipboard.readText())) ===
@@ -527,7 +540,7 @@ for (const locale of ["en", "sk"]) {
       await eventually(() => mail.length === 1);
       assert.match(mail[0].text, new RegExp(accepted.reference));
       assert.ok(!JSON.stringify(mail[0]).includes("staff@"));
-      const [terms, guarantee] = mail[0].attachments;
+      const [, , terms, guarantee] = mail[0].attachments;
       assert.deepEqual(
         Buffer.from(guarantee.content, "base64"),
         readFileSync(`public/legal/guarantee-${guest ? "en" : "sk"}.pdf`),
@@ -559,7 +572,7 @@ for (const locale of ["en", "sk"]) {
         await letter.locator("a[href^='https:']").getAttribute("href"),
         link.href,
       );
-      assert.equal(await letter.locator("img, script").count(), 0);
+      onlyLogo(mail[0]);
       assert.ok(
         await letter.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -621,7 +634,7 @@ for (const locale of ["en", "sk"]) {
       );
       await eventually(() => mail.length === 2);
       assert.ok(JSON.stringify(mail[1].to).includes("staff@"));
-      assert.equal(mail[1].attachments, undefined);
+      assert.equal(mail[1].attachments.length, 2);
       const archive = "/api/staff/orders/" + accepted.id + "?archive=1";
       assert.equal((await viaMail.request.get(archive)).status(), 404);
       const job = await staff.request.get(archive);
@@ -829,8 +842,8 @@ for (const locale of ["en", "sk"]) {
       await viaMail
         .getByRole("heading", {
           name: guest
-            ? "The photos from this order have expired"
-            : "Platnosť fotiek z tejto objednávky sa skončila",
+            ? "These photos are no longer available"
+            : "Fotky už nie sú dostupné",
         })
         .waitFor();
       if (process.env.PIXEA_SHOTS)
@@ -863,7 +876,7 @@ for (const locale of ["en", "sk"]) {
               "SELECT reminderLocale FROM user WHERE email='guest@example.invalid'",
             )
             .first("reminderLocale"),
-          "auto",
+          null,
         );
       assert.equal(mail.length, 4);
     },

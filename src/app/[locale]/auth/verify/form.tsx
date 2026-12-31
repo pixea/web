@@ -9,6 +9,7 @@ import { useState, useActionState } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Link } from "@/i18n/navigation";
 import ErrorAlert from "../error-alert";
+import { useToastAfter } from "@/components/toast/toast";
 
 const VerifyForm = ({
   email,
@@ -18,7 +19,7 @@ const VerifyForm = ({
   lastPath: string;
 }) => {
   const t = useTranslations("AuthVerify");
-  const editing = /^\/(en\/order|sk\/objednavka)([/?]|$)/.test(lastPath);
+  const auth = useTranslations("Auth");
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -26,14 +27,20 @@ const VerifyForm = ({
     resendCodeAction,
     {} as ActionState,
   );
+  useToastAfter(pending, () => {
+    if (resend.result === "success")
+      return { type: "success", message: t("sent") };
+    if (resend.result === "error")
+      return { type: "error", message: auth("error.Default") };
+    return null;
+  });
   return (
     <>
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          const token = String(
-            new FormData(event.currentTarget).get("token") ?? "",
-          )
+          const data = new FormData(event.currentTarget);
+          const token = String(data.get("token") ?? "")
             .toUpperCase()
             .replace(/[-\s]/g, "");
           if (!/^[A-Z0-9]{8}$/.test(token)) {
@@ -70,11 +77,12 @@ const VerifyForm = ({
         }}
       >
         <Field
-          label={t(editing ? "cartCode" : "enterCode")}
+          label={t("enterCode")}
           type="text"
           name="token"
           onChange={() => setError(undefined)}
           required
+          autoFocus
           autoComplete="one-time-code"
           autoCapitalize="characters"
           spellCheck={false}
@@ -93,7 +101,7 @@ const VerifyForm = ({
           aria-busy={submitted}
           disabled={submitted || pending}
         >
-          {t(editing ? "openCart" : "continue")}
+          {t("continue")}
         </button>
       </form>
       <form
@@ -117,16 +125,7 @@ const VerifyForm = ({
         >
           {t("resend")}
         </button>
-        {!pending && !error && resend.result === "success" && (
-          <p className="col-span-2 text-[var(--ok)]" role="status">
-            {t("sent")}
-          </p>
-        )}
-        {resend.result === "error" && (
-          <div className="col-span-2">
-            <ErrorAlert code="Default" />
-          </div>
-        )}
+        <p className="col-span-2 text-sm text-[var(--muted)]">{t("spam")}</p>
       </form>
     </>
   );

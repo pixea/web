@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import {
   PlusIcon,
   ArrowDownIcon,
@@ -42,7 +43,9 @@ function Names({
       {(["sk", "en"] as const).map((locale) => (
         <label key={locale} className="min-w-0 space-y-1.5 text-sm font-medium">
           <span>
-            {label} ({locale.toUpperCase()})
+            <FieldLabel required>
+              {label} ({locale.toUpperCase()})
+            </FieldLabel>
           </span>
           <TextField.Root
             size="3"
@@ -294,7 +297,9 @@ export default function Settings({
                   key={axis}
                   className="min-w-0 space-y-1.5 text-sm font-medium"
                 >
-                  <span>{t(axis)} (mm)</span>
+                  <FieldLabel required>
+                    <span>{t(axis)} (mm)</span>
+                  </FieldLabel>
                   <TextField.Root
                     size="3"
                     type="number"
@@ -403,7 +408,9 @@ export default function Settings({
                 </div>
               ) : (
                 <label className="block space-y-1 text-sm font-medium">
-                  <span>{t("defaultText")}</span>
+                  <FieldLabel required={false}>
+                    <span>{t("defaultText")}</span>
+                  </FieldLabel>
                   <TextField.Root
                     size="3"
                     value={field.default ?? ""}

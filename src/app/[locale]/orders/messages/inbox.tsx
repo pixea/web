@@ -1,3 +1,4 @@
+import { inboxRows, threadRows } from "@/shop/support-reads";
 import { Button } from "@radix-ui/themes";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -43,23 +44,7 @@ export async function Inbox({
   page: number;
 }) {
   const sk = locale === "sk";
-  const { results } = await getDb()
-    .$client.prepare(
-      `SELECT t.id,t.contact,t.subject,m.id message,m.created,m.reviewed,substr(m.body,1,160) preview
-    FROM supportMessage m LEFT JOIN supportThread t ON t.id=m.threadId
-    WHERE m.threadId IS NULL OR m.rowid=(SELECT x.rowid FROM supportMessage x WHERE x.threadId=m.threadId ORDER BY x.created DESC,x.rowid DESC LIMIT 1)
-    ORDER BY m.created DESC,m.rowid DESC LIMIT 21 OFFSET ?`,
-    )
-    .bind(page * 20)
-    .all<{
-      id: string | null;
-      message: string;
-      created: string;
-      reviewed: string | null;
-      contact: string;
-      subject: string;
-      preview: string;
-    }>();
+  const results = await inboxRows(page);
   if (!results.length)
     return (
       <p className="mt-5 text-gray-11">
@@ -151,29 +136,12 @@ export async function Inbox({
   );
 }
 
-type Item = {
-  id: string;
-  body: string;
-  created: string;
-  staff: number;
-  pending: number;
-};
 export async function Thread({ locale, id }: { locale: Locales; id: string }) {
   const db = getDb().$client;
   const sk = locale === "sk";
-  const root = await db
-    .prepare("SELECT contact,subject FROM supportThread WHERE id=?")
-    .bind(id)
-    .first<{ contact: string; subject: string }>();
-  if (!root) notFound();
-  const { results } = await db
-    .prepare(
-      `SELECT id,body,created,0 staff,reviewed IS NULL pending FROM supportMessage WHERE threadId=?
-    UNION ALL SELECT d.id,d.note,d.created,1,d.sent IS NULL FROM directMail d JOIN supportMessage m ON m.id=d.replyId WHERE m.threadId=?
-    ORDER BY created`,
-    )
-    .bind(id, id)
-    .all<Item>();
+  const data = await threadRows(id);
+  if (!data) notFound();
+  const { root, results } = data;
   const last = results.findLast((x) => !x.staff);
   if (!last) notFound();
   const reply = canReply() ? await replyMetadata(db, last.id) : null;

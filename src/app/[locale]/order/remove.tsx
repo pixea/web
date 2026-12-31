@@ -2,39 +2,21 @@
 
 import { AlertDialog, Button } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { removeCartItemAction } from "@/hooks/useCart/actions";
+import { useToast } from "@/components/toast/toast";
 
 export function RemovalNotice({ count }: { count: number }) {
   const t = useTranslations("Order");
-  const [previous, setPrevious] = useState(count);
-  const [visible, setVisible] = useState(false);
-  if (previous !== count) {
-    setPrevious(count);
-    setVisible(count < previous);
-  }
+  const { show } = useToast();
+  const previous = useRef(count);
   useEffect(() => {
-    if (!visible) return;
-    const timer = setTimeout(() => setVisible(false), 3000);
-    return () => clearTimeout(timer);
-  }, [visible, count]);
-
-  return (
-    <div
-      role="status"
-      className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 pointer-events-none"
-    >
-      {visible && (
-        <span
-          key={count}
-          className="block rounded-md bg-gray-12 text-gray-1 px-4 py-2 shadow-md whitespace-nowrap"
-        >
-          {t("removed")}
-        </span>
-      )}
-    </div>
-  );
+    if (count < previous.current)
+      show({ type: "success", message: t("removed") });
+    previous.current = count;
+  }, [count, show, t]);
+  return null;
 }
 
 export default function Remove({ id, count }: { id: string; count: number }) {

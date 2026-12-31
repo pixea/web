@@ -1,3 +1,4 @@
+import { FieldLabel } from "@/components/field-label";
 import { Button, Container, Heading, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -43,7 +44,7 @@ export default async function Manager({
   const pending = rows.filter((row) => !row.ready);
   const change = manage.bind(null, id, gallery.revision);
   return (
-    <Container size="3" className="w-full mt-5">
+    <Container className="w-full mt-5">
       <Link
         href="/gallery/manage"
         className="text-sm text-blue-11 hover:underline"
@@ -73,7 +74,7 @@ export default async function Manager({
           <input type="hidden" name="deadline" value={gallery.expiresAt} />
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2">
-              {sk ? "Pridať dni" : "Add days"}
+              <FieldLabel required>{sk ? "Pridať dni" : "Add days"}</FieldLabel>
               <TextField.Root
                 className="w-20"
                 name="extra"
@@ -100,14 +101,17 @@ export default async function Manager({
           <summary className="cursor-pointer py-1 text-sm text-blue-11">
             {sk ? "Premenovať" : "Rename"}
           </summary>
-          <form className="mt-2 flex gap-2" action={change}>
-            <TextField.Root
-              name="title"
-              aria-label={sk ? "Názov" : "Title"}
-              defaultValue={gallery.title}
-              maxLength={100}
-              required
-            />
+          <form className="mt-2 flex items-end gap-2" action={change}>
+            <label className="grid gap-1 text-sm font-medium">
+              <FieldLabel required>{sk ? "Názov" : "Title"}</FieldLabel>
+              <TextField.Root
+                name="title"
+                aria-label={sk ? "Názov" : "Title"}
+                defaultValue={gallery.title}
+                maxLength={100}
+                required
+              />
+            </label>
             <Button type="submit" name="operation" value="rename">
               {sk ? "Uložiť" : "Save"}
             </Button>

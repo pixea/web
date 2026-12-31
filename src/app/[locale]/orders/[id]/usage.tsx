@@ -13,6 +13,7 @@ import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { materialRecord, type MaterialRecord } from "@/shop/materials";
 import { recordMaterials } from "./record";
+import { useToastAfter } from "@/components/toast/toast";
 
 export default function Usage({
   orderId,
@@ -32,6 +33,9 @@ export default function Usage({
   );
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  useToastAfter(pending, () =>
+    error ? { type: "error", message: t(error) } : null,
+  );
   const entries = drafts.map(readMaterial);
   const preview = materialRecord(itemId, entries);
   const saved =
@@ -122,11 +126,6 @@ export default function Usage({
           </div>
         </div>
       </fieldset>
-      {error && (
-        <p role="alert" className="text-red-12">
-          {t(error)}
-        </p>
-      )}
     </form>
   );
 }

@@ -1,13 +1,40 @@
-import { EnvelopeIcon, PhoneIcon } from "@heroicons/react/24/outline";
+import {
+  BuildingOffice2Icon,
+  EnvelopeIcon,
+  MapPinIcon,
+  PhoneIcon,
+} from "@heroicons/react/24/outline";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Photo } from "@/components/shop/photo";
-import { PrintPair } from "@/components/print-pair";
 import type { Locales } from "@/i18n/locales";
+import { seller, shopAddress } from "@/lib/seller";
 import { support, supportLinks } from "@/lib/support";
 import getDb from "@/db";
 import { publicExcerpt } from "@/shop/feedback";
 import ContactForm from "./form";
-import styles from "./contact.module.css";
+
+function Detail({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof EnvelopeIcon;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative border-t border-[var(--line)] py-5 pl-10 [overflow-wrap:anywhere]">
+      <dt className="text-sm text-[var(--muted)]">
+        <Icon
+          className="absolute left-0 top-5 size-6 text-[var(--link)]"
+          aria-hidden
+        />
+        {label}
+      </dt>
+      <dd className="font-semibold">{children}</dd>
+    </div>
+  );
+}
 
 export default async function ContactPage() {
   const locale = (await getLocale()) as Locales;
@@ -17,70 +44,69 @@ export default async function ContactPage() {
   const excerpt = await publicExcerpt(getDb().$client, locale);
   const preview = process.env.PIXEA_ENVIRONMENT !== "production";
   return (
-    <article className={styles.card}>
-      <div className={styles.stamp} aria-hidden>
-        <div>
-          <Photo
-            src="/products/photo.jpg"
-            alt=""
-            sizes="70px"
-            loading="eager"
-            className="size-full"
-            imageClassName="object-[72%_center]"
-          />
+    <Container className="w-full">
+      <article className="py-4 md:py-10">
+        <header className="max-w-2xl">
+          <h1 className="display">{t("title")}</h1>
+          <p className="mt-4 text-pretty text-lg text-[var(--muted)]">
+            {t("lead")}
+          </p>
+        </header>
+        <div className="mt-8 grid gap-10 md:mt-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <div className="min-w-0">
+            <dl className="border-b border-[var(--line)]">
+              {links.map(({ label, href }) => {
+                const phone = href.startsWith("tel:");
+                return (
+                  <Detail
+                    key={href}
+                    icon={phone ? PhoneIcon : EnvelopeIcon}
+                    label={t(phone ? "phone" : "mail")}
+                  >
+                    <a
+                      href={href}
+                      className="inline-flex min-h-11 items-center text-lg text-[var(--link)] underline-offset-4 hover:underline"
+                    >
+                      {label}
+                    </a>
+                  </Detail>
+                );
+              })}
+              <Detail icon={MapPinIcon} label={t("shop")}>
+                {shopAddress}
+              </Detail>
+              <Detail icon={BuildingOffice2Icon} label={t("company")}>
+                {seller.name}
+                <p className="font-normal text-[var(--muted)]">
+                  {seller.street}, {seller.zip} {seller.city}
+                  <br />
+                  IČO {seller.companyId} · DIČ {seller.taxId}
+                  <br />
+                  IČ DPH {seller.vatId}
+                </p>
+              </Detail>
+            </dl>
+            {!links.length && <p className="mt-5">{t("unavailable")}</p>}
+            {excerpt && (
+              <figure className="mt-8">
+                <blockquote className="text-lg leading-snug [overflow-wrap:anywhere]">
+                  {locale === "sk" ? "„" : "“"}
+                  {excerpt}
+                  {locale === "sk" ? "“" : "”"}
+                </blockquote>
+                <figcaption className="mt-2 text-sm text-[var(--muted)]">
+                  {feedback("disclosure")}
+                </figcaption>
+              </figure>
+            )}
+          </div>
+          {support.email && (
+            <section className="panel min-w-0 self-start sm:p-8">
+              <ContactForm preview={preview} />
+            </section>
+          )}
         </div>
-        <svg
-          viewBox="0 0 92 44"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.55"
-        >
-          <path d="M2 9Q13 1 24 9T46 9T68 9T90 9M2 20Q13 12 24 20T46 20T68 20T90 20M2 31Q13 23 24 31T46 31T68 31T90 31" />
-        </svg>
-      </div>
-      <div className={styles.details}>
-        <h1 className="display">
-          {t("title")}{" "}
-          <span className="block text-[var(--link)]">{t("help")}</span>
-        </h1>
-        {links.map(({ label, href }) => {
-          const Icon = href.startsWith("tel:") ? PhoneIcon : EnvelopeIcon;
-          return (
-            <a
-              key={href}
-              href={href}
-              className="flex items-center gap-3 min-h-11 w-fit text-lg md:text-xl hover:underline underline-offset-4"
-            >
-              <Icon
-                className="size-6 shrink-0 text-[var(--link)]"
-                aria-hidden
-              />
-              {label}
-            </a>
-          );
-        })}
-        {!links.length && <p>{t("unavailable")}</p>}
-        {excerpt && (
-          <figure className="mt-6 mb-3 max-w-sm">
-            <blockquote className="text-lg leading-snug italic [overflow-wrap:anywhere]">
-              {locale === "sk" ? "„" : "“"}
-              {excerpt}
-              {locale === "sk" ? "“" : "”"}
-            </blockquote>
-            <figcaption className="mt-2 text-sm text-[var(--muted)]">
-              {feedback("disclosure")}
-            </figcaption>
-          </figure>
-        )}
-        <div className={styles.photos}>
-          <PrintPair />
-        </div>
-      </div>
-      {support.email && (
-        <section className={styles.message}>
-          <ContactForm preview={preview} />
-        </section>
-      )}
-    </article>
+      </article>
+    </Container>
   );
 }

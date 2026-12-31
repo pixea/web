@@ -106,6 +106,7 @@ export default async function OrderItems({
                 href={{
                   pathname: "/order/item/[id]",
                   params: { id: item.id! },
+                  query: { bag: 1 },
                 }}
                 className="text-link"
               >

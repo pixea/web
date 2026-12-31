@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { Tabs, Switch } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { useLocale, useTranslations } from "next-intl";
@@ -10,9 +11,11 @@ import {
 } from "@heroicons/react/24/outline";
 import { useActionState, useState } from "react";
 import { Field } from "@/components/shop/field";
+import { useToastAfter } from "@/components/toast/toast";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import type { ActionState } from "@/lib/utils";
+import { Reminders } from "./reminders";
 import { logoutAction, saveAccountAction } from "./actions";
 
 const countries = [
@@ -47,9 +50,11 @@ const countries = [
 
 const Account = ({
   session,
+  reminders,
   children,
 }: {
   session: Session;
+  reminders: boolean;
   children: React.ReactNode;
 }) => {
   const searchParams = useSearchParams();
@@ -73,6 +78,12 @@ const Account = ({
     {} as ActionState,
   );
   const [edited, setEdited] = useState(false);
+  useToastAfter(pending, () => {
+    if (edited || !state.result) return null;
+    return state.result === "success"
+      ? { type: "success", message: t("saved") }
+      : { type: "error", message: t("saveFailed") };
+  });
   const options = countries
     .map((code) => ({ code, label: t(`address.country.${code}`) }))
     .sort((a, b) => a.label.localeCompare(b.label, locale));
@@ -109,10 +120,7 @@ const Account = ({
       </Tabs.List>
       <Tabs.Content value="orders">
         {user.role === "admin" && (
-          <Link
-            href="/orders"
-            className="text-link mt-3"
-          >
+          <Link href="/orders" className="text-link mt-3">
             {t("orders.manage")} →
           </Link>
         )}
@@ -126,9 +134,7 @@ const Account = ({
           className="grid gap-8 py-7"
         >
           <fieldset>
-            <legend className="mb-3 text-xl font-bold">
-              {t("contact")}
-            </legend>
+            <legend className="mb-3 text-xl font-bold">{t("contact")}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {field("name", t("name"), user.name, "name")}
               {field("phone", t("phone"), user.phone, "tel")}
@@ -151,7 +157,7 @@ const Account = ({
                 address?.additional,
                 "address-line2",
               )}
-              <div className="grid grid-cols-[6rem_1fr] gap-3">
+              <div className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-3">
                 {field("zip", t("address.zip"), address?.zip, "postal-code")}
                 {field(
                   "city",
@@ -161,7 +167,9 @@ const Account = ({
                 )}
               </div>
               <label className="grid content-start gap-1.5 text-sm font-semibold">
-                {t("address.country.title")}
+                <FieldLabel required={false}>
+                  {t("address.country.title")}
+                </FieldLabel>
                 <select
                   className="input font-normal"
                   name="country"
@@ -208,6 +216,13 @@ const Account = ({
               </div>
             </fieldset>
           </div>
+          <fieldset>
+            <legend className="mb-1 text-xl font-bold">{t("emails")}</legend>
+            {reminders && (
+              <input type="hidden" name="remindersBefore" value="on" />
+            )}
+            <Reminders key={String(reminders)} agreed={reminders} />
+          </fieldset>
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="submit"
@@ -217,20 +232,16 @@ const Account = ({
             >
               {t("save")}
             </button>
-            {!pending && !edited && state.result === "success" && (
-              <p role="status" className="text-[var(--ok)]">
-                {t("saved")}
-              </p>
-            )}
-            {!pending && !edited && state.result === "error" && (
-              <p role="alert" className="text-[var(--danger)]">
-                {t("saveFailed")}
-              </p>
-            )}
           </div>
         </form>
-        <form action={logoutAction} className="border-t border-[var(--line)] pt-4">
-          <button type="submit" className="text-link gap-1.5 !text-[var(--muted)]">
+        <form
+          action={logoutAction}
+          className="border-t border-[var(--line)] pt-4"
+        >
+          <button
+            type="submit"
+            className="text-link gap-1.5 !text-[var(--muted)]"
+          >
             <ArrowLeftEndOnRectangleIcon aria-hidden className="size-4" />
             {t("logout")}
           </button>

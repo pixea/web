@@ -41,7 +41,7 @@ export default async function TransferReview({
     dateStyle: "medium",
   });
   return (
-    <section className="w-full max-w-xl my-5">
+    <section className="my-5 w-full max-w-[1136px]">
       <StaffHeading
         back={{
           href: "/orders/attention",

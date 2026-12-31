@@ -1,3 +1,4 @@
+import { PlusIcon } from "@heroicons/react/24/outline";
 import { getPathname } from "@/i18n/routing";
 import Phone from "./item/[id]/files/phone";
 import { Link } from "@/i18n/navigation";
@@ -43,15 +44,33 @@ export default async function OrderPage({
   const ready =
     lines.length > 0 &&
     lines.every(({ quote, item }) => quote.ok && !item.needsConfirmation);
-  if (items.length <= 1 && bag !== "1" && !(bag === "resume" && ready)) {
+  const undo = cart.content.undo && (
+    <div className="mb-5">
+      <Undo id={cart.content.undo.id} kind={cart.content.undo.kind} />
+    </div>
+  );
+  const notice = <RemovalNotice key="notice" count={lines.length} />;
+  // An empty bag is the photo picker itself, with nothing to click in between.
+  if (
+    !items.length ||
+    (items.length === 1 && bag !== "1" && !(bag === "resume" && ready))
+  ) {
     return (
-      <OrderEditor
-        cart={cart}
-        products={products}
-        item={
-          items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
-        }
-      />
+      <>
+        {notice}
+        {!items.length && undo && (
+          <Container className="w-full" mt="4">
+            {undo}
+          </Container>
+        )}
+        <OrderEditor
+          cart={cart}
+          products={products}
+          item={
+            items[0] ?? { id: crypto.randomUUID(), productId: products[0]?.id }
+          }
+        />
+      </>
     );
   }
 
@@ -59,15 +78,12 @@ export default async function OrderPage({
     (line) =>
       line.id && products.some((product) => product.id === line.productId),
   );
-  const header = (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4">
-      <h1>{t("title")}</h1>
-      {products.length > 0 && lines.length > 0 && (
-        <Link href="/order/selection" className="text-link font-semibold">
-          {t("addItem")}
-        </Link>
-      )}
-    </div>
+  const otherDevice = !!first && !cart.access;
+  const addItem = products.length > 0 && (
+    <Link href="/order/selection" className="text-link gap-1.5">
+      <PlusIcon aria-hidden className="size-5" />
+      {t("addItem")}
+    </Link>
   );
   const liveCart = (
     <LiveCart
@@ -77,65 +93,56 @@ export default async function OrderPage({
       authenticated={cart.source === "user"}
     />
   );
+  const device = otherDevice && !share?.joined && (
+    <div className="other-device mt-8 border-t border-[var(--line)] pt-4">
+      <Phone
+        view={{
+          cartId: cart.content.id,
+          share,
+          item: { id: first!.id!, productId: first!.productId! },
+        }}
+        authenticated={cart.source === "user"}
+        shared={false}
+        redirect={getPathname({
+          locale,
+          href: { pathname: "/order", query: { bag: 1 } },
+        })}
+      />
+    </div>
+  );
   return (
-    <Container className="w-full" mt="4">
-      {cart.access?.resume ? (
-        cart.access.resume.previous && <PreviousCart />
-      ) : first && !cart.access ? (
-        <div className="mb-3">
-          <Phone
-            view={{
-              cartId: cart.content.id,
-              share,
-              item: { id: first.id!, productId: first.productId! },
-            }}
-            authenticated={cart.source === "user"}
-            shared={false}
-            redirect={getPathname({
-              locale,
-              href: { pathname: "/order", query: { bag: 1 } },
-            })}
-          />
-        </div>
-      ) : (
-        share && <AccessControl share={share} shared={!!cart.access} />
-      )}
-      {cart.access && !cart.access.resume && (
-        <p className="mb-4 text-sm">{sharing("owner")}</p>
-      )}
-      <RemovalNotice count={lines.length} />
-      {cart.content.undo && (
-        <div className="mb-5">
-          <Undo id={cart.content.undo.id} kind={cart.content.undo.kind} />
-        </div>
-      )}
-      {(!cart.access || cart.access.resume) && ready ? (
-        <Checkout header={header} liveCart={liveCart} lines={lines} />
-      ) : (
-        <>
-          {liveCart}
-          <Steps current={0} />
-          {header}
-          <div className="grid max-w-3xl gap-7">
-            {!lines.length && (
-              <div className="grid justify-items-start gap-5">
-                <p>{t("empty")}</p>
-                {products.length > 0 && (
-                  <Link href="/order" className="btn btn-main">
-                    {t("choose")}
-                  </Link>
-                )}
-              </div>
+    <>
+      {notice}
+      <Container className="w-full" mt="4">
+        {cart.access?.resume
+          ? cart.access.resume.previous && <PreviousCart />
+          : share &&
+            (!otherDevice || share.joined) && (
+              <AccessControl share={share} shared={!!cart.access} />
             )}
-            {!products.length && (
-              <Link className="text-link justify-self-start" href="/contact">
-                {t("contact")}
-              </Link>
-            )}
-            <OrderItems lines={lines} />
-          </div>
-        </>
-      )}
-    </Container>
+        {cart.access && !cart.access.resume && (
+          <p className="mb-4 text-sm">{sharing("owner")}</p>
+        )}
+        {undo}
+        {(!cart.access || cart.access.resume) && ready ? (
+          <Checkout addItem={addItem} liveCart={liveCart} lines={lines} />
+        ) : (
+          <>
+            {liveCart}
+            <Steps current={0} back={{ to: "/", place: "home" }} />
+            <div className="grid gap-4">
+              {!products.length && (
+                <Link className="text-link justify-self-start" href="/contact">
+                  {t("contact")}
+                </Link>
+              )}
+              <OrderItems lines={lines} />
+              {addItem}
+            </div>
+          </>
+        )}
+        {device}
+      </Container>
+    </>
   );
 }

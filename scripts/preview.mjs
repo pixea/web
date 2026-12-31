@@ -37,6 +37,11 @@ export function previewConfig(config, databaseId, name) {
   const target = targetConfig(config, "preview", databaseId);
   if (name === "dev") {
     target.main = "retention/preview.mjs";
+    // A test checkout with no bank account or external payment side effect.
+    target.previews.vars.PIXEA_SHIPPING = JSON.stringify({
+      courier: { fee: 390, collection: 100 },
+    });
+    target.previews.vars.PIXEA_CORRECTIONS = "1";
     target.migrations = [
       { tag: "preview-retention-v1", new_sqlite_classes: ["PreviewRetention"] },
     ];

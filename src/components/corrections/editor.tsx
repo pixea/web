@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { FlagIcon } from "@heroicons/react/24/outline";
 import { useEffect, useMemo, useState } from "react";
 import { Button, TextArea } from "@radix-ui/themes";
@@ -345,6 +346,11 @@ export default function Editor({
                       : t("details")}
                   </a>
                 )}
+                <span className="text-sm font-medium">
+                  <FieldLabel required={false}>
+                    {t("reply")} {index + 1}
+                  </FieldLabel>
+                </span>
                 <TextArea
                   rows={1}
                   className="min-h-11"
@@ -385,7 +391,9 @@ export default function Editor({
                     className="grid min-w-0 scroll-mt-24 gap-3 border-y border-gray-6 py-3"
                   >
                     <label>
-                      {index + 1}. {t("product")}
+                      <FieldLabel required>
+                        {index + 1}. {t("product")}
+                      </FieldLabel>
                       <select
                         className="input"
                         value={item.productId}
@@ -450,7 +458,9 @@ export default function Editor({
                     )}
                     <label className="grid gap-1.5">
                       <span>
-                        {instructions("note")}
+                        <FieldLabel required={false}>
+                          {instructions("note")}
+                        </FieldLabel>
                         {delta.some(
                           (change) =>
                             change.field === "comment" &&

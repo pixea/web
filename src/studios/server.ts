@@ -1,3 +1,4 @@
+import { caller } from "@/mcp/context";
 import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { and, asc, eq } from "drizzle-orm";
@@ -12,7 +13,9 @@ export async function site() {
   const local = host?.match(/^(?:[a-z0-9-]+\.)?(localhost(?::\d+)?)$/);
   const root =
     local?.[1] ??
-    new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host;
+    (process.env.PIXEA_ENVIRONMENT === "preview" && host === "dev.pixea.sk"
+      ? host
+      : new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host);
   return { host, root, protocol: local ? "http://" : "https://" };
 }
 
@@ -54,14 +57,29 @@ export function invitation(gallery: typeof galleries.$inferSelect) {
 
 export async function sharedGallery(id: string, key?: string) {
   if (!uuidV4.test(id)) return;
-  const secret = key ?? (await cookies()).get("gallery-" + id)?.value;
-  if (!secret || !/^[\w-]{43}$/.test(secret)) return;
+  const actor = caller.getStore();
+  if (actor && !actor.session?.user.id) return;
+  const secret = actor
+    ? undefined
+    : (key ?? (await cookies()).get("gallery-" + id)?.value);
+  if (!actor && (!secret || !/^[\w-]{43}$/.test(secret))) return;
   const { host, root } = await site();
   const gallery = await getDb().query.galleries.findFirst({
     where: eq(galleries.id, id),
   });
-  if (!gallery || gallery.host !== host || invitation(gallery) !== secret)
-    return;
+  if (!gallery || gallery.host !== host || !invitation(gallery)) return;
+  if (actor) {
+    // Recipients must have opened this exact live invitation while signed in.
+    if (
+      !(await getDb()
+        .$client.prepare(
+          "SELECT 1 FROM galleryRecipient WHERE galleryId=? AND userId=? AND invitation=?",
+        )
+        .bind(id, actor.session!.user.id!, gallery.share)
+        .first())
+    )
+      return;
+  } else if (invitation(gallery) !== secret) return;
   const owner = await getDb().query.photographers.findFirst({
     where: and(
       eq(photographers.userId, gallery.photographerId),

@@ -48,7 +48,7 @@ const UserEditPage = async ({
       prices.some((rate) => rate.productId === p.id),
   );
   return (
-    <Container className="w-full" size="2" mt="5">
+    <Container className="w-full" mt="5">
       <StaffHeading
         title={user.name || user.email || t("edit")}
         back={{ href: "/users", label: t("title") }}

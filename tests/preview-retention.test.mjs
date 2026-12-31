@@ -80,7 +80,7 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
   };
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,reminderLocale,cart) VALUES('u','tester@example.invalid',1,'auto',?)",
+      "INSERT INTO user(id,email,emailVerified,reminderLocale,cart) VALUES('u','tester@example.invalid',1,'en',?)",
     )
     .bind(JSON.stringify(cart))
     .run();
@@ -127,7 +127,7 @@ test("the persistent preview arms one alarm, scans R2 and sends only branded tes
     db
       .prepare("SELECT reminderLocale FROM user WHERE id='u'")
       .first("reminderLocale");
-  assert.equal(await preference(), "auto");
+  assert.equal(await preference(), "en");
   assert.equal((await mf.dispatchFetch(stop, post)).status, 204);
   assert.equal(await preference(), null);
   assert.ok(await bucket.head("original/" + key));

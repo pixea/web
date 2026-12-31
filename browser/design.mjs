@@ -104,9 +104,15 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
   });
   t.after(() => browser.close());
   const offset = (page) =>
-    page.evaluate(() => document.body.getBoundingClientRect().top + scrollY);
+    page.evaluate(
+      () =>
+        document.querySelector(".page-shift").getBoundingClientRect().top +
+        scrollY,
+    );
   const settled = (page) =>
-    page.waitForFunction(() => document.body.style.transform === "");
+    page.waitForFunction(
+      () => document.querySelector(".page-shift").style.transform === "",
+    );
   for (const [touch, reducedMotion, vendor] of [
     [false, "no-preference", "Google Inc."],
     [true, "no-preference", "Google Inc."],
@@ -144,7 +150,9 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
       await send("touchStart", 200);
       for (let y = 220; y <= 460; y += 20) await send("touchMove", y);
       await page.waitForFunction(
-        () => document.body.getBoundingClientRect().top > 40,
+        () =>
+          document.querySelector(".page-shift").getBoundingClientRect().top >
+          40,
       );
       await send("touchEnd");
     } else {
@@ -160,7 +168,9 @@ test("pulling past the top reveals the gradient and settles back", async (t) => 
         assert.equal(await offset(page), 0);
       } else
         await page.waitForFunction(
-          () => document.body.getBoundingClientRect().top > 40,
+          () =>
+            document.querySelector(".page-shift").getBoundingClientRect().top >
+            40,
         );
     }
     if (process.env.DESIGN_SHOTS && !still)
@@ -248,7 +258,9 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   await page.waitForLoadState("networkidle");
   // Let the shop handle the click before suppressing the external mail app.
   await page.evaluate(() => {
-    window.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    window.addEventListener("click", (event) => event.preventDefault(), {
+      once: true,
+    });
   });
   await page.locator('a[href^="mailto:"]').first().dispatchEvent("click");
   await page.waitForTimeout(300);
@@ -274,7 +286,14 @@ test("the home page shows a visitor's own photo without sending it", async (t) =
     await page.goto(origin + path + "/design/home");
     await page.waitForLoadState("networkidle");
     const part = page.locator(".size-try");
-    await part.locator("button[aria-pressed]").first().click();
+    await part.locator("[role=group] button").first().click();
+    const sheet = part.locator(".room-a4");
+    const compare = part.getByRole("button", { name: /A4/, pressed: false });
+    assert.equal(await sheet.isVisible(), false);
+    await compare.click();
+    await sheet.waitFor();
+    await part.getByRole("button", { name: /A4/, pressed: true }).click();
+    await sheet.waitFor({ state: "hidden" });
     await part
       .locator("input[type=file]")
       .setInputFiles("public/design/butterfly.jpg");

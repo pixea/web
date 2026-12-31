@@ -1,7 +1,10 @@
+import { machinePaths, machineRequest } from "../mcp/paths.mjs";
 import { DurableObject } from "cloudflare:workers";
+import { withPersonas } from "./personas.mjs";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
 import { day } from "./storage.mjs";
+import { attached, forApi } from "../src/emails/template.ts";
 import { runRetention, unsubscribe } from "./notifications.mjs";
 
 // Only the persistent dev preview exports this class. All feature previews
@@ -34,6 +37,7 @@ export class PreviewRetention extends DurableObject {
       daily,
       env.PIXEA_PREVIEW_RESEND_KEY &&
         (async (key, to, subject, text, headers, html) => {
+          if (to.endsWith("@personas.example.invalid")) return;
           const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -47,6 +51,7 @@ export class PreviewRetention extends DurableObject {
               subject: "[Preview] " + subject,
               text,
               html,
+              attachments: html && forApi(attached),
               headers,
             }),
           });
@@ -64,6 +69,8 @@ export class PreviewRetention extends DurableObject {
 export default {
   ...app,
   fetch(request, env, ctx) {
+    if (machinePaths.includes(new URL(request.url).pathname))
+      return machineRequest(request, env, (req) => app.fetch(req, env, ctx));
     if (new URL(request.url).pathname === "/api/unsubscribe-bag")
       return unsubscribe(request, env);
     if (
@@ -75,6 +82,6 @@ export default {
         ctx.exports.PreviewRetention.getByName("shared-preview").start(),
       );
     }
-    return app.fetch(request, env, ctx);
+    return withPersonas(request, env, (req) => app.fetch(req, env, ctx));
   },
 };

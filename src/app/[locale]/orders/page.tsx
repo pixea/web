@@ -55,7 +55,7 @@ export default async function OrdersPage({
     query: { page: n, stage, history: history ? "1" : undefined },
   });
   return (
-    <Container className="w-full" size="3" mt="5">
+    <Container className="w-full" mt="5">
       <StaffHeading title={t.title}>
         <nav
           aria-label="Admin"

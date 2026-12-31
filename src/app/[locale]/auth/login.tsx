@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Field } from "@/components/shop/field";
 import { sendCodeAction } from "./actions";
 import GoogleButton from "./google-button";
@@ -12,7 +13,7 @@ import { ActionState } from "@/lib/utils";
 
 const LogIn = ({ email, google }: { email?: string; google?: string }) => {
   const t = useTranslations("Auth");
-  const device = useTranslations("Phone");
+  const reminders = useTranslations("Reminders");
   const [state, formAction, pending] = useActionState(
     sendCodeAction,
     {} as ActionState,
@@ -31,8 +32,7 @@ const LogIn = ({ email, google }: { email?: string; google?: string }) => {
   } else if (receipt) {
     hint = t("view");
   } else if (editing) {
-    title = google ? t("resume") : device("email");
-    hint = google ? t("resumeHint") : t("savePrint");
+    hint += " " + t("resume");
   }
 
   return (
@@ -70,9 +70,13 @@ const LogIn = ({ email, google }: { email?: string; google?: string }) => {
         </button>
       </form>
       {google && <GoogleButton client={google} path={redirectUrl} />}
+      <p className="text-sm text-[var(--muted)]">{reminders("signUp")}</p>
       {editing && (
-        <a className="text-link justify-self-center" href={redirectUrl}>
-          {t("guest")}
+        <a
+          className="text-link gap-1.5 justify-self-start !text-[var(--muted)]"
+          href={redirectUrl}
+        >
+          <ArrowLeftIcon aria-hidden className="size-4" /> {t("backToOrder")}
         </a>
       )}
     </>

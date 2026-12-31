@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldLabel } from "@/components/field-label";
 import { useId, type ComponentProps } from "react";
 
 export function Field({
@@ -17,7 +18,7 @@ export function Field({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">
-        {label}
+        <FieldLabel required={!!props.required}>{label}</FieldLabel>
       </label>
       <input
         id={id}
