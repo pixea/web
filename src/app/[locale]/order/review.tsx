@@ -4,6 +4,7 @@ import { PlusIcon } from "@heroicons/react/24/outline";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useTransition,
@@ -32,6 +33,7 @@ import {
 import { Link, useRouter } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { getPathname } from "@/i18n/routing";
+import { useReady } from "@/hooks/useReady";
 import { leaveTo } from "@/lib/loading";
 import { ask } from "@/shop/instructions/ask";
 import { isPrivate, requestLimit } from "@/shop/instructions/check";
@@ -110,7 +112,8 @@ export default function Review({
   const router = useRouter();
   const field = useRef<HTMLTextAreaElement>(null);
   const [message, setMessage] = useState("");
-  const busy = saving > 0 || refreshing || leaving || asking;
+  const ready = useReady();
+  const busy = !ready || saving > 0 || refreshing || leaving || asking;
   const blocked =
     subtotal === undefined ||
     items.some(({ error, unchecked }) => error || unchecked);
@@ -252,8 +255,10 @@ export default function Review({
         info={
           subtotal !== undefined && (
             <>
-              <p className="text-sm text-[var(--muted)]">{print("total")}</p>
-              <p className="text-2xl font-bold leading-tight tabular-nums">
+              <p className="text-sm text-[var(--muted)] max-[359px]:sr-only">
+                {print("total")}
+              </p>
+              <p className="whitespace-nowrap text-lg font-bold leading-tight tabular-nums min-[375px]:text-2xl">
                 {format.number(subtotal / 100, {
                   style: "currency",
                   currency: "EUR",
@@ -316,7 +321,9 @@ function ItemCard({
   const select = "input min-w-0 w-full";
   return (
     <section
-      aria-label={item.name}
+      aria-label={[item.name, rangeLabel(item.numbers)]
+        .filter(Boolean)
+        .join(" ")}
       className="review-item grid gap-3 rounded-[1.25rem] border border-[var(--line)] p-3 [overflow-wrap:anywhere]"
     >
       <div className="flex min-w-0 gap-3.5">
@@ -503,6 +510,12 @@ function Request({
     useState<{ plan: OrderPlan; price: Suggestion }[]>();
   const controller = useRef<AbortController>(undefined);
   useEffect(() => () => controller.current?.abort(), []);
+  // Words typed before the page could react are still in the field.
+  const keepTyped = useEffectEvent(() => {
+    const typed = field.current?.value;
+    if (typed && !message) onMessage(typed);
+  });
+  useEffect(() => keepTyped(), []);
   const replace = rewriting !== undefined;
   const input = rewriting ?? message;
 

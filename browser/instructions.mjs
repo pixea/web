@@ -896,6 +896,65 @@ test("the editor sends bounded order timings without customer fields", async (t)
   assert.equal(await post({ ...event, text: "x".repeat(900) }), 413);
 });
 
+test("the order waits until every photo in the bag is confirmed", async (t) => {
+  const { page, main, button, upload, send, read, db } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [order()] }),
+    390,
+  );
+  const saved = async () =>
+    JSON.parse(
+      await db.prepare('select content from "guest-cart"').first("content"),
+    ).saved;
+  // The server has both photos before the browser confirms the first, and
+  // the second confirmation is slow.
+  let release, stored;
+  const held = new Promise((r) => (release = r));
+  const both = new Promise((r) => (stored = r));
+  t.after(() => release());
+  let transfers = 0;
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "PUT" &&
+      response.url().includes("/api/s3/single-part") &&
+      ++transfers === 2
+    )
+      stored();
+  });
+  let confirmations = 0;
+  let version;
+  await page.route("**/en/order*", async (route) => {
+    if (route.request().postData()?.includes("s3Key")) {
+      if (++confirmations === 1) {
+        await both;
+        version = await saved();
+      } else await held;
+    }
+    await route.continue().catch(() => {});
+  });
+  await upload();
+  await button("Two of each").click();
+  await send();
+  await main
+    .getByRole("status")
+    .locator("li:not([aria-hidden])")
+    .getByText("Checking sizes and price")
+    .waitFor();
+  await page.waitForTimeout(700);
+  // Confirming a photo the bag already has leaves its version alone.
+  assert.ok(version);
+  assert.equal(await saved(), version);
+  const { needsConfirmation, files, pendingUploads } = await read();
+  assert.deepEqual(
+    [needsConfirmation, files.items.length, pendingUploads.length],
+    [true, 2, 0],
+  );
+  assert.doesNotMatch(page.url(), /step=print/);
+  release();
+  await main.getByText("4 prints", { exact: true }).waitFor();
+});
+
 test("files can be added later, follow-ups change the items and every step leads back", async (t) => {
   const calls = [];
   const third = order();
@@ -962,6 +1021,24 @@ test("files can be added later, follow-ups change the items and every step leads
   await send();
   await main.locator(".review-item").nth(1).waitFor();
   assert.deepEqual(calls[1].files, [[3, 3]]);
+  // Before its scripts arrive the page keeps typed words and takes no taps.
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.after(() => release());
+  const scripts = "**/_next/static/**/*.js*";
+  await page.route(scripts, async (route) => {
+    await gate;
+    await route.continue().catch(() => {});
+  });
+  await page.reload({ waitUntil: "commit" });
+  await main.locator(".review-item").nth(1).waitFor();
+  assert.equal(await button("Continue").isDisabled(), true);
+  await main
+    .getByRole("textbox", { name: "Anything else to change?" })
+    .fill("One of each");
+  release();
+  await main.getByRole("button", { name: "Change", disabled: false }).waitFor();
+  await page.unroute(scripts);
   assert.equal(calls[1].current, undefined);
   // A follow-up starts from what is already there.
   const change = main.getByRole("textbox", {

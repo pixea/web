@@ -51,7 +51,7 @@ export function StepBar({
   return (
     <div
       className={cn(
-        "sticky bottom-0 z-[2] -mx-4 mt-6 flex items-center gap-3 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:mx-0 md:px-0",
+        "sticky bottom-0 z-[2] -mx-4 mt-6 flex items-center gap-2 min-[375px]:gap-3 border-t border-[var(--line)] bg-[var(--page)] px-4 py-3 md:mx-0 md:px-0",
         className,
       )}
     >

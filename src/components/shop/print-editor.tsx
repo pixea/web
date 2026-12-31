@@ -16,6 +16,7 @@ import { Alert } from "./alert";
 import { FileCard } from "./file-card";
 import { PhotoCard } from "./photo-card";
 import { printed, quality, sizeLabel } from "./print";
+import { useReady } from "@/hooks/useReady";
 import { PrintRoom } from "./print-room";
 import { SizePicker, type SizeOption } from "./size-picker";
 import { StepBar, Steps, type Target } from "./steps";
@@ -149,6 +150,7 @@ export function PrintEditor({
   action: ReactNode;
 }) {
   const t = useTranslations("Print");
+  const ready = useReady();
   const orderItem = useTranslations("OrderItem");
   const locale = useLocale();
   const [selected, setSelected] = useState<string>();
@@ -351,6 +353,7 @@ export function PrintEditor({
           <button
             type="button"
             className="btn btn-main shrink-0"
+            disabled={!ready}
             onClick={empty ? onContinue : () => open("settings")}
           >
             {orderItem("continue")}
@@ -373,7 +376,7 @@ export function PrintEditor({
             </p>
           ) : (
             price && (
-              <p className="text-2xl font-bold leading-tight tabular-nums">
+              <p className="whitespace-nowrap text-lg font-bold leading-tight tabular-nums min-[375px]:text-2xl">
                 {price}
               </p>
             )

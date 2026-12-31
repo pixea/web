@@ -25,6 +25,7 @@ import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
 import { percentage } from "@/shop/copy";
 import { getPathname } from "@/i18n/routing";
+import { useReady } from "@/hooks/useReady";
 import { leaveTo } from "@/lib/loading";
 import {
   formatFileSize,
@@ -74,6 +75,7 @@ export default function Form({
   start?: boolean;
 }) {
   const t = useTranslations("OrderItem");
+  const ready = useReady();
   const help = useTranslations("Instructions");
   const [guided, setGuided] = useState(
     assisted &&
@@ -434,7 +436,7 @@ export default function Form({
                     view={view}
                     sizes={others}
                     bag={bag}
-                    disabled={busy || !!error || failed}
+                    disabled={!ready || busy || !!error || failed}
                   />
                 )}
               {!pinned && note}
@@ -686,7 +688,7 @@ export default function Form({
               view={view}
               sync={sync}
               bag={bag}
-              disabled={busy || !!error || failed}
+              disabled={!ready || busy || !!error || failed}
             />
           )
         }
@@ -732,7 +734,7 @@ export default function Form({
           <button
             type="button"
             className="btn btn-main shrink-0"
-            disabled={busy || !!error || failed}
+            disabled={!ready || busy || !!error || failed}
             onClick={review}
           >
             {t("continue")}
