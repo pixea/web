@@ -44,6 +44,16 @@ test("an admin changes the shop's details in one place", async (t) => {
     return page;
   }
   const scan = async (page) => {
+    // Colours fade between states, so measure them once they have settled.
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== "running" ||
+            animation.effect?.getTiming().iterations === Infinity,
+        ),
+    );
     await page.evaluate(axe.source);
     const { violations } = await page.evaluate(() =>
       window.axe.run(document, {
