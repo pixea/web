@@ -1,48 +1,8 @@
+import { verify, retry, resolve } from "@/shop/production";
 import { FieldLabel } from "@/components/field-label";
 import { Button } from "@radix-ui/themes";
-import { revalidatePath } from "next/cache";
-import { auth } from "@/auth";
-import getDb from "@/db";
-import { flush } from "@/shop/mail";
-import { pendingMail, reconcile, type Pending } from "@/shop/outbox";
-import { recoverMail } from "@/shop/accepted-mail";
+import { type Pending } from "@/shop/outbox";
 import CheckDelivery from "./check-delivery";
-
-async function verify(id: string) {
-  "use server";
-  if ((await auth())?.user.role !== "admin") return;
-  const db = getDb().$client;
-  const pending = await pendingMail(db, id);
-  for (const item of pending) {
-    if (item.busy || !item.tried) continue;
-    if (await recoverMail(db, id, item.staff)) {
-      await flush(id);
-      revalidatePath("/[locale]/orders", "layout");
-      return;
-    }
-  }
-}
-
-async function retry(id: string) {
-  "use server";
-  if ((await auth())?.user.role !== "admin") return;
-  await flush(id);
-  revalidatePath("/[locale]/orders", "layout");
-}
-
-async function resolve(id: string, message: Pending, form: FormData) {
-  "use server";
-  if ((await auth())?.user.role !== "admin") return;
-  const result = form.get("provider");
-  if (result !== "accepted" && result !== "rejected") return;
-  const db = getDb().$client;
-  if (
-    (await recoverMail(db, id, message.staff)) ||
-    (await reconcile(db, id, message, result === "accepted"))
-  )
-    await flush(id);
-  revalidatePath("/[locale]/orders", "layout");
-}
 
 export default function PendingMail({
   id,

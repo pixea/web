@@ -1,23 +1,85 @@
-# Local MCP checks
+# Three MCP servers, one Pixea API
 
-Run `npm ci` in the repository root, then `npm ci --prefix mcp` and `npm test --prefix mcp`. The official TypeScript SDK connects a client and server over paired in-memory transports. Both data providers are synthetic. These checks require no Cloudflare requests, account access, deployment or credentials.
+The web app and MCP tools call the same TypeScript operations. The operations own data access and business rules. The adapters identify the caller and format the response for a page or an agent. The target is full UI parity for each audience in [#73](https://github.com/pixea/web/issues/73).
 
-## Read-only tools
+## Connect on dev
 
-| Tool | What the client receives |
+Use one remote Streamable HTTP connection per audience. Choose OAuth with dynamic registration. The dev issuer accepts ChatGPT and Google account-linking redirects. The browser step still requires Cloudflare Access. First sign in to [the dev site](https://dev.pixea.sk/en/auth) as the intended tester. Approve only the requested audience and expected callback. A customer can instead connect a guest cart from the same browser.
+
+| Audience | MCP URL | First test |
+| --- | --- | --- |
+| Back Office | `https://dev.pixea.sk/mcp/staff` | List new jobs and show the first one's crop and copies. |
+| Customer | `https://dev.pixea.sk/mcp/customer` | Quote four copies of one 10 × 15 cm print and three of another. |
+| Professionals | `https://dev.pixea.sk/mcp/professionals` | Create a private gallery, upload a test photo and select its cover. |
+
+Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. There is no production MCP listener. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
+
+- [Manage or revoke individual connections](https://dev.pixea.sk/api/connections). Each connection lasts up to seven days. The OAuth flow binds a single-use two-minute code to its client, callback, resource and S256 proof. Access tokens last up to 15 minutes. Refresh rotates both credentials. Discovery and calls check the active role.
+- [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/mcp/context.ts) supplies the actor to the same web operations. A customer connection cannot invoke staff operations even for an administrator.
+- [Private approvals](../src/mcp/reviews.ts) expire in ten minutes. Open the link in the connected browser, verify the proposed change and approve once. Then call `review_status` with the returned ID. Verify an uncertain checkout using `recover_order` with the quoted revision.
+- [Photo uploads](../src/mcp/upload.ts) accept supported ChatGPT attachment downloads or the protected Pixea picker when the file is omitted. Use original photos up to 20 MB per picker submission. Use the existing web editor for larger files or multipart transfers. Original downloads, pairing QR codes and invitation links stay in the authenticated browser. Open an invitation on the web while signed in before using the customer gallery tools. Local browser favourites can be passed as selected indexes.
+- Optional [MCP Apps UI](../src/mcp/card.tsx) shows quotes, orders, galleries and print previews. Widget thumbnails stay out of the model text. Keep a text result for clients without UI support.
+
+## Deployment and verification
+
+Use [preview.sql](preview.sql) on the verified preview D1 only. Apply once before enabling access. Rebuild and deploy main through the regular preview trigger. Check the exact main SHA and Worker tag. In the **Pixea main preview** Access destination only, [machinePaths](paths.mjs) lists the literal machine endpoints that may reach the Worker without an Access cookie. Keep the consent, review and upload routes protected. Restore an empty overrides list to close external access. Do not copy these settings to the apex or feature previews.
+
+After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. The integration case skips when no Worker bundle is present.
+
+## Shared architecture
+
+```mermaid
+flowchart TD
+  Web["Next.js pages and actions"] --> API["Shared Pixea operations"]
+  Customer["Pixea customer MCP"] --> API
+  Professionals["Pixea Professionals MCP"] --> API
+  Staff["Private staff MCP"] --> API
+  API --> D1["D1 records"]
+  API --> R2["Private R2 photos"]
+  API --> Mail["Mail queue"]
+```
+
+The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff approve photographers through the private back office. A person with multiple roles can connect each independently.
+
+## Offline demo reads
+
+| Server | Tool | Shared web operation |
+| --- | --- | --- |
+| Customer | `list_products` | [listPrintProducts](../src/shop/print-products.ts) supplies the order editor's localized, available products. The tool exposes sizes, limits and choices. |
+| Customer | `shop_information` | [contactDetails](../src/lib/shop-content.ts) and [deliveryFees](../src/shop/delivery.ts) supply public support and available delivery and payment pairs. |
+| Customer | `find_pickup_points` | [matchPoints](../src/shop/locations.ts) searches town, street and postcode. Results come in pages of 20. |
+| Customer | `quote_prints` | [quoteItem](../src/utils/pricing.ts) and deliveryFees calculate a single line in euro cents. A quote excludes other items, account prices and rewards. |
+| Professionals | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks photographer approval, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
+| Staff | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history. |
+
+For individual prints use one copy count per photo. Four plus three yields seven prints. For a set, repeat the set count for each photo. Two photos with three copies each yield three sets. When checkout is paused, an item quote still works and there are no shipping options.
+
+## Run locally
+
+Use Node 24 from the repository root.
+
+```sh
+npm ci
+npm ci --prefix mcp
+npm test --prefix mcp
+```
+
+Connect a local MCP client over stdio with command `node` and the absolute path to [demo.mjs](demo.mjs) followed by exactly one audience argument. Each process starts its own disposable Miniflare D1 database using the current migrations. Demo permissions and records are synthetic. Shipping is disabled. No Pixea account, public listener or Cloudflare credentials are needed.
+
+| Argument | Try this request |
 | --- | --- |
-| `list_products` | Public localized products, sizes, file limits and available options |
-| `shop_information` | The site’s public support contacts and paths, plus available delivery and payment pairs with fees in cents |
-| `find_pickup_points` | Up to 20 public destinations per page using the editor’s town, street and postcode matching |
-| `quote_prints` | Quantity and item price from the editor, with optional delivery, payment fee and total for that line |
-| `pending_orders` | Staff only. Pending references, payment flags and stages, optionally filtered by stage |
+| `customer` | What would four copies of one 10 × 15 cm print and three of another cost? |
+| `professionals` | Which of my galleries are shared, private or expired? |
+| `staff` | Show processed jobs, then check cancelled orders in history. |
 
-Supply the public catalog for the chosen locale and the shop’s validated delivery settings. An absent delivery configuration allows item estimates and offers no checkout methods. A selected destination must still be available at quote time. For a set, repeat the same number of sets for each photo. Four copies and three copies of separate prints count as seven, while two images in three sets count as three sets. A single-line estimate excludes rewards and other cart items.
+To verify the same records across surfaces, run `npm run cf:check`, follow the [browser setup](../browser/README.md#local-development) and run `node --test mcp/journey.mjs` with local Chromium. This check creates and renames a gallery in a browser while a connected MCP client reads from that Worker's disposable D1. The next tool call must see each change.
 
-The staff provider must honor the requested scope. The server checks authorization before the query and again before returning the result. Tests revoke a connection between calls and during a read.
+## Adding a capability
 
-[Coverage](coverage.mjs) records the role, UI paths, tested tools and remaining work. An empty tool list means the feature is missing. The test rejects unmapped pages, missing registered tools and unlisted tools. It cannot infer a new button on an existing page. Review new actions in each UI change.
+1. Extract the operation from the page, action or route into the relevant domain module. Accept a trusted caller and explicit inputs. Keep Next.js cookies, redirects and MCP objects in the adapters. Keep ownership, validation, prices, feature switches and effects in the operation.
+2. Call it from the UI and the appropriate server. Return only the fields needed for that task. Test both outcomes and denials against the same records. The local private read adapter expects a fresh trusted connection on every check. It checks audience, scope, expiry and identity before and after the operation. The demo supplies synthetic grants. It cannot authenticate a remote caller.
+3. Update [coverage.mjs](coverage.mjs), this guide and the tests in the same change. The last column tracks gaps. CI checks route coverage and the exact server for each tool. It cannot detect a new action added to an existing page. Review these changes explicitly.
 
-## Before a live connection
+## Before any production release
 
-Keep both servers disconnected until per-user authorization, client setup, revocation and isolation tests are in place. Require confirmation tied to the exact proposed change and a durable retry key before creating orders, sending messages or changing payments. Shared credentials are unsuitable. Exercise the same session and invitation rules as the UI. Measure requests, CPU, database reads and writes, and storage at the expected load against the current plan. Zero remote traffic in these tests supplies no estimate of production cost.
+Keep production closed until the [security review](https://github.com/pixea/web/issues/74), cost measurements and provider checks are complete. Validate client attachment handoffs and original dimensions on real devices, review all remaining browser-only steps, and test enabled live workflows separately. Assess ChatGPT directory submission and Google Connected Apps eligibility for the shop separately. Keep staff private. Muse is on hold.

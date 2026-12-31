@@ -1,5 +1,6 @@
 "use server";
 
+import { caller } from "@/mcp/context";
 import { auth, signIn, signOut, unstable_update } from "@/auth";
 import getDb from "@/db";
 import { googleLinkCookie } from "@/db/google";
@@ -106,7 +107,7 @@ export const saveAccountAction = async (
     return error("error", e);
   }
 
-  await unstable_update({});
+  if (!caller.getStore()) await unstable_update({});
   revalidatePath("/[locale]/auth", "page");
 
   return success();

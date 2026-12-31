@@ -1,3 +1,4 @@
+import { machinePaths, machineRequest } from "../mcp/paths.mjs";
 import { DurableObject } from "cloudflare:workers";
 import { withPersonas } from "./personas.mjs";
 import app from "../streaming/worker.js";
@@ -68,6 +69,8 @@ export class PreviewRetention extends DurableObject {
 export default {
   ...app,
   fetch(request, env, ctx) {
+    if (machinePaths.includes(new URL(request.url).pathname))
+      return machineRequest(request, env, (req) => app.fetch(req, env, ctx));
     if (new URL(request.url).pathname === "/api/unsubscribe-bag")
       return unsubscribe(request, env);
     if (

@@ -18,6 +18,25 @@ export type QueueRow = Pick<
 const accepted =
   "snapshot IS NOT NULL AND reference IS NOT NULL AND total IS NOT NULL";
 
+type StaffViewer = { role?: string } | undefined;
+
+export function canListStaffOrders(user: StaffViewer) {
+  return user?.role === "admin";
+}
+
+export async function listStaffOrders(
+  db: D1Database,
+  user: StaffViewer,
+  query: Parameters<typeof staffOrders>[1],
+) {
+  if (!canListStaffOrders(user)) return;
+  const rows = await staffOrders(db, query);
+  return {
+    orders: rows.slice(0, pageSize),
+    nextPage: rows.length > pageSize ? query.page + 1 : null,
+  };
+}
+
 export async function staffOrders(
   db: D1Database,
   {
