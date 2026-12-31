@@ -801,3 +801,19 @@ export const mcpReviews = sqliteTable(
     index("mcpReview_expiry").on(table.expires),
   ],
 );
+
+export const mcpDrafts = sqliteTable(
+  "mcpDraft",
+  {
+    grantId: text()
+      .notNull()
+      .references(() => mcpGrants.id, { onDelete: "cascade" }),
+    topic: text().notNull(),
+    payload: text().notNull(),
+    expires: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.grantId, table.topic] }),
+    index("mcpDraft_expiry").on(table.expires),
+  ],
+);

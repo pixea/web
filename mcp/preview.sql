@@ -1,4 +1,4 @@
--- Legacy preview schema for migration tests. New databases use migration 0021.
+-- Legacy preview schema for migration tests. New databases use migrations 0021 and 0022.
 CREATE TABLE IF NOT EXISTS mcpGrant (
  id TEXT PRIMARY KEY, server TEXT NOT NULL, origin TEXT NOT NULL, client TEXT NOT NULL,
  callback TEXT NOT NULL, challenge TEXT NOT NULL, principal TEXT NOT NULL, identity TEXT NOT NULL,
@@ -13,3 +13,11 @@ CREATE TABLE IF NOT EXISTS mcpReview (
 );
 CREATE INDEX IF NOT EXISTS mcpReview_owner ON mcpReview(grantId);
 CREATE INDEX IF NOT EXISTS mcpReview_expiry ON mcpReview(expires);
+
+-- Private draft transfers. Revoking a connection removes its data.
+CREATE TABLE IF NOT EXISTS mcpDraft (
+ grantId TEXT NOT NULL REFERENCES mcpGrant(id) ON DELETE CASCADE,
+ topic TEXT NOT NULL, payload TEXT NOT NULL, expires INTEGER NOT NULL,
+ PRIMARY KEY (grantId,topic)
+);
+CREATE INDEX IF NOT EXISTS mcpDraft_expiry ON mcpDraft(expires);

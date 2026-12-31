@@ -1,4 +1,9 @@
 import { approvedBrowser } from "@/mcp/access";
+import { guestInvitation, sharedGallery } from "@/studios/server";
+import { rememberRecipient } from "@/studios/recipient";
+import { getPathname } from "@/i18n/routing";
+import { exchangeDraft, target } from "@/mcp/drafts";
+import { word } from "@/shop/settings/fields";
 import { buttons, page, escape, show } from "@/mcp/connection-view";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
@@ -10,6 +15,7 @@ import {
   enabled,
   identity,
   issue,
+  json,
   principal,
   servers,
   valid,
@@ -35,7 +41,7 @@ async function handler(req: Request) {
   if (live && !(await approvedBrowser(req))) return denied();
   const post = req.method === "POST";
   if (post && req.headers.get("origin") !== url.origin) return denied();
-  if (Number(req.headers.get("content-length")) > 21000000) return denied();
+  if (Number(req.headers.get("content-length")) > 33600000) return denied();
   const data = post ? await req.formData() : undefined;
   const decision = data?.get("decision");
   const verify = q.get("verify");
@@ -49,6 +55,18 @@ async function handler(req: Request) {
     return denied();
   const user = (await auth())?.user;
   const server = q.get("server");
+  if (
+    [
+      "server",
+      "verify",
+      "review",
+      "upload",
+      "remove",
+      "invite",
+      "draft",
+    ].filter((key) => q.has(key)).length > 1
+  )
+    return denied();
   let guest = await guestCartId();
   if (!user && !guest && server === "customer" && !post) {
     guest = crypto.randomUUID();
@@ -78,7 +96,7 @@ async function handler(req: Request) {
         ? "View customer information and original print details, manage orders, payments, users, messages and settings."
         : server === "professionals"
           ? "View and edit your studio, photos, galleries and sharing."
-          : "View orders, upload photos, edit your cart and prepare checkout.";
+          : "View your account, orders and invited galleries, upload photos, edit your cart and prepare checkout. You can also send a draft or favourites to this app.";
     return page(
       "Connect " + servers[server] + "?",
       "<p>" +
@@ -95,9 +113,26 @@ async function handler(req: Request) {
   }
   const id = q.get("review"),
     upload = q.get("upload"),
-    remove = q.get("remove");
+    remove = q.get("remove"),
+    invite = q.get("invite"),
+    draft = q.get("draft");
   const d = db();
-  if (id || verify || upload || remove) {
+  if (draft === "apps" && !post) {
+    const rows = await d
+      .prepare(
+        "SELECT id,callback,created FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL ORDER BY created DESC",
+      )
+      .bind(url.origin, who.principal, who.identity, Date.now())
+      .all<{ id: string; callback: string; created: number }>();
+    return json(
+      rows.results.map(({ id, callback, created }) => ({
+        id,
+        app: new URL(callback).host,
+        created,
+      })),
+    );
+  }
+  if (id || verify || upload || remove || invite || draft) {
     const grant = await d
       .prepare(
         "SELECT * FROM mcpGrant WHERE id=" +
@@ -105,7 +140,7 @@ async function handler(req: Request) {
           " AND principal=? AND identity=? AND origin=? AND expires>? AND access IS NOT NULL",
       )
       .bind(
-        id || verify || upload || remove,
+        id || verify || upload || remove || invite || draft,
         who.principal,
         who.identity,
         url.origin,
@@ -124,6 +159,93 @@ async function handler(req: Request) {
     }
     const actor = await identity(grant);
     if (!actor) return denied();
+    if (draft) {
+      if (!post || grant.server !== "customer" || decision !== "approve")
+        return denied();
+      const dest = target.parse(JSON.parse(String(data?.get("target"))));
+      const input = data?.has("value")
+        ? JSON.parse(String(data.get("value")))
+        : undefined;
+      // Use the browser cart and invitation with their normal access checks.
+      // Also check that this connection has the same gallery permission.
+      if (
+        dest.kind === "favourites" &&
+        !(await caller.run(actor, () => sharedGallery(dest.galleryId)))
+      )
+        return denied();
+      return json(await exchangeDraft(grant, dest, input));
+    }
+    if (invite) {
+      if (grant.server !== "customer") return denied();
+      if (!post)
+        return page(
+          "Open a gallery in this app",
+          "<p>" +
+            account +
+            " · " +
+            escape(new URL(grant.callback).host) +
+            "</p><p>Paste a private Pixea invitation here. This lets the app view and print these photos. The private link stays in Pixea.</p>" +
+            buttons(
+              "Open gallery",
+              '<p><label>Invitation link <input type="url" autocomplete="off" name="link"></label></p>',
+            ),
+        );
+      if (decision !== "approve")
+        return page("Cancelled", "No gallery was added.");
+      const link = new URL(String(data?.get("link")));
+      const locale = link.pathname.startsWith("/sk/") ? "sk" : "en";
+      const match = /^#([a-f0-9-]{36})\.([\w-]{43})$/.exec(link.hash);
+      if (
+        !match ||
+        link.username ||
+        link.password ||
+        link.origin !== url.origin ||
+        link.pathname !== getPathname({ locale, href: "/gallery" })
+      )
+        return denied();
+      const [, galleryId, key] = match;
+      const current = await sharedGallery(galleryId, key);
+      if (!current?.gallery.share) return denied();
+      if (user?.verified && user.id) {
+        if (user.id === current.owner.userId) return denied();
+        await rememberRecipient(
+          galleryId,
+          user.id,
+          current.gallery.share,
+          locale,
+        );
+      } else if (actor.guestConnection) {
+        await d
+          .prepare(
+            "INSERT INTO mcpDraft (grantId,topic,payload,expires) VALUES (?,?,?,?) ON CONFLICT(grantId,topic) DO UPDATE SET payload=excluded.payload,expires=excluded.expires",
+          )
+          .bind(
+            grant.id,
+            "invitation:" + galleryId,
+            guestInvitation(grant.id, current.gallery),
+            grant.expires,
+          )
+          .run();
+      } else return denied();
+      (await cookies()).set("gallery-" + galleryId, key, {
+        httpOnly: true,
+        secure: url.protocol === "https:",
+        sameSite: "lax",
+        path: "/",
+      });
+      const galleryPath = getPathname({
+        locale,
+        href: { pathname: "/gallery/[id]", params: { id: galleryId } },
+      });
+      return page(
+        "Gallery added",
+        '<a href="' +
+          escape(galleryPath) +
+          '">Open ' +
+          escape(current.gallery.title) +
+          "</a><p>Refresh shared_galleries in the connected app.</p>",
+      );
+    }
     if (verify) {
       const result = await caller.run(actor, () =>
         verifyReview(verify, grant, decision?.toString()),
@@ -143,7 +265,14 @@ async function handler(req: Request) {
     }
     if (id) {
       const result = await caller.run(actor, () =>
-        resolveReview(id, grant, registry[grant.server], decision?.toString()),
+        resolveReview(
+          id,
+          grant,
+          registry[grant.server],
+          decision?.toString(),
+          data?.get("confirmation")?.toString(),
+          data?.get("logo"),
+        ),
       );
       if (
         post &&
@@ -161,6 +290,10 @@ async function handler(req: Request) {
             '">',
         );
       }
+      const pickLogo =
+        "name" in result &&
+        result.name === "save_studio" &&
+        !!(result.review as { pickLogo?: boolean }).pickLogo;
       const checkout = "name" in result && result.name === "checkout";
       return page(
         post ? "Review result" : "Review change",
@@ -187,6 +320,14 @@ async function handler(req: Request) {
                   : live
                     ? "Approve live change once"
                     : "Approve once",
+                pickLogo
+                  ? '<p><label>Choose a logo up to 500 kB <input type="file" name="logo" accept="image/png,image/jpeg"></label></p>'
+                  : "name" in result && result.name === "save_shop_details"
+                    ? "<p><label>Type <strong>" +
+                      escape(word) +
+                      '</strong> to confirm the shop details <input name="confirmation" autocomplete="off"></label></p>'
+                    : "",
+                pickLogo,
               )),
       );
     }
@@ -200,9 +341,19 @@ async function handler(req: Request) {
         "Upload an original",
         account +
           show(dest) +
-          '<form method="post" enctype="multipart/form-data"><input multiple required type="file" name="original" accept="image/*"><button name="decision" value="approve">Upload photo</button></form><small>Up to 20 MB in total. For larger orders, use the regular Pixea uploader.</small>',
+          '<form method="post" enctype="multipart/form-data"><input multiple required type="file" name="original" accept="image/*"><button name="decision" value="approve">Upload photo</button></form><small>' +
+          (dest.kind === "gallery"
+            ? "Up to 20 MB per photo."
+            : "Use the full print editor for large files.") +
+          " Maximum 32 MiB per submission.</small>",
       );
     const files = data?.getAll("original") ?? [];
+    if (
+      files.reduce((size, f) => size + (f instanceof File ? f.size : 0), 0) >
+        33554432 ||
+      (dest.kind === "gallery" && dest.pendingId && files.length !== 1)
+    )
+      return denied();
     const original = files[0];
     if (!(original instanceof File) || decision !== "approve") return denied();
     const result = await caller.run(actor, async () => {

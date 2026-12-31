@@ -131,18 +131,22 @@ test("a bad foreign key blocks publication even on a retry", async (t) => {
   await assert.rejects(run(), /integrity/);
 });
 
-test("the MCP migration preserves legacy dev grants and revocation clears their reviews", (t) => {
+test("MCP migrations preserve legacy dev grants and revocation clears reviews and drafts", (t) => {
   const { db } = setup(t);
   db.exec(readFileSync("mcp/preview.sql", "utf8"));
   db.exec(`INSERT INTO mcpGrant (id,server,origin,client,callback,challenge,principal,identity,created,expires)
     VALUES ('g','customer','https://dev.pixea.sk','fixture','fixture','fixture','g:fixture','digest',1,2);
-    INSERT INTO mcpReview (id,grantId,tool,expires,state) VALUES ('r','g','checkout',2,'waiting')`);
+    INSERT INTO mcpReview (id,grantId,tool,expires,state) VALUES ('r','g','checkout',2,'waiting');
+    INSERT INTO mcpDraft (grantId,topic,payload,expires) VALUES ('g','checkout:c','encrypted',2)`);
   const update = files.find((f) => f.name === "0021_mcp_connections.sql");
   db.exec(update.sql);
+  db.exec(files.find((f) => f.name === "0022_mcp_drafts.sql").sql);
+  assert.equal(db.prepare("SELECT count(*) n FROM mcpDraft").get().n, 1);
   assert.equal(
     db.prepare("SELECT count(*) n FROM mcpReview WHERE grantId='g'").get().n,
     1,
   );
   db.exec("DELETE FROM mcpGrant WHERE id='g'");
+  assert.equal(db.prepare("SELECT count(*) n FROM mcpDraft").get().n, 0);
   assert.equal(db.prepare("SELECT count(*) n FROM mcpReview").get().n, 0);
 });

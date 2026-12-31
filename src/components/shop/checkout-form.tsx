@@ -1,5 +1,6 @@
 "use client";
 
+import DraftTransfer from "@/components/draft-transfer";
 import { FieldLabel } from "@/components/field-label";
 import {
   useEffect,
@@ -32,6 +33,7 @@ export type CheckoutProps = {
   subtotal: number;
   reward?: Saving;
   cartKey: string;
+  draftCartId?: string;
   firstItem: string;
   revision: string;
   bankRevision: string;
@@ -195,9 +197,7 @@ function Fields(props: CheckoutProps) {
               contact ? { ...compact, phone: false } : { phone: compact.phone },
             );
             requestAnimationFrame(() =>
-              form
-                ?.querySelector<HTMLInputElement>(`[name=${first}]`)
-                ?.focus(),
+              form?.querySelector<HTMLInputElement>(`[name=${first}]`)?.focus(),
             );
           }}
         >
@@ -320,6 +320,41 @@ function Fields(props: CheckoutProps) {
         )}
       </div>
       <div className="grid min-w-0 gap-8">
+        {props.draftCartId && !review && !pending && ready && (
+          <DraftTransfer
+            sk={locale === "sk"}
+            target={{ kind: "checkout", cartId: props.draftCartId }}
+            value={values}
+            load={(draft) => {
+              const delivery = config[draft.delivery]
+                ? draft.delivery
+                : values.delivery;
+              const payment =
+                draft.payment === "transfer" && config.transfer
+                  ? "transfer"
+                  : config[delivery]?.collection !== undefined
+                    ? "collection"
+                    : "transfer";
+              const point =
+                delivery === "zbox" &&
+                config.points.some((p) => p.id === draft.point)
+                  ? draft.point
+                  : "";
+              update({
+                ...draft,
+                email: email || draft.email,
+                delivery,
+                payment,
+                point,
+                billing: config.billing ? draft.billing : undefined,
+                separate: draft.separate,
+              });
+              setCompact({});
+              setWrong([]);
+              setAgreed(false);
+            }}
+          />
+        )}
         {review && <div className="grid gap-4">{items}</div>}
         <fieldset
           ref={details}

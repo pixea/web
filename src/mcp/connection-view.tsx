@@ -72,6 +72,9 @@ export function page(title: string, html: string, status = 200) {
       status,
       headers: {
         ...headers,
+        // Keep the Origin on same-site form POSTs. Never include a review ID,
+        // invitation or OAuth query string in the referrer.
+        "Referrer-Policy": "strict-origin",
         "content-type": "text/html; charset=utf-8",
         "content-security-policy":
           "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://chatgpt.com https://*.googleusercontent.com",
@@ -80,7 +83,11 @@ export function page(title: string, html: string, status = 200) {
     },
   );
 }
-export const buttons = (label: string) =>
-  '<form method="post"><button name="decision" value="approve">' +
+export const buttons = (label: string, fields = "", multipart = false) =>
+  (multipart
+    ? '<form method="post" enctype="multipart/form-data">'
+    : '<form method="post">') +
+  fields +
+  '<button name="decision" value="approve">' +
   label +
   '</button><button name="decision" value="deny">Decline</button></form>';

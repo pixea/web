@@ -7,7 +7,13 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { Link } from "@/i18n/navigation";
 import { money } from "@/shop/copy";
-import { monthly, saved, validPeriod, zone } from "@/shop/accounting/month";
+import {
+  editions,
+  monthly,
+  saved,
+  validPeriod,
+  zone,
+} from "@/shop/accounting/month";
 import StaffHeading from "../heading";
 import Download from "./download";
 import Month from "./month";
@@ -49,14 +55,7 @@ export default async function Accounting({
   if (!report) notFound();
   const { revision } = report;
   const { totals: t, entries, exceptions, balances } = report.report;
-  const previous = (
-    await db
-      .prepare(
-        "SELECT generated,revision FROM accountingReport WHERE period=? ORDER BY generated DESC",
-      )
-      .bind(period)
-      .all<{ generated: string; revision: string }>()
-  ).results;
+  const previous = await editions(db, period);
   const generated =
     previous.find((item) => item.revision === revision)?.generated ??
     report.generated;
