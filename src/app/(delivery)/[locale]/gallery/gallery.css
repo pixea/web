@@ -156,3 +156,37 @@ body:has(.gallery-order[open]) {
     transform: scale(1.055);
   }
 }
+
+.scene-magnet {
+  background: linear-gradient(
+    110deg,
+    #b8c0c6,
+    #e1e6e9 26%,
+    #bec5c9 69%,
+    #d7dddf
+  );
+}
+.scene-magnet::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 7%;
+  border-left: 3px solid #444d54;
+  box-shadow: -2px 0 4px #2224;
+}
+.scene-magnet .product-piece {
+  width: 40%;
+}
+.scene-magnet img {
+  border-radius: 2px;
+  box-shadow:
+    1px 2px 0 #1b1b1b,
+    3px 4px 5px #28211654;
+  transform: rotate(-6deg);
+}
+.scene-magnet .extra-print:first-child {
+  transform: translate(-40%, -55%) rotate(9deg) scale(0.73);
+}
+.scene-magnet .extra-print:nth-child(2) {
+  transform: translate(47%, 50%) rotate(12deg) scale(0.8);
+}

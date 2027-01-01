@@ -22,7 +22,13 @@ export function printOffer(product: Product, locale: Locales) {
   );
   const dimensions = size.options[index].dimensions;
   const kind =
-    slug.en === "canvas" ? "canvas" : slug.en === "panels" ? "panel" : "prints";
+    /magnet/i.test(name[locale]) || /magnet/i.test(slug.en ?? "")
+      ? "magnet"
+      : slug.en === "canvas" || product.image === "/products/canvas.jpg"
+        ? "canvas"
+        : slug.en === "panels" || product.image === "/products/panel.jpg"
+          ? "panel"
+          : "prints";
   const cents = pricePerPrint(product, dimensions, printDefaults(product));
   return {
     id,
