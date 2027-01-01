@@ -19,13 +19,21 @@ The page never sends mail, restarts a job or changes a balance. Use the linked o
 - The review clock starts at submission. The production clock starts when staff move the order into production. Later notes and payments leave that time intact. For older jobs missing a timestamp on their first status message, Pixea uses the last recorded update.
 - To override these limits, set `PIXEA_ATTENTION_HOURS` to a JSON object of positive business hours. The keys are `new`, `processed`, `prepared` and `delivery`. An override replaces the full schedule. Omit a stage to leave it off or use an empty string to disable all waiting limits.
 
+## Photo review
+
+**Kontrola** (`/orders/review`) lists new orders, oldest first. An order waiting for a customer's correction leaves the list and returns with the corrected photos once they answer.
+
+`src/shop/photo-review.ts` decides which photos need a person: a missing original, unknown dimensions, less than 200 PPI or at least 15 % cut off without the customer placing the crop. Everything else passes. The check reads dimensions only. It does not recognise faces, blur or colours.
+
+Decisions stay in the browser until the order is finished. Another device starts from the beginning. Marked photos go out as one correction request. Otherwise the order moves to production with the usual five-minute undo.
+
 ## Status changes and emails
 
 A new status asks for confirmation. Its email waits five minutes, so staff can undo the change or send the email right away. The email leaves on time while the order is open in a browser. Otherwise the five-minute mail recovery picks it up. Once the email has left, the change can no longer be undone. Changes made through the staff MCP server send their email immediately.
 
 **Messages → To send** lists every email that has not left yet, with its recipient and the reason it waits. Persistent dev and branch previews never send, so everything there stays in the queue and the page says so.
 
-In the side panel only **Problems** has a red badge. Messages to answer and reviews to decide on show a plain number.
+In the side panel only **Problems** has a red badge. Orders to check, messages to answer and reviews to decide on show a plain number.
 
 Each verified administrator can switch on **Shop alerts** under My account. They then get a blind copy of every email Pixea sends to `PIXEA_STAFF_EMAIL`, such as new orders and customer messages.
 

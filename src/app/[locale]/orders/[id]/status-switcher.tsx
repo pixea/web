@@ -7,10 +7,9 @@ import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { useToast } from "@/components/toast/toast";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
+import type { Held } from "@/shop/held-change";
 import { retry, sendNow, undo, update } from "@/shop/production";
 import { sequence, type Status } from "@/shop/sequence";
-
-export type Held = { id: string; leaves: number; previous: Status };
 
 export default function StatusSwitcher({
   id,

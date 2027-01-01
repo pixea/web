@@ -1102,6 +1102,7 @@
   "Workspace": {
     "dashboard": "Dashboard",
     "orders": "Orders",
+    "review": "Photo review",
     "attention": "Problems",
     "messages": "Messages",
     "feedback": "Feedback",

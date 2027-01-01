@@ -12,6 +12,7 @@ import {
   ExclamationCircleIcon,
   GiftIcon,
   HomeIcon,
+  MagnifyingGlassIcon,
   PhotoIcon,
   ShoppingBagIcon,
   Squares2X2Icon,
@@ -30,6 +31,7 @@ import { LanguageMenu } from "./store-navigation";
 import { ThemeSwitch } from "./theme-switch";
 import { Link } from "@/i18n/navigation";
 import { usePathname } from "@/i18n/routing";
+import { countsChanged } from "./counts-changed";
 import type { StaffCounts } from "@/shop/staff-counts";
 
 export type Access = { admin: boolean; studio: boolean; rewards: boolean };
@@ -42,6 +44,7 @@ const items = {
   dashboard: { href: "/dashboard", icon: HomeIcon },
   orders: { href: "/orders", icon: ShoppingBagIcon },
   attention: { href: "/orders/attention", icon: ExclamationCircleIcon },
+  review: { href: "/orders/review", icon: MagnifyingGlassIcon },
   messages: { href: "/orders/messages", icon: EnvelopeIcon },
   feedback: { href: "/orders/feedback", icon: ChatBubbleBottomCenterTextIcon },
   products: { href: "/products", icon: Squares2X2Icon },
@@ -59,7 +62,7 @@ type Item = keyof typeof items;
 const groups: Record<Area, { title?: string; items: Item[] }[]> = {
   admin: [
     { items: ["dashboard", "attention"] },
-    { title: "work", items: ["orders", "messages", "feedback"] },
+    { title: "work", items: ["orders", "review", "messages", "feedback"] },
     { title: "store", items: ["products", "users", "rewards", "shop"] },
     { title: "finance", items: ["accounting", "margin"] },
   ],
@@ -69,6 +72,10 @@ const groups: Record<Area, { title?: string; items: Item[] }[]> = {
 const quick: Record<Area, Item[]> = {
   admin: ["dashboard", "orders", "attention", "messages"],
   studio: ["galleries", "purchases", "account"],
+};
+/** A step of the work on an order has a colour of its own. */
+const steps: Partial<Record<Item, string>> = {
+  review: "bg-[var(--action)] text-[var(--on-action)]",
 };
 const home = { admin: "/dashboard", studio: "/gallery/manage" } as const;
 
@@ -116,9 +123,12 @@ function useCounts(area?: Area) {
     };
     void load();
     const timer = setInterval(load, 30_000);
+    // Sent by a page that has just finished a piece of work.
+    window.addEventListener(countsChanged, load);
     return () => {
       current = false;
       clearInterval(timer);
+      window.removeEventListener(countsChanged, load);
     };
   }, [area, pathname]);
   return counts;
@@ -136,7 +146,10 @@ function Count({
   className?: string;
 }) {
   const value =
-    name === "attention" || name === "messages" || name === "feedback"
+    name === "attention" ||
+    name === "review" ||
+    name === "messages" ||
+    name === "feedback"
       ? counts[name]
       : 0;
   if (!value) return null;
@@ -189,7 +202,18 @@ function Menu({
           aria-current={key === active ? "page" : undefined}
           className={row}
         >
-          <Icon aria-hidden className="size-5 shrink-0" />
+          {steps[key] ? (
+            <span
+              className={
+                "grid size-5 shrink-0 place-items-center rounded-md " +
+                steps[key]
+              }
+            >
+              <Icon aria-hidden className="size-3.5 stroke-2" />
+            </span>
+          ) : (
+            <Icon aria-hidden className="size-5 shrink-0" />
+          )}
           <span className="min-w-0 flex-1">{t(key)}</span>
           <Count name={key} counts={counts} />
         </Link>

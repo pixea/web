@@ -101,7 +101,11 @@ export default async function DashboardPage() {
         {stages.map((stage) => (
           <li key={stage}>
             <Link
-              href={{ pathname: "/orders", query: { stage } }}
+              href={
+                stage === "new"
+                  ? "/orders/review"
+                  : { pathname: "/orders", query: { stage } }
+              }
               prefetch={false}
               className="panel flex h-full flex-col justify-between gap-2 !p-4 hover:bg-[var(--tint)] sm:!p-5"
             >

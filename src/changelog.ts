@@ -26,6 +26,24 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.7.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Kontrola ukazuje nové objednávky jednu po druhej. Dobré fotky prejdú samy, rozhodujete len o neostrých, orezaných alebo chýbajúcich.",
+        en: "Photo review shows new orders one after another. Good photos pass on their own, so you only decide about blurry, cropped or missing ones.",
+      },
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Z Kontroly pošlete zákazníkovi jednu žiadosť o opravu všetkých fotiek alebo objednávku schválite do výroby. Schválenie môžete vrátiť, kým neodíde e-mail.",
+        en: "From Photo review, send the customer one request for all corrections or approve the order for production. You can undo an approval until the email leaves.",
+      },
+    ],
+  },
+  {
     version: "0.6.0",
     date: "2027-01-01",
     changes: [

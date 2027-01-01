@@ -1,13 +1,12 @@
 import { getLocale } from "next-intl/server";
-import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { latestReply } from "@/shop/conversation";
+import { heldChange } from "@/shop/held-change";
 import { sendsMail } from "@/shop/mail";
 import type { AcceptedOrder } from "@/shop/orders";
-import { queuedMail } from "@/shop/outbox";
-import { nextStatuses, previousStatus, undoMs } from "@/shop/sequence";
+import { nextStatuses } from "@/shop/sequence";
 import OrderMessages from "../order-messages";
-import StatusSwitcher, { type Held } from "./status-switcher";
+import StatusSwitcher from "./status-switcher";
 
 export default async function Fulfilment({
   order,
@@ -18,25 +17,10 @@ export default async function Fulfilment({
 }) {
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
-  const [queued, latest] = await Promise.all([
-    queuedMail(getDb().$client, order.id),
+  const [held, latest] = await Promise.all([
+    heldChange(order),
     latestReply(order.id),
   ]);
-  const sends = sendsMail();
-  // A site that never sends can always take the latest status back.
-  const mail = queued.find(
-    (item) =>
-      previousStatus(item.id) &&
-      item.revision === order.revision &&
-      !item.tried &&
-      (!sends ||
-        Date.parse(item.created ?? "") + undoMs > new Date().getTime()),
-  );
-  const held: Held | undefined = mail && {
-    id: mail.id,
-    leaves: Date.parse(mail.created!) + undoMs,
-    previous: previousStatus(mail.id)!,
-  };
   return (
     <>
       {!order.cancelledAt && (
@@ -49,7 +33,7 @@ export default async function Fulfilment({
             latest={latest}
             email={order.email}
             held={held}
-            sends={sends}
+            sends={sendsMail()}
             blocked={
               pendingCorrection
                 ? sk

@@ -133,8 +133,10 @@ export default async function OrderPage({
     ? []
     : originals.filter((file) => missing.has(file.key));
   const canDownload = !expired && !missing.size && fitsZip(entries);
+  const reviewing =
+    order.status === "new" && !order.cancelledAt && !pendingCorrection;
   const archive = canDownload && (
-    <Action kind="main" asChild>
+    <Action kind={reviewing ? "plain" : "main"} asChild>
       <a href={download + "?archive=1&locale=" + locale}>{t.download}</a>
     </Action>
   );
@@ -164,6 +166,16 @@ export default async function OrderPage({
         }
       >
         {!corrections.length && archive}
+        {reviewing && (
+          <Action kind="main" asChild>
+            <Link
+              prefetch={false}
+              href={{ pathname: "/orders/review", query: { order: id } }}
+            >
+              {sk ? "Skontrolovať fotky" : "Check photos"}
+            </Link>
+          </Action>
+        )}
       </PageHeading>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-11">
         <time dateTime={order.created}>

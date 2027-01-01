@@ -160,7 +160,9 @@ export const actions = {
       findOrder: "bank_transfer",
       confirmLink: "link_transfer",
     },
-    "app/api/staff/counts/route": { GET: "attention support_inbox" },
+    "app/api/staff/counts/route": {
+      GET: "attention pending_orders support_inbox",
+    },
     "app/api/staff/orders/[id]/route": { GET: "print_files print_preview" },
     "app/api/gallery/inventory/route": { GET: "photo_inventory" },
     "app/api/invoices/[order]/[id]/route": { GET: "invoices order_documents" },
