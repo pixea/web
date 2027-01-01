@@ -14,7 +14,21 @@ Production requires both access to the private storefront and an invitation for 
 | Studio | `https://pixea.sk/mcp/studio` | An invited account with Photographer |
 | Admin | `https://pixea.sk/mcp/admin` | An invited account with Admin |
 
-The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Remove the account from the beta as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
+The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Remove the account from the beta as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
+
+### Connection lifetime on dev and production
+
+Access tokens last 15 minutes. A successful refresh replaces both tokens and restarts the full window below. Store the new pair together. Reusing the previous refresh token fails. Tool calls alone do not extend the deadline.
+
+| Connection | Expires after the last successful token exchange |
+| --- | --- |
+| Customer | 180 days |
+| Studio | 90 days |
+| Admin | 30 days |
+
+A client may renew in the background. The OAuth authorization server advertises `offline_access` and returns it in the granted scopes when requested. Clients such as Gemini can also refresh when they only requested the audience scope. Protected resource metadata, bearer challenges and tool declarations only use `pixea.customer`, `pixea.studio` or `pixea.admin`.
+
+Pixea checks identity, role and production beta membership again on renewal. After revocation or expiry, connect again in the client. Connections approved before this change keep their original deadline (24 hours on production, seven days on dev). Reconnect once to accept automatic renewal.
 
 ### Managing invitations
 
@@ -36,7 +50,7 @@ Use one remote Streamable HTTP connection per audience. Choose OAuth with dynami
 
 Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
 
-- [Manage or revoke individual connections](https://dev.pixea.sk/api/connections). Each connection lasts up to seven days. The OAuth flow binds a single-use two-minute code to its client, callback, resource and S256 proof. Access tokens last up to 15 minutes. Refresh rotates both credentials. Discovery and calls check the active role.
+- [Manage or revoke individual connections](https://dev.pixea.sk/api/connections). The OAuth flow binds a single-use two-minute code to its client, callback, resource and S256 proof. Discovery and calls check the active role.
 - [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/lib/request-actor.ts) supplies the actor to the same web operations. A Customer connection cannot invoke Admin operations even for an administrator.
 - [Private approvals](../src/mcp/reviews.ts) expire in ten minutes. Open the link in the connected browser, verify the proposed change and approve once. Then call `review_status` with the returned ID. After approval, the connection can check the result for up to an hour, limited by the grant lifetime. Use `recover_order` with the quoted revision for an uncertain checkout.
 - Staff use `update_order` to advance an order. The [same fulfilment checks](../src/shop/lifecycle.ts) apply to the website and Pixea Admin, including when a correction opens after review. Wait for the customer to submit outstanding corrections before marking an order delivered. An update with a note leaves customer replies unread. Use `resolve_replies` with the last reply you read. Refresh the order if an approval fails. An `export_month` link is returned only for a saved edition. Request a new review if the month changed.

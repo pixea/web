@@ -399,8 +399,9 @@
       "help": "Setup and availability",
       "allow": "Check the request in Pixea",
       "check": "Check that the app, account and server match your choices before allowing access. Add each server separately.",
-      "live": "This is the live shop. Access lasts up to 24 hours.",
-      "dev": "This is the test shop. Access lasts up to seven days.",
+      "live": "This is the live shop.",
+      "dev": "This is the test shop.",
+      "renewal": "The app can renew access automatically in the background. The connection expires after {days} days without renewal. You can revoke it at any time.",
       "manage": "Manage connected apps"
     },
     "emails": "Emails from us",

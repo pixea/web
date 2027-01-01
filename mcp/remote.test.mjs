@@ -111,6 +111,20 @@ async function browserConsent(page, challenge, callback, decision) {
   return new URL(callbacks[0].url);
 }
 
+const idleDays = { customer: 180, studio: 90, admin: 30 };
+const day = 86400000;
+const digest = (token) =>
+  createHash("sha256").update(token).digest("base64url");
+async function checkLifetime(db, server, token) {
+  assert.equal(token.expires_in, 900);
+  const grant = await db
+    .prepare("SELECT created, until, expires FROM mcpGrant WHERE access=?")
+    .bind(digest(token.access_token))
+    .first();
+  assert.equal(grant.expires - grant.until, idleDays[server] * day - 900000);
+  return grant;
+}
+
 const built = existsSync(".open-next/test-bundle/worker.js");
 
 if (process.env.PIXEA_MCP_BROWSER === "1")
@@ -253,6 +267,10 @@ test(
       const base = origin + "/mcp/" + server;
       const denied = await fetch(base, { headers: { cookie: tokens.staff } });
       assert.equal(denied.status, 401, base);
+      assert.doesNotMatch(
+        denied.headers.get("www-authenticate"),
+        /offline_access/,
+      );
       const meta = await fetch(
         origin + "/.well-known/oauth-protected-resource/mcp/" + server,
       );
@@ -267,6 +285,14 @@ test(
       assert.equal(authData.status, 200);
       const config = await authData.json();
       assert.equal(config.issuer, base);
+      assert.deepEqual(config.scopes_supported, [
+        "pixea." + server,
+        "offline_access",
+      ]);
+      const alias = await fetch(
+        base + "/.well-known/oauth-authorization-server",
+      );
+      assert.deepEqual(await alias.json(), config);
       assert.equal(
         config.authorization_endpoint,
         origin + "/api/connections?server=" + server,
@@ -308,6 +334,9 @@ test(
       const code_challenge = createHash("sha256")
         .update(code_verifier)
         .digest("base64url");
+      // Gemini currently requests only the audience. ChatGPT can opt in.
+      const scope =
+        "pixea." + server + (server === "admin" ? "" : " offline_access");
       const challenge =
         config.authorization_endpoint +
         "&" +
@@ -316,7 +345,7 @@ test(
           response_type: "code",
           code_challenge,
           code_challenge_method: "S256",
-          scope: "pixea." + server,
+          scope,
           state,
           client_id,
           redirect_uri,
@@ -333,6 +362,8 @@ test(
       assert.ok(consentHtml.includes("Connect " + expectedTitle + "?"));
       assert.match(consentHtml, /aria-label="Pixea"><span class="light"><svg/);
       assert.match(consentHtml, /DEV · TEST DATA/);
+      assert.ok(consentHtml.includes(idleDays[server] + " days"));
+      assert.match(consentHtml, /Each renewal restarts this period/);
       assert.ok(
         consentHtml.includes(
           server === "admin" ? "Gemini (Google)" : "ChatGPT",
@@ -343,7 +374,9 @@ test(
       const slovak = await fetch(challenge, {
         headers: { cookie: tokens[id], "accept-language": "sk-SK,sk" },
       });
-      assert.match(await slovak.text(), /Povoliť prepojenie/);
+      const sk = await slovak.text();
+      assert.match(sk, /Povoliť prepojenie/);
+      assert.ok(sk.includes(idleDays[server] + " dní"));
       assert.match(
         form.headers.get("content-security-policy"),
         /form-action 'self'(?:;|$)/,
@@ -401,15 +434,43 @@ test(
       );
       const auth = await (await exchange(grant)).json();
       assert(auth.access_token, JSON.stringify(auth));
-      assert.equal(auth.scope, "pixea." + server);
+      assert.equal(auth.scope, scope);
+      const initial = await checkLifetime(db, server, auth);
       assert.equal((await exchange(grant)).status, 400);
       const refresh = {
         grant_type: "refresh_token",
         client_id,
         refresh_token: auth.refresh_token,
       };
-      const next = await (await exchange(refresh)).json();
-      assert(next.access_token);
+      // Move the grant close to its idle deadline. Access has expired, but
+      // the client can still renew without a browser session.
+      const elapsed = (idleDays[server] - 1) * day;
+      await db
+        .prepare(
+          "UPDATE mcpGrant SET created=created-?, until=until-?, expires=expires-? WHERE access=?",
+        )
+        .bind(elapsed, elapsed, elapsed, digest(auth.access_token))
+        .run();
+      const invalid = await exchange({
+        ...refresh,
+        scope:
+          server === "admin" ? "pixea.admin offline_access" : "pixea.admin",
+      });
+      assert.equal(invalid.status, 400);
+      assert.equal((await invalid.json()).error, "invalid_scope");
+      const attempts = await Promise.all([
+        exchange(refresh),
+        exchange({ ...refresh, scope }),
+      ]);
+      assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 400]);
+      const next = await attempts.find((r) => r.ok).json();
+      assert(next.access_token && next.refresh_token);
+      assert.notEqual(next.access_token, auth.access_token);
+      assert.notEqual(next.refresh_token, auth.refresh_token);
+      assert.equal(next.scope, scope);
+      const renewed = await checkLifetime(db, server, next);
+      assert.equal(renewed.created, initial.created - elapsed);
+      assert(renewed.expires >= initial.expires);
       assert.equal((await exchange(refresh)).status, 400);
       const connectHeaders = { authorization: "Bearer " + next.access_token };
       const client = new Client({ name: "local-remote", version: "1" });
@@ -874,6 +935,9 @@ test(
           await setup.getByLabel("MCP URL").inputValue(),
           origin + "/mcp/" + server,
         );
+        await setup
+          .getByText(new RegExp(idleDays[server] + " dní neobnoví"))
+          .waitFor();
       }
       await setup.getByText("Gemini", { exact: true }).click();
       await setup.getByText(/Connected Apps/).waitFor();
@@ -1703,7 +1767,7 @@ test(
     assert.equal(prompt.status, 200);
     const html = await prompt.text();
     assert.match(html, /LIVE SHOP/);
-    assert.match(html, /24 hours/);
+    assert.match(html, /180 days/);
     assert.doesNotMatch(html, /TEST DATA/);
     assert.equal(
       (
@@ -1746,6 +1810,7 @@ test(
       const params = new URLSearchParams(query);
       params.set("client_id", (await registration.json()).client_id);
       params.set("resource", base);
+      params.set("scope", "pixea." + role + " offline_access");
       const path = "/api/connections?server=" + role + "&" + params;
       assert.equal((await approve(path, browser)).status, 403);
       const permission = await approve(path, admin);
@@ -1762,8 +1827,11 @@ test(
         }),
       );
       assert.equal(token.status, 200);
+      const issued = await token.json();
+      await checkLifetime(db, role, issued);
+      assert.equal(issued.scope, params.get("scope"));
       const auth = {
-        authorization: "Bearer " + (await token.json()).access_token,
+        authorization: "Bearer " + issued.access_token,
       };
       const list = json({ jsonrpc: "2.0", id: 2, method: "tools/list" }, auth);
       assert.equal((await send("/mcp/" + role, list)).status, 200);
@@ -1775,6 +1843,16 @@ test(
         )
         .run();
       assert.equal((await send("/mcp/" + role, list)).status, 401);
+      const denied = await send(
+        "/mcp/" + role + "/token",
+        form({
+          grant_type: "refresh_token",
+          client_id: params.get("client_id"),
+          refresh_token: issued.refresh_token,
+        }),
+      );
+      assert.equal(denied.status, 400);
+      assert.equal((await denied.json()).error, "invalid_grant");
     }
     const approved = await approve(consent, browser);
     const returned = await clientReturn(approved);
@@ -1794,14 +1872,10 @@ test(
       }),
     );
     assert.equal(exchange.status, 200);
-    const { access_token, refresh_token } = await exchange.json();
+    const issued = await exchange.json();
+    await checkLifetime(db, "customer", issued);
+    const { access_token, refresh_token } = issued;
     assert(access_token);
-    const lifetime = await db
-      .prepare(
-        "SELECT expires-created AS duration FROM mcpGrant WHERE betaUserId='buyer'",
-      )
-      .first("duration");
-    assert.equal(lifetime, 86400000);
     const auth = { authorization: "Bearer " + access_token };
     const tools = { jsonrpc: "2.0", id: 2, method: "tools/list" };
     assert.equal((await send("/mcp/admin", json(tools, auth))).status, 401);
@@ -1867,10 +1941,54 @@ test(
     await db
       .prepare("UPDATE user SET email='buyer@example.invalid' WHERE id='buyer'")
       .run();
+    // Even a valid beta member cannot revive an expired renewable grant.
+    await db
+      .prepare("UPDATE mcpGrant SET expires=0 WHERE access=?")
+      .bind(digest(access_token))
+      .run();
+    assert.equal((await refresh(refresh_token)).status, 400);
+    await db
+      .prepare("UPDATE mcpGrant SET expires=? WHERE access=?")
+      .bind(Date.now() + day, digest(access_token))
+      .run();
     const rotated = await refresh(refresh_token);
     assert.equal(rotated.status, 200);
     const next = await rotated.json();
+    await checkLifetime(db, "customer", next);
     assert.equal(await requestTools(next.access_token), 200);
+
+    // Reproduce an existing fixed-term consent near its original deadline.
+    const legacy = randomBytes(32).toString("base64url");
+    const oldToken = randomBytes(32).toString("base64url");
+    const deadline = Date.now() + 300000;
+    await db
+      .prepare(
+        "INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,refresh,created,expires,betaUserId) SELECT ?,server,origin,client,callback,challenge,principal,identity,?,?,?,betaUserId FROM mcpGrant WHERE access=?",
+      )
+      .bind(
+        legacy,
+        digest(oldToken),
+        deadline - day,
+        deadline,
+        digest(next.access_token),
+      )
+      .run();
+    const old = await refresh(oldToken);
+    assert.equal(old.status, 200);
+    const fixed = await old.json();
+    assert(fixed.expires_in > 0 && fixed.expires_in <= 300);
+    assert.equal(
+      await db
+        .prepare("SELECT expires FROM mcpGrant WHERE id=?")
+        .bind(legacy)
+        .first("expires"),
+      deadline,
+    );
+    await db
+      .prepare("UPDATE mcpGrant SET expires=0 WHERE id=?")
+      .bind(legacy)
+      .run();
+    assert.equal((await refresh(fixed.refresh_token)).status, 400);
     const pending = await approve(consent, browser);
     const pendingCallback = await clientReturn(pending);
     await db.prepare("DELETE FROM mcpBeta WHERE userId='buyer'").run();

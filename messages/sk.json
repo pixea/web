@@ -399,8 +399,9 @@
       "help": "Návod a dostupnosť",
       "allow": "Skontrolujte žiadosť v Pixea",
       "check": "Pred povolením prístupu skontrolujte aplikáciu, účet a vybraný server. Každý server pridajte samostatne.",
-      "live": "Pripájate sa k reálnemu obchodu. Prístup platí najviac 24 hodín.",
-      "dev": "Pripájate sa k testovaciemu obchodu. Prístup platí najviac sedem dní.",
+      "live": "Pripájate sa k reálnemu obchodu.",
+      "dev": "Pripájate sa k testovaciemu obchodu.",
+      "renewal": "Aplikácia môže prístup obnovovať automaticky aj na pozadí. Ak ho {days} dní neobnoví, prepojenie vyprší. Kedykoľvek ho môžete zrušiť.",
       "manage": "Spravovať prepojené aplikácie"
     },
     "emails": "E-maily od nás",

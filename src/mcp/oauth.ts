@@ -7,7 +7,7 @@ import getDb from "@/db";
 import { mcpMember } from "@/db/permissions";
 import { users } from "@/db/schema";
 import { photographerProfile } from "@/studios/gallery-list";
-import { servers } from "./identity";
+import { idleDays, servers } from "./identity";
 
 export type Audience = keyof typeof servers;
 export const valid = (s: string): s is Audience => Object.hasOwn(servers, s);
@@ -76,7 +76,8 @@ export function discovery(
           response_types_supported: ["code"],
           token_endpoint_auth_methods_supported: ["none"],
           code_challenge_methods_supported: ["S256"],
-          scopes_supported,
+          // A client may opt in during authorization. Tools never require it.
+          scopes_supported: [...scopes_supported, "offline_access"],
         },
   );
 }
@@ -120,22 +121,35 @@ export function registration(
     201,
   );
 }
+function requestedScopes(params: URLSearchParams, server: Audience) {
+  const values = params.getAll("scope");
+  const scopes = (values[0] ?? "").split(" ").filter(Boolean);
+  if (
+    values.length > 1 ||
+    scopes.some((s) => s !== "pixea." + server && s !== "offline_access")
+  )
+    return;
+  return scopes;
+}
+
+// Earlier grants used plain base64url IDs and promised a fixed deadline.
+// Version the opaque ID at consent, preserving all 256 random bits.
+export const renewable = (grant: Grant) => grant.id.startsWith("v2.");
+
 export function authorization(url: URL, server: Audience) {
   const q = url.searchParams;
   const issuer = url.origin + "/mcp/" + server;
   const callbackUri = q.get("redirect_uri") || "";
   const client = q.get("client_id") || "";
   const challenge = q.get("code_challenge") || "";
+  const scopes = requestedScopes(q, server);
   if (
     !callback(callbackUri) ||
     q.get("response_type") !== "code" ||
     q.get("code_challenge_method") !== "S256" ||
     !/^[-\w]{43}$/.test(challenge) ||
     q.getAll("resource").some((r) => r !== issuer) ||
-    q
-      .get("scope")
-      ?.split(" ")
-      .some((s) => s && s !== "pixea." + server && s !== "offline_access") ||
+    !scopes ||
     !q.get("state") ||
     url.search.length > 6500
   )
@@ -158,7 +172,14 @@ export function authorization(url: URL, server: Audience) {
       return;
     }
   }
-  return { callbackUri, client, challenge, state: q.get("state")!, issuer };
+  return {
+    callbackUri,
+    client,
+    challenge,
+    state: q.get("state")!,
+    issuer,
+    offline: scopes.includes("offline_access"),
+  };
 }
 // Storefront Access controls who can open the browser. The independent beta
 // list is keyed to the verified Pixea login, even if the two emails differ.
@@ -278,7 +299,7 @@ export async function issue(
               : ") VALUES(?,?,?,?,?,?,?,?,?,?,?)"),
         )
         .bind(
-          random(),
+          (a.offline ? "v2.offline." : "v2.") + random(),
           server,
           url.origin,
           a.client,
@@ -321,25 +342,50 @@ export async function exchange(
     return json({ error: "invalid_target" }, 400);
   const verifier = p.get("code_verifier") || "";
   if (code && !/^[\w.~-]{43,128}$/.test(verifier)) return bad();
-  const now = Date.now(),
-    access_token = random(),
-    refresh_token = random();
   const match = code ? "code=? AND challenge=? AND callback=?" : "refresh=?";
   const params = code
     ? [hash(p.get("code") || ""), hash(verifier), p.get("redirect_uri") || ""]
     : [hash(p.get("refresh_token") || "")];
-  const result = await db()
+  const where =
+    "server=? AND origin=? AND client=? AND expires>? AND " +
+    match +
+    betaGrantFilter(origin);
+  const d = db();
+  const grant = await d
+    .prepare("SELECT * FROM mcpGrant WHERE " + where)
+    .bind(server, origin, client, Date.now(), ...params)
+    .first<Grant>();
+  if (!grant || !(await identity(grant))) return bad();
+
+  const scopes = requestedScopes(p, server);
+  const offline = grant.id.startsWith("v2.offline.");
+  if (!scopes || (scopes.includes("offline_access") && !offline))
+    return json({ error: "invalid_scope" }, 400);
+
+  const now = Date.now();
+  const expires = renewable(grant)
+    ? now + idleDays[server] * 86400000
+    : code
+      ? grant.created + (liveMcp(origin, process.env) ? 86400000 : 604800000)
+      : grant.expires;
+  const expires_in = Math.min(900, Math.floor((expires - now) / 1000));
+  if (expires_in < 1) return bad();
+  const access_token = random(),
+    refresh_token = random();
+  // Recheck the single-use credential and beta membership atomically. Only
+  // one of two concurrent exchanges can consume the code or refresh token.
+  const result = await d
     .prepare(
-      "UPDATE mcpGrant SET code=NULL, access=?, refresh=?, until=?, expires=created+? WHERE server=? AND origin=? AND client=? AND expires>? AND " +
-        match +
-        betaGrantFilter(origin) +
+      "UPDATE mcpGrant SET code=NULL, access=?, refresh=?, until=?, expires=? WHERE id=? AND " +
+        where +
         " RETURNING id",
     )
     .bind(
       hash(access_token),
       hash(refresh_token),
-      now + 900000,
-      liveMcp(origin, process.env) ? 86400000 : 604800000,
+      now + expires_in * 1000,
+      expires,
+      grant.id,
       server,
       origin,
       client,
@@ -351,9 +397,9 @@ export async function exchange(
     ? json({
         access_token,
         refresh_token,
-        expires_in: 900,
+        expires_in,
         token_type: "Bearer",
-        scope: "pixea." + server,
+        scope: "pixea." + server + (offline ? " offline_access" : ""),
       })
     : bad();
 }
