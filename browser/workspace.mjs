@@ -83,7 +83,7 @@ test("staff and professionals work outside the shop's navigation", async (t) => 
   }
 
   for (const [user, sections] of [
-    ["admin", 9],
+    ["admin", 10],
     ["pro", 2],
   ]) {
     const page = await visit(user, 320);

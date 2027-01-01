@@ -70,7 +70,9 @@ export default function WorkingHours({
         ? sk
           ? "zajtra "
           : "tomorrow "
-        : weekdays[locale][weekday] + " ";
+        : change - time > 6 * 86_400_000
+          ? format(change, { day: "numeric", month: "long" }) + " "
+          : weekdays[locale][weekday] + " ";
   const remaining = change - time;
   const soon = open && remaining <= 3_600_000;
   return (

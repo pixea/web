@@ -4,7 +4,7 @@ import {
   ArrowLeftEndOnRectangleIcon,
   ArrowLeftIcon,
   Bars3Icon,
-  BuildingStorefrontIcon,
+  AdjustmentsHorizontalIcon,
   ChartBarIcon,
   ChatBubbleBottomCenterTextIcon,
   DocumentArrowDownIcon,
@@ -54,7 +54,7 @@ const items = {
   products: { href: "/products", icon: Squares2X2Icon },
   users: { href: "/users", icon: UserGroupIcon },
   rewards: { href: "/rewards", icon: GiftIcon },
-  shop: { href: "/shop-details", icon: BuildingStorefrontIcon },
+  settings: { href: "/settings", icon: AdjustmentsHorizontalIcon },
   accounting: { href: "/orders/accounting", icon: DocumentArrowDownIcon },
   margin: { href: "/margin", icon: ChartBarIcon },
   galleries: { href: "/gallery/manage", icon: PhotoIcon },
@@ -77,7 +77,7 @@ const groups: Record<Area, { title?: string; items: Item[] }[]> = {
         "feedback",
       ],
     },
-    { title: "store", items: ["products", "users", "rewards", "shop"] },
+    { title: "store", items: ["products", "users", "rewards"] },
     { title: "finance", items: ["accounting", "margin"] },
   ],
   studio: [{ items: ["galleries", "purchases"] }],
@@ -275,6 +275,7 @@ function Menu({
               </Link>
             </li>
           )}
+          {area === "admin" && entry("settings")}
           {entry("account")}
           <li>
             <form action={logoutAction}>

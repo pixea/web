@@ -48,6 +48,7 @@ Refresh tools in the client after updating dev. The SDK on dev advertises 54 Adm
 
 ## Web-only behaviour
 
+- Staff use `shop_settings` to read opening hours, time limits, margin limits, payment methods and email texts, and `save_shop_setting` to replace one of them. The [same rules](../src/shop/settings/preferences.ts) apply on the website.
 - Staff use `dispatch_queue` to see what to pack and send, and `update_dispatch` to mark an order packed, unpack it, hand it over or mark it delivered. The [same rules](../src/shop/dispatch.ts) apply on the website. Handing over and delivery email the customer right away.
 - Staff use `production_queue` to see what is left to print and `update_production` to start, finish or reopen an item, report a spoiled print or mark it reprinted. The [same rules](../src/shop/print-queue.ts) apply on the website. Finishing the last item moves the order to dispatch and emails the customer immediately.
 - On the website a new order status waits five minutes before its email leaves, so staff can undo it. Both use [the same fulfilment operation](../src/shop/fulfilment.ts). `update_order` is already approved on Pixea, so its email leaves immediately and has no undo. There is no tool to undo or release a change made on the website.

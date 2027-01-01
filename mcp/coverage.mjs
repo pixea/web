@@ -67,7 +67,7 @@ export const coverage = [
     "Reports, promotions and product settings",
   ],
   ["admin", ["users", "users/[id]"], [], "Access administration"],
-  ["admin", ["shop-details"], [], "Contact and company details"],
+  ["admin", ["settings", "shop-details"], [], "Shop settings"],
   [
     "reviewer",
     [
@@ -164,8 +164,9 @@ const remote = {
       "manage_products save_product product_draft_schema draft_product delete_product",
     users: "users",
     "users/[id]": "users save_user delete_user customer_price",
-    "shop-details":
-      "shop_details check_shop_details save_shop_details save_delivery_settings shop_capabilities",
+    "shop-details": "shop_details",
+    settings:
+      "shop_settings save_shop_setting shop_details check_shop_details save_shop_details save_delivery_settings shop_capabilities",
   },
 };
 export const remoteCoverage = [
@@ -211,6 +212,11 @@ export const operations = {
     moderate_feedback: { action: ["publish", "hide"] },
     review_transfer: { kind: ["note", "close"] },
     record_payment: { method: ["collection", "transfer"] },
+    save_shop_setting: {
+      key: ["hours", "limits", "margin", "payments", "mails"],
+      value: null,
+      revision: null,
+    },
     update_dispatch: {
       operation: ["pack", "unpack", "hand_over", "delivered"],
       tracking: null,

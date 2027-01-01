@@ -39,7 +39,9 @@ export default async function AttentionPage({
   const sk = locale === "sk";
   const view = staff[locale];
   const query = await searchParams;
-  const { now, sources, limits, configured } = await checks(locale);
+  const { now, sources, limits, calendar } = await checks(locale);
+  const clock = (minutes: number) =>
+    Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
   const labels = attentionLabels(sk);
   const names = {
     replies: sk ? "správy zákazníkov" : "customer messages",
@@ -54,7 +56,7 @@ export default async function AttentionPage({
     .filter(
       ([key]) =>
         sources[key as keyof typeof sources] === undefined &&
-        (key !== "orders" || configured),
+        (key !== "orders" || limits),
     )
     .map(([, name]) => name);
   const present = new Set(
@@ -65,7 +67,7 @@ export default async function AttentionPage({
   const reason =
     query.reason && Object.hasOwn(labels, query.reason) ? query.reason : "";
   const hours = periods.find((item) => item === Number(query.hours)) ?? 0;
-  const groups = groupAttention(sources, reason, hours, now);
+  const groups = groupAttention(sources, reason, hours, now, calendar);
   const pages = Math.max(1, Math.ceil(groups.length / pageSize));
   const page = Math.min(
     pages,
@@ -84,7 +86,11 @@ export default async function AttentionPage({
     <Container mt="5" className="w-full">
       <PageHeading title={sk ? "Problémy" : "Problems"} />
       <div className="mt-2">
-        <WorkingHours now={now} {...workingHours(now)} locale={locale} />
+        <WorkingHours
+          now={now}
+          {...workingHours(now, calendar)}
+          locale={locale}
+        />
       </div>
       <form
         method="get"
@@ -169,7 +175,7 @@ export default async function AttentionPage({
                               title={format.format(new Date(item.since))}
                             >
                               <ClockIcon className="size-4" aria-hidden />
-                              {elapsed(now, item.since)}
+                              {elapsed(now, item.since, calendar)}
                             </time>
                           </p>
                         </div>
@@ -230,8 +236,15 @@ export default async function AttentionPage({
           </summary>
           <p className="mb-2 max-w-prose">
             {sk
-              ? "Keď ostane bez zmeny dlhšie, ako je uvedené. Počítame len pracovné hodiny, teda pondelok až piatok od 8:00 do 16:00 okrem sviatkov."
-              : "When nothing changes for longer than listed. Only working hours count, Monday to Friday 8:00 to 16:00 except Slovak holidays."}
+              ? `Keď ostane bez zmeny dlhšie, ako je uvedené. Počítame len otváracie hodiny, teda pondelok až piatok od ${clock(calendar.opens)} do ${clock(calendar.closes)} okrem sviatkov a voľna.`
+              : `When nothing changes for longer than listed. Only opening hours count, Monday to Friday ${clock(calendar.opens)} to ${clock(calendar.closes)} except Slovak holidays and days off.`}{" "}
+            <Link
+              prefetch={false}
+              href={{ pathname: "/settings", query: { section: "limits" } }}
+              className="text-link"
+            >
+              {sk ? "Zmeniť limity" : "Change the limits"}
+            </Link>
           </p>
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {Object.entries(limits ?? {}).map(([stage, hours]) => (
@@ -255,7 +268,7 @@ export default async function AttentionPage({
       )}
       <LiveRefresh />
       <div role="status" className="mt-5 space-y-1 text-sm text-gray-11">
-        {!configured && (
+        {!limits && (
           <p>
             {sk ? "Časové limity nie sú nastavené." : "Waiting limits are off."}
           </p>

@@ -35,7 +35,7 @@
       "orders": "Objednávky",
       "products": "Produkty",
       "users": "Používatelia",
-      "shop": "Údaje obchodu",
+      "settings": "Nastavenia",
       "dashboard": "Administrácia",
       "studio": "Štúdio",
       "galleries": "Moje galérie"
@@ -1113,7 +1113,7 @@
     "accounting": "Účtovníctvo",
     "margin": "Marža",
     "rewards": "Odmeny",
-    "shop": "Údaje obchodu",
+    "settings": "Nastavenia",
     "admin": "Administrácia",
     "studio": "Štúdio",
     "work": "Práca",
@@ -1150,6 +1150,7 @@
       "products": "Produkty",
       "users": "Používatelia",
       "finance": "Financie",
+      "settings": "Nastavenia",
       "galleries": "Galérie",
       "shop": "Obchod"
     },

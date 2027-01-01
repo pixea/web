@@ -11,7 +11,7 @@ import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import { can } from "@/lib/acl";
-import { businessCutoff, stageLimits } from "@/shop/attention";
+import { businessCutoff } from "@/shop/attention";
 import { copy, money } from "@/shop/copy";
 import {
   dispatchQueue,
@@ -20,6 +20,7 @@ import {
   type Parcel,
 } from "@/shop/dispatch-queue";
 import { heldChange } from "@/shop/held-change";
+import { activeLimits, readPreferences } from "@/shop/settings/preferences";
 import { staff } from "@/shop/staff-labels";
 import { plural } from "@/utils/plural";
 import { amount, OrderLink, size, Thumbnail } from "../print-parts";
@@ -91,7 +92,8 @@ export default async function DispatchPage({
   const held = await Promise.all(done.map(({ order }) => heldChange(order)));
   const undoable = done.filter((_, index) => held[index]);
 
-  const limits = stageLimits(process.env.PIXEA_ATTENTION_HOURS);
+  const preferences = await readPreferences(db);
+  const limits = activeLimits(preferences);
   const late = ({ order, since }: Parcel) => {
     const hours =
       order.status === "prepared"
@@ -99,7 +101,10 @@ export default async function DispatchPage({
         : order.status === "delivery"
           ? limits?.delivery
           : undefined;
-    return !!hours && Date.parse(since) <= businessCutoff(now, hours);
+    return (
+      !!hours &&
+      Date.parse(since) <= businessCutoff(now, hours, preferences.hours)
+    );
   };
   const time = new Intl.DateTimeFormat(locale, {
     day: "numeric",

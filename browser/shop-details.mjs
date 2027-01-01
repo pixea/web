@@ -77,8 +77,9 @@ test("an admin changes the shop's details in one place", async (t) => {
     await admin.locator("h1").getByText(role, { exact: true }).waitFor();
 
   const stale = await admin.context().newPage();
-  await stale.goto("/en/shop-details");
+  await stale.goto("/en/settings?section=contact");
   await admin.goto("/sk/udaje-obchodu");
+  await admin.waitForURL(origin + "/sk/nastavenia");
   const main = admin.locator("main");
   const review = main.getByRole("button", { name: "Skontrolovať zmeny" });
   const dialog = admin.getByRole("alertdialog");
@@ -94,10 +95,9 @@ test("an admin changes the shop's details in one place", async (t) => {
   await main.getByLabel("Telefón").fill("0903/123 456");
   await main.getByLabel("E-mail").fill("ahoj@example.com");
   await main.getByLabel("Ulica a číslo", { exact: true }).fill("Hlavná 1");
-  await main.getByLabel("Obchodné meno").fill("Nová Pixea, s.r.o.");
   await review.click();
   await dialog.getByText("Po zmene: +421 903 123 456").waitFor();
-  assert.equal(await dialog.locator("dt").count(), 4);
+  assert.equal(await dialog.locator("dt").count(), 3);
   await scan(admin);
   const save = dialog.getByRole("button", { name: "Zmeniť údaje" });
   assert.ok(await save.isDisabled());
@@ -107,8 +107,19 @@ test("an admin changes the shop's details in one place", async (t) => {
   );
   await dialog.getByRole("textbox").fill("Pixea");
   await save.click();
-  await main.getByText("História zmien").waitFor();
-  await main.getByText("Eva boss").waitFor();
+  await dialog.waitFor({ state: "detached" });
+
+  // The company has a section of its own and keeps the new contact.
+  await main.getByRole("link", { name: "Fakturačné údaje" }).click();
+  await main.getByLabel("Obchodné meno").fill("Nová Pixea, s.r.o.");
+  await review.click();
+  await dialog.getByText("Po zmene: Nová Pixea, s.r.o.").waitFor();
+  assert.equal(await dialog.locator("dt").count(), 1);
+  await dialog.getByRole("textbox").fill("Pixea");
+  await save.click();
+  await dialog.waitFor({ state: "detached" });
+  await main.getByRole("link", { name: "História zmien" }).click();
+  await main.getByText("Eva boss").first().waitFor();
   await scan(admin);
   for (const width of [320, 360, 375, 390]) {
     await admin.setViewportSize({ width, height: 780 });
@@ -137,6 +148,6 @@ test("an admin changes the shop's details in one place", async (t) => {
   await late.getByText(/Reload the page/).waitFor();
   assert.equal(
     await db.prepare("SELECT count(*) n FROM shopDetails").first("n"),
-    1,
+    2,
   );
 });

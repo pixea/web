@@ -13,8 +13,7 @@ export default function DeliveryForm({
 }) {
   const [status, submit, pending] = useActionState(saveDelivery, "");
   return (
-    <form action={submit} className="card my-5">
-      <h2>{sk ? "Doprava na Slovensku" : "Delivery in Slovakia"}</h2>
+    <form action={submit} className="card">
       <div className="grid gap-3 sm:grid-cols-3">
         {(["packeta", "dpd", "cod"] as const).map((field) => (
           <label key={field} className="grid gap-1 font-semibold">

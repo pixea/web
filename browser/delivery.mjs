@@ -192,7 +192,7 @@ test("admin delivery settings reach checkout and pickup has no COD charge", asyn
     pricingTests: true,
     points: [{ id: "123", label: "Test Packeta" }],
   });
-  await admin.goto("/sk/udaje-obchodu");
+  await admin.goto("/sk/nastavenia?section=delivery");
   const form = admin
     .locator("form")
     .filter({ has: admin.locator("textarea[name=locations]") });

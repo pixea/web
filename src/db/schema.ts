@@ -871,6 +871,20 @@ export const mcpDrafts = sqliteTable(
   ],
 );
 
+/** What admins set up themselves. The newest row of a key is in force and the
+ *  older ones are its history. */
+export const settingVersions = sqliteTable(
+  "settingVersion",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    key: text().notNull(),
+    value: json().notNull(),
+    changedBy: text().references(() => users.id, { onDelete: "set null" }),
+    changedAt: integer().notNull(),
+  },
+  (table) => [index("settingVersion_key").on(table.key, table.id)],
+);
+
 export const deliverySettings = sqliteTable("deliverySettings", {
   id: integer().primaryKey(),
   packeta: integer().notNull(),

@@ -23,11 +23,13 @@ const identity: FieldName[] = [
 ];
 
 export default function DetailsForm({
+  section,
   current,
   revision,
   locked,
   available,
 }: {
+  section: "contact" | "company";
   current: Values;
   revision: number;
   /** Invoices exist, so the company has to stay the same one. */
@@ -71,14 +73,17 @@ export default function DetailsForm({
       <form
         ref={form}
         noValidate
-        className="mt-6 grid gap-5"
+        className="grid gap-5"
         onChange={() => {
           setWrong([]);
           setMessage("");
         }}
         onSubmit={(event) => {
           event.preventDefault();
-          const values = Object.fromEntries(new FormData(event.currentTarget));
+          const values = {
+            ...current,
+            ...Object.fromEntries(new FormData(event.currentTarget)),
+          };
           setMessage("");
           start(async () => {
             const result = await checkDetails(values).catch(
@@ -103,53 +108,56 @@ export default function DetailsForm({
             {t("unavailable")}
           </p>
         )}
-        <div className="grid gap-5 lg:grid-cols-2">
-          <section className={group}>
-            <h2>{t("contact")}</h2>
-            {input("email", t("email"), {
-              type: "email",
-              maxLength: 254,
-            })}
-            {input("phone", t("phone"), { type: "tel", maxLength: 24 })}
-          </section>
-          <section className={group}>
-            <h2>{t("store")}</h2>
-            {input("shop.street", t("street"))}
-            <div className="grid grid-cols-[7rem_1fr] gap-3">
-              {input("shop.zip", t("zip"), { inputMode: "numeric" })}
-              {input("shop.city", t("city"), { maxLength: 60 })}
-            </div>
-          </section>
-        </div>
-        <section className={group}>
-          <h2>{t("company")}</h2>
-          <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-10">
-            <div className="grid content-start gap-4">
-              {input("seller.name", t("name"))}
-              {input("seller.street", t("sellerStreet"))}
-              <div className="grid grid-cols-[7rem_1fr] items-end gap-3">
-                {input("seller.zip", t("zip"), { inputMode: "numeric" })}
-                {input("seller.city", t("city"), { maxLength: 60 })}
-              </div>
-            </div>
-            <div className="grid content-start gap-4">
-              <div className="grid items-end gap-3 sm:grid-cols-3">
-                {input("seller.companyId", t("companyId"))}
-                {input("seller.taxId", t("taxId"))}
-                {input("seller.vatId", t("vatId"))}
-              </div>
-              <p className="text-sm text-[var(--muted)]">
-                {t(locked ? "locked" : "taxNote")}
-              </p>
-              {input("seller.register", t("register"), { maxLength: 160 })}
-              {input("registerUrl", t("registerUrl"), {
-                type: "url",
-                required: false,
-                maxLength: 300,
+        {section === "contact" && (
+          <div className="grid gap-5">
+            <section className={group}>
+              <h2>{t("contact")}</h2>
+              {input("email", t("email"), {
+                type: "email",
+                maxLength: 254,
               })}
-            </div>
+              {input("phone", t("phone"), { type: "tel", maxLength: 24 })}
+            </section>
+            <section className={group}>
+              <h2>{t("store")}</h2>
+              {input("shop.street", t("street"))}
+              <div className="grid grid-cols-[7rem_1fr] gap-3">
+                {input("shop.zip", t("zip"), { inputMode: "numeric" })}
+                {input("shop.city", t("city"), { maxLength: 60 })}
+              </div>
+            </section>
           </div>
-        </section>
+        )}
+        {section === "company" && (
+          <section className={group}>
+            <div className="grid gap-4">
+              <div className="grid content-start gap-4">
+                {input("seller.name", t("name"))}
+                {input("seller.street", t("sellerStreet"))}
+                <div className="grid grid-cols-[7rem_1fr] items-end gap-3">
+                  {input("seller.zip", t("zip"), { inputMode: "numeric" })}
+                  {input("seller.city", t("city"), { maxLength: 60 })}
+                </div>
+              </div>
+              <div className="grid content-start gap-4">
+                <div className="grid items-end gap-3 sm:grid-cols-3">
+                  {input("seller.companyId", t("companyId"))}
+                  {input("seller.taxId", t("taxId"))}
+                  {input("seller.vatId", t("vatId"))}
+                </div>
+                <p className="text-sm text-[var(--muted)]">
+                  {t(locked ? "locked" : "taxNote")}
+                </p>
+                {input("seller.register", t("register"), { maxLength: 160 })}
+                {input("registerUrl", t("registerUrl"), {
+                  type: "url",
+                  required: false,
+                  maxLength: 300,
+                })}
+              </div>
+            </div>
+          </section>
+        )}
         <div className="flex flex-row-reverse flex-wrap items-center gap-4">
           <Action type="submit" kind="main" disabled={pending || !available}>
             {t("review")}

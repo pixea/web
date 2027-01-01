@@ -74,12 +74,12 @@ export default async function DashboardPage() {
   }
   const sk = locale === "sk";
   const db = getDb().$client;
-  const [{ now, sources }, summary, open] = await Promise.all([
+  const [{ now, sources, calendar }, summary, open] = await Promise.all([
     checks(locale),
     overview(db),
     tickets(db, { open: true, page: 0, inbox: inboxEnabled() }),
   ]);
-  const issues = groupAttention(sources, "", 0, now);
+  const issues = groupAttention(sources, "", 0, now, calendar);
   const labels = attentionLabels(sk);
   const checked = Object.values(sources).some(Boolean);
   const { status } = copy[locale];
@@ -94,7 +94,11 @@ export default async function DashboardPage() {
     <Container className="w-full" mt="5">
       <LiveRefresh />
       <PageHeading title={sk ? "Prehľad" : "Dashboard"}>
-        <WorkingHours now={now} {...workingHours(now)} locale={locale} />
+        <WorkingHours
+          now={now}
+          {...workingHours(now, calendar)}
+          locale={locale}
+        />
       </PageHeading>
 
       <ul className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -181,7 +185,7 @@ export default async function DashboardPage() {
                       className="flex shrink-0 items-center gap-1 text-sm text-[var(--muted)]"
                     >
                       <ClockIcon aria-hidden className="size-4" />
-                      {elapsed(now, item.since)}
+                      {elapsed(now, item.since, calendar)}
                     </time>
                   </a>
                 </li>

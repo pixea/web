@@ -45,7 +45,7 @@ test("pages take their colours from the design tokens", () => {
 test("the admin and the studio use the shared look", () => {
   const files = globSync(
     pages +
-      "{dashboard,orders,products,users,rewards,margin,shop-details,gallery/manage}/**/*.tsx",
+      "{dashboard,orders,products,users,rewards,margin,settings,materials,gallery/manage}/**/*.tsx",
   );
   assert.ok(files.length > 40);
   for (const file of files) {

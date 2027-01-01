@@ -1,5 +1,5 @@
 import type { AttentionItem } from "./attention";
-import { businessMinutes } from "./attention";
+import { businessMinutes, type Calendar } from "./attention";
 
 /** What happened, and what the link next to it says. */
 export function attentionLabels(
@@ -56,8 +56,8 @@ export function attentionLabels(
   };
 }
 
-export function elapsed(now: number, since: string) {
-  const minutes = businessMinutes(Date.parse(since), now);
+export function elapsed(now: number, since: string, calendar?: Calendar) {
+  const minutes = businessMinutes(Date.parse(since), now, calendar);
   if (minutes < 1) return "< 1 min";
   if (minutes < 60) return minutes + " min";
   return Math.floor(minutes / 60) + " h";

@@ -10,6 +10,7 @@ export const areas = [
   "products",
   "users",
   "finance",
+  "settings",
   "galleries",
   "shop",
 ] as const;
@@ -25,6 +26,24 @@ type Change = { area: Area; kind: Kind; sk: string; en: string };
 export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
+  {
+    version: "0.10.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "settings",
+        kind: "new",
+        sk: "Údaje obchodu sú teraz v Nastaveniach, rozdelené do sekcií. Nové sú otváracie hodiny a voľno, časové limity, spôsoby platby, texty e-mailov, tím, prepojenia a spoločná história zmien.",
+        en: "Shop details moved to Settings, split into sections. New are opening hours and days off, time limits, payment methods, email texts, the team, connections and one history of changes.",
+      },
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Marža má farbu podľa hraníc, ktoré si nastavíte. Keď na ňu ukážete, vysvetlí sa a odkáže na nastavenie.",
+        en: "Margins are coloured by the limits you set. Point at one to see why and to get to the setting.",
+      },
+    ],
+  },
   {
     version: "0.9.0",
     date: "2027-01-01",

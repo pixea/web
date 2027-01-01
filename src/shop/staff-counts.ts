@@ -21,7 +21,10 @@ export async function staffCounts(): Promise<StaffCounts> {
   const [attention, review, production, dispatch, messages, feedback] =
     await Promise.all([
       checks("en")
-        .then(({ sources, now }) => groupAttention(sources, "", 0, now).length)
+        .then(
+          ({ sources, now, calendar }) =>
+            groupAttention(sources, "", 0, now, calendar).length,
+        )
         .catch(() => undefined),
       waitingForReview(getDb().$client).catch(() => undefined),
       inProduction(getDb().$client).catch(() => undefined),

@@ -1,3 +1,4 @@
+import { readPreferences } from "./settings/preferences";
 import { trackingNumber } from "./dispatch-queue";
 import { subscribed } from "./consent";
 import { stopLink } from "../../retention/reminder.mjs";
@@ -232,6 +233,18 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
           strong: true,
         };
     }
+  }
+
+  if (
+    !staff &&
+    !cancelled &&
+    !correction &&
+    !standalone &&
+    title !== letter.note &&
+    status !== "delivered"
+  ) {
+    const { mails } = await readPreferences(getDb().$client);
+    intro = mails[status][locale] || intro;
   }
 
   const personal = standalone || title === letter.note;

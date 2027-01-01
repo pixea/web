@@ -15,12 +15,13 @@ import { configured } from "@/shop/verteco/client";
 import {
   businessCutoff,
   receiptHours,
-  stageLimits,
   stages,
   type Stage,
   type AttentionItem,
+  type Calendar,
   type Sources,
 } from "@/shop/attention";
+import { activeLimits, readPreferences } from "@/shop/settings/preferences";
 
 function href(locale: Locales, id: string) {
   return getPathname({
@@ -71,6 +72,7 @@ async function stalled(
   locale: Locales,
   now: number,
   limits: Partial<Record<Stage, number>>,
+  calendar: Calendar,
 ): Promise<AttentionItem[]> {
   const active = Object.keys(limits) as Stage[];
   const entered = sql<string>`coalesce((
@@ -92,7 +94,7 @@ async function stalled(
         or(
           ...active.map((stage) => {
             const cutoff = new Date(
-              businessCutoff(now, limits[stage]!),
+              businessCutoff(now, limits[stage]!, calendar),
             ).toISOString();
             return and(
               eq(orders.status, stage),
@@ -245,11 +247,12 @@ async function invoiceReview(
 async function deliveryReview(
   locale: Locales,
   now: number,
+  calendar: Calendar,
 ): Promise<AttentionItem[] | undefined> {
   const rows = await deliveryFailures(
     getDb().$client,
     now,
-    businessCutoff(now, receiptHours),
+    businessCutoff(now, receiptHours, calendar),
   );
   if (!rows.length && !configured(process.env)) return;
   const sk = locale === "sk";
@@ -279,17 +282,20 @@ async function deliveryReview(
 
 export async function checks(locale: Locales) {
   const now = Date.now();
-  const setting = process.env.PIXEA_ATTENTION_HOURS;
-  const limits = stageLimits(setting);
+  const settings = await readPreferences(getDb().$client);
+  const limits = activeLimits(settings);
+  const calendar = settings.hours;
   const [mail, orders, bank, edits, replies, invoices, verteco] =
     await Promise.all([
       failedMail(locale, now).catch(() => undefined),
-      limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
+      limits
+        ? stalled(locale, now, limits, calendar).catch(() => undefined)
+        : undefined,
       bankReview(locale).catch(() => undefined),
       enabled() ? corrections(locale).catch(() => undefined) : undefined,
       customerReplies(locale).catch(() => undefined),
       invoiceReview(locale).catch(() => undefined),
-      deliveryReview(locale, now).catch(() => undefined),
+      deliveryReview(locale, now, calendar).catch(() => undefined),
     ]);
   const sources: Sources = {
     mail,
@@ -300,5 +306,5 @@ export async function checks(locale: Locales) {
     corrections: edits,
     replies,
   };
-  return { now, sources, limits, configured: setting !== "" };
+  return { now, sources, limits, calendar };
 }

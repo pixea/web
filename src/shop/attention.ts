@@ -2,7 +2,8 @@ import { stages } from "./sequence.ts";
 import { DateTime } from "luxon";
 
 const zone = "Europe/Bratislava";
-const hour = 3600000;
+const minute = 60_000;
+const hour = 60 * minute;
 const day = 24 * hour;
 const holidays = new Set([101, 106, 501, 705, 829, 1101, 1224, 1225, 1226]);
 
@@ -26,8 +27,19 @@ function easterSunday(year: number) {
   return Date.UTC(year, 2, 28 + c - weekday);
 }
 
-function workingDay(midnight: number) {
+/** When the shop works. Times are minutes after midnight, and closed days go
+ *  on top of weekends and public holidays. */
+export type Calendar = {
+  opens: number;
+  closes: number;
+  closed: { from: string; to: string }[];
+};
+export const usualHours: Calendar = { opens: 480, closes: 960, closed: [] };
+
+function workingDay(midnight: number, { closed }: Calendar) {
   const date = new Date(midnight);
+  const iso = date.toISOString().slice(0, 10);
+  if (closed.some(({ from, to }) => from <= iso && iso <= to)) return false;
   if (date.getUTCDay() === 0 || date.getUTCDay() === 6) return false;
   const year = date.getUTCFullYear();
   const key = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
@@ -43,12 +55,12 @@ function local(ms: number) {
     .toMillis();
 }
 
-function* shifts(now: number) {
+function* shifts(now: number, calendar: Calendar) {
   const end = local(now);
   for (let date = Math.floor(end / day) * day; date > 0; date -= day) {
-    if (!workingDay(date)) continue;
-    const open = date + 8 * hour;
-    const close = Math.min(end, date + 16 * hour);
+    if (!workingDay(date, calendar)) continue;
+    const open = date + calendar.opens * minute;
+    const close = Math.min(end, date + calendar.closes * minute);
     if (open < close) yield { open, close };
   }
 }
@@ -60,21 +72,25 @@ function instant(wall: number) {
 }
 
 /** Whether the shop works right now, and when that changes next. */
-export function workingHours(now: number) {
+export function workingHours(now: number, calendar = usualHours) {
   const wall = local(now);
   for (let date = Math.floor(wall / day) * day; ; date += day) {
-    if (!workingDay(date)) continue;
-    const start = date + 8 * hour;
-    const end = date + 16 * hour;
+    if (!workingDay(date, calendar)) continue;
+    const start = date + calendar.opens * minute;
+    const end = date + calendar.closes * minute;
     if (wall < start) return { open: false, change: instant(start) };
     if (wall < end) return { open: true, change: instant(end) };
   }
 }
 
-export function businessCutoff(now: number, hours: number) {
+export function businessCutoff(
+  now: number,
+  hours: number,
+  calendar = usualHours,
+) {
   if (!hours) return now;
   let left = hours * hour;
-  for (const { open, close } of shifts(now)) {
+  for (const { open, close } of shifts(now, calendar)) {
     if (left <= close - open)
       return DateTime.fromMillis(close - left, { zone: "utc" })
         .setZone(zone, { keepLocalTime: true })
@@ -84,10 +100,14 @@ export function businessCutoff(now: number, hours: number) {
   return 0;
 }
 
-export function businessMinutes(since: number, now: number) {
+export function businessMinutes(
+  since: number,
+  now: number,
+  calendar = usualHours,
+) {
   const start = local(since);
   let duration = 0;
-  for (const { open, close } of shifts(now)) {
+  for (const { open, close } of shifts(now, calendar)) {
     if (close <= start) break;
     duration += close - Math.max(start, open);
     if (open <= start) break;
@@ -154,8 +174,9 @@ export function groupAttention(
   reason: string,
   minHours: number,
   now: number,
+  calendar = usualHours,
 ) {
-  const cutoff = businessCutoff(now, minHours);
+  const cutoff = businessCutoff(now, minHours, calendar);
   const events = Object.values(sources)
     .flatMap((source) => source ?? [])
     .filter(

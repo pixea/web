@@ -4,6 +4,7 @@ import { shipping, merchant } from "./delivery";
 import { enabled } from "./invoices/ledger";
 import { packetaPoints } from "./packeta";
 import type { Shipping } from "./model";
+import { readPreferences } from "./settings/preferences";
 
 export const defaults = {
   packeta: 369,
@@ -36,14 +37,23 @@ export async function currentShipping(
       : live
         ? []
         : (sample?.points ?? legacy?.points ?? []);
-  const transfer = sample?.transfer ?? !!merchant();
+  const { payments } = await readPreferences(getDb().$client);
+  const transfer = sample?.transfer ?? (!!merchant() && payments.transfer);
+  // Somebody always has to be able to pay, so this one covers for the other.
+  const collection = payments.collection || !transfer;
   const available = transfer ? points : points.filter((p) => !p.noCod);
   return {
-    personal: { fee: 0, collection: 0 },
+    personal: { fee: 0, ...(collection && { collection: 0 }) },
     locations: settings.locations.map((label) => ({ id: label, label })),
-    courier: { fee: settings.dpd, collection: settings.cod },
+    courier: {
+      fee: settings.dpd,
+      ...(collection && { collection: settings.cod }),
+    },
     ...(available.length && {
-      zbox: { fee: settings.packeta, collection: settings.cod },
+      zbox: {
+        fee: settings.packeta,
+        ...(collection && { collection: settings.cod }),
+      },
     }),
     points: available,
     suggestions: legacy?.suggestions ?? [],

@@ -10,6 +10,8 @@ import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
+import { MarginLevel } from "@/components/margin-level";
+import { readPreferences } from "@/shop/settings/preferences";
 import { margin, marginReport, pageSize, type MarginRow } from "@/shop/margin";
 import { staff } from "@/shop/staff-labels";
 
@@ -40,6 +42,7 @@ export default async function MarginPage({
     locale,
     await searchParams,
   );
+  const { margin: limits } = await readPreferences(getDb().$client);
   const filter = report?.filter;
   const page = report?.page ?? 1;
   const view = report?.showWaste
@@ -47,10 +50,6 @@ export default async function MarginPage({
     : report?.missing
       ? "missing"
       : "all";
-  const number = new Intl.NumberFormat(locale, {
-    style: "percent",
-    maximumFractionDigits: 1,
-  });
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeZone: "Europe/Bratislava",
@@ -144,8 +143,8 @@ export default async function MarginPage({
                 <>
                   {money(value.cents, locale)}
                   {value.ratio !== null && (
-                    <span className="ml-1 font-normal text-gray-11 sm:ml-0 sm:block">
-                      {number.format(value.ratio)}
+                    <span className="ml-2 sm:ml-0 sm:mt-1 sm:block">
+                      <MarginLevel ratio={value.ratio} limits={limits} />
                     </span>
                   )}
                 </>

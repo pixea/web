@@ -3,6 +3,13 @@ import {
   savedDelivery,
 } from "@/shop/current-shipping";
 import { saveDelivery } from "@/shop/settings/delivery";
+import { savePreferenceAction } from "@/shop/settings/preference-actions";
+import {
+  preferenceHistory,
+  preferenceKeys,
+  readPreferences,
+  revisionOf,
+} from "@/shop/settings/preferences";
 import { checkDetails, saveDetails } from "@/shop/settings/actions";
 import { readSettings } from "@/shop/settings/read";
 import { fields, type Values } from "@/shop/settings/fields";
@@ -190,6 +197,46 @@ export const adminTools = [
     },
   ),
   tool(
+    "shop_settings",
+    "Read opening hours (minutes after midnight, extra days off), order time limits in opening hours, margin limits in percent, payment methods and email texts, each with the revision needed to save it.",
+    {},
+    "read",
+    async () => {
+      const [values, changes] = await Promise.all([
+        readPreferences(db()),
+        preferenceHistory(db()),
+      ]);
+      return {
+        settings: preferenceKeys.map((key) => ({
+          key,
+          value: values[key],
+          revision: revisionOf(changes, key),
+        })),
+        history: changes.slice(0, 20),
+      };
+    },
+  ),
+  tool(
+    "save_shop_setting",
+    "Replace one whole setting from shop_settings after administrator review. Payment methods, opening hours and email texts affect customers right away.",
+    {
+      key: z.enum(["hours", "limits", "margin", "payments", "mails"]),
+      value: record,
+      revision: z.int().min(0),
+    },
+    "review",
+    async (a) => {
+      const result = await savePreferenceAction(a.key, a.value, a.revision);
+      if (result !== "saved")
+        throw new Problem(
+          result === "invalid"
+            ? "Invalid value. Read shop_settings for its form."
+            : "The setting changed or could not be saved. Read shop_settings again.",
+        );
+      return { saved: true };
+    },
+  ),
+  tool(
     "save_delivery_settings",
     "Replace Slovak shipping prices in euro cents and all free pickup locations after administrator review.",
     {
@@ -362,8 +409,14 @@ export const adminTools = [
     { reason: optional, hours: z.int().min(0).max(168).default(0), page },
     "read",
     async (a, c) => {
-      const { now, sources, limits } = await checks(c.locale);
-      const rows = groupAttention(sources, a.reason || "", a.hours, now);
+      const { now, sources, limits, calendar } = await checks(c.locale);
+      const rows = groupAttention(
+        sources,
+        a.reason || "",
+        a.hours,
+        now,
+        calendar,
+      );
       return {
         limits,
         items: rows.slice((a.page - 1) * 40, a.page * 40),

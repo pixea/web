@@ -11,7 +11,7 @@ import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import { can } from "@/lib/acl";
-import { businessCutoff, stageLimits } from "@/shop/attention";
+import { businessCutoff } from "@/shop/attention";
 import { elapsed } from "@/shop/attention-labels";
 import { heldChange } from "@/shop/held-change";
 import { archiveLimits, archiveUrl } from "@/shop/print-archive";
@@ -22,6 +22,7 @@ import {
   type Job,
   type PrintOrder,
 } from "@/shop/print-queue";
+import { activeLimits, readPreferences } from "@/shop/settings/preferences";
 import { staff } from "@/shop/staff-labels";
 import { plural } from "@/utils/plural";
 import { amount, OrderLink, size, Thumbnail } from "../print-parts";
@@ -91,8 +92,9 @@ export default async function ProductionPage({
     ),
   );
 
-  const hours = stageLimits(process.env.PIXEA_ATTENTION_HOURS)?.processed;
-  const cutoff = hours && businessCutoff(now, hours);
+  const preferences = await readPreferences(getDb().$client);
+  const hours = activeLimits(preferences)?.processed;
+  const cutoff = hours && businessCutoff(now, hours, preferences.hours);
   const late = (order: PrintOrder) =>
     !!cutoff && Date.parse(order.since) <= cutoff;
   const lateOrders = new Set(
@@ -193,7 +195,7 @@ export default async function ProductionPage({
                 </p>
                 <p className="text-sm text-[var(--muted)]">
                   {(sk ? "Vo výrobe " : "In production for ") +
-                    elapsed(now, order.since) +
+                    elapsed(now, order.since, preferences.hours) +
                     (sk ? " pracovného času" : " of working time")}
                   {order.jobs.length > 1 &&
                     (sk

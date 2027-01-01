@@ -163,3 +163,29 @@ fieldset.card > legend:not(.sr-only) {
   border-color: var(--link);
   color: var(--link);
 }
+
+/* The three levels have to be told apart at a glance, so they differ in
+   lightness as well as in hue. */
+.margin-level {
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  border-radius: 0.625rem;
+  padding: 0 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.margin-level[data-level="good"] {
+  background: #d3f0e0;
+  color: #06452a;
+}
+.margin-level[data-level="middle"] {
+  background: #ffdf85;
+  color: #4d3800;
+}
+.margin-level[data-level="low"] {
+  background: #a50d25;
+  color: #fff;
+}
