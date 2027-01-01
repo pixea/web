@@ -17,6 +17,7 @@ export function printOptions(product: Product) {
   return {
     id: product.id,
     name: product.name,
+    image: product.image,
     files: product.files,
     size: product.size,
     configuration: product.configuration.map((option) =>

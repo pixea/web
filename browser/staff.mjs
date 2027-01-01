@@ -606,7 +606,7 @@ test("private print queue, original downloads and independent payment records", 
     name: "IMG_4560.jpg",
     s3Key: "job/" + crypto.randomUUID(),
     size: image.length,
-    metadata: { width: 640, height: 427 },
+    metadata: { width: 1920, height: 1282 },
     crop: { x: 40, y: 50 },
   };
   await photos.put("original/" + portrait.s3Key, image);
@@ -649,7 +649,7 @@ test("private print queue, original downloads and independent payment records", 
       await dialog
         .locator('img[src$="?line=0&photo=1"]')
         .evaluate((image) => image.decode());
-      assert.match(await dialog.innerText(), /20 px.*591 × 427 px/s);
+      assert.match(await dialog.innerText(), /58 px.*1775 × 1282 px/s);
       assert.match(await dialog.innerText(), /Copies: 3|Počet kópií: 3/);
     }
     const position = dialog.getByText(width === 320 ? "3 / 3" : "2 / 3", {

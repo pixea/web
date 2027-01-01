@@ -68,7 +68,7 @@
   transform: skewX(-16deg) rotate(4deg);
 }
 .finish-wipe .p3-light::before {
-  background: radial-gradient(closest-side, #ffffff52, transparent);
+  background: radial-gradient(closest-side, #ffffff20, transparent);
   filter: none;
   transform: scale(1.9);
 }

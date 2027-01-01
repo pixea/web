@@ -272,7 +272,7 @@ test("slow page changes show the loading bar, then it goes back up", async (t) =
   await bar("up");
 });
 
-test("the home page shows a visitor's own photo without sending it", async (t) => {
+test("the product page shows a visitor's own photo without sending it", async (t) => {
   const { origin, close } = await startShop({ preview: true });
   t.after(close);
   const browser = await chromium.launch({
@@ -288,14 +288,13 @@ test("the home page shows a visitor's own photo without sending it", async (t) =
     page.on("request", (request) => {
       if (request.method() !== "GET") sent.push(request.url());
     });
-    await page.goto(origin + path + "/design/home");
+    await page.goto(origin + path + "/design/product");
     await page.waitForLoadState("networkidle");
     const part = page.locator(".size-try");
     await part.locator("[role=group] button").first().click();
     const sheet = part.locator(".room-a4");
-    const compare = part.getByRole("button", { name: /A4/, pressed: false });
-    assert.equal(await sheet.isVisible(), false);
-    await compare.click();
+    const compare = part.getByRole("button", { name: /A4/, pressed: true });
+    await compare.waitFor();
     await sheet.waitFor();
     await part.getByRole("button", { name: /A4/, pressed: true }).click();
     await sheet.waitFor({ state: "hidden" });
@@ -416,7 +415,7 @@ test("a product turns by dragging, on touch and from the keyboard", async (t) =>
   }
 });
 
-test("the home page shows every size in each surface, then the three steps", async (t) => {
+test("home previews separate products without a size comparison", async (t) => {
   const { origin, close } = await startShop({ preview: true });
   t.after(close);
   const browser = await chromium.launch({
@@ -426,21 +425,52 @@ test("the home page shows every size in each surface, then the three steps", asy
   for (const [path, looks, title, steps] of [
     [
       "/en",
-      ["Glossy photo", "Matte photo", "Canvas", "Panel"],
-      "Every size, every surface",
+      ["Glossy photo", "Matte photo"],
+      "Products and sizes",
       "Three steps and you’re done",
     ],
     [
       "/sk",
-      ["Lesklá fotka", "Matná fotka", "Fotoplátno", "Panel"],
-      "Všetky rozmery aj povrchy",
+      ["Lesklá fotka", "Matná fotka"],
+      "Rôzne produkty a rozmery",
       "Tri kroky a hotovo",
     ],
   ]) {
     const page = await browser.newPage();
     await page.goto(origin + path + "/design/home");
     await page.waitForLoadState("networkidle");
-    const range = page.locator(".range");
+    const ranges = page.locator(".range");
+    assert.equal(await ranges.count(), 4);
+    for (const [i, material] of ["panel", "canvas"].entries()) {
+      const row = ranges.nth(i);
+      assert.equal(await row.locator(`[data-material=${material}]`).count(), 3);
+      await row.getByRole("button").last().click();
+      await row.locator(".range-wall > .photo").waitFor();
+    }
+    const magnets = ranges.last();
+    assert.equal(
+      await magnets.locator("h2").textContent(),
+      path === "/sk" ? "Magnetky" : "Photo magnets",
+    );
+    assert.doesNotMatch(await magnets.innerText(), /Pripravujeme|Coming soon/);
+    const magnet = magnets.locator('[data-material="magnet"]').first();
+    assert.equal(await magnet.locator(".p3-side").count(), 4);
+    assert.ok(
+      await magnet
+        .locator(".p3-side")
+        .first()
+        .evaluate((el) => el.offsetWidth > 0),
+    );
+    assert.equal(
+      await magnet
+        .locator(".p3-front")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(23, 24, 26)",
+    );
+    await magnets.getByRole("button").last().click();
+    assert.equal(await magnet.getAttribute("data-finish"), "matte");
+    assert.equal(await page.locator('#sizes, a[href$="#sizes"]').count(), 0);
+    const range = ranges.nth(2);
     for (const [index, look] of looks.entries()) {
       const button = range.getByRole("button", { name: look, exact: true });
       await button.click();
@@ -449,22 +479,15 @@ test("the home page shows every size in each surface, then the three steps", asy
         [
           "[data-material=paper][data-finish=glossy]",
           "[data-material=paper][data-finish=matte]",
-          "[data-material=canvas]",
-          "[data-material=panel]",
         ][index],
       );
-      assert.equal(await prints.count(), 4);
-      const [small, large] = [
-        await prints.first().evaluate((el) => el.offsetHeight),
-        await prints.last().evaluate((el) => el.offsetHeight),
-      ];
-      // 15 and 90 cm, at the same scale.
-      assert.ok(Math.abs(large / small - 6) < 0.3, `${large} / ${small}`);
+      assert.equal(await prints.count(), 3);
     }
     const headings = await page
       .getByRole("heading", { level: 2 })
       .allInnerTexts();
-    assert.deepEqual(headings.slice(0, 2), [title, steps]);
+    assert.ok(!headings.includes(title));
+    assert.ok(headings.includes(steps));
     await page.close();
   }
 });

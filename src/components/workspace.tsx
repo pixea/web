@@ -406,7 +406,7 @@ export function Workspace({
   const counts = useCounts(area);
   const active =
     pathname === "/auth"
-      ? area === "studio" && tab !== "account"
+      ? area === "studio" && tab !== "account" && tab !== "mcp"
         ? "purchases"
         : "account"
       : itemAt(pathname);

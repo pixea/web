@@ -231,7 +231,7 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       const { IMAGES } = await mf.getBindings();
       const info = await IMAGES.info(thumbnail.body);
       assert.equal(info.width, 256);
-      assert.equal(info.height, 256);
+      assert.ok(Math.abs(info.height - (info.width * 2) / 3) <= 1);
       assert.equal((await other(path)).status, 404);
     },
   );

@@ -68,7 +68,7 @@ export default function MobileMenu({
                 ) : (
                   <span className="flex h-12 w-[4.5rem] shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--link)]">
                     <MaterialIcon
-                      material={materialOf(image)}
+                      material={materialOf(image, name)}
                       className="size-6"
                     />
                   </span>

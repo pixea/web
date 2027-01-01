@@ -54,7 +54,8 @@ export function HowItWorks() {
           />
           <div className="p-5 md:p-6">
             <h3 className="text-lg font-bold leading-snug">
-              {index + 1}. {print(`steps.${step}`)}
+              {index + 1}.{" "}
+              {step === "files" ? t("filesAndPrint") : print(`steps.${step}`)}
             </h3>
             <p className="mt-1 text-pretty text-[var(--muted)]">
               {t(`stepText.${step}`)}

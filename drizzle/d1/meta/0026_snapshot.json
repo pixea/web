@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "353fa08a-0626-459b-b684-ee783ac0b714",
+  "id": "2dba5b18-573d-46df-b6e9-b81ac612d041",
   "prevId": "4468e912-f01b-464f-9eb8-fcdd1680406e",
   "tables": {
     "accountingReport": {
@@ -1842,6 +1842,44 @@
         }
       }
     },
+    "mcpBeta": {
+      "name": "mcpBeta",
+      "columns": {
+        "userId": {
+          "name": "userId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mcpBeta_userId_user_id_fk": {
+          "name": "mcpBeta_userId_user_id_fk",
+          "tableFrom": "mcpBeta",
+          "tableTo": "user",
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "mcpDraft": {
       "name": "mcpDraft",
       "columns": {
@@ -2010,6 +2048,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "betaUserId": {
+          "name": "betaUserId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -2034,6 +2079,13 @@
           ],
           "isUnique": true
         },
+        "mcpGrant_beta": {
+          "name": "mcpGrant_beta",
+          "columns": [
+            "betaUserId"
+          ],
+          "isUnique": false
+        },
         "mcpGrant_owner": {
           "name": "mcpGrant_owner",
           "columns": [
@@ -2049,7 +2101,21 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "mcpGrant_betaUserId_mcpBeta_userId_fk": {
+          "name": "mcpGrant_betaUserId_mcpBeta_userId_fk",
+          "tableFrom": "mcpGrant",
+          "tableTo": "mcpBeta",
+          "columnsFrom": [
+            "betaUserId"
+          ],
+          "columnsTo": [
+            "userId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -3569,45 +3635,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "staffAlert": {
-      "name": "staffAlert",
-      "columns": {
-        "userId": {
-          "name": "userId",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created": {
-          "name": "created",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "staffAlert_userId_user_id_fk": {
-          "name": "staffAlert_userId_user_id_fk",
-          "tableFrom": "staffAlert",
-          "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

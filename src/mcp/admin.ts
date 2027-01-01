@@ -108,7 +108,8 @@ import { changeRefund } from "@/shop/refunds/actions";
 import * as production from "@/shop/production";
 import { version, visibleReleases } from "@/changelog";
 import { auth } from "@/auth";
-import { db } from "./oauth";
+import { betaMember, db } from "./oauth";
+import { mcpMember } from "@/db/permissions";
 import {
   form,
   id,
@@ -150,7 +151,11 @@ const getUser = async (userId: string) => {
       where: eq(users.id, userId),
     }),
   );
-  return { ...user, roles: assignedRoles(user.roles) };
+  return {
+    ...user,
+    roles: assignedRoles(user.roles),
+    mcpBeta: await betaMember({ ...user, verified: !!user.emailVerified }),
+  };
 };
 const getProduct = async (productId: string) =>
   required(
@@ -1006,7 +1011,7 @@ export const adminTools = [
   ),
   tool(
     "users",
-    "List accounts or inspect a specific user with roles, studio and agreed prices.",
+    "List accounts or inspect a specific user with roles, MCP beta membership, studio and agreed prices.",
     { userId: id.optional(), page, search: optional },
     "read",
     async (a) => {
@@ -1014,7 +1019,7 @@ export const adminTools = [
         return {
           profile: await getUser(a.userId),
           studio: await getDb().query.photographers.findFirst({
-            columns: { enabled: false, logo: false },
+            columns: { logo: false },
             where: eq(photographers.userId, a.userId),
           }),
           prices: await getDb().query.customerPrices.findMany({
@@ -1025,11 +1030,12 @@ export const adminTools = [
       return (
         await db()
           .prepare(
-            "SELECT id,name,email,roles,updated FROM user WHERE instr(lower(coalesce(name,'')||' '||coalesce(email,'')),lower(?))>0 ORDER BY created DESC,id LIMIT 40 OFFSET ?",
+            `SELECT id,name,email,roles,updated,${mcpMember} AS mcpBeta FROM user WHERE instr(lower(coalesce(name,'')||' '||coalesce(email,'')),lower(?))>0 ORDER BY created DESC,id LIMIT 40 OFFSET ?`,
           )
           .bind(q, (a.page - 1) * 40)
-          .all<{ roles: string | null }>()
-      ).results.map(({ roles, ...account }) => ({
+          .all<{ roles: string | null; mcpBeta: number }>()
+      ).results.map(({ roles, mcpBeta, ...account }) => ({
+        mcpBeta: Boolean(mcpBeta),
         ...account,
         roles: assignedRoles(roles ? JSON.parse(roles) : null),
       }));
@@ -1037,11 +1043,12 @@ export const adminTools = [
   ),
   tool(
     "save_user",
-    "Edit an account. Pass updated and the complete roles list including customer. Admin and photographer require a verified email. Removing photographer permanently revokes shared gallery links.",
+    "Edit an account. Pass updated and the complete roles list including customer. Admin, photographer and mcpBeta require a verified email. Set mcpBeta to invite or remove an account. Removal revokes production connections. Omit to keep membership. Removing photographer permanently revokes shared gallery links.",
     {
       userId: id,
       updated: id,
       roles: z.array(z.enum(accountRoles)).min(1).max(accountRoles.length),
+      mcpBeta: z.boolean().optional(),
       email: z.email(),
       name: optional,
       phone: optional,
@@ -1060,6 +1067,7 @@ export const adminTools = [
     async (a) => {
       const u = await getUser(a.userId);
       const data = form({ ...u, ...u.address, ...a, id: u.id });
+      if (a.mcpBeta === undefined) data.delete("mcpBeta");
       data.delete("roles");
       a.roles.forEach((role) => data.append("roles", role));
       return saveUserAction(null, data);

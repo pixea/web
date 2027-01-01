@@ -41,10 +41,14 @@ export function HomeHero({ children }: { children: ReactNode }) {
             />
           </div>
           <div className="hero-fly hero-paper">
-            <Print3D src={family} material="paper" sizes="240px" />
+            <Print3D src="/design/dog.jpg" material="paper" sizes="240px" />
           </div>
           <div className="hero-fly hero-paper hero-paper-2">
-            <Print3D src={butterfly} material="paper" sizes="240px" />
+            <Print3D
+              src="/design/sunset.jpg"
+              material="paper"
+              sizes="240px"
+            />
           </div>
         </div>
       </Tilt>

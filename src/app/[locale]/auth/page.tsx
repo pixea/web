@@ -1,5 +1,7 @@
 import { can } from "@/lib/acl";
-import { cookies } from "next/headers";
+import { allowed, betaMember, enabled, type Audience } from "@/mcp/oauth";
+import { servers } from "@/mcp/identity";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Container } from "@radix-ui/themes";
 
@@ -82,6 +84,23 @@ const AuthPage = async ({
     .bind(id)
     .first());
 
+  // Only advertise an enabled issuer on its own host. Never build a
+  // production connection URL from a studio domain or forwarded host.
+  const host = (await headers()).get("host");
+  const issuer =
+    host === "pixea.sk" || host === "dev.pixea.sk"
+      ? new URL("https://" + host)
+      : host && /^(localhost|127\.0\.0\.1):[0-9]{1,5}$/.test(host)
+        ? new URL("http://" + host)
+        : undefined;
+  const connections: { server: Audience; url: string }[] = [];
+  if (issuer && enabled(issuer) && (await betaMember(session.user))) {
+    for (const server of Object.keys(servers) as Audience[]) {
+      if (await allowed(server, session.user))
+        connections.push({ server, url: issuer.origin + "/mcp/" + server });
+    }
+  }
+
   return (
     <Container className="w-full">
       <section className="my-5 sm:my-10">
@@ -107,8 +126,11 @@ const AuthPage = async ({
               />
             )
           }
+          connections={connections}
         >
-          {tab !== "account" && <History user={session.user} />}
+          {tab !== "account" && tab !== "mcp" && (
+            <History user={session.user} />
+          )}
         </Profile>
       </section>
     </Container>

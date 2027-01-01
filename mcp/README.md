@@ -6,17 +6,25 @@ The web app and MCP tools call the same TypeScript operations. The operations ow
 
 ## Private production
 
-Only existing approved storefront testers can authorize a client. Sign in at [Pixea](https://pixea.sk/en/auth), then add a remote Streamable HTTP server with OAuth and dynamic registration. Select the connection you need.
+Production requires both access to the private storefront and an invitation for a verified Pixea account. The storefront and Pixea email addresses can differ. Sign in at [Pixea](https://pixea.sk/en/auth) with the invited account, then add a remote Streamable HTTP server with OAuth and dynamic registration. Guest carts are available on dev only.
 
 | Connection | Server | Who can approve |
 | --- | --- | --- |
-| Customer | `https://pixea.sk/mcp/customer` | A verified customer or the guest cart in this browser |
-| Studio | `https://pixea.sk/mcp/studio` | A verified account with Photographer |
-| Admin | `https://pixea.sk/mcp/admin` | A verified account with Admin |
+| Customer | `https://pixea.sk/mcp/customer` | Any invited, verified Pixea account |
+| Studio | `https://pixea.sk/mcp/studio` | An invited account with Photographer |
+| Admin | `https://pixea.sk/mcp/admin` | An invited account with Admin |
 
-The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Revoke active grants as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
+The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Remove the account from the beta as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
+
+### Managing invitations
+
+[Migration 0026](../drizzle/d1/0026_mcp_beta.sql) starts with an empty list. In **Users**, open a verified account, select **MCP private beta** and save. The badge in the list is searchable. The reviewed Admin tool `save_user` accepts the same optional `mcpBeta` boolean. The `users` tool reports membership. Keep the roster out of Git. Membership belongs to one environment and grants no roles or Cloudflare access.
+
+Invited people can open **My account → MCP** for their available servers, copy a URL, follow the ChatGPT or Gemini instructions and manage their connections. Pre-beta production connections need new consent. Clearing the checkbox or changing the verified address revokes production grants, outstanding approvals and connection drafts. Reinviting the account requires new consent.
 
 ## Connect on dev
+
+Dev uses its own membership list for the setup tab. Its existing guest and verified role-based flows stay available for testing.
 
 Use one remote Streamable HTTP connection per audience. Choose OAuth with dynamic registration. The dev issuer accepts ChatGPT and Google account-linking redirects. The browser step still requires Cloudflare Access. First sign in to [the dev site](https://dev.pixea.sk/en/auth) as the intended tester. Approve only the requested audience and expected callback. A customer can instead connect a guest cart from the same browser.
 
@@ -66,12 +74,12 @@ For other actions or missing evidence, keep checking while the state is `process
 
 ## Deployment and verification
 
-1. Use the normal reviewed main deployment. [Migration 0021](../drizzle/d1/0021_mcp_connections.sql) creates the grant and review tables. [Migration 0022](../drizzle/d1/0022_mcp_drafts.sql) adds private draft transfers. Both preserve legacy dev records. [preview.sql](preview.sql) is a test fixture for that legacy schema. Never apply it manually to production.
+1. Use the normal reviewed main deployment. [Migration 0021](../drizzle/d1/0021_mcp_connections.sql) creates the grant and review tables. [Migration 0022](../drizzle/d1/0022_mcp_drafts.sql) adds private draft transfers. [Migration 0026](../drizzle/d1/0026_mcp_beta.sql) ties live grants to invited logins. These migrations preserve legacy dev records. [preview.sql](preview.sql) is a test fixture for that legacy schema. Never apply it manually to production.
 2. Verify the commit, Worker version, DB fingerprint, D1 journal and each environment's bindings. Production requires `PIXEA_MCP=private`, the production environment, the exact apex origin and the rate limiter. The dev issuer works only on `dev.pixea.sk`. Feature previews stay closed.
 3. On the existing private storefront Access application, preserve all policies and the Resend webhook. The only additional public overrides are the exact [machinePaths](paths.mjs). No wildcard or browser path is required. Discovery and registration are public. Tool calls require a scoped bearer token. Browser consent, approvals and uploads require Access. Check each challenge, issuer, registration, protected redirect and an unauthenticated tool call. Use disposable storage for approved writes.
 4. To stop external access immediately, remove only those machine path overrides. Preserve the webhook and the tester policy. Verify Access redirects. Disable the production binding on the next release to stop even authenticated use. Revoke outstanding grants before reopening if needed. Leave the additive schema in place.
 
-After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. Worker tests skip when the bundle is absent. Production-mode tests cover the disabled default, explicit private rollout, signed browser consent, expiry, revocation and host isolation. They use local signing fixtures and a disposable Worker.
+After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. Worker tests skip when the bundle is absent. Production-mode tests cover the disabled default, explicit private rollout, signed browser consent, invitation checks, role changes, expiry, removal, revocation and host isolation. They use local signing fixtures and a disposable Worker.
 
 After Allow or Decline, the Pixea page opens the registered OAuth callback automatically. If automatic navigation is disabled, use **Continue** on that page. Start a fresh connection if the two-minute code has expired.
 

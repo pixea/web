@@ -19,13 +19,16 @@ type Profile = Omit<
 export default function UserForm({
   user,
   verified,
+  mcpBeta,
 }: {
   user: Profile;
   verified: boolean;
+  mcpBeta: boolean;
 }) {
   const t = useTranslations("Users");
   const role = useTranslations("Header.role");
   const [selected, setSelected] = useState(user.roles);
+  const [invited, setInvited] = useState(mcpBeta);
   const [email, setEmail] = useState(user.email);
   const removing =
     user.roles.includes("photographer") && !selected.includes("photographer");
@@ -73,6 +76,12 @@ export default function UserForm({
         )
           return;
         if (removing && !window.confirm(t("revoke"))) return;
+        if (
+          mcpBeta &&
+          !(available && invited) &&
+          !window.confirm(t("removeBeta"))
+        )
+          return;
         setChanged(false);
         startTransition(() => action(data));
       }}
@@ -125,6 +134,32 @@ export default function UserForm({
         {removing && (
           <p role="alert" className="mt-3 text-red-11">
             {t("revoke")}
+          </p>
+        )}
+      </fieldset>
+      <fieldset disabled={pending} className="card">
+        <legend>{t("beta")}</legend>
+        <input
+          type="hidden"
+          name="mcpBeta"
+          value={String(available && invited)}
+        />
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-5 shrink-0 accent-[var(--action)]"
+            disabled={!available}
+            checked={available && invited}
+            onChange={(e) => setInvited(e.target.checked)}
+          />
+          {t("inviteBeta")}
+        </label>
+        <p className="ml-8 mt-1 font-normal text-[var(--muted)]">
+          {available ? t("betaHint") : t("betaVerified")}
+        </p>
+        {mcpBeta && !(available && invited) && (
+          <p className="ml-8 mt-2 text-[var(--danger)]" role="alert">
+            {t("removeBeta")}
           </p>
         )}
       </fieldset>

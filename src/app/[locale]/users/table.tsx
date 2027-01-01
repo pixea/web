@@ -16,7 +16,7 @@ import { ActionState } from "@/lib/utils";
 type Row = Pick<
   User,
   "id" | "email" | "roles" | "name" | "company" | "created" | "updated"
-> & { verified: Date | null };
+> & { verified: Date | null; mcpBeta: boolean };
 
 const UsersTable = ({ users }: { users: Row[] }) => {
   const t = useTranslations("Users");
@@ -38,6 +38,7 @@ const UsersTable = ({ users }: { users: Row[] }) => {
             user.name,
             user.email,
             user.company,
+            user.mcpBeta ? t("beta") : "",
             ...roles(user).map((key) => role(key)),
           ].join(" ")
         }
@@ -60,6 +61,7 @@ const UsersTable = ({ users }: { users: Row[] }) => {
               <Status>
                 {roles(user)
                   .map((key) => role(key))
+                  .concat(user.mcpBeta ? t("beta") : [])
                   .join(" · ")}
               </Status>
               {!user.verified && (
