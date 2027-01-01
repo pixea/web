@@ -3,7 +3,7 @@ import { download } from "@/shop/download";
 import { auth } from "@/auth";
 import { getPhotos } from "@/utils/s3";
 import { findOrder } from "@/shop/orders";
-import { fitsZip, printFile, streamArchive } from "@/shop/archive";
+import { archiveLength, printFile, streamArchive } from "@/shop/archive";
 import { staff } from "@/shop/staff-labels";
 import { missingPhotos, printJob } from "@/shop/print-job";
 
@@ -37,7 +37,8 @@ export async function GET(
 
   if (query.get("archive") === "1") {
     const { entries, originals } = printJob(order, locale);
-    if (!fitsZip(entries))
+    const length = archiveLength(entries);
+    if (length === undefined)
       return new Response(staff[locale].large, { status: 413, headers });
     if (!originals.length || (await missingPhotos(originals)).size) {
       return new Response(staff[locale].incomplete, { status: 409, headers });
@@ -50,6 +51,7 @@ export async function GET(
       headers: {
         ...headers,
         "Content-Type": "application/zip",
+        "Content-Length": String(length),
         "Content-Disposition": `attachment; filename="Pixea-${order.reference}.zip"`,
       },
     });

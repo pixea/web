@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import getDb from "@/db";
 import { galleryPhotos } from "@/db/schema";
-import { fitsZip, photoFilename, streamArchive } from "@/shop/archive";
+import { archiveLength, photoFilename, streamArchive } from "@/shop/archive";
 import { managedGallery, originals, sharedGallery } from "@/studios/server";
 import { keyFor, selectPhotos, splitDelivery } from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
@@ -136,8 +136,10 @@ export async function GET(request: Request, { params }: Context) {
     const object = await bucket.get(
       (preview ? "thumbnail/" : "original/") + keyFor(id, photo.id),
     );
-    if (!object || (!preview && object.size !== photo.size))
+    if (!object || (!preview && object.size !== photo.size)) {
+      await object?.body.cancel();
       return preview ? denied() : missing();
+    }
     if (proof) {
       const body = proofImage(await object.arrayBuffer());
       return new Response(body, {
@@ -176,7 +178,8 @@ export async function GET(request: Request, { params }: Context) {
     key: keyFor(id, photo.id),
     size: photo.size,
   }));
-  if (!fitsZip(entries)) return denied();
+  const length = archiveLength(entries);
+  if (length === undefined) return denied();
   for (let i = 0; i < entries.length; i += 6) {
     const available = await Promise.all(
       entries
@@ -205,6 +208,7 @@ export async function GET(request: Request, { params }: Context) {
     headers: {
       ...privateHeaders,
       "Content-Type": "application/zip",
+      "Content-Length": String(length),
       "Content-Disposition": "attachment; filename*=UTF-8''" + filename,
     },
   });

@@ -1,12 +1,45 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { Unzip, unzipSync } from "fflate";
 import { startShop } from "./local.mjs";
+import { partLimits } from "../src/studios/delivery.ts";
+
+// Sample only the workerd child of this test, never a developer's other
+// Workers. Its RSS includes local D1 and R2, not just the application isolate.
+function workerSampler() {
+  if (process.platform !== "linux") return;
+  const command = (name, ...args) =>
+    spawnSync(name, args, { encoding: "utf8" }).stdout?.trim();
+  const children = command(
+    "ps",
+    "--ppid",
+    String(process.pid),
+    "-o",
+    "pid=,comm=",
+  );
+  const pid = children?.match(/^\s*(\d+)\s+workerd\s*$/m)?.[1];
+  if (!pid) return;
+  const tickMs = 1000 / Number(command("getconf", "CLK_TCK"));
+  const pageSize = Number(command("getconf", "PAGESIZE"));
+  if (!Number.isFinite(tickMs) || !pageSize) return;
+  return () => {
+    const stat = readFileSync("/proc/" + pid + "/stat", "utf8").split(" ");
+    return {
+      cpuMs: (Number(stat[13]) + Number(stat[14])) * tickMs,
+      rss: Number(stat[23]) * pageSize,
+    };
+  };
+}
 
 async function fixture(t, name, size) {
-  const { db, mf, origin, close } = await startShop({ catalog: false });
+  const { db, mf, origin, close } = await startShop({
+    catalog: false,
+    measureGallery: true,
+  });
   t.after(close);
   const album = crypto.randomUUID();
   const bucket = await mf.getR2Bucket("PHOTOS");
@@ -43,10 +76,56 @@ async function fixture(t, name, size) {
         cookie: session ? cookie + "; authjs.session-token=" + session : cookie,
       },
     });
+  const reads = async () => (await fetch(origin + "/__gallery-reads")).json();
+  const sample = workerSampler();
+  async function measure(label, expected, transfer, zip = true) {
+    await reads();
+    const before = sample?.();
+    let peak = before?.rss;
+    let nodePeak = process.memoryUsage.rss();
+    const poll = () => {
+      if (sample) peak = Math.max(peak, sample().rss);
+      nodePeak = Math.max(nodePeak, process.memoryUsage.rss());
+    };
+    const timer = setInterval(poll, 100);
+    const cpu = process.cpuUsage();
+    const start = performance.now();
+    let bytes;
+    try {
+      bytes = await transfer();
+    } finally {
+      clearInterval(timer);
+    }
+    const ms = Math.round(performance.now() - start);
+    const client = process.cpuUsage(cpu);
+    poll();
+    const worker = sample?.();
+    const { head, get } = await reads();
+    assert.deepEqual(head.sort(), zip ? expected.toSorted() : []);
+    assert.deepEqual(get, expected);
+    const stats = {
+      label,
+      bytes,
+      ms,
+      heads: head.length,
+      gets: get.length,
+      nodeCpuMs: Math.round((client.user + client.system) / 1000),
+      nodePeak,
+      ...(worker && {
+        workerCpuMs: worker.cpuMs - before.cpuMs,
+        workerStart: before.rss,
+        workerPeak: peak,
+      }),
+    };
+    t.diagnostic(JSON.stringify(stats));
+    return stats;
+  }
   return {
     db,
     bucket,
     read,
+    reads,
+    measure,
     album,
     share,
     route,
@@ -55,7 +134,11 @@ async function fixture(t, name, size) {
 }
 
 test("500 originals across five free gallery downloads in the Worker", async (t) => {
-  const { db, bucket, keys, read } = await fixture(t, "photo.jpg", 4096);
+  const { db, bucket, keys, read, reads, measure, share } = await fixture(
+    t,
+    "photo.jpg",
+    4096,
+  );
   const bytes = (n) => {
     const data = Buffer.alloc(4096, n % 256);
     data.writeUInt16LE(n);
@@ -68,56 +151,112 @@ test("500 originals across five free gallery downloads in the Worker", async (t)
         .map((key, i) => bucket.put(key, bytes(i + offset))),
     );
   }
-  const elapsed = performance.now();
-  let length = 0;
-  let index = 0;
-  for (let i = 1; i <= 5; i++) {
-    const response = await read("&part=" + i);
+  async function part(query, expected, filename) {
+    const response = await read(query);
     assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /private, no-store/);
+    assert.ok(response.headers.get("content-disposition").endsWith(filename));
     const raw = Buffer.from(await response.arrayBuffer());
-    length += raw.byteLength;
+    assert.equal(
+      Number(response.headers.get("content-length")),
+      raw.byteLength,
+    );
     const entries = unzipSync(raw);
-    assert.equal(Object.keys(entries).length, 100);
+    assert.deepEqual(
+      Object.keys(entries),
+      expected.map((i) => String(i + 1).padStart(3, "0") + "-photo.jpg"),
+    );
     for (const [name, content] of Object.entries(entries)) {
-      assert.equal(name, String(index + 1).padStart(3, "0") + "-photo.jpg");
-      assert.deepEqual(Buffer.from(content), bytes(index++));
+      assert.deepEqual(Buffer.from(content), bytes(parseInt(name, 10) - 1));
     }
+    return raw.byteLength;
   }
-  assert.equal(index, 500);
-  const selected = await read("&part=1&locale=sk&only=0,99,102,499");
-  assert.match(
-    selected.headers.get("content-disposition"),
-    /Valley-vyber-1-1\.zip/,
+  const all = keys.map((_, i) => i);
+  const delivery = await measure("guest, all 500", keys, async () => {
+    let length = 0;
+    for (let i = 0; i < 5; i++) {
+      length += await part(
+        "&part=" + (i + 1),
+        all.slice(i * 100, i * 100 + 100),
+        "Valley-" + (i + 1) + "-5.zip",
+      );
+    }
+    return length;
+  });
+  assert.equal(delivery.bytes, 2_107_110);
+  assert.equal((await read("&part=6")).status, 404);
+  const direct = "&photo=" + keys[499].split("/").at(-1);
+  await measure(
+    "guest, single",
+    [keys[499]],
+    async () => {
+      const original = await read(direct);
+      assert.equal(original.status, 200);
+      assert.match(original.headers.get("content-disposition"), /''photo.jpg$/);
+      assert.equal(Number(original.headers.get("content-length")), 4096);
+      const raw = Buffer.from(await original.arrayBuffer());
+      assert.deepEqual(raw, bytes(499));
+      return raw.byteLength;
+    },
+    false,
   );
-  const picks = unzipSync(Buffer.from(await selected.arrayBuffer()));
-  assert.deepEqual(Object.keys(picks), [
-    "001-photo.jpg",
-    "100-photo.jpg",
-    "103-photo.jpg",
-    "500-photo.jpg",
-  ]);
-  for (const [name, content] of Object.entries(picks)) {
-    assert.deepEqual(Buffer.from(content), bytes(parseInt(name, 10) - 1));
+  const picks = [0, 99, 102, 499];
+  const selection = "&locale=sk&only=" + picks.join(",");
+  await measure(
+    "guest, four favourites",
+    picks.map((i) => keys[i]),
+    () => part("&part=1" + selection, picks, "Valley-vyber-1-1.zip"),
+  );
+  const chosen = [...all.filter((i) => i % 5 === 0), 499];
+  const only = "&only=" + chosen.join(",");
+  await measure(
+    "guest, 101 favourites",
+    chosen.map((i) => keys[i]),
+    async () =>
+      (await part(
+        "&part=1" + only,
+        chosen.slice(0, 100),
+        "Valley-favourites-1-2.zip",
+      )) +
+      (await part(
+        "&part=2" + only,
+        chosen.slice(100),
+        "Valley-favourites-2-2.zip",
+      )),
+  );
+  for (const table of ["session", "guest-cart", "order"]) {
+    assert.equal(
+      await db
+        .prepare('SELECT count(*) FROM "' + table + '"')
+        .first("count(*)"),
+      0,
+    );
   }
-  t.diagnostic(
-    JSON.stringify({
-      size: length,
-      ms: Math.round(performance.now() - elapsed),
-    }),
-  );
-  const first = await read("&part=1");
-  await first.body.cancel();
-  const retry = await read("&part=1");
-  assert.equal(
-    Object.keys(unzipSync(Buffer.from(await retry.arrayBuffer()))).length,
-    100,
-  );
+
   await bucket.delete(keys[499]);
   assert.equal((await read("&part=5")).status, 409);
+  assert.equal((await read("&part=1" + selection)).status, 409);
+  assert.equal((await read(direct)).status, 409);
+  const missing = await reads();
+  assert.deepEqual(missing.get, [keys[499]]);
+  await bucket.put(keys[499], bytes(499).subarray(1));
+  assert.equal((await read("&part=5")).status, 409);
+  assert.equal((await read(direct)).status, 409);
+  await reads();
+  await bucket.put(keys[499], bytes(499));
+  const denied = async () => {
+    for (const query of [direct, "&part=1", "&part=1" + selection]) {
+      assert.equal((await read(query)).status, 404);
+    }
+    assert.deepEqual(await reads(), { head: [], get: [] });
+  };
+  await db.prepare("UPDATE gallery SET share=NULL").run();
+  await denied();
+  await db.prepare("UPDATE gallery SET share=?").bind(share).run();
   await db
     .prepare("UPDATE user SET roles=json_array('customer') WHERE id='owner'")
     .run();
-  assert.equal((await read("&part=1")).status, 404);
+  await denied();
 });
 
 // Generate uncompressed 2,000 × 1,500 PNGs. A unique text chunk distinguishes
@@ -144,77 +283,82 @@ function syntheticPng() {
     chunk("IHDR", header),
     chunk("IDAT", deflateSync(pixels, { level: 0 })),
   ]);
-  return (index) =>
-    Buffer.concat([
-      image,
-      chunk("tEXt", Buffer.from("Title\0" + String(index).padStart(3, "0"))),
-      chunk("IEND"),
-    ]);
+  // Reach both part limits together using a private ancillary PNG chunk.
+  const title = (index) =>
+    chunk("tEXt", Buffer.from("Title\0" + String(index).padStart(3, "0")));
+  const end = chunk("IEND");
+  const padding = chunk(
+    "paDd",
+    Buffer.alloc(10_000_000 - image.length - title(0).length - end.length - 12),
+  );
+  return (index) => Buffer.concat([image, padding, title(index), end]);
 }
 
 if (process.env.GALLERY_FULL_SIZE === "1") {
   test("stream over 4 GiB of generated originals and verify every file", async (t) => {
     const photo = syntheticPng();
     const size = photo(0).length;
-    const { bucket, keys, read } = await fixture(t, "print.png", size);
-    const expected = new Map();
-    let bytes = 0;
+    const { bucket, keys, read, measure } = await fixture(t, "print.png", size);
+    assert.equal(size * partLimits.files, partLimits.bytes);
+    const results = [];
     let index = 0;
-    let elapsed = 0;
     for (let part = 1; part <= 5; part++) {
       // Only the current part occupies local R2 storage.
+      const expected = new Map();
       const current = keys.slice(index, index + 100);
       for (const [offset, key] of current.entries()) {
         const file = photo(index + offset);
         expected.set(key, createHash("sha256").update(file).digest("hex"));
         await bucket.put(key, file);
       }
-      const started = performance.now();
-      const response = await read("&part=" + part);
-      assert.equal(response.status, 200);
-      const unzip = new Unzip((file) => {
-        const hash = createHash("sha256");
-        assert.equal(
-          file.name,
-          String(index + 1).padStart(3, "0") + "-print.png",
+      const stats = await measure("full part " + part, current, async () => {
+        let bytes = 0;
+        const response = await read("&part=" + part);
+        assert.equal(response.status, 200);
+        assert.match(
+          response.headers.get("content-disposition"),
+          new RegExp("Valley-" + part + "-5\\.zip"),
         );
-        file.ondata = (error, chunk, done) => {
-          assert.ifError(error);
-          hash.update(chunk);
-          if (done)
-            assert.equal(hash.digest("hex"), expected.get(keys[index++]));
-        };
-        file.start();
+        const unzip = new Unzip((file) => {
+          const hash = createHash("sha256");
+          assert.equal(
+            file.name,
+            String(index + 1).padStart(3, "0") + "-print.png",
+          );
+          file.ondata = (error, chunk, done) => {
+            assert.ifError(error);
+            hash.update(chunk);
+            if (done)
+              assert.equal(hash.digest("hex"), expected.get(keys[index++]));
+          };
+          file.start();
+        });
+        for await (const chunk of response.body) {
+          bytes += chunk.length;
+          unzip.push(chunk);
+        }
+        unzip.push(new Uint8Array(), true);
+        assert.equal(bytes, Number(response.headers.get("content-length")));
+        assert.equal(bytes, 1_000_011_822);
+        assert.equal(index, part * 100);
+        return bytes;
       });
-      for await (const chunk of response.body) {
-        bytes += chunk.length;
-        unzip.push(chunk);
-      }
-      unzip.push(new Uint8Array(), true);
-      elapsed += performance.now() - started;
-      assert.equal(index, part * 100);
-      t.diagnostic(
-        JSON.stringify({
-          part,
-          index,
-          size,
-          bytes,
-          downloadMs: Math.round(elapsed),
-        }),
-      );
+      results.push(stats);
       await bucket.delete(current);
     }
+    assert.equal(index, keys.length);
     assert.ok(index * size > 2 ** 32);
+    assert.equal(
+      results.reduce((sum, p) => sum + p.bytes, 0),
+      5_000_059_110,
+    );
   });
 }
 
 test("cancelling a signed-in ZIP leaves the invitation undelivered until a full retry", async (t) => {
   const size = 3 * 1024 * 1024;
-  const { db, bucket, keys, read, album, share, route } = await fixture(
-    t,
-    "print.png",
-    size,
-  );
+  const { db, bucket, keys, read, reads, measure, album, share, route } =
+    await fixture(t, "print.png", size);
   const session = crypto.randomUUID();
   await db.batch([
     db
@@ -256,9 +400,22 @@ test("cancelling a signed-in ZIP leaves the invitation undelivered until a full 
   await reader.cancel();
   await new Promise((resolve) => setTimeout(resolve, 300));
   assert.equal(await downloaded(), null);
-  const retry = await read(query, session);
-  let length = 0;
-  for await (const chunk of retry.body) length += chunk.byteLength;
-  assert.ok(length > 8 * size);
+  const cancelled = await reads();
+  assert.equal(cancelled.head.length, 8);
+  assert.ok(cancelled.get.length > 0 && cancelled.get.length < 8);
+  assert.deepEqual(cancelled.get, keys.slice(0, cancelled.get.length));
+  await measure("signed-in retry", keys.slice(0, 8), async () => {
+    const retry = await read(query, session);
+    assert.equal(retry.status, 200);
+    const raw = Buffer.from(await retry.arrayBuffer());
+    assert.equal(Number(retry.headers.get("content-length")), raw.byteLength);
+    const files = unzipSync(raw);
+    assert.equal(Object.keys(files).length, 8);
+    for (let i = 0; i < 8; i++) {
+      const file = files["00" + (i + 1) + "-print.png"];
+      assert.ok(Buffer.alloc(size, i).equals(file));
+    }
+    return raw.byteLength;
+  });
   assert.ok(await downloaded());
 });

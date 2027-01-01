@@ -54,8 +54,8 @@ export default function Offers({
         </h2>
         <p className="mt-2 text-sm text-gray-11">
           {sk
-            ? "Vyberte si produkt a rovno dolaďte rozmer, počet kusov a orez."
-            : "Pick a product to go straight to size, quantity and crop."}
+            ? "Vyberte si produkt a rovno dolaďte rozmer a počet kusov."
+            : "Pick a product to go straight to size and quantity."}
         </p>
       </div>
       <div

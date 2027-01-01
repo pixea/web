@@ -31,18 +31,25 @@ export function printFile(line: Line, index: number, photo: number) {
   return { name: prefix + filename, copies };
 }
 
-export function fitsZip(entries: Entry[]) {
-  // ZIP32 stores offsets in four bytes. Count both headers and the data descriptor.
+/** Exact length for ZipPassThrough with a data descriptor and no extras. */
+export function archiveLength(entries: Entry[]) {
+  if (entries.length >= 65535) return;
   const encoder = new TextEncoder();
-  const bytes = entries.reduce(
-    (sum, entry) =>
-      sum +
-      92 +
-      2 * encoder.encode(entry.name).length +
-      ("data" in entry ? entry.data.length : entry.size),
-    22
-  );
-  return entries.length < 65535 && bytes < 0xffffffff;
+  let bytes = 22; // End of central directory
+  for (const entry of entries) {
+    const size = "data" in entry ? entry.data.byteLength : entry.size;
+    if (!Number.isSafeInteger(size) || size < 0) return;
+    const nameBytes = encoder.encode(entry.name).length;
+    if (nameBytes > 0xffff) return;
+    // Local header, data descriptor and central directory record.
+    bytes += 30 + 16 + 46 + 2 * nameBytes + size;
+    if (bytes >= 0xffffffff) return;
+  }
+  return bytes;
+}
+
+export function fitsZip(entries: Entry[]) {
+  return archiveLength(entries) !== undefined;
 }
 
 export function streamArchive(

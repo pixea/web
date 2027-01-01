@@ -4,6 +4,8 @@ import { unzipSync } from "fflate";
 import { fitsZip, streamArchive } from "../src/shop/archive.ts";
 import {
   capacity,
+  maxBytes,
+  partLimits,
   printLimit,
   selectPhotos,
   splitDelivery,
@@ -92,27 +94,53 @@ test("delivery of 500 duplicate names streams each original once", async (t) => 
   );
 });
 
-test("part sizes account for a simulated 4 GiB delivery and limited selections", () => {
-  const large = photos.map((photo) => ({ ...photo, size: 10_000_000 }));
-  const parts = splitDelivery(large);
-  assert.ok(parts.reduce((sum, p) => sum + p.size, 0) > 2 ** 32);
-  assert.deepEqual(
-    parts.flatMap((p) => p.photos),
-    large,
-  );
-  for (const part of parts) {
-    assert.ok(part.photos.length <= 100 && part.size <= 1_000_000_000);
-    assert.ok(
-      fitsZip(part.photos.map((photo) => ({ ...photo, key: photo.id }))),
-    );
+test("ZIP parts preserve every original at the decimal and binary 4 GB boundaries", () => {
+  for (const boundary of [
+    4_000_000_000,
+    2 ** 32,
+    5_000_000_000,
+    capacity * maxBytes,
+  ]) {
+    for (const delta of [-1, 0, 1]) {
+      const total = boundary + delta;
+      if (total > capacity * maxBytes) continue;
+      const files = photos.map((photo, i) => ({
+        ...photo,
+        size: Math.floor(total / capacity) + Number(i < total % capacity),
+      }));
+      const parts = splitDelivery(files);
+      assert.equal(
+        parts.reduce((sum, p) => sum + p.size, 0),
+        total,
+      );
+      assert.deepEqual(
+        parts.flatMap((p) => p.photos),
+        files,
+      );
+      for (const part of parts) {
+        assert.ok(part.photos.length <= partLimits.files);
+        assert.ok(part.size <= partLimits.bytes);
+        assert.ok(
+          fitsZip(part.photos.map((photo) => ({ ...photo, key: photo.id }))),
+        );
+      }
+    }
   }
-  const exact = large
-    .slice(0, 51)
-    .map((photo) => ({ ...photo, size: 20_000_000 }));
+  const full = photos
+    .slice(0, 50)
+    .map((photo) => ({ ...photo, size: maxBytes }));
+  const oneMore = [...full, { ...photos[50], size: 1 }];
   assert.deepEqual(
-    splitDelivery(exact).map((p) => p.size),
-    [1_000_000_000, 20_000_000],
+    splitDelivery(oneMore).map((p) => p.size),
+    [1_000_000_000, 1],
   );
+  assert.deepEqual(
+    splitDelivery(photos.slice(0, 101)).map((p) => p.photos.length),
+    [100, 1],
+  );
+});
+
+test("favourites must be ordered, unique gallery positions", () => {
   assert.deepEqual(selectPhotos(photos, null), photos);
   assert.deepEqual(selectPhotos(photos, "499"), [photos[499]]);
   assert.deepEqual(selectPhotos(photos, "0,3,7"), [

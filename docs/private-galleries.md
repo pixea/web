@@ -50,7 +50,8 @@ With Node 24, installed project and browser dependencies and local Chromium, run
 npm run cf:check
 npm run test:cloudflare
 CHROMIUM_PATH=/usr/bin/chromium node --test browser/galleries.mjs browser/studio.mjs browser/brand.mjs
-node --test browser/gallery-volume.mjs
+node --test --test-concurrency=1 browser/gallery-volume.mjs browser/staff.mjs
+GALLERY_FULL_SIZE=1 node --test --test-name-pattern="maximum gallery ZIP" tests/archive.test.mjs
 GALLERY_FULL_SIZE=1 node --test --test-name-pattern="stream over" browser/gallery-volume.mjs
 ```
 
@@ -58,32 +59,44 @@ Set `GALLERY_SHOTS` for the gallery tests or `BRAND_SHOTS` for the full desktop 
 
 See the [share message](ux/review/10/share.png), [English count limit](ux/review/10/minimum-1280.png), [Slovak mobile selection](ux/review/10/print-390.png), [studio address](ux/review/10/studio.png) and [branded delivery](ux/review/10/branded.png).
 
-The last command is a separate volume exercise. It creates 500 synthetic 2,000 × 1,500 PNGs with duplicate names and distinct bytes. The local Worker reads about 4.5 GB from the temporary R2 bucket in total. The fixture loads one part at a time and removes it after verification. The client checks every entry in order against its original SHA-256 digest while reading the response. File numbers refer to the gallery position across parts and favourites, so extracting all parts into one folder preserves every duplicate name.
+The last command is a separate volume exercise. It creates 500 synthetic 2,000 × 1,500 PNGs with duplicate names and distinct bytes. The local Worker reads 5 GB from the temporary R2 bucket in total. The fixture loads one part at a time and removes it after verification. The client checks every entry in order against its original SHA-256 digest while reading the response. File numbers refer to the gallery position across parts and favourites, so extracting all parts into one folder preserves every duplicate name.
 
 ## Capacity and delivery cost
 
 The pilot reserves the whole batch in D1 before transferring bytes. A reservation lasts one hour. Retrying a completed upload returns its original acknowledgement. Each supported photo up to 20 MB fits the Images input limit. One upload writes the original and an uncropped JPEG preview. In the six-photo test, six originals and six previews remained after a failed transfer and retry. Creating previews reads the upload body directly. The successful path needs no R2 reads before the manager displays thumbnails.
 
-Each ZIP part contains at most 100 files and 1,000,000,000 original bytes. A full delivery of 500 small files makes 500 R2 metadata checks and 500 original reads across five requests, regardless of purchase. Count preview requests, individual downloads and retries separately. The part cap bounds per-request reads and the amount to repeat after interruption. ZIPs stream one source at a time. A missing or truncated source does not yield a successful complete archive.
+### Delivery measurements for #53
 
-| Local measurement | Result |
-| --- | --- |
-| 500 generated originals of 4,096 bytes in the built Worker | 5 ZIPs, 2,107,110 delivered bytes, 1.1 s including a subset check on one run |
-| 500 generated PNGs of 9,002,954 bytes in the built Worker | 5 ZIPs of 900,307,222 bytes each. All 4,501,536,110 bytes transferred in 271.35 s including client verification |
-| Full PNG run including generation, R2 staging, download, verification, cleanup and sampling | 567 s wall time and about 424 s combined process CPU. Peak sampled `workerd` resident memory was 1,227,528 KiB and Node reached 1,083,812 KiB |
-| Node archive test including fixture generation, decompression and comparison | 239 ms process CPU, 25.7 MB change in resident memory on one run |
-| 500 simulated originals of 10 MB | 5 parts, each within the ZIP32 limit |
-| 51 simulated originals of 20 MB | One 1 GB part and one 20 MB part |
+A ZIP part holds at most **100 files and 1,000,000,000 bytes of originals**, whichever limit comes first. The route checks each object with HEAD in groups of up to six before sending an archive, then opens one original at a time. This caps a successful part at 200 R2 read operations. Smaller files still hit the count limit. A 500-photo gallery of 20 MB originals needs ten parts. A retry of one part reads only that part.
+
+For the download length, add 22 bytes for the end record plus 92 bytes and twice the UTF-8 filename length for each stored entry. Both staff and gallery archives use this calculation for the ZIP32 guard and the browser's progress indicator. A fixed-length response stream propagates an incomplete transfer. The guard applies to the whole ZIP, including the staff job sheet.
+
+These results are from Node 24 and the bundled Worker with disposable local D1 and R2. The gallery had no catalog. The recipient used only the invitation cookie. The small test asserts that there were no account sessions, carts or orders. The last row uses a signed-in client to check that cancellation leaves the invitation unmarked until the retry completes.
+
+| Transfer | ZIP parts | Delivered bytes | R2 HEAD / GET | Wall time | workerd CPU | Peak workerd RSS | Client CPU | Peak client RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 500 × 4,096 bytes | 5 | 2,107,110 | 500 / 500 | 1.044 s | 1.11 s | 318 MiB | 0.188 s | 326 MiB |
+| 500 × 10 MB PNGs | 5 | 5,000,059,110 | 500 / 500 | 131.035 s | 103.88 s | 719 MiB | 157.492 s | 1,496 MiB |
+| One original | 0 | 4,096 | 0 / 1 | 0.017 s | 0.02 s | 321 MiB | 0.002 s | 326 MiB |
+| Four favourites | 1 | 16,878 | 4 / 4 | 0.026 s | 0.04 s | 323 MiB | 0.003 s | 327 MiB |
+| 101 favourites | 2 | 425,658 | 101 / 101 | 0.152 s | 0.16 s | 329 MiB | 0.028 s | 327 MiB |
+| Retry of eight 3 MiB files | 1 | 25,166,790 | 8 / 8 | 0.488 s | 0.39 s | 389 MiB | 0.409 s | 510 MiB |
+
+The test-only Miniflare entry records actual HEAD and GET keys, checked against the expected list on each transfer. Only aggregate counts go into the report. The timer excludes file generation, staging and deletion. It includes client verification. For the five large parts, wall and CPU times are summed and RSS is the largest sample across parts. Linux sampling uses the child process CPU counters and resident pages at the start, every 100 ms and at the end. CPU resolution was 10 ms. Other platforms still report client metrics. The local Worker process includes storage emulation. The Node client includes the test harness and verifier. Neither process measures the edge isolate's memory or billed CPU.
+
+Both limits were reached together in each large part. The slowest part took 33.55 s and the highest local Worker CPU was 22.94 s. Separately, streaming one maximum part through the ZIP writer with 64 KiB input chunks and a discard sink took 3.33 s of Node CPU. RSS went from 57 to a peak of 115 MiB. Keep the caps here pending edge measurements. Raising either would increase the largest retry or the number of storage calls.
 
 ### Slow and interrupted downloads
 
-The first two large runs above used the standard adapter. It acknowledged writes while the client was paused. In a separate local check, a client read the first chunk of a 180,061,462-byte ZIP containing 20 PNGs and waited nine seconds. The Worker’s resident memory grew from 294,348 to 569,824 KiB between the request and the end of the pause.
+Early tests used the standard adapter. It acknowledged writes while the client was paused. In a separate local check, a client read the first chunk of a 180,061,462-byte ZIP containing 20 PNGs and waited nine seconds. The Worker’s resident memory grew from 294,348 to 569,824 KiB between the request and the end of the pause.
 
 The Worker now passes a request-local callback to the two file routes. The route makes the same access, expiry, revision and file checks before handing off an attachment stream. The Worker waits for the application’s successful response with attachment headers and streams the body directly to the reader. Previews and error responses use the normal path. Production, persistent dev, feature previews and the local test bundle share this entry point.
 
 On the same slow-reader check, memory went from 292,956 to 298,596 KiB. The ZIP completed at the expected byte count. A second full run after the change verified 500 names and hashes across five ZIPs, 4,501,536,110 bytes in total. Reading and verifying the parts took 176.88 s, with 338 s for the full check including staging. Concurrent work varied between runs. The routine test pauses a signed-in 24 MiB ZIP, cancels and retries. Only the completed stream marks that recipient. A completed server stream cannot prove that the client saved a file.
 
-The measurements came from a shared local machine. Sampling recorded process RSS every half second, including local runtime and storage emulation. The 1 GB limit remains provisional. Verify edge CPU, peak memory, subrequest limits, read costs and transfer times on an approved isolated preview. No multi-gigabyte remote transfer was performed.
+### Before the photographer pilot
+
+Use an approved, isolated preview with synthetic data. Start with one part at both limits, pause and cancel mid-transfer, then retry. Verify the advertised length, filenames and hashes, completed and cancelled R2 reads, edge CPU and memory, subrequest counts and time to first byte. Check for Worker resource errors and repeat with simultaneous clients before testing all five parts. Lower the caps if either the edge CPU budget or memory headroom is insufficient. Remove the fixture afterwards. The multi-GB exercise above ran locally only.
 
 ## Inventory
 

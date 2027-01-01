@@ -32,14 +32,18 @@ export function selectPhotos(photos: Photo[], selection: string | null) {
   return indexes.map((index) => photos[index]);
 }
 
+// One HEAD and one GET per file. Limit both the R2 calls and the bytes
+// a client has to repeat after a failed transfer (see docs/private-galleries.md).
+export const partLimits = { files: 100, bytes: 1_000_000_000 } as const;
+
 export function splitDelivery(photos: Photo[]) {
   const parts: { photos: Photo[]; size: number }[] = [];
   for (const photo of photos) {
     let part = parts.at(-1);
     if (
       !part ||
-      part.photos.length === 100 ||
-      part.size + photo.size > 1_000_000_000
+      part.photos.length >= partLimits.files ||
+      part.size + photo.size > partLimits.bytes
     ) {
       part = { photos: [], size: 0 };
       parts.push(part);

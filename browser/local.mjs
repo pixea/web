@@ -4,6 +4,7 @@ import { Miniflare, convertV4MiniflareOptions, Response } from "miniflare";
 
 export async function startShop({
   catalog = true,
+  measureGallery = false,
   checkout = false,
   drafts = checkout,
   pricingTests = false,
@@ -32,7 +33,12 @@ export async function startShop({
   const deliveries = new Map();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
-      modules: true,
+      modules: measureGallery
+        ? [
+            { type: "ESModule", path: "browser/gallery-meter.mjs" },
+            { type: "ESModule", path: worker },
+          ]
+        : true,
       scriptPath: worker,
       ...(verteco && {
         script: `const RealDate = globalThis.Date;

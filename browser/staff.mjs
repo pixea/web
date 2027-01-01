@@ -6,32 +6,41 @@ import { chromium } from "playwright";
 import { unzipSync } from "fflate";
 import { startShop } from "./local.mjs";
 
-async function landscape(page, sunset) {
+async function landscape(
+  page,
+  sunset,
+  width = 300,
+  height = sunset ? 160 : 200,
+) {
   return Buffer.from(
-    await page.evaluate((warm) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 300;
-      canvas.height = warm ? 160 : 200;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
-      ctx.fillRect(0, 0, 300, 200);
-      ctx.fillStyle = "#fff6d5";
-      ctx.beginPath();
-      ctx.arc(warm ? 220 : 80, 56, 30, 0, 2 * Math.PI);
-      ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = warm
-          ? ["#cf7250", "#844850", "#412a40"][i]
-          : ["#698998", "#386e7b", "#124f5d"][i];
+    await page.evaluate(
+      ([warm, width, height]) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(width / 300, height / (warm ? 160 : 200));
+        ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
+        ctx.fillRect(0, 0, 300, 200);
+        ctx.fillStyle = "#fff6d5";
         ctx.beginPath();
-        ctx.moveTo(0, 200);
-        for (let x = 0; x <= 300; x++)
-          ctx.lineTo(x, 95 + i * 32 - 24 * Math.sin(x / 49 + i * 3));
-        ctx.lineTo(300, 200);
+        ctx.arc(warm ? 220 : 80, 56, 30, 0, 2 * Math.PI);
         ctx.fill();
-      }
-      return canvas.toDataURL("image/jpeg").split(",")[1];
-    }, sunset),
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = warm
+            ? ["#cf7250", "#844850", "#412a40"][i]
+            : ["#698998", "#386e7b", "#124f5d"][i];
+          ctx.beginPath();
+          ctx.moveTo(0, 200);
+          for (let x = 0; x <= 300; x++)
+            ctx.lineTo(x, 95 + i * 32 - 24 * Math.sin(x / 49 + i * 3));
+          ctx.lineTo(300, 200);
+          ctx.fill();
+        }
+        return canvas.toDataURL("image/jpeg").split(",")[1];
+      },
+      [sunset, width, height],
+    ),
     "base64",
   );
 }
@@ -451,6 +460,7 @@ test("private print queue, original downloads and independent payment records", 
     /Pixea-2601001234.zip/,
   );
   const zip = await download.body();
+  assert.equal(Number(download.headers()["content-length"]), zip.byteLength);
   const entries = unzipSync(zip);
   const manifest = new TextDecoder().decode(entries["Pixea.txt"]);
   assert.match(manifest, /Copies: 5/);
@@ -607,7 +617,7 @@ test("private print queue, original downloads and independent payment records", 
   await dialog.locator("img").evaluate((image) => image.decode());
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  const image = readFileSync("public/family.jpg");
+  const image = await landscape(page, false, 640, 427);
   const portrait = {
     ...files[1],
     name: "IMG_4560.jpg",
