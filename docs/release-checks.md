@@ -14,6 +14,10 @@ Keep ordering paused until the shop signs off on the catalog, staff, delivery an
 
 Pause rollout on any access failure, missing original, incorrect total, duplicate acceptance or uncertain notification. Preserve the journal, orders, outbox, sessions and originals. Stop affected writers, restore a compatible Worker with its matching bindings using the [recovery procedure](../infra/README.md#recovery), or enter maintenance. Record the last confirmed writes. Resolve incompatible schema changes with a reviewed forward migration. Reconcile payment and mail state before retrying. Recheck existing receipts, access and file bytes before reopening.
 
+## Security sign-off for #56
+
+Run the [security rehearsal](security-review.md) for [#74](https://github.com/pixea/web/issues/74) on the integrated commit. Keep public ordering and wider MCP access on hold while release blockers remain. Record the local allow and deny results separately from deployed policy checks, provider permissions, staff offboarding and a paired data restore. Link the restricted decision record privately. Publish only the revision, aggregate outcome and release decision here.
+
 ## Control coverage
 
 | Control | Local evidence | Remaining release check |
