@@ -94,6 +94,8 @@ Run `npm ci`, `npm audit`, `npm run infra:check`, `npm run lint`, `npm run cf:ch
 
 ## Remote branch previews
 
+The Preview link workflow adds the branch URL to same-repository pull requests on open, reopen, edits, new commits and marking ready for review. The URL stays the same across pushes. Check Workers Builds for deployment status before testing. Forks and excluded branches receive no link.
+
 Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on the **Previews Base** tab of `pixea-production`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.
 
 The [persistent preview](https://dev.pixea.sk) runs the last successful preview build of `main` on test storage. Sign in through Cloudflare Access. Product edits and uploads persist across deploys and are shared with feature previews. Contact forms never email the shop.
