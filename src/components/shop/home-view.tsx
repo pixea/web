@@ -6,62 +6,34 @@ import { Link } from "@/i18n/navigation";
 import { GuaranteeNotice } from "./guarantee";
 import { HomeHero } from "./home-hero";
 import { Photo } from "./photo";
-import type { Size } from "./print";
 import { HowItWorks } from "./how-it-works";
-import { ProductRange } from "./product-range";
 import { ProductStories } from "./product-stories";
 import type { Tile } from "./product-tiles";
 import { Question } from "./question";
-import { SizeTry } from "./size-try";
-import {
-  addressLine,
-  contactLinks,
-  type ShopDetails,
-} from "@/lib/shop-details";
+import { contactLinks, type ShopDetails } from "@/lib/shop-details";
 
 const carriers = [
   ["Packeta", "packeta", 102],
   ["DPD", "dpd", 80],
   ["DPD Pickup", "dpd-pickup", 40],
-  ["SPS", "sps", 86],
-  ["Balíkovo", "balikovo", 40],
 ] as const;
-const themed = ["dpd", "sps"];
-const promises = ["private", "experience", "sharp"] as const;
+const themed = ["dpd"];
+const promises = ["prints", "experience", "sharp"] as const;
 const questions = ["account", "blurry", "sizes", "returns", "private"] as const;
-const exampleSizes: Size[] = [
-  { id: "10x15", short: 10, long: 15 },
-  { id: "13x18", short: 13, long: 18 },
-  { id: "30x45", short: 30, long: 45 },
-  { id: "60x90", short: 60, long: 90 },
-];
-
-/** At most four sizes, spread from the smallest to the largest. */
-function pickSizes(sizes: Size[]) {
-  const unique = [
-    ...new Map(sizes.map((s) => [s.short + "x" + s.long, s])).values(),
-  ].sort((a, b) => a.short * a.long - b.short * b.long);
-  if (unique.length <= 4) return unique.length ? unique : exampleSizes;
-  return [0, 1, 2, 3].map(
-    (n) => unique[Math.round((n * (unique.length - 1)) / 3)],
-  );
-}
-
 /** The home page. The shop and the design preview both render this. */
 export function HomeView({
   products,
-  sizes,
   start,
   details,
 }: {
   products: Tile[];
-  sizes: Size[];
   start: ComponentProps<typeof Link>["href"];
   details: ShopDetails;
 }) {
   const t = useTranslations("Home");
   const shop = useTranslations("Shop");
   const locale = useLocale() as Locales;
+  const range = useTranslations("Range");
   const open = products.length > 0;
   const action = (
     <Link
@@ -84,9 +56,13 @@ export function HomeView({
 
       {open && (
         <>
-          <div id="sizes">
-            <ProductRange products={products} sizes={pickSizes(sizes)} />
-          </div>
+          <section id="sizes">
+            <header className="home-head">
+              <h2>{range("title")}</h2>
+              <p>{range("text")}</p>
+            </header>
+            <ProductStories products={products} />
+          </section>
 
           {/* Links stop at this box. The section inside moves as it appears,
               which would leave its heading under the site header. */}
@@ -98,22 +74,6 @@ export function HomeView({
               <HowItWorks />
             </section>
           </div>
-
-          <section className="reveal">
-            <header className="home-head">
-              <h2>{t("products")}</h2>
-              <p>{t("productsText")}</p>
-            </header>
-            <ProductStories products={products} />
-          </section>
-
-          <section className="reveal">
-            <header className="home-head">
-              <h2>{t("try")}</h2>
-              <p>{t("tryText")}</p>
-            </header>
-            <SizeTry sizes={pickSizes(sizes)} />
-          </section>
         </>
       )}
 
@@ -154,7 +114,6 @@ export function HomeView({
         <address className="panel flex flex-col items-start gap-1 not-italic md:p-8">
           <h3 className="text-lg font-bold">{t("visit.title")}</h3>
           <p className="text-pretty text-[var(--muted)]">{t("visit.text")}</p>
-          <p className="mt-3 font-semibold">{addressLine(details.shop)}</p>
           <div className="flex flex-wrap gap-x-5">
             {contactLinks(details, locale).map(({ label, href }) => (
               <a key={href} href={href} className="text-link">
@@ -203,7 +162,7 @@ export function HomeView({
 
           <section className="closing">
             <Photo
-              src="/family.jpg"
+              src="/design/harvest.jpg"
               alt=""
               sizes="640px"
               className="closing-photo"

@@ -15,6 +15,7 @@ import { AiOrb } from "@/components/shop/ai-orb";
 import { FileNumber } from "@/components/shop/file-number";
 import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
+import { materialOf } from "@/components/shop/print-3d";
 import { PrintPreview } from "@/components/shop/print-preview";
 import type { EditorPhoto } from "@/components/shop/print-editor";
 import type { EditorView, PrintOptions } from "@/shop/cart/editor";
@@ -292,6 +293,7 @@ export function Instructions({
               <Photo
                 src={(photo.thumb || photo.src)!}
                 alt={photo.name}
+                imageClassName="object-contain"
                 sizes="240px"
                 className="size-full"
               />
@@ -462,9 +464,14 @@ export function Instructions({
               products={products}
               photos={photos}
               onPick={(name) => {
-                const value = message.trim()
-                  ? message.trimEnd() + " " + name
-                  : name;
+                // Picking a product replaces a bare prefill, but keeps any
+                // instructions the customer has already written.
+                const draft = message.trim();
+                const productOnly = products.some(
+                  (p) => p.name[locale] === draft,
+                );
+                const value =
+                  draft && !productOnly ? message.trimEnd() + " " + name : name;
                 if (value.length > 1000) return;
                 setMessage(value);
                 setExample(undefined);
@@ -543,7 +550,7 @@ function Catalog({
         {t("catalog")}
       </summary>
       <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
-        {products.map(({ id, name, size, price }) => (
+        {products.map(({ id, name, size, price, image }) => (
           <li key={id} className="min-w-0">
             <button
               type="button"
@@ -551,6 +558,7 @@ function Catalog({
               onClick={() => onPick(name[locale])}
             >
               <PrintPreview
+                material={materialOf(image && "/products/" + image)}
                 photos={
                   preview
                     ? [{ ...preview, src: preview.thumb ?? preview.src }]

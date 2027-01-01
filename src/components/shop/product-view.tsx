@@ -50,6 +50,22 @@ export function ProductView({
   const material = materialOf(image);
   // Only these pictures show a material up close, so only they get its show.
   const closeUp = closeUps.some((file) => image?.endsWith(`/${file}.jpg`));
+  const visibleOptions = options.filter((option) => {
+    if (
+      !closeUp ||
+      material !== "paper" ||
+      !/^(finish|povrch)$/i.test(option.name.trim())
+    )
+      return true;
+    const finishes = option.choices.map(({ name }) =>
+      name.trim().toLowerCase(),
+    );
+    return !(
+      finishes.length === 2 &&
+      finishes.some((name) => /^(matte|mat|matný|matná)$/.test(name)) &&
+      finishes.some((name) => /^(glossy|gloss|lesk|lesklý|lesklá)$/.test(name))
+    );
+  });
   const custom = !!image && !closeUp;
   const sorted = [...sizes].sort((a, b) => a.short * a.long - b.short * b.long);
   const middle = sorted[Math.floor(sorted.length / 2)];
@@ -151,14 +167,14 @@ export function ProductView({
           </section>
         )}
 
-        {options.length > 0 && (
+        {visibleOptions.length > 0 && (
           <section className="reveal">
             <header className="home-head">
               <h2>{t("options")}</h2>
               <p>{t("optionsText")}</p>
             </header>
             <dl className="product-options">
-              {options.map((option) => (
+              {visibleOptions.map((option) => (
                 <div key={option.id}>
                   <dt>{option.name}</dt>
                   <dd>

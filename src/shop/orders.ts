@@ -12,6 +12,7 @@ import {
   reminderLifetime,
 } from "./discounts";
 import { customerPrices } from "./customer-prices";
+import { storefrontName } from "./print-products";
 import { quoteItem } from "@/utils/pricing";
 import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { applyReward, checkoutReward, type Reward } from "./rewards";
@@ -137,7 +138,7 @@ export async function priceCart(review: ReturnType<typeof reviewCart>) {
       quantity,
       cents,
       perPhoto,
-      name: product.name,
+      name: storefrontName(product.name),
       options: {
         en: options(product, item, "en"),
         sk: options(product, item, "sk"),

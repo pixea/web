@@ -24,6 +24,7 @@ import type { EditorView } from "@/shop/cart/editor";
 import useCart from "@/hooks/useCart/useCart";
 import type { Locales } from "@/i18n/locales";
 import { percentage } from "@/shop/copy";
+import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import { useReady } from "@/hooks/useReady";
 import { leaveTo } from "@/lib/loading";
@@ -59,6 +60,7 @@ export default function Form({
   planned,
   request,
   start,
+  prefill,
 }: {
   assisted: boolean;
   resumed: boolean;
@@ -73,6 +75,7 @@ export default function Form({
   request: NumberedFile[];
   /** Opens the files instead of the settings. */
   start?: boolean;
+  prefill?: boolean;
 }) {
   const t = useTranslations("OrderItem");
   const ready = useReady();
@@ -91,7 +94,6 @@ export default function Form({
   );
   const [panel, setPanel] = useState<Panel>(home);
   const [earlier, setEarlier] = useState(planned ? [] : request);
-  const [message, setMessage] = useState("");
   const [editingNote, setEditingNote] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -109,6 +111,11 @@ export default function Form({
   const { item, cents, error, each } = view;
   const { id, productId, files, pendingUploads } = item;
   const product = products.find((entry) => entry.id === productId)!;
+  // Only an explicit product link seeds the prompt. The generic order
+  // route also has an internal default product, which is not a user choice.
+  const [message, setMessage] = useState(() =>
+    prefill ? product.name[locale] + " " : "",
+  );
   const perPhoto = product.files.piecePerFile !== false;
   const sizes = product.size.options;
   const [cutoff, setCutoff] = useState(0);
@@ -469,12 +476,13 @@ export default function Form({
             setGuided(true);
             setFallback(false);
           }
-          if (!hasSelection) {
-            setPanel("files");
-            window.history.replaceState(null, "", "#files");
-          }
           timing.select(originals + selected.length);
-          void add(selected);
+          void add(selected, () => {
+            if (panel === "files" || !hasSelection) {
+              window.history.pushState({ pixeaPhotos: false }, "", "#print");
+              setPanel("settings");
+            }
+          });
         }}
         onRemove={(fileId) => void remove(fileId)}
         onPhotoCopies={
@@ -613,6 +621,28 @@ export default function Form({
                       </li>
                     ))}
                   </ul>
+                  {!authenticated &&
+                    !resumed &&
+                    refused.some(
+                      ({ bytes }) => bytes > maxSize && bytes <= MAX_FILE_SIZE,
+                    ) && (
+                      <p>
+                        {phone("larger", {
+                          guest: formatFileSize(maxSize),
+                          account: formatFileSize(MAX_FILE_SIZE),
+                        })}{" "}
+                        {settling ? (
+                          phone("wait")
+                        ) : (
+                          <Link
+                            className="font-semibold underline"
+                            href={{ pathname: "/auth", query: { redirect } }}
+                          >
+                            {phone("signIn")}
+                          </Link>
+                        )}
+                      </p>
+                    )}
                   <button
                     type="button"
                     className="min-h-11 font-semibold underline"

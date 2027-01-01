@@ -106,7 +106,7 @@ test("the public catalog follows availability, language and product identity", a
       await page.goto(locale.home);
       if (width === 360) {
         await page.setViewportSize({ width: 320, height: 1180 });
-        const range = main.locator(".range");
+        const range = main.locator(".range").first();
         await range.scrollIntoViewIfNeeded();
         await range.evaluate(async (el) => {
           await document.fonts.ready;
@@ -402,7 +402,8 @@ test("the starting price is attainable and never guesses a configurable quote", 
     const response = await page.goto("/en/product/photo-print");
     assert.equal(response.status(), 200);
     const text = await main.innerText();
-    assert.match(text, /Matte\s+Gloss/);
+    assert.match(text, /Glossy or matte\?/);
+    assert.equal(await main.locator(".product-options").count(), 0);
     if (price) assert.ok(text.includes(price), text);
     else assert.doesNotMatch(text, /From|€/);
     assert.doesNotMatch(text, /configTotals|files\.count/);

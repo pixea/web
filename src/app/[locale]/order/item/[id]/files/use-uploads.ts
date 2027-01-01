@@ -44,7 +44,7 @@ export function useUploads({
   );
   // Files we can't print never reach the order, so they don't hold it up.
   const [refused, setRefused] = useState<
-    { id: string; name: string; reason: Refusal }[]
+    { id: string; name: string; reason: Refusal; bytes: number }[]
   >([]);
   // Pictures the browser can show are previewed from the device.
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -101,8 +101,8 @@ export function useUploads({
     }
   }
 
-  async function add(selected: File[]) {
-    let count = files.items.length;
+  async function add(selected: File[], onAccepted: () => void) {
+    let count = files.items.length + view.item.pendingUploads.length;
     const checked = selected.map((file) => {
       const reason: Refusal | undefined =
         !file.size || file.size > maxSize
@@ -116,11 +116,12 @@ export function useUploads({
     });
     setRefused(
       checked.flatMap(({ id, file, reason }) =>
-        reason ? [{ id, name: file.name, reason }] : [],
+        reason ? [{ id, name: file.name, reason, bytes: file.size }] : [],
       ),
     );
     const batch = checked.filter(({ reason }) => !reason);
     if (!batch.length) return;
+    onAccepted();
     const staged = batch.map(({ id, file }) => ({ id, name: file.name }));
     const pictures = batch.filter(({ file }) =>
       /^image\/(jpeg|png|webp)$/.test(file.type),
