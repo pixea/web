@@ -144,6 +144,7 @@ export const actions = {
       retry: "outbox",
       resolve: "outbox",
     },
+    "shop/stock-actions": { changeStockAction: "change_stock" },
     "shop/dispatch-actions": {
       packAction: "update_dispatch",
       unpackAction: "update_dispatch",

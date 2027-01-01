@@ -27,6 +27,24 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.11.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "products",
+        kind: "new",
+        sk: "Materiál ukazuje, koľko čoho zostáva, na ako dlho to vystačí a čo treba objednať. Stačí zapísať inventúru a dodávky, spotreba sa odpočíta sama po začatí tlače.",
+        en: "Materials show what is left, how long it lasts and what to order. Enter counts and deliveries; use is taken off by itself once printing starts.",
+      },
+      {
+        area: "orders",
+        kind: "improved",
+        sk: "Výroba upozorní, keď na prijaté objednávky nestačí materiál.",
+        en: "Production warns when there isn’t enough material for accepted orders.",
+      },
+    ],
+  },
+  {
     version: "0.10.0",
     date: "2027-01-01",
     changes: [

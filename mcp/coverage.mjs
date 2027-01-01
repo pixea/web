@@ -43,6 +43,7 @@ export const coverage = [
   ],
   ["admin", ["dashboard"], [], "Overview of open orders, issues and messages"],
   ["admin", ["orders"], ["pending_orders", "order_history"], "Order search"],
+  ["admin", ["materials"], [], "Material stock"],
   [
     "admin",
     [
@@ -164,6 +165,7 @@ const remote = {
       "manage_products save_product product_draft_schema draft_product delete_product",
     users: "users",
     "users/[id]": "users save_user delete_user customer_price",
+    materials: "stock_report change_stock",
     "shop-details": "shop_details",
     settings:
       "shop_settings save_shop_setting shop_details check_shop_details save_shop_details save_delivery_settings shop_capabilities",
@@ -217,6 +219,7 @@ export const operations = {
       value: null,
       revision: null,
     },
+    change_stock: { change: null },
     update_dispatch: {
       operation: ["pack", "unpack", "hand_over", "delivered"],
       tracking: null,

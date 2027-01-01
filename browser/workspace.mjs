@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
+import { releases } from "../src/changelog.ts";
 import { startShop } from "./local.mjs";
 import { assignRole } from "./role-fixture.mjs";
 
@@ -82,8 +83,9 @@ test("staff and professionals work outside the shop's navigation", async (t) => 
     await phone.waitForURL(origin + "/sk");
   }
 
+  const changes = releases.flatMap((release) => release.changes);
   for (const [user, sections] of [
-    ["admin", 10],
+    ["admin", new Set(changes.map(({ area }) => area)).size],
     ["pro", 2],
   ]) {
     const page = await visit(user, 320);

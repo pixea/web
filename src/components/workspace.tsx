@@ -17,6 +17,7 @@ import {
   TruckIcon,
   PhotoIcon,
   ShoppingBagIcon,
+  Square3Stack3DIcon,
   Squares2X2Icon,
   UserCircleIcon,
   UserGroupIcon,
@@ -52,6 +53,7 @@ const items = {
   messages: { href: "/orders/messages", icon: EnvelopeIcon },
   feedback: { href: "/orders/feedback", icon: ChatBubbleBottomCenterTextIcon },
   products: { href: "/products", icon: Squares2X2Icon },
+  materials: { href: "/materials", icon: Square3Stack3DIcon },
   users: { href: "/users", icon: UserGroupIcon },
   rewards: { href: "/rewards", icon: GiftIcon },
   settings: { href: "/settings", icon: AdjustmentsHorizontalIcon },
@@ -77,7 +79,7 @@ const groups: Record<Area, { title?: string; items: Item[] }[]> = {
         "feedback",
       ],
     },
-    { title: "store", items: ["products", "users", "rewards"] },
+    { title: "store", items: ["products", "materials", "users", "rewards"] },
     { title: "finance", items: ["accounting", "margin"] },
   ],
   studio: [{ items: ["galleries", "purchases"] }],
@@ -166,6 +168,7 @@ function Count({
     name === "review" ||
     name === "production" ||
     name === "dispatch" ||
+    name === "materials" ||
     name === "messages" ||
     name === "feedback"
       ? counts[name]

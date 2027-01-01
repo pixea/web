@@ -2,6 +2,13 @@ import {
   defaults as deliveryDefaults,
   savedDelivery,
 } from "@/shop/current-shipping";
+import {
+  materialKey,
+  stockChange,
+  stockHistory,
+  stockReport,
+} from "@/shop/stock";
+import { changeStockAction } from "@/shop/stock-actions";
 import { saveDelivery } from "@/shop/settings/delivery";
 import { savePreferenceAction } from "@/shop/settings/preference-actions";
 import {
@@ -566,6 +573,32 @@ export const adminTools = [
         onTheWay: queue.away.map(view),
         onTheWayTotal: queue.awayTotal,
       };
+    },
+  ),
+  tool(
+    "stock_report",
+    "Materials with what is left since the last count, what accepted orders still need, weekly use, how long it lasts and how much to order, plus the latest counts and deliveries.",
+    {},
+    "read",
+    async () => ({
+      materials: await stockReport(db()),
+      history: await stockHistory(db()),
+    }),
+  ),
+  tool(
+    "change_stock",
+    "Record a stock count, add a delivery, mark materials as ordered (zero takes it back) or save a supplier with its delivery time and package size. Use names and units exactly as stock_report gives them, and a new request id for each count or delivery.",
+    { change: record },
+    "review",
+    async (a) => {
+      const change = stockChange.safeParse(a.change);
+      if (!change.success)
+        throw new Problem("Invalid change: " + z.prettifyError(change.error));
+      const known = new Set((await stockReport(db())).map(materialKey));
+      const items = "items" in change.data ? change.data.items : [change.data];
+      if (!items.every((item) => known.has(materialKey(item))))
+        throw new Problem("Unknown material. Read stock_report first.");
+      return { saved: await changeStockAction(change.data) };
     },
   ),
   tool(

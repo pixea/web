@@ -1,6 +1,6 @@
 {
   "name": "pixea",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -22,7 +22,7 @@
     "cf:production": "node scripts/production.mjs",
     "cf:check:targets": "node scripts/production.mjs --dry-run && node scripts/preview.mjs --dry-run",
     "test:checkout": "node --test --test-concurrency=1 browser/checkout.mjs browser/corrections.mjs browser/invoice-attention.mjs",
-    "test:journey": "node --test --test-concurrency=1 browser/journey.mjs browser/batch.mjs browser/storefront.mjs browser/contact.mjs browser/editor.mjs browser/instructions.mjs browser/example.mjs browser/phone.mjs browser/settings.mjs browser/identity.mjs browser/google.mjs browser/design.mjs browser/checkout.mjs browser/reorder.mjs browser/delivery.mjs browser/messages.mjs browser/staff.mjs browser/review.mjs browser/production.mjs browser/dispatch.mjs browser/preferences.mjs browser/workspace.mjs browser/corrections.mjs browser/galleries.mjs browser/gallery-volume.mjs browser/studio.mjs browser/brand.mjs browser/materials.mjs browser/customer-prices.mjs browser/rewards.mjs browser/attention.mjs browser/bank.mjs browser/invoices.mjs browser/verteco.mjs",
+    "test:journey": "node --test --test-concurrency=1 browser/journey.mjs browser/batch.mjs browser/storefront.mjs browser/contact.mjs browser/editor.mjs browser/instructions.mjs browser/example.mjs browser/phone.mjs browser/settings.mjs browser/identity.mjs browser/google.mjs browser/design.mjs browser/checkout.mjs browser/reorder.mjs browser/delivery.mjs browser/messages.mjs browser/staff.mjs browser/review.mjs browser/production.mjs browser/dispatch.mjs browser/preferences.mjs browser/stock.mjs browser/workspace.mjs browser/corrections.mjs browser/galleries.mjs browser/gallery-volume.mjs browser/studio.mjs browser/brand.mjs browser/materials.mjs browser/customer-prices.mjs browser/rewards.mjs browser/attention.mjs browser/bank.mjs browser/invoices.mjs browser/verteco.mjs",
     "test:baseline": "node browser/baseline.mjs",
     "check:storefront": "node scripts/check-storefront.mjs",
     "check:shop": "node --env-file-if-exists=.env.local scripts/shop-preflight.mjs"

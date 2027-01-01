@@ -12,6 +12,7 @@ import {
   sqliteTable,
   text,
   integer,
+  real,
   primaryKey,
   uniqueIndex,
   check,
@@ -911,6 +912,50 @@ export const parcels = sqliteTable("parcel", {
   /** Typed in by staff. Packeta keeps its own in packetaDraft. */
   tracking: text(),
 });
+
+/** What staff know about a material besides its price in the products. Products
+ *  name it, so the name and the unit are its key. */
+export const supplies = sqliteTable(
+  "supply",
+  {
+    name: text().notNull(),
+    unit: text().notNull(),
+    supplier: text().notNull().default(""),
+    /** Calendar days from ordering to delivery. */
+    leadDays: integer().notNull().default(7),
+    /** How much one package holds. */
+    pack: real(),
+    /** On its way from the supplier. */
+    ordered: real(),
+    orderedAt: integer(),
+  },
+  (table) => [primaryKey({ columns: [table.name, table.unit] })],
+);
+
+/** Counts and deliveries. What was used comes from the orders. */
+export const stockMoves = sqliteTable(
+  "stockMove",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    /** Sending the same form twice changes nothing. */
+    request: text().notNull(),
+    name: text().notNull(),
+    unit: text().notNull(),
+    kind: text().$type<"count" | "delivery">().notNull(),
+    quantity: real().notNull(),
+    unitCost: real(),
+    at: text().notNull(),
+    changedBy: text(),
+  },
+  (table) => [
+    uniqueIndex("stock_moves_by_request").on(
+      table.request,
+      table.name,
+      table.unit,
+    ),
+    index("stock_moves_by_material").on(table.name, table.unit, table.kind),
+  ],
+);
 
 export const packetaCheck = sqliteTable("packetaCheck", {
   id: integer().primaryKey(),

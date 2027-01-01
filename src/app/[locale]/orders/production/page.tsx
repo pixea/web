@@ -22,6 +22,7 @@ import {
   type Job,
   type PrintOrder,
 } from "@/shop/print-queue";
+import { materialKey, stockReport } from "@/shop/stock";
 import { activeLimits, readPreferences } from "@/shop/settings/preferences";
 import { staff } from "@/shop/staff-labels";
 import { plural } from "@/utils/plural";
@@ -119,7 +120,35 @@ export default async function ProductionPage({
       0,
     );
   const needs = materialNeeds(orders);
+  const stock = new Map(
+    (needs.materials.length ? await stockReport(getDb().$client, now) : []).map(
+      (row) => [materialKey(row), row],
+    ),
+  );
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
+  const left = (material: { name: string; unit: string }) => {
+    const row = stock.get(materialKey(material));
+    if (!row || row.remaining === null) return null;
+    return (
+      <span
+        className={
+          "block text-sm font-normal " +
+          (row.remaining < row.reserved
+            ? "text-[var(--danger)]"
+            : "text-[var(--muted)]")
+        }
+      >
+        {row.remaining < row.reserved
+          ? sk
+            ? "nestačí, máte "
+            : "not enough, you have "
+          : sk
+            ? "máte "
+            : "you have "}
+        {number.format(row.remaining)} {row.unit}
+      </span>
+    );
+  };
   const time = new Intl.DateTimeFormat(locale, {
     timeStyle: "short",
     timeZone: "Europe/Bratislava",
@@ -589,6 +618,11 @@ export default async function ProductionPage({
             title={
               sk ? "Koľko materiálu sa ešte minie" : "Material still to be used"
             }
+            action={
+              <Link prefetch={false} href="/materials" className="text-link">
+                {sk ? "Zásoby materiálu" : "Stock"}
+              </Link>
+            }
           >
             <dl className="divide-y divide-[var(--line)]">
               {needs.materials.map(({ name, unit, quantity }) => (
@@ -597,8 +631,9 @@ export default async function ProductionPage({
                   className="flex justify-between gap-4 py-2.5"
                 >
                   <dt className="min-w-0 [overflow-wrap:anywhere]">{name}</dt>
-                  <dd className="shrink-0 font-semibold tabular-nums">
+                  <dd className="shrink-0 text-right font-semibold tabular-nums">
                     {number.format(quantity)} {unit}
+                    {left({ name, unit })}
                   </dd>
                 </div>
               ))}
