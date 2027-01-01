@@ -51,6 +51,7 @@ export const coverage = [
       "orders/attention",
       "orders/review",
       "orders/production",
+      "orders/dispatch",
       "orders/messages",
       "orders/transfers",
     ],
@@ -148,6 +149,7 @@ const remote = {
     "orders/review":
       "pending_orders order_details photo_inventory print_preview update_order request_correction",
     "orders/production": "production_queue update_production",
+    "orders/dispatch": "dispatch_queue update_dispatch",
     "orders/accounting": "accounting_month accounting_versions export_month",
     "orders/attention": "attention resolve_inbound",
     "orders/messages":
@@ -209,6 +211,10 @@ export const operations = {
     moderate_feedback: { action: ["publish", "hide"] },
     review_transfer: { kind: ["note", "close"] },
     record_payment: { method: ["collection", "transfer"] },
+    update_dispatch: {
+      operation: ["pack", "unpack", "hand_over", "delivered"],
+      tracking: null,
+    },
     update_production: {
       operation: [
         "start",

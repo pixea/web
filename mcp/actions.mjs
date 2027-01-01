@@ -144,6 +144,12 @@ export const actions = {
       retry: "outbox",
       resolve: "outbox",
     },
+    "shop/dispatch-actions": {
+      packAction: "update_dispatch",
+      unpackAction: "update_dispatch",
+      handOverAction: "update_dispatch",
+      deliveredAction: "update_dispatch",
+    },
     "shop/print-actions": {
       startPrints: "update_production",
       finishPrint: "update_production",
@@ -169,8 +175,9 @@ export const actions = {
       confirmLink: "link_transfer",
     },
     "app/api/staff/counts/route": {
-      GET: "attention pending_orders production_queue support_inbox",
+      GET: "attention pending_orders production_queue dispatch_queue support_inbox",
     },
+    "app/api/staff/labels/route": { GET: "dispatch_queue" },
     "app/api/staff/print/route": { GET: "production_queue" },
     "app/api/staff/orders/[id]/route": { GET: "print_files print_preview" },
     "app/api/gallery/inventory/route": { GET: "photo_inventory" },
@@ -195,6 +202,9 @@ export const protectedSteps = {
   "shop/production": {
     undo: "web-only grace period before a status email",
     sendNow: "web-only grace period before a status email",
+  },
+  "shop/dispatch-actions": {
+    undoDispatchAction: "web-only grace period before a status email",
   },
   "shop/cart/sharing": {
     leaveSharedCartAction: "return from a reminder email",

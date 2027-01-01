@@ -62,6 +62,13 @@ import {
 } from "@/shop/print-progress";
 import { archiveUrl } from "@/shop/print-archive";
 import { printOrder, printQueue } from "@/shop/print-queue";
+import { dispatchQueue, type Parcel } from "@/shop/dispatch-queue";
+import {
+  handOver,
+  markDelivered,
+  packOrder,
+  unpackOrder,
+} from "@/shop/dispatch";
 import { monthly, saved, editions } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
 import { groupAttention } from "@/shop/attention";
@@ -477,6 +484,53 @@ export const adminTools = [
         nextPage: all.length > page * size ? page + 1 : null,
       };
     },
+  ),
+  tool(
+    "dispatch_queue",
+    "Orders ready to pack, packed and on their way, with the delivery method, parcel number, payment due and anything that keeps them back.",
+    {},
+    "read",
+    async () => {
+      const queue = await dispatchQueue(db());
+      const view = ({ order: o, ...parcel }: Parcel) => ({
+        orderId: o.id,
+        reference: o.reference,
+        status: o.status,
+        since: parcel.since,
+        packed: parcel.packed,
+        tracking: parcel.tracking,
+        blocked: parcel.blocked ?? null,
+        delivery: o.snapshot.checkout.delivery,
+        destination: o.snapshot.destination,
+        recipient: o.recipient ?? null,
+        payment: o.snapshot.checkout.payment,
+        paid: o.paid,
+        totalCents: o.total,
+      });
+      return {
+        toPack: queue.toPack.map(view),
+        packed: queue.packed.map(view),
+        onTheWay: queue.away.map(view),
+        onTheWayTotal: queue.awayTotal,
+      };
+    },
+  ),
+  tool(
+    "update_dispatch",
+    "Mark an order as packed (optionally with a parcel number), unpack it, hand a packed order over to the carrier, or mark it delivered. Handing over and delivery email the customer right away. Check dispatch_queue first: an unpaid transfer is not refused.",
+    {
+      ...order,
+      operation: z.enum(["pack", "unpack", "hand_over", "delivered"]),
+      tracking: z.string().max(40).optional().describe("For pack"),
+    },
+    "review",
+    async ({ orderId, operation, tracking }) => {
+      if (operation === "pack") return packOrder(orderId, tracking);
+      if (operation === "unpack") return unpackOrder(orderId);
+      if (operation === "delivered") return markDelivered(orderId, false);
+      return (await handOver([orderId], false)) === 1;
+    },
+    confirm,
   ),
   tool(
     "update_production",

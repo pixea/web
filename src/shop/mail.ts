@@ -1,3 +1,4 @@
+import { trackingNumber } from "./dispatch-queue";
 import { subscribed } from "./consent";
 import { stopLink } from "../../retention/reminder.mjs";
 import { documentById, credited } from "./invoices/ledger";
@@ -43,6 +44,7 @@ const letters = {
     correction: "Please check your order",
     review: "Open your order to review the marked items.",
     delivery: "Your prints are on their way!",
+    tracking: "Parcel number",
     delivered: "Your order has been delivered",
     prints: (n: number) => (n === 1 ? "1 print" : n + " prints"),
     sets: (n: number) => (n === 1 ? "1 set" : n + " sets"),
@@ -63,6 +65,7 @@ const letters = {
     correction: "Skontrolujte objednávku",
     review: "Otvorte objednávku a skontrolujte označené položky.",
     delivery: "Vaše fotografie sú na ceste!",
+    tracking: "Číslo zásielky",
     delivered: "Vaša objednávka je doručená",
     prints: (n: number) => n + " ks",
     sets: (n: number) =>
@@ -209,6 +212,8 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       shipment.push(...snapshot.lines.slice(0, 3).map(describe));
       const remaining = snapshot.lines.length - shipment.length;
       if (remaining) shipment.push({ name: letter.more(remaining) });
+      const number = await trackingNumber(getDb().$client, order.id);
+      if (number) shipment.push({ name: letter.tracking, value: number });
     }
     if (
       first ||

@@ -130,6 +130,35 @@ export function packetXml(
   );
 }
 
+/** Labels of registered packets, four to an A4 sheet. Packeta answers with a
+ *  PDF in base64. A packet's id is its barcode without the Z. */
+export async function packetLabels(barcodes: string[], password: string) {
+  const ids = barcodes.map((code) => /^Z(\d+)$/.exec(code)?.[1]);
+  if (!ids.length || ids.some((id) => !id)) throw Error("Invalid barcode");
+  const response = await fetch("https://www.zasilkovna.cz/api/rest", {
+    method: "POST",
+    headers: { "Content-Type": "application/xml; charset=utf-8" },
+    body:
+      "<packetsLabelsPdf><apiPassword>" +
+      escapeXml(password) +
+      "</apiPassword><packetIds>" +
+      ids.map((id) => "<id>" + id + "</id>").join("") +
+      "</packetIds><format>A6 on A4</format><offset>0</offset></packetsLabelsPdf>",
+    redirect: "manual",
+    signal: AbortSignal.timeout(15000),
+  });
+  const xml = await response.text();
+  const pdf = xml.match(/<result>\s*([A-Za-z0-9+/=\s]+?)\s*<\/result>/)?.[1];
+  if (!response.ok || !/<status>\s*ok\s*<\/status>/.test(xml) || !pdf)
+    throw Error("Labels unavailable");
+  const bytes = Uint8Array.from(atob(pdf.replace(/\s/g, "")), (c) =>
+    c.charCodeAt(0),
+  );
+  if (new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-")
+    throw Error("Labels unavailable");
+  return bytes;
+}
+
 // Only new checkouts with recipient details qualify. A unique claim survives
 // overlapping bank imports and ambiguous responses. Never blindly replay a POST.
 const eligible = `cancelledAt IS NULL AND status IN ('new','processed','prepared')

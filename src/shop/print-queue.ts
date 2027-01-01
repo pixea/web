@@ -31,6 +31,9 @@ export type PrintOrder = {
   /** The customer corrected it, so these are not the accepted photos. */
   corrected: boolean;
   photosGone: boolean;
+  paid: boolean;
+  total: number;
+  snapshot: Snapshot;
   estimates: MaterialRecord[];
   jobs: Job[];
   misprints: Misprint[];
@@ -59,7 +62,7 @@ async function load(
     db
       .prepare(
         `WITH ids(id) AS (${ids})
-        SELECT id,reference,status,revision,paid,email,snapshot,materialEstimates estimates,
+        SELECT id,reference,status,revision,paid,coalesce(settledCents,total) total,email,snapshot,materialEstimates estimates,
           photoHold,photoExpires,${correcting} correcting,
           coalesce((SELECT q.created FROM outbox q WHERE q.orderId="order".id AND q.staff=0
             AND q.status='processed' ORDER BY q.revision,q.rowid LIMIT 1),updated,created) since,
@@ -78,6 +81,7 @@ async function load(
     status: Status;
     revision: number;
     paid: number;
+    total: number;
     email: string;
     snapshot: string;
     estimates: string | null;
@@ -107,6 +111,9 @@ async function load(
       revision: row.revision,
       email: row.email,
       recipient: checkout?.recipient,
+      paid: !!row.paid,
+      total: row.total,
+      snapshot,
       since: row.since,
       hold: row.correcting
         ? "correction"
@@ -282,7 +289,8 @@ export async function reportMisprint(
   if (
     !order ||
     !found ||
-    found.state === "waiting" ||
+    // An order can also be moved on without using the production page.
+    (found.state === "waiting" && order.status !== "prepared") ||
     !["processed", "prepared"].includes(order.status) ||
     (photo !== null && !files?.some(({ id }) => id === photo)) ||
     !Number.isInteger(copies) ||

@@ -888,6 +888,16 @@ export const packetaDraft = sqliteTable("packetaDraft", {
   created: integer().notNull(),
 });
 
+/** A packed order that has not been handed over, or how it was sent. */
+export const parcels = sqliteTable("parcel", {
+  orderId: text()
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  packed: text().notNull(),
+  /** Typed in by staff. Packeta keeps its own in packetaDraft. */
+  tracking: text(),
+});
+
 export const packetaCheck = sqliteTable("packetaCheck", {
   id: integer().primaryKey(),
   state: text().notNull(),

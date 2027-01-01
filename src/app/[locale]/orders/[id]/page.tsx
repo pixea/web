@@ -173,6 +173,16 @@ export default async function OrderPage({
             </Link>
           </Action>
         )}
+        {order.status === "prepared" && (
+          <Action asChild>
+            <Link
+              prefetch={false}
+              href={{ pathname: "/orders/dispatch", query: { order: id } }}
+            >
+              {sk ? "Otvoriť expedíciu" : "Open dispatch"}
+            </Link>
+          </Action>
+        )}
         {reviewing && (
           <Action kind="main" asChild>
             <Link

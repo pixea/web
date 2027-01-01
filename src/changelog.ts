@@ -26,6 +26,30 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.9.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Expedícia vás prevedie balením krok za krokom a ukáže, čo treba zabaliť, čo čaká na zvoz a čo je na ceste. Objednávku nájdete aj naskenovaním kódu.",
+        en: "Dispatch takes you through packing step by step and shows what to pack, what waits for pickup and what is on its way. You can also scan a code to find an order.",
+      },
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Štítky Packety vytlačíte priamo z Pixey, jeden alebo všetky naraz.",
+        en: "Print Packeta labels straight from Pixea, one or all at once.",
+      },
+      {
+        area: "orders",
+        kind: "improved",
+        sk: "E-mail o odoslaní obsahuje číslo zásielky, ak ho poznáme.",
+        en: "The email about a sent order includes the parcel number when we have it.",
+      },
+    ],
+  },
+  {
     version: "0.8.0",
     date: "2027-01-01",
     changes: [

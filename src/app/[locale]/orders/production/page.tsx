@@ -1,9 +1,7 @@
 import { Action, Card, PageHeading, Status } from "@/components/workspace-ui";
-import { PhotoIcon } from "@heroicons/react/24/outline";
 import { Container } from "@radix-ui/themes";
 import { DateTime } from "luxon";
 import { getLocale } from "next-intl/server";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import type { ComponentProps } from "react";
 import { auth } from "@/auth";
@@ -15,8 +13,6 @@ import { getPathname } from "@/i18n/routing";
 import { can } from "@/lib/acl";
 import { businessCutoff, stageLimits } from "@/shop/attention";
 import { elapsed } from "@/shop/attention-labels";
-import { photoUrl } from "@/shop/corrections/photo-url";
-import { previewFile } from "@/shop/corrections/records";
 import { heldChange } from "@/shop/held-change";
 import { archiveLimits, archiveUrl } from "@/shop/print-archive";
 import {
@@ -28,6 +24,7 @@ import {
 } from "@/shop/print-queue";
 import { staff } from "@/shop/staff-labels";
 import { plural } from "@/utils/plural";
+import { amount, OrderLink, size, Thumbnail } from "../print-parts";
 import {
   Finish,
   Move,
@@ -39,69 +36,6 @@ import {
 } from "./buttons";
 
 type Item = { job: Job; order: PrintOrder };
-
-function amount({ line }: Job, sk: boolean) {
-  const n = line.quantity;
-  return line.perPhoto
-    ? sk
-      ? plural(n, "výtlačok", "výtlačky", "výtlačkov")
-      : plural(n, "print", "prints")
-    : sk
-      ? plural(n, "kus", "kusy", "kusov")
-      : plural(n, "piece", "pieces");
-}
-
-const size = ({ line }: Job) =>
-  line.item.size.dimensions.map((mm) => mm / 10).join(" × ") + " cm";
-
-function thumbnail(order: PrintOrder, job: Job, only?: string | null) {
-  const photo = job.line.item.files.items.findIndex(
-    ({ id, hasThumbnail }) => hasThumbnail && (!only || id === only),
-  );
-  if (photo < 0 || order.photosGone) return;
-  return order.corrected
-    ? photoUrl(order.id, previewFile(job.line.item.files.items[photo]))
-    : `/api/staff/orders/${order.id}?line=${job.index}&photo=${photo}&preview=1`;
-}
-function Thumbnail({
-  order,
-  job,
-  photo,
-}: {
-  order: PrintOrder;
-  job?: Job;
-  /** One photo instead of the first. */
-  photo?: string | null;
-}) {
-  const src = job && thumbnail(order, job, photo);
-  return (
-    <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--surface)]">
-      {src ? (
-        <Image
-          unoptimized
-          src={src}
-          alt=""
-          width={48}
-          height={48}
-          className="size-full object-cover"
-        />
-      ) : (
-        <PhotoIcon aria-hidden className="size-5 text-[var(--muted)]" />
-      )}
-    </span>
-  );
-}
-function OrderLink({ order }: { order: PrintOrder }) {
-  return (
-    <Link
-      prefetch={false}
-      href={{ pathname: "/orders/[id]", params: { id: order.id } }}
-      className="text-link font-semibold"
-    >
-      #{order.reference}
-    </Link>
-  );
-}
 
 export default async function ProductionPage({
   searchParams,

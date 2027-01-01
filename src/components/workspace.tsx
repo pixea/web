@@ -14,6 +14,7 @@ import {
   HomeIcon,
   MagnifyingGlassIcon,
   PrinterIcon,
+  TruckIcon,
   PhotoIcon,
   ShoppingBagIcon,
   Squares2X2Icon,
@@ -47,6 +48,7 @@ const items = {
   attention: { href: "/orders/attention", icon: ExclamationCircleIcon },
   review: { href: "/orders/review", icon: MagnifyingGlassIcon },
   production: { href: "/orders/production", icon: PrinterIcon },
+  dispatch: { href: "/orders/dispatch", icon: TruckIcon },
   messages: { href: "/orders/messages", icon: EnvelopeIcon },
   feedback: { href: "/orders/feedback", icon: ChatBubbleBottomCenterTextIcon },
   products: { href: "/products", icon: Squares2X2Icon },
@@ -66,7 +68,14 @@ const groups: Record<Area, { title?: string; items: Item[] }[]> = {
     { items: ["dashboard", "attention"] },
     {
       title: "work",
-      items: ["orders", "review", "production", "messages", "feedback"],
+      items: [
+        "orders",
+        "review",
+        "production",
+        "dispatch",
+        "messages",
+        "feedback",
+      ],
     },
     { title: "store", items: ["products", "users", "rewards", "shop"] },
     { title: "finance", items: ["accounting", "margin"] },
@@ -82,6 +91,7 @@ const quick: Record<Area, Item[]> = {
 const steps: Partial<Record<Item, string>> = {
   review: "bg-[var(--action)] text-[var(--on-action)]",
   production: "bg-[var(--brand-pink)] text-white",
+  dispatch: "bg-[var(--brand-yellow)] text-black",
 };
 const home = { admin: "/dashboard", studio: "/gallery/manage" } as const;
 
@@ -155,6 +165,7 @@ function Count({
     name === "attention" ||
     name === "review" ||
     name === "production" ||
+    name === "dispatch" ||
     name === "messages" ||
     name === "feedback"
       ? counts[name]
