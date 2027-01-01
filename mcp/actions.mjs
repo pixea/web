@@ -139,6 +139,7 @@ export const actions = {
       labelFeedback: "label_feedback",
     },
     "shop/production": {
+      advanceMany: "update_order",
       cancelOrder: "cancel_order",
       holdOrder: "set_photo_hold",
       markRead: "resolve_replies",
@@ -185,6 +186,8 @@ export const actions = {
       GET: "attention pending_orders production_queue dispatch_queue support_inbox",
     },
     "app/api/staff/feedback/route": { GET: "feedback_report" },
+    "shop/staff-note-actions": { saveNote: "save_team_note" },
+    "app/api/staff/orders/route": { GET: "pending_orders order_history" },
     "app/api/staff/search/route": { POST: "search_shop" },
     "app/api/staff/labels/route": { GET: "dispatch_queue" },
     "app/api/staff/print/route": { GET: "production_queue" },

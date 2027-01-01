@@ -27,6 +27,24 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.14.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Zoznam objednávok ukazuje fotku, obsah, platbu aj doručenie, dá sa filtrovať a exportovať. Viac objednávok posuniete naraz.",
+        en: "The order list shows the photo, contents, payment and delivery, with filters and an export. Move several orders at once.",
+      },
+      {
+        area: "orders",
+        kind: "improved",
+        sk: "Detail objednávky má postup hore, správy pri fotkách a vpravo zákazníka s históriou, maržu a poznámku pre tím.",
+        en: "Order details have the process on top, messages next to the photos, and the customer, margin and a team note on the right.",
+      },
+    ],
+  },
+  {
     version: "0.13.0",
     date: "2027-01-01",
     changes: [

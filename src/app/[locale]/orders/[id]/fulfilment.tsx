@@ -5,7 +5,6 @@ import { heldChange } from "@/shop/held-change";
 import { sendsMail } from "@/shop/mail";
 import type { AcceptedOrder } from "@/shop/orders";
 import { nextStatuses } from "@/shop/sequence";
-import OrderMessages from "../order-messages";
 import StatusSwitcher from "./status-switcher";
 
 export default async function Fulfilment({
@@ -21,34 +20,27 @@ export default async function Fulfilment({
     heldChange(order),
     latestReply(order.id),
   ]);
+  if (order.cancelledAt) return null;
   return (
-    <>
-      {!order.cancelledAt && (
-        <section id="status" className="card scroll-mt-24">
-          <StatusSwitcher
-            id={order.id}
-            revision={order.revision}
-            current={order.status}
-            options={nextStatuses(order.status, pendingCorrection)}
-            latest={latest}
-            email={order.email}
-            held={held}
-            sends={sendsMail()}
-            blocked={
-              pendingCorrection
-                ? sk
-                  ? "Objednávku môžete označiť ako doručenú až po odoslaní opravy zákazníkom."
-                  : "Wait for the customer to submit the correction before marking this order delivered."
-                : undefined
-            }
-            locale={locale}
-          />
-        </section>
-      )}
-      <section id="conversation" className="card scroll-mt-24">
-        <h2>{sk ? "Správy so zákazníkom" : "Customer messages"}</h2>
-        <OrderMessages order={order} locale={locale} recent={6} />
-      </section>
-    </>
+    <section id="status" className="card scroll-mt-24">
+      <StatusSwitcher
+        id={order.id}
+        revision={order.revision}
+        current={order.status}
+        options={nextStatuses(order.status, pendingCorrection)}
+        latest={latest}
+        email={order.email}
+        held={held}
+        sends={sendsMail()}
+        blocked={
+          pendingCorrection
+            ? sk
+              ? "Objednávku môžete označiť ako doručenú až po odoslaní opravy zákazníkom."
+              : "Wait for the customer to submit the correction before marking this order delivered."
+            : undefined
+        }
+        locale={locale}
+      />
+    </section>
   );
 }

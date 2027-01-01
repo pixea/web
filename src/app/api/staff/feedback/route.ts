@@ -1,11 +1,8 @@
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { can } from "@/lib/acl";
+import { csv } from "@/utils/csv";
 import { feedbackEntries } from "@/shop/feedback-insights";
-
-/** A spreadsheet would run a cell that starts like a formula. */
-const cell = (value: string) =>
-  `"${(/^[=+\-@\t\r]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
 
 export async function GET() {
   if (!can((await auth())?.user, "backOffice"))
@@ -37,14 +34,5 @@ export async function GET() {
       entry.response,
     ]),
   ];
-  return new Response(
-    "\uFEFF" + rows.map((row) => row.map(cell).join(";")).join("\r\n"),
-    {
-      headers: {
-        "Cache-Control": "private, no-store",
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="pixea-feedback.csv"',
-      },
-    },
-  );
+  return csv("pixea-feedback", rows);
 }

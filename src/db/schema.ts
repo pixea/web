@@ -455,6 +455,30 @@ export const feedbackLabels = sqliteTable("feedbackLabel", {
   changedAt: integer().notNull(),
 });
 
+/** What the team needs to remember about an order or a customer. Customers
+ *  never see it. */
+export const staffNotes = sqliteTable(
+  "staffNote",
+  {
+    id: text().primaryKey(),
+    orderId: text()
+      .unique()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    userId: text()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text().notNull(),
+    changedBy: text(),
+    changedAt: integer().notNull(),
+  },
+  (table) => [
+    check(
+      "staff_note_subject",
+      sql`(${table.orderId} is null) <> (${table.userId} is null)`,
+    ),
+  ],
+);
+
 export const feedbackPolicy = sqliteTable(
   "feedbackPolicy",
   {

@@ -246,7 +246,7 @@ test("private print queue, original downloads and independent payment records", 
   ]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(route);
-    const jobs = page.locator("main ol a");
+    const jobs = page.locator("main ol a[data-order]");
     assert.deepEqual(
       await jobs.evaluateAll((nodes) => nodes.map((a) => a.pathname)),
       fixtures.map(([id]) => route + "/" + id),
@@ -386,7 +386,7 @@ test("private print queue, original downloads and independent payment records", 
   ]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(route);
-    const jobs = page.locator("main ol a");
+    const jobs = page.locator("main ol a[data-order]");
     assert.equal(await jobs.count(), 40);
     await page.locator('main nav a[href$="?stage=processed"]').click();
     await page.waitForURL(
@@ -420,10 +420,10 @@ test("private print queue, original downloads and independent payment records", 
     assert.equal(await jobs.first().getAttribute("href"), route + "/E");
   }
   await page.goto("/en/orders?history=1");
-  assert.equal(await page.locator("main ol a").count(), 40);
+  assert.equal(await page.locator("main ol a[data-order]").count(), 40);
   await page.getByRole("link", { name: "Next", exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get("page") === "2");
-  assert.equal(await page.locator("main ol a").count(), 40);
+  assert.equal(await page.locator("main ol a[data-order]").count(), 40);
   for (const invalid of [
     "line=0&photo=9",
     "line=0&photo=",

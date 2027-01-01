@@ -1,4 +1,10 @@
-import { Action, Card, PageHeading, Status } from "@/components/workspace-ui";
+import {
+  Action,
+  Card,
+  IconAction,
+  PageHeading,
+  Status,
+} from "@/components/workspace-ui";
 import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import { credited } from "@/shop/invoices/ledger";
@@ -10,6 +16,8 @@ import CorrectionPanel from "@/components/corrections/panel";
 import {
   ArrowDownTrayIcon,
   CheckCircleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   EnvelopeIcon,
   PhoneIcon,
 } from "@heroicons/react/24/outline";
@@ -29,12 +37,19 @@ import { copy, money } from "@/shop/copy";
 import { findOrder } from "@/shop/orders";
 import { fitsZip } from "@/shop/archive";
 import { staff } from "@/shop/staff-labels";
+import { plural } from "@/utils/plural";
 import { missingPhotos, printJob } from "@/shop/print-job";
 import RewardLine from "@/components/reward-line";
 import Materials from "./materials";
 import { PhotoDetails, Sharpness } from "./photo-details";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
+import OrderMessages from "../order-messages";
+import StaffNote from "@/components/staff-note";
+import { MarginLevel } from "@/components/margin-level";
+import { customerFacts, neighbours } from "@/shop/order-list";
+import { readPreferences } from "@/shop/settings/preferences";
+import { readNote } from "@/shop/staff-note";
 
 export default async function OrderPage({
   params,
@@ -92,6 +107,23 @@ export default async function OrderPage({
     expired ? new Set(originals.map((x) => x.key)) : missingPhotos(originals),
     !order.cancelledAt && !expired ? requests(id) : [],
   ]);
+  const db = getDb().$client;
+  const [note, facts, around, preferences] = await Promise.all([
+    readNote(db, { order: id }),
+    customerFacts(db, order),
+    neighbours(db, order),
+    readPreferences(db),
+  ]);
+  // What the prints bring after their material. Delivery stays out of it.
+  const materials = lines.map(
+    ({ item }) =>
+      (order.materialActuals ?? []).find(({ itemId }) => itemId === item.id) ??
+      (order.materialEstimates ?? []).find(({ itemId }) => itemId === item.id),
+  );
+  const revenue = lines.reduce((sum, { cents }) => sum + cents, 0);
+  const cost = materials.every((record) => record)
+    ? materials.reduce((sum, record) => sum + record!.cents, 0)
+    : undefined;
   const corrections = enabled() ? history : [];
   const pendingCorrection = history.some((request) => !request.submittedAt);
   async function recordCancellation(form: FormData) {
@@ -165,7 +197,31 @@ export default async function OrderPage({
           </Status>
         }
       >
-        {!corrections.length && archive}
+        {(["previous", "next"] as const).map((way) => {
+          const Icon = way === "next" ? ChevronRightIcon : ChevronLeftIcon;
+          const label = sk
+            ? way === "next"
+              ? "Novšia otvorená objednávka"
+              : "Staršia otvorená objednávka"
+            : way === "next"
+              ? "Newer open order"
+              : "Older open order";
+          return (
+            around[way] && (
+              <IconAction key={way} label={label} asChild>
+                <Link
+                  prefetch={false}
+                  href={{
+                    pathname: "/orders/[id]",
+                    params: { id: around[way] },
+                  }}
+                >
+                  <Icon aria-hidden className="size-5" />
+                </Link>
+              </IconAction>
+            )
+          );
+        })}
         {order.status === "processed" && (
           <Action asChild>
             <Link prefetch={false} href="/orders/production">
@@ -183,6 +239,7 @@ export default async function OrderPage({
             </Link>
           </Action>
         )}
+        {reviewing && !corrections.length && archive}
         {reviewing && (
           <Action kind="main" asChild>
             <Link
@@ -193,21 +250,14 @@ export default async function OrderPage({
             </Link>
           </Action>
         )}
+        {!reviewing && !corrections.length && archive}
       </PageHeading>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-11">
         <time dateTime={order.created}>
           {date.format(new Date(order.created))}
         </time>
-        <Link
-          prefetch={false}
-          href={{
-            pathname: "/orders/messages",
-            query: { ticket: id },
-          }}
-          className="text-link"
-        >
-          {sk ? "Správy" : "Messages"}
-        </Link>
+        <span>{checkout.recipient || order.email}</span>
+        <span className="tabular-nums">{money(order.total, locale)}</span>
         <a href="#delivery" className="text-link md:hidden">
           {labels.delivery} · {labels.payment}
         </a>
@@ -222,6 +272,9 @@ export default async function OrderPage({
           {date.format(cleanup.last)}
         </p>
       ) : null}
+      <div className="mt-5">
+        <Fulfilment order={order} pendingCorrection={pendingCorrection} />
+      </div>
       {!expired && !canDownload && (
         <Card role="alert" tone="danger" className="mt-4">
           <div className="font-medium">
@@ -253,139 +306,188 @@ export default async function OrderPage({
         </div>
       )}
       <div className="my-5 grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_22rem]">
-        <PrintReview prints={prints} missing={t.missing}>
-          {lines.map((line, i) => (
-            <section key={line.item.id} className="card mb-5 !block">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="min-w-0 break-words">
-                  {i + 1}. {line.name[locale]}
-                </h2>
-                <strong className="whitespace-nowrap">
-                  {money(line.beforeReward ?? line.cents, locale)}
-                </strong>
-              </div>
-              <p className="mb-4 mt-1 break-words text-sm text-gray-11">
-                {[
-                  line.item.size.dimensions.join(" × ") + " mm",
-                  ...line.options[locale],
-                  ...new Set(
-                    line.item.files.items.flatMap((file) => {
-                      const source = file.metadata;
-                      if (
-                        !file.s3Key.startsWith("gallery/") ||
-                        typeof source?.gallery !== "string"
-                      )
-                        return [];
-                      return [
-                        [source.studio, source.gallery]
-                          .filter(Boolean)
-                          .join(" · "),
-                      ];
-                    }),
-                  ),
-                  (line.perPhoto ? t.copies : t.units) + ": " + line.quantity,
-                ].join(" · ")}
-              </p>
-              {line.item.comment && (
-                <div className="mb-4 break-words">
-                  <strong>{t.comment}</strong>
-                  <p className="whitespace-pre-wrap">{line.item.comment}</p>
+        <div className="min-w-0">
+          <PrintReview prints={prints} missing={t.missing}>
+            {lines.map((line, i) => (
+              <section key={line.item.id} className="card mb-5 !block">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 break-words">
+                    {i + 1}. {line.name[locale]}
+                  </h2>
+                  <strong className="whitespace-nowrap">
+                    {money(line.beforeReward ?? line.cents, locale)}
+                  </strong>
                 </div>
-              )}
-              <ul className="grid items-start gap-x-6 gap-y-4 xs:grid-cols-2">
-                {byLine[i]?.map(({ copies, photo, index }) => {
-                  const source = line.item.files.items[photo];
-                  const crop = printCrop(
-                    source,
-                    line.item.size.dimensions,
-                    locale,
-                  );
-                  const url = prints[index]?.src;
-                  return (
-                    <li
-                      key={photo}
-                      id={`photo-${i}-${photo}`}
-                      tabIndex={-1}
-                      className="flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-1 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
-                    >
-                      {url && (
-                        <PrintPreview
-                          src={source.hasThumbnail ? url : undefined}
-                          index={index}
-                          label={`${i + 1}.${photo + 1} · ${source.name}`}
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="break-all text-sm font-medium">
-                          {photo + 1}. {source.name}
-                        </p>
-                        <Sharpness
-                          file={source}
-                          dimensions={line.item.size.dimensions}
-                          locale={locale}
-                        />
-                        {crop && (
-                          <p className="mt-1 text-sm font-semibold">{crop}</p>
+                <p className="mb-4 mt-1 break-words text-sm text-gray-11">
+                  {[
+                    line.item.size.dimensions.join(" × ") + " mm",
+                    ...line.options[locale],
+                    ...new Set(
+                      line.item.files.items.flatMap((file) => {
+                        const source = file.metadata;
+                        if (
+                          !file.s3Key.startsWith("gallery/") ||
+                          typeof source?.gallery !== "string"
+                        )
+                          return [];
+                        return [
+                          [source.studio, source.gallery]
+                            .filter(Boolean)
+                            .join(" · "),
+                        ];
+                      }),
+                    ),
+                    (line.perPhoto ? t.copies : t.units) + ": " + line.quantity,
+                  ].join(" · ")}
+                </p>
+                {line.item.comment && (
+                  <div className="mb-4 break-words">
+                    <strong>{t.comment}</strong>
+                    <p className="whitespace-pre-wrap">{line.item.comment}</p>
+                  </div>
+                )}
+                <ul className="grid items-start gap-x-6 gap-y-4 xs:grid-cols-2">
+                  {byLine[i]?.map(({ copies, photo, index }) => {
+                    const source = line.item.files.items[photo];
+                    const crop = printCrop(
+                      source,
+                      line.item.size.dimensions,
+                      locale,
+                    );
+                    const url = prints[index]?.src;
+                    return (
+                      <li
+                        key={photo}
+                        id={`photo-${i}-${photo}`}
+                        tabIndex={-1}
+                        className="flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-1 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
+                      >
+                        {url && (
+                          <PrintPreview
+                            src={source.hasThumbnail ? url : undefined}
+                            index={index}
+                            label={`${i + 1}.${photo + 1} · ${source.name}`}
+                          />
                         )}
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
-                          {line.perPhoto && (
-                            <strong>
-                              {t.copies}: {copies}
-                            </strong>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-all text-sm font-medium">
+                            {photo + 1}. {source.name}
+                          </p>
+                          <Sharpness
+                            file={source}
+                            dimensions={line.item.size.dimensions}
+                            locale={locale}
+                          />
+                          {crop && (
+                            <p className="mt-1 text-sm font-semibold">{crop}</p>
                           )}
-                          {expired ? null : !url ? (
-                            <span className="text-red-12">{t.missing}</span>
-                          ) : (
-                            <a
-                              className="inline-flex items-center gap-1 py-1 text-blue-11 hover:underline"
-                              href={url}
-                              aria-label={
-                                t.source +
-                                " " +
-                                (photo + 1) +
-                                " · " +
-                                source.name
-                              }
-                            >
-                              <ArrowDownTrayIcon className="size-4" />
-                              {t.source}
-                            </a>
-                          )}
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+                            {line.perPhoto && (
+                              <strong>
+                                {t.copies}: {copies}
+                              </strong>
+                            )}
+                            {expired ? null : !url ? (
+                              <span className="text-red-12">{t.missing}</span>
+                            ) : (
+                              <a
+                                className="inline-flex items-center gap-1 py-1 text-blue-11 hover:underline"
+                                href={url}
+                                aria-label={
+                                  t.source +
+                                  " " +
+                                  (photo + 1) +
+                                  " · " +
+                                  source.name
+                                }
+                              >
+                                <ArrowDownTrayIcon className="size-4" />
+                                {t.source}
+                              </a>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <PhotoDetails file={source} locale={locale} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-          {order.snapshot.reward && (
-            <div className="ml-auto mt-4 max-w-md">
-              <RewardLine reward={order.snapshot.reward} locale={locale} />
-            </div>
-          )}
-          <dl className="ml-auto mt-4 grid max-w-xs grid-cols-[1fr_auto] gap-x-8 gap-y-2 text-right tabular-nums">
-            <dt>{labels.delivery}</dt>
-            <dd>{money(deliveryFee, locale)}</dd>
-            {paymentFee > 0 && (
-              <>
-                <dt>{t.charge}</dt>
-                <dd>{money(paymentFee, locale)}</dd>
-              </>
+                        <PhotoDetails file={source} locale={locale} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+            {order.snapshot.reward && (
+              <div className="ml-auto mt-4 max-w-md">
+                <RewardLine reward={order.snapshot.reward} locale={locale} />
+              </div>
             )}
-            <dt className="text-lg font-semibold">{labels.total}</dt>
-            <dd className="text-lg font-semibold">
-              {money(order.total, locale)}
-            </dd>
-          </dl>
-        </PrintReview>
+            <dl className="ml-auto mt-4 grid max-w-xs grid-cols-[1fr_auto] gap-x-8 gap-y-2 text-right tabular-nums">
+              <dt>{labels.delivery}</dt>
+              <dd>{money(deliveryFee, locale)}</dd>
+              {paymentFee > 0 && (
+                <>
+                  <dt>{t.charge}</dt>
+                  <dd>{money(paymentFee, locale)}</dd>
+                </>
+              )}
+              <dt className="text-lg font-semibold">{labels.total}</dt>
+              <dd className="text-lg font-semibold">
+                {money(order.total, locale)}
+              </dd>
+            </dl>
+          </PrintReview>
+          <section id="conversation" className="card mt-5 scroll-mt-24">
+            <h2>{sk ? "Správy so zákazníkom" : "Customer messages"}</h2>
+            <OrderMessages order={order} locale={locale} recent={6} />
+          </section>
+          <div className="mt-5">
+            <Materials order={order} locale={locale} />
+          </div>
+        </div>
         <aside id="delivery" className="grid min-w-0 scroll-mt-24 gap-5">
           <section className="card !block">
-            <h2>{labels[checkout.delivery]}</h2>
-            {checkout.delivery !== "personal" && checkout.recipient && (
-              <p>{checkout.recipient}</p>
+            <h2>{sk ? "Zákazník" : "Customer"}</h2>
+            <p className="mt-2 font-semibold [overflow-wrap:anywhere]">
+              {checkout.recipient || order.email}
+            </p>
+            <p className="text-[0.9375rem] text-[var(--muted)]">
+              {facts.orders > 1
+                ? (sk
+                    ? plural(
+                        facts.orders,
+                        "objednávka",
+                        "objednávky",
+                        "objednávok",
+                      )
+                    : plural(facts.orders, "order", "orders")) +
+                  (sk ? " · zaplatené spolu " : " · paid in total ") +
+                  money(facts.paid, locale)
+                : sk
+                  ? "Prvá objednávka"
+                  : "First order"}
+            </p>
+            <a
+              className="mt-1 flex items-center gap-2 break-all py-1 text-blue-11 hover:underline"
+              href={"mailto:" + order.email}
+            >
+              <EnvelopeIcon className="size-4 shrink-0" /> {order.email}
+            </a>
+            <a
+              className="flex items-center gap-2 py-1 text-blue-11 hover:underline"
+              href={"tel:" + checkout.phone.replace(/[^\d+]/g, "")}
+            >
+              <PhoneIcon className="size-4 shrink-0" /> {checkout.phone}
+            </a>
+            {order.userId && (
+              <Link
+                prefetch={false}
+                className="text-link mt-1 inline-flex min-h-9 items-center"
+                href={{ pathname: "/users/[id]", params: { id: order.userId } }}
+              >
+                {sk ? "Otvoriť zákazníka" : "Open the customer"}
+              </Link>
             )}
+          </section>
+          <section className="card !block">
+            <h2>{labels[checkout.delivery]}</h2>
             <p className="mt-2 break-words">{destination}</p>
             {checkout.delivery === "zbox" && checkout.recipient && (
               <p className="mt-2 font-semibold">
@@ -402,18 +504,6 @@ export default async function OrderPage({
                       : "Awaiting submission")}
               </p>
             )}
-            <a
-              className="mt-1 flex items-center gap-2 break-all py-1 text-blue-11 hover:underline"
-              href={"mailto:" + order.email}
-            >
-              <EnvelopeIcon className="size-4 shrink-0" /> {order.email}
-            </a>
-            <a
-              className="flex items-center gap-2 py-1 text-blue-11 hover:underline"
-              href={"tel:" + checkout.phone.replace(/[^\d+]/g, "")}
-            >
-              <PhoneIcon className="size-4 shrink-0" /> {checkout.phone}
-            </a>
           </section>
           <section className="card !block">
             <h2 className="flex items-center gap-2">
@@ -458,7 +548,38 @@ export default async function OrderPage({
             )}
           </section>
           <Documents order={order} locale={locale} staff />
-          <Fulfilment order={order} pendingCorrection={pendingCorrection} />
+          {cost !== undefined && revenue > 0 && (
+            <Card title={sk ? "Marža" : "Margin"}>
+              <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 tabular-nums">
+                <dt>{sk ? "Tlač bez doručenia" : "Prints without delivery"}</dt>
+                <dd className="text-right">{money(revenue, locale)}</dd>
+                <dt>
+                  {order.materialActuals?.length
+                    ? sk
+                      ? "Materiál"
+                      : "Material"
+                    : sk
+                      ? "Materiál, odhad"
+                      : "Material, estimate"}
+                </dt>
+                <dd className="text-right">{money(cost, locale)}</dd>
+                <dt className="font-semibold">
+                  {sk ? "Zostáva" : "What’s left"}
+                </dt>
+                <dd className="flex items-center justify-end gap-2 font-semibold">
+                  {money(revenue - cost, locale)}
+                  <MarginLevel
+                    ratio={(revenue - cost) / revenue}
+                    limits={preferences.margin}
+                  />
+                </dd>
+              </dl>
+              <a href="#materials" className="text-link">
+                {sk ? "Spotreba materiálu" : "Material usage"}
+              </a>
+            </Card>
+          )}
+          <StaffNote key={id} subject={{ order: id }} note={note} />
           <form action={toggleHold} className="card justify-items-start">
             <h2>{sk ? "Fotografie" : "Photos"}</h2>
             {order.photoExpires &&
@@ -557,7 +678,6 @@ export default async function OrderPage({
             )}
         </aside>
       </div>
-      <Materials order={order} locale={locale} />
     </div>
   );
 }

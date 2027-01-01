@@ -90,6 +90,8 @@ import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
 import { reviewQueue } from "@/shop/feedback";
+import { readNote } from "@/shop/staff-note";
+import { saveNote } from "@/shop/staff-note-actions";
 import { staffSearch } from "@/shop/staff-search";
 import {
   deliveredSince,
@@ -123,6 +125,10 @@ import {
   Problem,
 } from "./tools";
 
+const noteSubject = z.union([
+  z.strictObject({ order: z.string().min(1).max(100) }),
+  z.strictObject({ user: z.string().min(1).max(100) }),
+]);
 const order = { orderId: id };
 const versioned = { ...order, revision };
 const optional = z.string().max(254).optional();
@@ -830,6 +836,24 @@ export const adminTools = [
     { page },
     "read",
     async (a, c) => (await reviewQueue(db(), c.userId, a.page)).results,
+  ),
+  tool(
+    "team_note",
+    "Read the note only the team sees on an order or a customer account.",
+    { subject: noteSubject },
+    "read",
+    async (a) => ({ note: (await readNote(db(), a.subject)) ?? null }),
+  ),
+  tool(
+    "save_team_note",
+    "Replace the team note on an order or a customer account. Pass changedAt from team_note as seen, or 0 for a first note.",
+    {
+      subject: noteSubject,
+      body: z.string().max(4000),
+      seen: z.int().min(0),
+    },
+    "edit",
+    async (a) => ({ changedAt: await saveNote(a.subject, a.body, a.seen) }),
   ),
   tool(
     "search_shop",

@@ -50,6 +50,33 @@ export async function update(
   return !!changed;
 }
 
+/** Moves several orders one step further. Each one keeps its own email and
+ *  its own way back. Returns how many have moved. */
+export async function advanceMany(
+  orders: { id: string; revision: number }[],
+  from: string,
+  to: string,
+) {
+  const step = sequence.findIndex((status) => status === from);
+  const status = sequence[step + 1];
+  if (
+    step < 0 ||
+    status !== to ||
+    !Array.isArray(orders) ||
+    orders.length > 100 ||
+    orders.some(
+      (order) =>
+        typeof order?.id !== "string" || !Number.isSafeInteger(order.revision),
+    )
+  )
+    return 0;
+  let moved = 0;
+  for (const { id, revision } of orders)
+    if (await advanceJob(id, revision, status, "", { undoable: true })) moved++;
+  revalidatePath("/[locale]/orders", "layout");
+  return moved;
+}
+
 /** Takes back the latest status before the customer hears about it. */
 export async function undo(id: string, mailId: string) {
   const undone = typeof mailId === "string" && (await undoJob(id, mailId));

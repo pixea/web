@@ -80,26 +80,35 @@ export default function StatusSwitcher({
 
   return (
     <div className="grid gap-3">
-      <h2>{sk ? "Stav objednávky" : "Order status"}</h2>
-      <ol className="grid gap-1">
+      <h2 className="sr-only">{sk ? "Stav objednávky" : "Order status"}</h2>
+      <ol className="grid gap-1 sm:grid-cols-5 sm:gap-3">
         {sequence.map((step, i) => {
           const done = i < position || current === "delivered";
           const active = step === current;
-          const mark = (
-            <span
-              className={`grid size-6 shrink-0 place-items-center rounded-full text-sm font-semibold ${
-                active || done
-                  ? "bg-[var(--action)] text-[var(--on-action)]"
-                  : "border border-[var(--edge)] text-[var(--muted)]"
-              }`}
-            >
-              {done ? <CheckIcon aria-hidden className="size-4" /> : i + 1}
-            </span>
-          );
           const shape =
-            "flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left";
+            "stage-step flex min-h-11 w-full items-center gap-2 text-left max-sm:pl-4 sm:min-h-14 sm:pt-2";
+          const label = (
+            <>
+              {done && (
+                <CheckIcon
+                  aria-hidden
+                  className="size-4 shrink-0 stroke-2 text-[var(--ok)]"
+                />
+              )}
+              {step === "prepared"
+                ? sk
+                  ? "Pripravená"
+                  : "Ready"
+                : status[step]}
+            </>
+          );
           return (
-            <li key={step} aria-current={active ? "step" : undefined}>
+            <li
+              key={step}
+              data-stage={step}
+              data-reached={done || active || undefined}
+              aria-current={active ? "step" : undefined}
+            >
               {!active && options.includes(step) ? (
                 <button
                   type="button"
@@ -107,18 +116,16 @@ export default function StatusSwitcher({
                   onClick={() => setTarget(step)}
                   className={
                     shape +
-                    " font-medium hover:bg-[var(--tint)] disabled:opacity-60"
+                    " font-medium text-[var(--link)] hover:underline disabled:opacity-60"
                   }
                 >
-                  {mark}
-                  {status[step]}
+                  {label}
                 </button>
               ) : (
                 <span
-                  className={`${shape} ${active ? "bg-[var(--tint)] font-semibold" : "text-[var(--muted)]"}`}
+                  className={`${shape} ${active ? "font-bold" : "text-[var(--muted)]"}`}
                 >
-                  {mark}
-                  {status[step]}
+                  {label}
                 </span>
               )}
             </li>
@@ -130,7 +137,7 @@ export default function StatusSwitcher({
         <div
           role="status"
           data-tone="task"
-          className="card !rounded-xl !p-3 text-[0.9375rem]"
+          className="card !rounded-xl !p-3 text-[0.9375rem] md:!flex md:items-center md:justify-between"
         >
           <p>
             {sends

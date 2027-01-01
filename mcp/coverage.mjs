@@ -147,7 +147,7 @@ const remote = {
     orders:
       "pending_orders order_history search_orders attention review_status",
     "orders/[id]":
-      "order_details print_files print_preview photo_inventory update_order cancel_order set_photo_hold record_materials request_correction order_messages resolve_replies outbox record_payment invoices order_documents issue_invoice invoice_delivery refund",
+      "order_details print_files print_preview photo_inventory update_order cancel_order set_photo_hold record_materials request_correction order_messages resolve_replies outbox team_note save_team_note record_payment invoices order_documents issue_invoice invoice_delivery refund",
     "orders/review":
       "pending_orders order_details photo_inventory print_preview update_order request_correction",
     "orders/production": "production_queue update_production",
