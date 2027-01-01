@@ -77,12 +77,35 @@ export function page(title: string, html: string, status = 200) {
         "Referrer-Policy": "strict-origin",
         "content-type": "text/html; charset=utf-8",
         "content-security-policy":
-          "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://chatgpt.com https://*.googleusercontent.com",
+          "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         "x-frame-options": "DENY",
       },
     },
   );
 }
+// Finish the same-origin POST before navigating. Chromium can apply the
+// form's CSP to later redirects made by the OAuth client itself.
+export function returnToClient(callback: URL) {
+  const href = escape(callback.href);
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Returning to your app · Pixea</title>
+<meta http-equiv="refresh" content="0;url=${href}"></head>
+<body><p>Returning to your app…</p>
+<a href="${href}" rel="noreferrer">Continue to ${escape(callback.hostname)}</a></body></html>`,
+    {
+      headers: {
+        ...headers,
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy":
+          "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        "X-Frame-Options": "DENY",
+      },
+    },
+  );
+}
+
 export const buttons = (label: string, fields = "", multipart = false) =>
   (multipart
     ? '<form method="post" enctype="multipart/form-data">'

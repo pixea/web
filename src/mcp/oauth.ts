@@ -262,10 +262,7 @@ export async function issue(
     ]);
     redirect.searchParams.set("code", code);
   } else redirect.searchParams.set("error", "access_denied");
-  return new Response(null, {
-    status: 303,
-    headers: { ...headers, Location: redirect.href },
-  });
+  return redirect;
 }
 export async function exchange(
   origin: string,

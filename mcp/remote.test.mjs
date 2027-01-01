@@ -44,6 +44,73 @@ test("dev ingress drops browser credentials, persona and Next headers", async ()
   );
 });
 
+// Exercise the script-free fallback as well as the automatic navigation.
+async function clientReturn(response) {
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("location"), null);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.match(
+    response.headers.get("content-security-policy"),
+    /form-action 'none'/,
+  );
+  const html = await response.text();
+  const link = html.match(/<a href="([^"]+)" rel="noreferrer">/);
+  assert(link);
+  assert(html.includes('http-equiv="refresh" content="0;url=' + link[1] + '"'));
+  return new URL(link[1].replaceAll("&amp;", "&"));
+}
+
+// Intercept every external hop, including redirects. A successful response
+// from Pixea alone does not prove that the browser reached the client.
+async function browserConsent(page, challenge, callback, decision) {
+  const origin = new URL(challenge).origin;
+  const finish = "https://client.example.invalid/complete";
+  const cdp = await page.context().newCDPSession(page);
+  const callbacks = [];
+  cdp.on("Fetch.requestPaused", async ({ requestId, request }) => {
+    const url = new URL(request.url);
+    if (url.origin === origin)
+      return cdp.send("Fetch.continueRequest", { requestId });
+    if (url.origin + url.pathname === callback) {
+      callbacks.push(request);
+      return cdp.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 302,
+        responseHeaders: [{ name: "Location", value: finish }],
+      });
+    }
+    if (request.url === finish)
+      return cdp.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "text/html" }],
+        body: Buffer.from("<h1>Connected app</h1>").toString("base64"),
+      });
+    return cdp.send("Fetch.failRequest", {
+      requestId,
+      errorReason: "BlockedByClient",
+    });
+  });
+  await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+  await page.unroute("**/*");
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url() === challenge,
+    ),
+    page.waitForURL(finish),
+    page.getByRole("button", { name: decision }).click(),
+  ]);
+  assert.equal(response.status(), 200);
+  assert.equal(response.request().headers().origin, origin);
+  assert(!response.request().headers().referer?.includes("?"));
+  assert.equal(callbacks.length, 1);
+  assert.equal(callbacks[0].method, "GET");
+  assert.equal(callbacks[0].headers.Referer, undefined);
+  await page.close();
+  return new URL(callbacks[0].url);
+}
+
 const built = existsSync(".open-next/test-bundle/worker.js");
 
 if (process.env.PIXEA_MCP_BROWSER === "1")
@@ -232,6 +299,7 @@ test(
       );
       const callbacks = server === "admin" ? google : [chat];
       const redirect_uri = callbacks[0];
+      const state = "test-state&next=one+two#end";
       const registered = await register(...callbacks);
       assert.equal(registered.status, 201);
       const { client_id } = await registered.json();
@@ -248,7 +316,8 @@ test(
           response_type: "code",
           code_challenge,
           code_challenge_method: "S256",
-          state: "abc",
+          scope: "pixea." + server,
+          state,
           client_id,
           redirect_uri,
         });
@@ -262,33 +331,42 @@ test(
       const consentHtml = await form.text();
       assert.equal(form.status, 200, consentHtml.slice(-400));
       assert.ok(consentHtml.includes("Connect " + expectedTitle + "?"));
-      let back;
-      if (pageFor && id !== "guest") {
-        // Use the browser's real Origin and form policy. The callback never
-        // leaves the test browser. External navigation is blocked in pageFor.
-        const page = await pageFor(id, challenge);
-        const [response] = await Promise.all([
-          page.waitForResponse(
-            (r) => r.request().method() === "POST" && r.url() === challenge,
-          ),
-          page.getByRole("button", { name: "Allow connection" }).click(),
-        ]);
-        assert.equal(response.status(), 303);
-        assert.equal(response.request().headers().origin, origin);
-        assert(!response.request().headers().referer?.includes("?"));
-        back = new URL(response.headers().location);
-        await page.close();
-      } else {
-        const consent = await post(
-          challenge,
-          new URLSearchParams({ decision: "approve" }),
-          tokens[id],
-        );
-        assert.equal(consent.status, 303, (await consent.text()).slice(-400));
-        back = new URL(consent.headers.get("location"));
+      assert.match(
+        form.headers.get("content-security-policy"),
+        /form-action 'self'(?:;|$)/,
+      );
+      const decide = async (approve) => {
+        const back =
+          pageFor && id !== "guest"
+            ? await browserConsent(
+                await pageFor(id, challenge),
+                challenge,
+                redirect_uri,
+                approve ? "Allow connection" : "Decline",
+              )
+            : await clientReturn(
+                await post(
+                  challenge,
+                  new URLSearchParams({
+                    decision: approve ? "approve" : "deny",
+                  }),
+                  tokens[id],
+                ),
+              );
+        assert.equal(back.origin + back.pathname, redirect_uri);
+        assert.equal(back.searchParams.get("state"), state);
+        assert.equal(back.searchParams.get("iss"), base);
+        return back.searchParams;
+      };
+      if (server === "admin") {
+        const declined = await decide(false);
+        assert.equal(declined.get("error"), "access_denied");
+        assert(!declined.has("code"));
       }
-      assert.equal(back.searchParams.get("iss"), base);
-      const code = back.searchParams.get("code");
+      const back = await decide(true);
+      assert(!back.has("error"));
+      const code = back.get("code");
+      assert(code);
       const grant = {
         client_id,
         code,
@@ -1534,10 +1612,11 @@ test(
       consent,
       form({ decision: "approve" }, browser),
     );
-    assert.equal(approved.status, 303);
-    const code = new URL(approved.headers.get("location")).searchParams.get(
-      "code",
-    );
+    const returned = await clientReturn(approved);
+    assert.equal(returned.origin + returned.pathname, redirect_uri);
+    assert.equal(returned.searchParams.get("state"), "test");
+    const code = returned.searchParams.get("code");
+    assert(code);
     const exchange = await send(
       "/mcp/customer/token",
       form({
