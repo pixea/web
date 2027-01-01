@@ -57,7 +57,7 @@ export const copy = {
     next: "We’ll check your photos and order details, then email you the next steps.",
     invalid: "Check your email, phone number and delivery details.",
     missing:
-      "An original photo is missing. Return to the item to upload it again.",
+      "A shot is missing. Return to the item to upload it again.",
     changed: "Your order has changed. Check the updated items and total.",
     checking: "Checking your order…",
     checkAgain: "Check order status",
@@ -128,7 +128,7 @@ export const copy = {
     pay: "Po odoslaní objednávky vám ukážeme QR kód a údaje na platbu.",
     next: "Skontrolujeme fotografie a údaje v objednávke. O ďalšom postupe vám napíšeme e-mail.",
     invalid: "Skontrolujte e-mail, telefón a údaje o doručení.",
-    missing: "Chýba originál fotografie. Nahrajte ju znova v úprave položky.",
+    missing: "Chýba záber. Vráťte sa k položke a nahrajte ho znova.",
     changed: "Objednávka sa zmenila. Skontrolujte položky a novú cenu.",
     checking: "Overujeme objednávku…",
     checkAgain: "Overiť stav objednávky",

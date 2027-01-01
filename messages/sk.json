@@ -289,7 +289,7 @@
     "sides": "Zľava aj sprava sa odreže približne {size} cm.",
     "ends": "Zhora aj zdola sa odreže približne {size} cm.",
     "smaller": "Fotka môže byť neostrá. Menší rozmer zachová rovnaký výrez.",
-    "replace": "Fotka môže byť neostrá. Pre ostrejšiu tlač nahrajte väčší originál.",
+    "replace": "Záber môže byť neostrý. Pre ostrejšiu tlač použite záber vo vyššom rozlíšení.",
     "keep": "Ponechať rozmer",
     "change": "Zmeniť na {size}",
     "editCrop": "Upraviť orez",

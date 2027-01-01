@@ -289,7 +289,7 @@
     "sides": "About {size} cm will be cut off the left and right edges.",
     "ends": "About {size} cm will be cut off the top and bottom.",
     "smaller": "This photo may look blurry. A smaller print keeps the same framing.",
-    "replace": "This photo may look blurry. A larger original will print more clearly.",
+    "replace": "This photo may look blurry. Use a higher-resolution shot for a sharper print.",
     "keep": "Keep this size",
     "change": "Change to {size}",
     "editCrop": "Adjust crop",

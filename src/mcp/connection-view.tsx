@@ -190,7 +190,7 @@ const scopes = {
       "Upload photos, edit your cart, share drafts and favourites, and prepare checkout.",
     ],
     studio: [
-      "View and manage your studio, galleries and original photos.",
+      "View and manage your studio, galleries and shots.",
       "Change sharing and access to galleries.",
     ],
     admin: [
