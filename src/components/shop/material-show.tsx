@@ -278,7 +278,7 @@ export function MaterialShow({
   image,
 }: {
   /** Leave it out when the picture doesn't say what the product is made of. */
-  material?: Material;
+  material?: Exclude<Material, "magnet">;
   image: string | null;
 }) {
   const t = useTranslations("Product.show");

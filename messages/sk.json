@@ -44,7 +44,6 @@
     "language": "Jazyk",
     "help": {
       "title": "Neviete si vybrať?",
-      "sizes": "Porovnať rozmery",
       "how": "Ako to funguje",
       "advice": "Poraďte sa s nami"
     }
@@ -996,14 +995,8 @@
     "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
   },
   "Range": {
-    "title": "Rôzne produkty a rozmery",
-    "text": "Porovnajte rozmery pri každom produkte a pozrite si povrch zblízka.",
-    "looks": "Povrch",
     "glossy": "Lesklá fotka",
     "matte": "Matná fotka",
-    "canvas": "Fotoplátno",
-    "panel": "Fotopanel",
-    "sizes": "Rozmery v centimetroch",
     "notes": {
       "glossy": "Živé farby a zrkadlový lesk.",
       "matte": "Jemná a pokojná, takmer bez odleskov.",
@@ -1011,7 +1004,7 @@
       "panel": "Pevná doska s čistou a rovnou hranou."
     },
     "detail": "Detail",
-    "dimensions": "Rozmery",
+    "preview": "Náhľad",
     "ask": "Opýtať sa na magnetky",
     "magnets": "Magnetky",
     "magnetText": "Obľúbené zábery aj na chladničke."

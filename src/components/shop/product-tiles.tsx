@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
-import type { Size } from "./print";
 import { ProductTile } from "./product-tile";
 
 export type Tile = {
@@ -10,7 +9,6 @@ export type Tile = {
   description?: string;
   image: string | null;
   price?: string;
-  sizes?: Size[];
   href: ComponentProps<typeof Link>["href"];
   onClick?: () => void;
 };

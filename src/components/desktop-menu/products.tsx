@@ -2,7 +2,6 @@
 
 import {
   ArrowRightIcon,
-  ArrowsPointingOutIcon,
   ChatBubbleLeftRightIcon,
   ChevronDownIcon,
   ListBulletIcon,
@@ -22,7 +21,6 @@ export function ProductsMenu({ products }: Pick<NavigationProps, "products">) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const help = [
-    [{ pathname: "/", hash: "sizes" }, ArrowsPointingOutIcon, "sizes"],
     [{ pathname: "/", hash: "how" }, ListBulletIcon, "how"],
     ["/contact", ChatBubbleLeftRightIcon, "advice"],
   ] as const;
@@ -60,14 +58,14 @@ export function ProductsMenu({ products }: Pick<NavigationProps, "products">) {
                   ) : (
                     <span className="flex aspect-[3/2] items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--link)]">
                       <MaterialIcon
-                        material={materialOf(image)}
+                        material={materialOf(image, name)}
                         className="size-10"
                       />
                     </span>
                   )}
                   <span className="mt-3 flex items-start gap-2.5">
                     <MaterialIcon
-                      material={materialOf(image)}
+                      material={materialOf(image, name)}
                       className="size-6 shrink-0 text-[var(--link)]"
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]">

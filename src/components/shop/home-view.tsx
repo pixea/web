@@ -33,7 +33,6 @@ export function HomeView({
   const t = useTranslations("Home");
   const shop = useTranslations("Shop");
   const locale = useLocale() as Locales;
-  const range = useTranslations("Range");
   const open = products.length > 0;
   const action = (
     <Link
@@ -56,13 +55,7 @@ export function HomeView({
 
       {open && (
         <>
-          <section id="sizes">
-            <header className="home-head">
-              <h2>{range("title")}</h2>
-              <p>{range("text")}</p>
-            </header>
-            <ProductStories products={products} />
-          </section>
+          <ProductStories products={products} />
 
           {/* Links stop at this box. The section inside moves as it appears,
               which would leave its heading under the site header. */}

@@ -44,7 +44,6 @@
     "language": "Language",
     "help": {
       "title": "Not sure what to choose?",
-      "sizes": "Compare sizes",
       "how": "How it works",
       "advice": "Ask us for advice"
     }
@@ -996,14 +995,8 @@
     "optionsText": "You’ll choose these when you order."
   },
   "Range": {
-    "title": "Products and sizes",
-    "text": "Compare sizes for each product and explore the finishes up close.",
-    "looks": "Surface",
     "glossy": "Glossy photo",
     "matte": "Matte photo",
-    "canvas": "Canvas",
-    "panel": "Photo panel",
-    "sizes": "Sizes in centimetres",
     "notes": {
       "glossy": "Vivid colours and a mirror-like shine.",
       "matte": "Soft and calm, with hardly any reflections.",
@@ -1011,7 +1004,7 @@
       "panel": "A solid board with a clean, straight edge."
     },
     "detail": "Close-up",
-    "dimensions": "Sizes",
+    "preview": "Preview",
     "ask": "Ask about magnets",
     "magnets": "Photo magnets",
     "magnetText": "Put your favourite moments on the fridge."

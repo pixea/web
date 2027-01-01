@@ -558,7 +558,10 @@ function Catalog({
               onClick={() => onPick(name[locale])}
             >
               <PrintPreview
-                material={materialOf(image && "/products/" + image)}
+                material={materialOf(
+                  image && "/products/" + image,
+                  name[locale],
+                )}
                 photos={
                   preview
                     ? [{ ...preview, src: preview.thumb ?? preview.src }]

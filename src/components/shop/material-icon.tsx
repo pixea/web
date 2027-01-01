@@ -18,6 +18,13 @@ const shapes = {
       <path d="M8.5 3.5v17M15.5 3.5v17M3.5 8.5h17M3.5 15.5h17" />
     </>
   ),
+  magnet: (
+    <>
+      <rect x="4" y="4" width="15" height="15" rx="1" />
+      <path d="M7 21h13a1 1 0 0 0 1-1V7M4 16l5-5 4 4 2-2 4 4" />
+      <circle cx="14" cy="8" r="1" />
+    </>
+  ),
   // A thick board seen from the side.
   panel: (
     <>

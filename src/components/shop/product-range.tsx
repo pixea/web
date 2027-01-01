@@ -1,20 +1,19 @@
 "use client";
 
 import { ArrowRightIcon } from "@heroicons/react/24/outline";
-import { useLocale, useTranslations } from "next-intl";
-import { useState, type CSSProperties } from "react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { sizeLabel } from "./print";
-import { materialOf, Print3D, type Material } from "./print-3d";
+import { materialOf, Print3D } from "./print-3d";
 import type { Tile } from "./product-tiles";
 import { Photo } from "./photo";
 import { Tilt } from "./tilt";
 
 const photos = {
-  panel: ["ridge", "dog", "autumn", "forest"],
-  canvas: ["couple", "forest", "hikers", "window"],
-  paper: ["autumn", "hikers", "window", "embrace"],
-  magnet: ["embrace", "dog", "couple", "autumn"],
+  panel: ["forest", "ridge", "dog"],
+  canvas: ["couple", "hikers", "window"],
+  paper: ["autumn", "embrace", "dog"],
+  magnet: ["embrace", "dog", "couple"],
 };
 
 export function ProductRange({
@@ -26,45 +25,31 @@ export function ProductRange({
   magnet?: boolean;
   action?: string;
 }) {
-  const available = product.sizes ?? [];
   const t = useTranslations("Range");
   const more = useTranslations("Home.stories");
-  const locale = useLocale();
-  const material = materialOf(product.image);
+  const finishLabel = useTranslations("Product.show.paper");
+  const material = magnet ? "magnet" : materialOf(product.image);
+  const hasFinish = material === "paper" || magnet;
   const [detail, setDetail] = useState(false);
   const [matte, setMatte] = useState(false);
-  const unique = [
-    ...new Map(available.map((s) => [s.short + "x" + s.long, s])).values(),
-  ].sort((a, b) => a.short * a.long - b.short * b.long);
-  const sizes =
-    unique.length <= 4
-      ? unique
-      : [0, 1, 2, 3].map(
-          (n) => unique[Math.round((n * (unique.length - 1)) / 3)],
-        );
-  if (!sizes.length) return null;
-  // The smallest prints are narrower than their labels, which then set the width.
-  const largest = Math.max(...sizes.map(({ short }) => short));
-  const wide = sizes.filter(({ short }) => short > largest * 0.35);
-  const wall = {
-    "--count": sizes.length,
-    "--small": sizes.length - wide.length,
-    "--across": wide.reduce((sum, { short }) => sum + short, 0),
-    "--tallest": Math.max(...sizes.map(({ long }) => long)),
-  } as CSSProperties;
   return (
-    <section className="range">
+    <section className="range" data-kind={material}>
       <div className="flex flex-col items-start gap-4">
         <header className="home-head !mb-0">
-          <h3 className="text-3xl font-bold tracking-tight">{product.name}</h3>
-          <p>{product.description ?? more(`${material}.text`)}</p>
+          <h2>{product.name}</h2>
+          <p>
+            {product.description ??
+              (material === "magnet"
+                ? t("magnetText")
+                : more(`${material}.text`))}
+          </p>
         </header>
         <div
           role="group"
           aria-label={product.name}
           className="range-looks w-full"
         >
-          {material === "paper"
+          {hasFinish
             ? (["glossy", "matte"] as const).map((finish) => (
                 <button
                   type="button"
@@ -73,10 +58,10 @@ export function ProductRange({
                   aria-pressed={matte === (finish === "matte")}
                   onClick={() => setMatte(finish === "matte")}
                 >
-                  {t(finish)}
+                  {magnet ? finishLabel(finish) : t(finish)}
                 </button>
               ))
-            : (["dimensions", "detail"] as const).map((view) => (
+            : (["preview", "detail"] as const).map((view) => (
                 <button
                   type="button"
                   key={view}
@@ -89,9 +74,7 @@ export function ProductRange({
               ))}
         </div>
         <p aria-live="polite" className="text-[var(--muted)]">
-          {t(
-            `notes.${material === "paper" ? (matte ? "matte" : "glossy") : material}`,
-          )}
+          {t(`notes.${hasFinish ? (matte ? "matte" : "glossy") : material}`)}
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <Link
@@ -116,44 +99,21 @@ export function ProductRange({
             style={{ position: "absolute" }}
           />
         )}
-        <ul
-          aria-hidden={detail}
-          aria-label={t("sizes")}
+        <div
+          aria-hidden
           className={detail ? "range-prints invisible" : "range-prints"}
-          style={wall}
         >
-          {sizes.map((size, index) => (
-            <li
-              key={size.id}
-              style={
-                {
-                  "--i": index,
-                  "--short": size.short,
-                  "--long": size.long,
-                } as CSSProperties
-              }
-            >
-              <Print3D
-                src={`/design/${photos[magnet ? "magnet" : material][index]}.jpg`}
-                material={material}
-                finish={matte ? "matte" : "glossy"}
-                sizes="480px"
-                style={{ "--depth": depth[material] } as CSSProperties}
-              />
-              <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-                {sizeLabel(size, locale)}
-              </span>
-            </li>
+          {photos[material].map((photo) => (
+            <Print3D
+              key={photo}
+              src={`/design/${photo}.jpg`}
+              material={material}
+              finish={matte ? "matte" : "glossy"}
+              sizes="(max-width: 640px) 42vw, 320px"
+            />
           ))}
-        </ul>
+        </div>
       </Tilt>
     </section>
   );
 }
-
-/** Thinner than up close, so the smallest print doesn't turn into a block. */
-const depth: Record<Material, string> = {
-  paper: "0px",
-  canvas: "12px",
-  panel: "7px",
-};
