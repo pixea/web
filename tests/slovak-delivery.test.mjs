@@ -132,6 +132,11 @@ test("operator check validates fresh feeds and credentials without registering a
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (!options.body) return Response.json([point]);
     methods.push(options.body.split(">")[0]);
+    assert.ok(!options.body.includes("<cod>"));
+    if (methods.length === 3)
+      return new Response(
+        "<response><fault>PacketAttributesFault</fault><detail><name>email</name><fault>private</fault></detail></response>",
+      );
     return new Response("<response><status>ok</status></response>");
   });
   const env = {
@@ -145,10 +150,19 @@ test("operator check validates fresh feeds and credentials without registering a
     .run();
   await runPacketa(env);
   await runPacketa(env);
-  assert.deepEqual(methods, ["<packetAttributesValid"]);
+  assert.deepEqual(methods, [
+    "<packetAttributesValid",
+    "<packetAttributesValid",
+  ]);
   assert.deepEqual(
     await db.prepare("SELECT state,branches,boxes FROM packetaCheck").first(),
     { state: "valid", branches: 1, boxes: 1 },
+  );
+  await db.prepare("UPDATE packetaCheck SET state='requested'").run();
+  await runPacketa(env);
+  assert.equal(
+    await db.prepare("SELECT state FROM packetaCheck").first("state"),
+    "branch:email,box:valid",
   );
 });
 

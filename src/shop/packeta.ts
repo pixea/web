@@ -109,7 +109,7 @@ export function packetXml(
     email: c.email,
     phone,
     addressId: c.point,
-    cod: c.payment === "collection" ? value : "0",
+    ...(c.payment === "collection" && { cod: value }),
     value,
     currency: "EUR",
     weight: String(kg),
@@ -225,40 +225,21 @@ async function checkConnection(
     branches = points.length;
     const lockers = await livePoints(key, "box");
     boxes = lockers.length;
-    const point = points[0] ?? lockers[0];
-    if (point) {
-      state = "validation-error";
-      const body = packetXml(
-        {
-          total: 1000,
-          checkout: {
-            recipient: "Test Pixea",
-            phone: "+421900123456",
-            email: "test@example.com",
-            payment: "transfer",
-            point: point.id,
-          },
-        },
-        "PXTEST",
-        password,
-        sender,
-        1,
-        "packetAttributesValid",
-      );
-      const res = await fetch("https://www.zasilkovna.cz/api/rest", {
-        method: "POST",
-        headers: { "Content-Type": "application/xml; charset=utf-8" },
-        body,
-        redirect: "manual",
-        signal: AbortSignal.timeout(7000),
-      });
-      if (!res.ok) state = "validation-http-" + res.status;
-      const xml = await res.text();
-      if (res.ok && /<status>\s*ok\s*<\/status>/.test(xml)) state = "valid";
-      else if (/AuthenticationFault|WrongPassword|InvalidPassword/i.test(xml))
-        state = "authentication-error";
-      else if (/PacketAttributesFault/i.test(xml)) state = "attributes-error";
+    state = "validation-error";
+    const results = [];
+    for (const group of [points, lockers]) {
+      if (!group.length) {
+        results.push("empty");
+        continue;
+      }
+      let result = await validatePoint(group[0].id, password, sender);
+      if (result === "addressId" && group.length > 1)
+        result = await validatePoint(group[1].id, password, sender);
+      results.push(result);
     }
+    state = results.every((v) => v === "valid")
+      ? "valid"
+      : "branch:" + results[0] + ",box:" + results[1];
   } catch (error) {
     if (error instanceof FeedError) state = error.message;
   }
@@ -268,4 +249,49 @@ async function checkConnection(
     )
     .bind(state, branches, boxes, Date.now())
     .run();
+}
+
+// Only persist known field names. Carrier messages may contain request values.
+async function validatePoint(id: string, password: string, sender: string) {
+  const body = packetXml(
+    {
+      total: 1000,
+      checkout: {
+        recipient: "Jan Novak",
+        phone: "+421905123456",
+        email: "example@packetatest.com",
+        payment: "transfer",
+        point: id,
+      },
+    },
+    String(Date.now()).slice(-10),
+    password,
+    sender,
+    1,
+    "packetAttributesValid",
+  );
+  const res = await fetch("https://www.zasilkovna.cz/api/rest", {
+    method: "POST",
+    headers: { "Content-Type": "application/xml; charset=utf-8" },
+    body,
+    redirect: "manual",
+    signal: AbortSignal.timeout(7000),
+  });
+  const xml = await res.text();
+  if (res.ok && /<status>\s*ok\s*<\/status>/.test(xml)) return "valid";
+  if (
+    /IncorrectApiPasswordFault|AuthenticationFault|WrongPassword|InvalidPassword/i.test(
+      xml,
+    )
+  )
+    return "authentication-error";
+  if (/PacketAttributesFault/i.test(xml)) {
+    const fields = [
+      ...xml.matchAll(
+        /<name>\s*(number|name|surname|email|phone|addressId|cod|value|currency|weight|eshop|size|sender)\s*<\/name>/g,
+      ),
+    ].map((m) => m[1]);
+    return fields.join("+") || "attributes-error";
+  }
+  return "http-" + res.status;
 }
