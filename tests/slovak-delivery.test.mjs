@@ -63,7 +63,7 @@ test("Packeta claims a paid transfer or confirmed COD only once, including lost 
     DB: db,
     PIXEA_ENVIRONMENT: "production",
     PACKETA_API_PASSWORD: "test&",
-    PACKETA_SENDER: "Test",
+    PACKETA_API_KEY: "test-key",
   };
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, { body }) => {
@@ -106,6 +106,7 @@ test("Packeta claims a paid transfer or confirmed COD only once, including lost 
   await Promise.all([runPacketa(env), runPacketa(env)]);
   await runPacketa(env);
   assert.equal(calls.length, 2);
+  assert.ok(calls.every((body) => body.includes("<eshop>pixea</eshop>")));
   assert.ok(
     calls.every((s) => s.includes("test&amp;") && s.includes("+421900111222")),
   );

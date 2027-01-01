@@ -31,10 +31,7 @@ export async function currentShipping(
   const key = process.env.PACKETA_API_KEY;
   const live = process.env.PIXEA_ENVIRONMENT === "production";
   const points =
-    live &&
-    key &&
-    process.env.PACKETA_API_PASSWORD &&
-    process.env.PACKETA_SENDER
+    live && key && process.env.PACKETA_API_PASSWORD
       ? await packetaPoints(key)
       : live
         ? []

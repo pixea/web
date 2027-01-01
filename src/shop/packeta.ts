@@ -122,12 +122,9 @@ const eligible = `cancelledAt IS NULL AND status IN ('new','processed','prepared
  AND NOT EXISTS (SELECT 1 FROM orderCorrection WHERE orderId="order".id AND submittedAt IS NULL)
  AND NOT EXISTS (SELECT 1 FROM packetaDraft WHERE orderId="order".id)`;
 export async function runPacketa(env: Env) {
-  const {
-    DB: db,
-    PACKETA_SENDER: sender,
-    PACKETA_API_PASSWORD: password,
-  } = env;
-  if (env.PIXEA_ENVIRONMENT !== "production" || !sender || !password) return;
+  const { DB: db, PACKETA_API_PASSWORD: password } = env;
+  if (env.PIXEA_ENVIRONMENT !== "production" || !password) return;
+  const sender = env.PACKETA_SENDER?.trim() || "pixea";
   const rows = await db
     .prepare(
       `SELECT id FROM "order" WHERE ${eligible} ORDER BY created LIMIT 5`,

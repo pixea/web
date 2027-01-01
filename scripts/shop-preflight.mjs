@@ -47,7 +47,7 @@ export function preflight(data, read) {
   if (!env.AUTH_SECRET?.trim()) missing.push("AUTH_SECRET");
   if (!env.AUTH_RESEND_KEY?.trim()) missing.push("AUTH_RESEND_KEY");
   if (!merchant()) missing.push("transfer beneficiary and IBAN");
-  const packeta = [env.PACKETA_API_KEY, env.PACKETA_API_PASSWORD, env.PACKETA_SENDER];
+  const packeta = [env.PACKETA_API_KEY, env.PACKETA_API_PASSWORD];
   if (packeta.some(Boolean) && !packeta.every((s) => s?.trim()))
     missing.push("Packeta credentials");
   if (!env.PIXEA_SHIPPING) return missing;
