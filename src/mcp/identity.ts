@@ -5,3 +5,9 @@ export const servers = {
   studio: { name: "pixea-studio", title: "Pixea Studio" },
   admin: { name: "pixea-admin", title: "Pixea Admin" },
 } as const;
+
+export const idleDays = {
+  customer: 180,
+  studio: 90,
+  admin: 30,
+} as const satisfies Record<keyof typeof servers, number>;

@@ -1,6 +1,6 @@
 import { fonts, logos, shape, themes } from "@pixea/brand";
-import { servers } from "./identity";
-import { headers, type Audience, type Grant } from "./oauth";
+import { idleDays, servers } from "./identity";
+import { headers, renewable, type Audience, type Grant } from "./oauth";
 export const escape = (s: string) =>
   s
     .replaceAll("&", "&amp;")
@@ -220,14 +220,7 @@ export function consentPage(
   callback: string,
   sk: boolean,
 ) {
-  const live = process.env.PIXEA_ENVIRONMENT === "production";
-  const duration = live
-    ? sk
-      ? "24 hodín"
-      : "24 hours"
-    : sk
-      ? "7 dní"
-      : "seven days";
+  const duration = idleDays[server] + (sk ? " dní" : " days");
   const account = email
     ? escape(email)
     : sk
@@ -238,8 +231,9 @@ export function consentPage(
     `<dl class="facts">
       <div><dt>${sk ? "Účet Pixea" : "Pixea account"}</dt><dd>${account}</dd></div>
       <div><dt>${sk ? "Aplikácia" : "App"}</dt><dd>${appName(callback)}</dd></div>
-      <div><dt>${sk ? "Prístup najviac na" : "Access for up to"}</dt><dd>${duration}</dd></div>
+      <div><dt>${sk ? "Platnosť bez obnovy" : "Valid without renewal for"}</dt><dd>${duration}</dd></div>
     </dl>
+    <p>${sk ? "Aplikácia môže prístup obnovovať automaticky aj na pozadí. Každou obnovou začne lehota plynúť odznova. Prepojenie môžete kedykoľvek zrušiť." : "The app can renew access automatically in the background. Each renewal restarts this period. You can revoke access at any time."}</p>
     <h2>${sk ? "Čo bude môcť aplikácia robiť" : "What the app can do"}</h2>
     <ul>${scopes[sk ? "sk" : "en"][server].map((s) => "<li>" + s + "</li>").join("")}</ul>
     <p>${sk ? "Prístup povoľte iba vtedy, ak ste prepojenie začali vy. Citlivé zmeny potvrdíte samostatne v Pixea." : "Only allow access if you started this connection. You’ll review sensitive changes separately in Pixea."}</p>
@@ -259,7 +253,7 @@ export function connectionsPage(account: string, grants: Grant[], sk: boolean) {
           (
             g,
           ) => `<section><strong>${servers[g.server].title} · ${appName(g.callback)}</strong>
-      <p>${sk ? "Platí do" : "Expires"} ${new Date(g.expires).toLocaleString(sk ? "sk-SK" : "en-GB", { timeZone: "Europe/Bratislava", timeZoneName: "short" })}</p>
+      <p>${renewable(g) ? (sk ? "Bez ďalšej obnovy vyprší" : "Expires unless renewed by") : sk ? "Platí do" : "Expires"} ${new Date(g.expires).toLocaleString(sk ? "sk-SK" : "en-GB", { timeZone: "Europe/Bratislava", timeZoneName: "short" })}</p>
       <details><summary>${sk ? "Návratová adresa" : "Return address"}</summary><code>${escape(g.callback)}</code></details>
       <form method="post" action="?remove=${escape(g.id)}"><button name="decision" value="approve">${sk ? "Zrušiť prepojenie" : "Revoke"}</button></form></section>`,
         )
