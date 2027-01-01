@@ -5,6 +5,7 @@ import {
   ArrowLeftIcon,
   Bars3Icon,
   AdjustmentsHorizontalIcon,
+  BanknotesIcon,
   ChartBarIcon,
   ChatBubbleBottomCenterTextIcon,
   DocumentArrowDownIcon,
@@ -61,6 +62,7 @@ const items = {
   users: { href: "/users", icon: UserGroupIcon },
   rewards: { href: "/rewards", icon: GiftIcon },
   settings: { href: "/settings", icon: AdjustmentsHorizontalIcon },
+  payments: { href: "/orders/payments", icon: BanknotesIcon },
   accounting: { href: "/orders/accounting", icon: DocumentArrowDownIcon },
   margin: { href: "/margin", icon: ChartBarIcon },
   galleries: { href: "/gallery/manage", icon: PhotoIcon },
@@ -84,7 +86,7 @@ const groups: Record<Area, { title?: string; items: Item[] }[]> = {
       ],
     },
     { title: "store", items: ["products", "materials", "users", "rewards"] },
-    { title: "finance", items: ["accounting", "margin"] },
+    { title: "finance", items: ["payments", "accounting", "margin"] },
   ],
   studio: [{ items: ["galleries", "purchases"] }],
 };
@@ -104,7 +106,7 @@ const home = { admin: "/dashboard", studio: "/gallery/manage" } as const;
 /** Pages without their own place in the menu. */
 const parents: Record<string, Item> = {
   "/orders/[id]": "orders",
-  "/orders/transfers": "attention",
+  "/orders/transfers": "payments",
   "/products/[id]": "products",
   "/users/[id]": "users",
   "/gallery/manage/[id]": "galleries",

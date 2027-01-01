@@ -27,6 +27,30 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.17.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Platby sú na jednom mieste: prevody, ktoré treba priradiť, nezaplatené objednávky a posledné pohyby na účte. Zákazníkovi môžete platbu pripomenúť e-mailom.",
+        en: "Payments are in one place: transfers to link, unpaid orders and the latest bank movements. You can email a customer a payment reminder.",
+      },
+      {
+        area: "finance",
+        kind: "improved",
+        sk: "Účtovníctvo ukáže, čo ešte chýba do uzávierky mesiaca, a všetky doklady s DPH.",
+        en: "Accounting shows what’s left before you can close a month, and every document with its VAT.",
+      },
+      {
+        area: "finance",
+        kind: "improved",
+        sk: "Marža porovná produkty, zoradí objednávky od najnižšej marže a dá vyskúšať inú cenu.",
+        en: "Margin compares products, lists orders from the lowest margin and lets you try another price.",
+      },
+    ],
+  },
+  {
     version: "0.16.0",
     date: "2027-01-01",
     changes: [

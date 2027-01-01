@@ -17,12 +17,12 @@ export async function accountantDownload({
     const response = await viewer.request.get(path);
     assert.doesNotMatch(
       await response.text(),
-      /Download ZIP|Stiahnuť ZIP|PX-F-/,
+      /Download for the|Stiahnuť balík|PX-F-/,
     );
   }
   await staff.goto(path);
   const action = staff.getByRole("button", {
-    name: sk ? "Stiahnuť ZIP" : "Download ZIP",
+    name: sk ? "Stiahnuť balík pre účtovníka" : "Download for the accountant",
   });
   await action.waitFor();
   const shots = process.env.MONTH_SHOTS;
@@ -116,7 +116,7 @@ export async function accountantDownload({
       .bind(new Date().toISOString())
       .run();
     await staff.reload();
-    await staff.getByText(/Prevody na kontrolu/).waitFor();
+    await staff.getByText(/Prevody na kontrolu: 1/).waitFor();
     const newer = unzipSync(await download());
     assert.match(new TextDecoder().decode(newer["na-kontrolu.csv"]), /fio:88/);
     const previous = staff

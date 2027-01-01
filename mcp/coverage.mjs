@@ -49,6 +49,7 @@ export const coverage = [
     [
       "orders/[id]",
       "orders/accounting",
+      "orders/payments",
       "orders/attention",
       "orders/review",
       "orders/production",
@@ -152,6 +153,7 @@ const remote = {
       "pending_orders order_details photo_inventory print_preview update_order request_correction",
     "orders/production": "production_queue update_production",
     "orders/dispatch": "dispatch_queue update_dispatch",
+    "orders/payments": "payments remind_payment",
     "orders/accounting": "accounting_month accounting_versions export_month",
     "orders/attention": "attention resolve_inbound",
     "orders/messages":

@@ -1,4 +1,5 @@
-import { Action, PageHeading } from "@/components/workspace-ui";
+import { Action, Card, PageHeading, Stats } from "@/components/workspace-ui";
+import Trial from "./trial";
 import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import { Container } from "@radix-ui/themes";
@@ -45,6 +46,25 @@ export default async function MarginPage({
   const { margin: limits } = await readPreferences(getDb().$client);
   const filter = report?.filter;
   const page = report?.page ?? 1;
+  const sk = locale === "sk";
+  const sum = report && margin(report.total);
+  const costless = report ? report.total.items - report.total.recorded : 0;
+  const compared = [...(report?.products ?? [])].sort(
+    (a, b) => (b.revenue ?? 0) - (a.revenue ?? 0),
+  );
+  const most = Math.max(0, ...compared.map(({ revenue }) => revenue ?? 0));
+  const tried = compared.flatMap((item) =>
+    margin(item)?.ratio !== null && margin(item)
+      ? [
+          {
+            id: item.id,
+            label: item.label,
+            revenue: item.revenue!,
+            actual: item.actual!,
+          },
+        ]
+      : [],
+  );
   const view = report?.showWaste
     ? "waste"
     : report?.missing
@@ -101,13 +121,9 @@ export default async function MarginPage({
     return (
       <div
         key={r.kind + r.id}
-        className={`grid gap-3 border-b border-gray-6 px-3 py-4 [overflow-wrap:anywhere] sm:grid-cols-[1fr_3fr] ${r.kind === "total" ? "bg-blue-2 text-blue-12" : ""}`}
+        className="grid gap-3 border-b border-[var(--line)] py-4 [overflow-wrap:anywhere] sm:grid-cols-[1fr_3fr]"
       >
-        {r.kind === "order" ? (
-          order(r.id, r.label, r.supplied)
-        ) : (
-          <strong>{r.kind === "product" ? r.label : t("total")}</strong>
-        )}
+        {order(r.id, r.label, r.supplied)}
         <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4 sm:text-right">
           <div>
             <dt className="text-gray-11 sm:sr-only">{t("sales")}</dt>
@@ -173,7 +189,6 @@ export default async function MarginPage({
   return (
     <Container className="w-full" mt="5">
       <PageHeading title={t("title")} />
-      <p className="mt-2 text-sm text-gray-11">{t("scope")}</p>
       <form className="my-6 grid grid-cols-2 items-end gap-3 text-sm font-medium sm:grid-cols-[1fr_1fr_1.5fr_auto]">
         {view !== "all" && <input type="hidden" name={view} value="1" />}
         {(["from", "to"] as const).map((key) => (
@@ -218,27 +233,129 @@ export default async function MarginPage({
         <>
           {report.total.items ? (
             <>
-              {columns}
-              {row(report.total)}
-              {!filter?.product && report.products.map(row)}
-              {report.total.legacy > 0 && (
-                <p className="py-2 text-sm text-gray-11">
-                  {t("legacy", { count: report.total.legacy })}
-                </p>
-              )}
-              {report.total.unmatched > 0 && (
-                <p className="py-2 text-sm text-[var(--warn)]">
-                  {t("mismatch")}
-                </p>
-              )}
-              {(report.total.revenue === null ||
-                (!filter?.product &&
-                  report.products.some((p) => p.revenue === null))) &&
-                !report.total.unmatched && (
-                  <p className="py-2 text-sm text-[var(--warn)]">
-                    {t("allocation")}
+              <Stats
+                items={[
+                  {
+                    label: t("sales"),
+                    value:
+                      report.total.revenue === null
+                        ? t(report.total.unmatched ? "check" : "unsplit")
+                        : money(report.total.revenue, locale),
+                    tone: report.total.revenue === null ? "waste" : undefined,
+                    hint: report.total.correction
+                      ? t("credit", {
+                          amount: money(report.total.correction, locale),
+                        })
+                      : undefined,
+                  },
+                  {
+                    label: sk ? "Minutý materiál" : "Material used",
+                    value:
+                      report.total.actual === null
+                        ? "—"
+                        : money(report.total.actual, locale),
+                    hint:
+                      report.total.estimated === null
+                        ? undefined
+                        : (sk ? "odhad " : "estimate ") +
+                          money(report.total.estimated, locale),
+                  },
+                  {
+                    label: sk ? "Zostalo po materiáli" : "Left after materials",
+                    value: sum ? money(sum.cents, locale) : t("incomplete"),
+                    hint:
+                      sum && sum.ratio !== null ? (
+                        <MarginLevel ratio={sum.ratio} limits={limits} />
+                      ) : undefined,
+                  },
+                  {
+                    label: sk ? "Položky bez nákladu" : "Items without a cost",
+                    value: costless,
+                    tone: costless ? "waste" : undefined,
+                    hint: costless
+                      ? sk
+                        ? "marža nie je úplná"
+                        : "the margin isn’t complete"
+                      : sk
+                        ? "nič nechýba"
+                        : "nothing missing",
+                  },
+                ]}
+              />
+              <div>
+                {report.total.legacy > 0 && (
+                  <p className="py-2 text-sm text-gray-11">
+                    {t("legacy", { count: report.total.legacy })}
                   </p>
                 )}
+                {report.total.unmatched > 0 && (
+                  <p className="py-2 text-sm text-[var(--warn)]">
+                    {t("mismatch")}
+                  </p>
+                )}
+                {(report.total.revenue === null ||
+                  (!filter?.product &&
+                    report.products.some((p) => p.revenue === null))) &&
+                  !report.total.unmatched && (
+                    <p className="py-2 text-sm text-[var(--warn)]">
+                      {t("allocation")}
+                    </p>
+                  )}
+              </div>
+              {!filter?.product && (
+                <div className="my-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                  <Card title={sk ? "Podľa produktu" : "By product"}>
+                    <ul className="grid gap-4">
+                      {compared.map((item) => {
+                        const value = margin(item);
+                        return (
+                          <li key={item.id} className="grid gap-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-x-4">
+                              <strong className="font-semibold">
+                                {item.label}
+                              </strong>
+                              <span className="flex items-center gap-3 tabular-nums">
+                                {item.revenue === null
+                                  ? t(item.unmatched ? "check" : "unsplit")
+                                  : money(item.revenue, locale)}
+                                {value && value.ratio !== null ? (
+                                  <MarginLevel
+                                    ratio={value.ratio}
+                                    limits={limits}
+                                  />
+                                ) : (
+                                  <span className="text-[var(--muted)]">
+                                    {t("incomplete")}
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            <div
+                              aria-hidden
+                              className="h-2.5 overflow-hidden rounded-full bg-[var(--surface)]"
+                            >
+                              <div
+                                className="h-full rounded-full bg-[var(--action)]"
+                                style={{
+                                  width: `${most ? (100 * (item.revenue ?? 0)) / most : 0}%`,
+                                }}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="text-sm text-[var(--muted)]">
+                      {sk
+                        ? "Dĺžka pásu ukazuje tržby, farba čísla maržu."
+                        : "The bar shows sales, the coloured number the margin."}
+                    </p>
+                  </Card>
+                  {tried.length > 0 && (
+                    <Trial products={tried} limits={limits} />
+                  )}
+                </div>
+              )}
             </>
           ) : (
             <p>{t("emptySales")}</p>
@@ -273,7 +390,9 @@ export default async function MarginPage({
                     ? t("cancelled")
                     : report.missing
                       ? t("incompleteOrders")
-                      : s.title}
+                      : sk
+                        ? "Objednávky od najnižšej marže"
+                        : "Orders by margin, lowest first"}
                 </h2>
                 {(view !== "all" ||
                   report.total.items > report.total.recorded) && (
@@ -331,6 +450,7 @@ export default async function MarginPage({
           )}
         </>
       )}
+      <p className="my-6 max-w-3xl text-sm text-[var(--muted)]">{t("scope")}</p>
     </Container>
   );
 }

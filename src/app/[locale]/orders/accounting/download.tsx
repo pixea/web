@@ -105,8 +105,8 @@ export default function Download({
         {pending
           ? (sk ? "Pripravujem " : "Preparing ") + progress
           : sk
-            ? "Stiahnuť ZIP"
-            : "Download ZIP"}
+            ? "Stiahnuť balík pre účtovníka"
+            : "Download for the accountant"}
       </Action>
       {error && (
         <p role="alert" className="mt-2 text-red-11">

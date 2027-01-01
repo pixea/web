@@ -57,6 +57,7 @@ Refresh tools in the client after updating dev. The SDK on dev advertises 54 Adm
 ## Web-only behaviour
 
 - Staff use `stock_report` to see how much material is left and how long it lasts, and `change_stock` to record a count or a delivery, mark materials as ordered or save a supplier. The [same rules](../src/shop/stock.ts) apply on the website.
+- Staff use `payments` for transfers to place, unpaid orders and the latest bank movements, and `remind_payment` to email a customer who has not paid.
 - Staff use `arrange_products` for the order of products in the shop and `show_product` to show or hide one.
 - Staff use `team_note` and `save_team_note` for what the team should remember about an order or a customer.
 - Staff use `search_shop` to find orders, accounts, messages and products with one query.

@@ -179,6 +179,7 @@ export const actions = {
       saveDetails: "save_shop_details",
     },
     "shop/settlement": { settleOrder: "record_payment" },
+    "shop/payment-actions": { remindPayment: "remind_payment" },
     "shop/transfer-actions": {
       review: "review_transfer",
       findOrder: "bank_transfer",

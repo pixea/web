@@ -724,8 +724,7 @@
     "setrules": "Set product materials"
   },
   "Margin": {
-    "title": "Margin after materials",
-    "total": "Total",
+    "title": "Margin",
     "sales": "Product sales",
     "product": "Product",
     "scope": "By supply date in Bratislava. Product sales include VAT, discounts and credits, excluding fees and delivery. Material costs use the amounts entered, without VAT adjustments.",
@@ -1138,6 +1137,7 @@
     "materials": "Materials",
     "products": "Products",
     "users": "Customers",
+    "payments": "Payments",
     "accounting": "Accounting",
     "margin": "Margin",
     "rewards": "Rewards",

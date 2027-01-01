@@ -87,6 +87,8 @@ import {
 } from "@/shop/dispatch";
 import { monthly, saved, editions } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
+import { paymentOverview, reminderFor } from "@/shop/payments";
+import { remindPayment } from "@/shop/payment-actions";
 import { groupAttention } from "@/shop/attention";
 import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
@@ -1008,6 +1010,21 @@ export const adminTools = [
     "review",
     async (a) => changeRefund(a.orderId, a.request),
     confirm,
+  ),
+  tool(
+    "payments",
+    "Transfers waiting for an order, unpaid orders, the total owed and the latest bank movements.",
+    {},
+    "read",
+    async () => paymentOverview(db()),
+  ),
+  tool(
+    "remind_payment",
+    "Email a customer who chose a bank transfer and has not paid. At most once in three days.",
+    { orderId: id },
+    "review",
+    async (a) => ({ result: await remindPayment(a.orderId) }),
+    { review: async (a) => reminderFor(db(), a.orderId, Date.now()) },
   ),
   tool(
     "accounting_month",

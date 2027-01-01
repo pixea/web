@@ -1,5 +1,12 @@
 import { can, assignedRoles } from "@/lib/acl";
-import { Action, Card, PageHeading, Status } from "@/components/workspace-ui";
+import {
+  Action,
+  Card,
+  PageHeading,
+  Status,
+  Stats,
+  type Stat,
+} from "@/components/workspace-ui";
 import StaffNote from "@/components/staff-note";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
@@ -79,7 +86,7 @@ const UserEditPage = async ({
     dateStyle: "medium",
     timeZone: "Europe/Bratislava",
   });
-  const stats = [
+  const stats: Stat[] = [
     {
       label: sk ? "Všetky objednávky" : "All orders",
       value: totals.orders,
@@ -150,25 +157,7 @@ const UserEditPage = async ({
           </Action>
         )}
       </PageHeading>
-      <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, hint, tone }) => (
-          <div
-            key={label}
-            className="card !gap-1 !p-4"
-            data-tone={tone ?? "quiet"}
-          >
-            <dt className="text-sm text-[var(--muted)]">{label}</dt>
-            <dd className="text-xl font-bold tabular-nums sm:text-2xl">
-              {value}
-            </dd>
-            {hint && (
-              <dd className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
-                {hint}
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
+      <Stats items={stats} />
       <div className="my-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 gap-5">
           <Card title={sk ? "Posledné objednávky" : "Latest orders"}>

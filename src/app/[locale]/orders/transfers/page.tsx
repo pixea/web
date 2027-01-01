@@ -45,8 +45,8 @@ export default async function TransferReview({
     <section className="my-5 w-full max-w-[1136px]">
       <PageHeading
         back={{
-          href: "/orders/attention",
-          label: sk ? "Problémy" : "Problems",
+          href: "/orders/payments",
+          label: sk ? "Platby" : "Payments",
         }}
         title={
           record.reason === "matched"

@@ -83,6 +83,7 @@ export function PageHeading({
       | "/users"
       | "/orders"
       | "/orders/attention"
+      | "/orders/payments"
       | "/gallery/manage";
     label: string;
   };
@@ -144,5 +145,37 @@ export function Card({
       )}
       {children}
     </section>
+  );
+}
+
+export type Stat = {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: "task" | "waste" | "danger";
+};
+
+/** Up to four numbers that answer the page's main questions. */
+export function Stats({ items }: { items: Stat[] }) {
+  return (
+    <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {items.map(({ label, value, hint, tone }) => (
+        <div
+          key={label}
+          className="card content-start !gap-1 !p-4"
+          data-tone={tone ?? "quiet"}
+        >
+          <dt className="text-sm text-[var(--muted)]">{label}</dt>
+          <dd className="text-xl font-bold tabular-nums sm:text-2xl">
+            {value}
+          </dd>
+          {hint && (
+            <dd className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
+              {hint}
+            </dd>
+          )}
+        </div>
+      ))}
+    </dl>
   );
 }

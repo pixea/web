@@ -724,8 +724,7 @@
     "setrules": "Nastaviť materiál produktu"
   },
   "Margin": {
-    "title": "Marža po odpočítaní materiálu",
-    "total": "Spolu",
+    "title": "Marža",
     "sales": "Tržby za produkty",
     "product": "Produkt",
     "scope": "Podľa dátumu dodania v Bratislave. Tržby s DPH po zľavách a opravách, bez dopravy a poplatkov. Náklady na materiál počítame zo zadaných súm bez prepočtu DPH.",
@@ -1138,6 +1137,7 @@
     "materials": "Materiál",
     "products": "Produkty",
     "users": "Zákazníci",
+    "payments": "Platby",
     "accounting": "Účtovníctvo",
     "margin": "Marža",
     "rewards": "Odmeny",

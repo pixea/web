@@ -165,7 +165,9 @@ const sales = `
     SELECT kind,id,label,supplied,items,revenue,revenue-original correction,unmatched,
       estimated,estimates,legacy,actual,recorded
     FROM adjusted WHERE kind='order' AND (?=0 OR recorded<items)
-    ORDER BY supplied DESC,id DESC LIMIT ? OFFSET ?
+    -- The lowest margin first, then what can't be worked out yet.
+    ORDER BY recorded<items OR coalesce(revenue,0)<=0,
+      iif(recorded=items AND revenue>0,1.0*(revenue-actual)/revenue,NULL),supplied DESC,id DESC LIMIT ? OFFSET ?
   )
   SELECT 'product' kind,id,max(label) label,max(supplied) supplied,${totals}
     FROM adjusted WHERE kind='product' GROUP BY id

@@ -90,7 +90,11 @@ export const routing = defineRouting({
       sk: "/objednavky/hodnotenia",
     },
     "/orders/messages": { en: "/orders/messages", sk: "/objednavky/spravy" },
-    "/orders/accounting": { en: "/orders/accounting", sk: "/objednavky/uctovnictvo" },
+    "/orders/payments": { en: "/orders/payments", sk: "/objednavky/platby" },
+    "/orders/accounting": {
+      en: "/orders/accounting",
+      sk: "/objednavky/uctovnictvo",
+    },
     "/orders/transfers": { en: "/orders/transfers", sk: "/objednavky/prevody" },
     "/orders/attention": {
       en: "/orders/attention",
