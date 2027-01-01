@@ -35,6 +35,7 @@ import { policyPage, termsVersion } from "@/lib/policies";
 import { policies } from "@/lib/shop-content";
 import { conversation } from "@/shop/conversation";
 import { repeatExpired } from "@/shop/reorder";
+import { readPreferences } from "@/shop/settings/preferences";
 import { saveResponse, consentVersion } from "@/shop/rewards";
 import { productImage, productLink } from "@/lib/catalog";
 import { getPathname } from "@/i18n/routing";
@@ -675,7 +676,12 @@ export const customerTools = [
         u.id!,
         a.response,
         a.publish
-          ? { locale: o.snapshot.locale, version: consentVersion() }
+          ? {
+              locale: o.snapshot.locale,
+              version: consentVersion(
+                (await readPreferences(db())).reward.percent,
+              ),
+            }
           : undefined,
       );
     },

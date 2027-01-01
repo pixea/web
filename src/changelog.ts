@@ -27,6 +27,30 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.12.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "feedback",
+        kind: "new",
+        sk: "Hodnotenia majú prehľad: čo zákazníci chvália a kritizujú, pri ktorom produkte a na čo ste ešte neodpovedali. Témy navrhne Pixea a dajú sa opraviť.",
+        en: "Feedback has an overview of what customers praise and criticise, for which product, and what still needs a reply. Pixea guesses the topics and you can correct them.",
+      },
+      {
+        area: "feedback",
+        kind: "new",
+        sk: "Odmeny ukazujú, koľko zliav sa rozdalo a využilo a koľko stáli. Percento zľavy si nastavíte sami.",
+        en: "Rewards show how many discounts were given and used and what they cost. You set the percentage yourself.",
+      },
+      {
+        area: "feedback",
+        kind: "improved",
+        sk: "Citáciu na web vyberiete označením textu a hneď vidíte, ako bude vyzerať. Karta Na webe ukazuje, čo sa kde zobrazuje.",
+        en: "Mark text to pick a quote and see right away how it will look. On the website shows which quote appears where.",
+      },
+    ],
+  },
+  {
     version: "0.11.0",
     date: "2027-01-01",
     changes: [

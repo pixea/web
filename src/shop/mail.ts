@@ -54,8 +54,8 @@ const letters = {
     stop: "Stop offers",
     steps: ["Review", "Printing", "On the way", "Delivered"],
     privacy: "Your feedback is private and helps us improve our service.",
-    offer:
-      "If you let us quote it anonymously, you’ll get 5% off your next prints, whatever you say.",
+    offer: (percent: number) =>
+      `If you let us quote it anonymously, you’ll get ${percent}% off your next prints, whatever you say.`,
   },
   sk: {
     confirmed: "Ďakujeme za objednávku!",
@@ -77,8 +77,8 @@ const letters = {
     stop: "Vypnúť ponuky",
     steps: ["Kontrola", "Výroba", "Na ceste", "Doručená"],
     privacy: "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby.",
-    offer:
-      "Ak nám dovolíte anonymne ho citovať, získate 5 % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.",
+    offer: (percent: number) =>
+      `Ak nám dovolíte anonymne ho citovať, získate ${percent} % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.`,
   },
 };
 
@@ -191,8 +191,9 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
         )
         .bind(to)
         .first<{ id: string }>();
-      if (account && process.env.AUTH_SECRET) {
-        hint = letter.offer;
+      const { percent } = (await readPreferences(getDb().$client)).reward;
+      if (percent && account && process.env.AUTH_SECRET) {
+        hint = letter.offer(percent);
         stop = await stopLink(
           origin,
           locale,

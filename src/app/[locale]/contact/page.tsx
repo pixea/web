@@ -10,7 +10,7 @@ import type { Locales } from "@/i18n/locales";
 import { addressLine, contactLinks } from "@/lib/shop-details";
 import { getShop } from "@/db/shop";
 import getDb from "@/db";
-import { publicExcerpt } from "@/shop/feedback";
+import { publicQuote } from "@/shop/feedback";
 import ContactForm from "./form";
 
 function Detail({
@@ -43,7 +43,7 @@ export default async function ContactPage() {
   const { seller } = shop;
   const links = contactLinks(shop, locale);
   const feedback = await getTranslations("Feedback");
-  const excerpt = await publicExcerpt(getDb().$client, locale);
+  const quote = await publicQuote(getDb().$client, locale);
   const preview = process.env.PIXEA_ENVIRONMENT !== "production";
   return (
     <Container className="w-full">
@@ -88,15 +88,17 @@ export default async function ContactPage() {
                 </p>
               </Detail>
             </dl>
-            {excerpt && (
+            {quote && (
               <figure className="mt-8">
                 <blockquote className="text-lg leading-snug [overflow-wrap:anywhere]">
                   {locale === "sk" ? "„" : "“"}
-                  {excerpt}
+                  {quote.excerpt}
                   {locale === "sk" ? "“" : "”"}
                 </blockquote>
                 <figcaption className="mt-2 text-sm text-[var(--muted)]">
-                  {feedback("disclosure")}
+                  {quote.percent
+                    ? feedback("disclosure", { percent: quote.percent })
+                    : feedback("purchase")}
                 </figcaption>
               </figure>
             )}

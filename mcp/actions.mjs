@@ -134,7 +134,10 @@ export const actions = {
       send: "send_message",
       resolveInbound: "resolve_inbound",
     },
-    "shop/moderation": { review: "moderate_feedback" },
+    "shop/moderation": {
+      review: "moderate_feedback",
+      labelFeedback: "label_feedback",
+    },
     "shop/production": {
       cancelOrder: "cancel_order",
       holdOrder: "set_photo_hold",
@@ -181,6 +184,7 @@ export const actions = {
     "app/api/staff/counts/route": {
       GET: "attention pending_orders production_queue dispatch_queue support_inbox",
     },
+    "app/api/staff/feedback/route": { GET: "feedback_report" },
     "app/api/staff/labels/route": { GET: "dispatch_queue" },
     "app/api/staff/print/route": { GET: "production_queue" },
     "app/api/staff/orders/[id]/route": { GET: "print_files print_preview" },

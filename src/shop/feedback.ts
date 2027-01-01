@@ -1,6 +1,6 @@
 import { adminAccess } from "../db/permissions.ts";
 import type { Locales } from "@/i18n/locales";
-import { publicationVersion } from "./rewards.ts";
+import { permitted } from "./rewards.ts";
 
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 const visible =
@@ -59,10 +59,10 @@ export function reviewQueue(db: D1Database, staff: string, page: number) {
     SELECT p.orderId,o.reference,p.locale,p.consentedAt,p.revision,p.excerpt,f.response
     FROM feedbackPublication p JOIN feedback f USING(orderId) JOIN "order" o ON o.id=p.orderId
     WHERE p.withdrawnAt IS NULL AND p.hiddenAt IS NULL
-      AND p.permissionVersion=? AND f.percent=5 AND ${admin}
-    ORDER BY p.publishedAt IS NULL, p.consentedAt DESC,p.orderId LIMIT ? OFFSET ?`,
+      AND ${permitted} AND p.excerpt IS NULL AND ${admin}
+    ORDER BY p.consentedAt DESC,p.orderId LIMIT ? OFFSET ?`,
     )
-    .bind(publicationVersion, staff, reviewLimit + 1, (page - 1) * reviewLimit)
+    .bind(staff, reviewLimit + 1, (page - 1) * reviewLimit)
     .all<{
       orderId: string;
       reference: string;
@@ -81,9 +81,8 @@ export async function waitingReviews(db: D1Database) {
       `SELECT count(*) AS waiting
     FROM feedbackPublication p JOIN feedback f USING(orderId)
     WHERE p.withdrawnAt IS NULL AND p.hiddenAt IS NULL AND p.excerpt IS NULL
-      AND p.permissionVersion=? AND f.percent=5`,
+      AND ${permitted}`,
     )
-    .bind(publicationVersion)
     .first<{ waiting: number }>();
   return row?.waiting ?? 0;
 }
@@ -107,7 +106,9 @@ export async function reviewResponse(
 ) {
   if (!Number.isSafeInteger(revision) || revision < 0) return false;
   const eligible = `orderId=? AND revision=? AND withdrawnAt IS NULL AND hiddenAt IS NULL
-    AND permissionVersion=? AND ${admin}`;
+    AND EXISTS (SELECT 1 FROM feedback f WHERE f.orderId=feedbackPublication.orderId
+      AND feedbackPublication.permissionVersion='pixea-quote-'||f.percent||'-v1')
+    AND ${admin}`;
   if (excerpt === null) {
     const hidden = await db
       .prepare(
@@ -115,7 +116,7 @@ export async function reviewResponse(
       UPDATE feedbackPublication SET hiddenAt=${now},hiddenBy=?,revision=revision+1
       WHERE ${eligible}`,
       )
-      .bind(staff, orderId, revision, publicationVersion, staff)
+      .bind(staff, orderId, revision, staff)
       .run();
     return hidden.meta.changes === 1;
   }
@@ -127,18 +128,10 @@ export async function reviewResponse(
       UPDATE feedbackPublication SET excerpt=?,publishedAt=${now},publishedBy=?,revision=revision+1
       WHERE ${eligible} AND publishedAt IS NULL AND EXISTS (
         SELECT 1 FROM feedback f WHERE f.orderId=feedbackPublication.orderId
-          AND f.percent=5 AND instr(f.response,?)>0
+          AND instr(f.response,?)>0
       )`,
       )
-      .bind(
-        excerpt,
-        staff,
-        orderId,
-        revision,
-        publicationVersion,
-        staff,
-        excerpt,
-      ),
+      .bind(excerpt, staff, orderId, revision, staff, excerpt),
     db
       .prepare(
         `
@@ -151,15 +144,18 @@ export async function reviewResponse(
   return published.meta.changes === 1;
 }
 
-export async function publicExcerpt(db: D1Database, locale: Locales) {
-  const excerpt = await db
+/** The quote on the public site and the discount its author was offered. */
+export async function publicQuote(db: D1Database, locale: Locales) {
+  const quote = await db
     .prepare(
-      `
-    SELECT excerpt FROM feedbackPublication
-    WHERE locale=? AND permissionVersion=? AND ${visible}
-    ORDER BY publishedAt DESC LIMIT 1`,
+      `SELECT p.orderId,p.excerpt,f.percent FROM feedbackPublication p JOIN feedback f USING(orderId)
+    WHERE p.locale=? AND ${permitted} AND p.publishedAt IS NOT NULL
+      AND p.withdrawnAt IS NULL AND p.hiddenAt IS NULL
+    ORDER BY p.publishedAt DESC LIMIT 1`,
     )
-    .bind(locale, publicationVersion)
-    .first<string>("excerpt");
-  return excerpt && anonymous(excerpt) ? excerpt : null;
+    .bind(locale)
+    .first<{ orderId: string; excerpt: string; percent: number }>();
+  return quote && anonymous(quote.excerpt) ? quote : null;
 }
+export const publicExcerpt = async (db: D1Database, locale: Locales) =>
+  (await publicQuote(db, locale))?.excerpt ?? null;

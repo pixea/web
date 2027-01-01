@@ -42,6 +42,8 @@ export const preferences = {
     .object({ transfer: z.boolean(), collection: z.boolean() })
     .refine(({ transfer, collection }) => transfer || collection),
   mails: z.record(z.enum(mailStages), message),
+  /** The discount for letting us quote feedback. Zero offers none. */
+  reward: z.object({ percent: z.int().min(0).max(20) }),
 } as const;
 export type PreferenceKey = keyof typeof preferences;
 export type Preferences = {
@@ -69,6 +71,7 @@ function fallback(): Preferences {
     margin: { good: 60, low: 40 },
     payments: { transfer: true, collection: true },
     mails: { new: empty, processed: empty, prepared: empty, delivery: empty },
+    reward: { percent: 5 },
   };
 }
 

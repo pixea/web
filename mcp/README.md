@@ -49,6 +49,7 @@ Refresh tools in the client after updating dev. The SDK on dev advertises 54 Adm
 ## Web-only behaviour
 
 - Staff use `stock_report` to see how much material is left and how long it lasts, and `change_stock` to record a count or a delivery, mark materials as ordered or save a supplier. The [same rules](../src/shop/stock.ts) apply on the website.
+- Staff use `feedback_report` to see what customers praise and criticise and what feedback discounts bring, and `label_feedback` to correct the topics of one response.
 - Staff use `shop_settings` to read opening hours, time limits, margin limits, payment methods and email texts, and `save_shop_setting` to replace one of them. The [same rules](../src/shop/settings/preferences.ts) apply on the website.
 - Staff use `dispatch_queue` to see what to pack and send, and `update_dispatch` to mark an order packed, unpack it, hand it over or mark it delivered. The [same rules](../src/shop/dispatch.ts) apply on the website. Handing over and delivery email the customer right away.
 - Staff use `production_queue` to see what is left to print and `update_production` to start, finish or reopen an item, report a spoiled print or mark it reprinted. The [same rules](../src/shop/print-queue.ts) apply on the website. Finishing the last item moves the order to dispatch and emails the customer immediately.

@@ -4,6 +4,7 @@ import { can } from "@/lib/acl";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
+import { saveLabels, validLabels, type Label } from "@/shop/feedback-insights";
 import { anonymous, reviewResponse } from "@/shop/feedback";
 
 export async function review(
@@ -31,4 +32,18 @@ export async function review(
   revalidatePath("/[locale]/orders/feedback", "page");
   revalidatePath("/[locale]/receipt/[id]", "page");
   return null;
+}
+
+export async function labelFeedback(orderId: string, labels: Label[]) {
+  const user = (await auth())?.user;
+  if (
+    !can(user, "backOffice") ||
+    !user.id ||
+    typeof orderId !== "string" ||
+    !validLabels(labels)
+  )
+    return false;
+  const saved = await saveLabels(getDb().$client, orderId, labels, user.id);
+  revalidatePath("/[locale]/orders/feedback", "page");
+  return saved;
 }

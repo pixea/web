@@ -28,5 +28,6 @@
   "0027_print_jobs.sql": "0d55a3d07270b130919d40105408a73265037bd5a727e55a93d13afca130b53f",
   "0028_parcels.sql": "72bd0344a2222618fd9ee9ed768483f5930cdebcf42109c6b98d7262f8f70793",
   "0029_setting_versions.sql": "3c3e98d60bf425ea5556c37d8b485a4bea1837219963876d52d1fad8ff8b69ec",
-  "0030_stock.sql": "60ada3a4f8e53fc0f2735c13bee28bcfe1744603ffe0bb52bbc1dd8381791eb6"
+  "0030_stock.sql": "60ada3a4f8e53fc0f2735c13bee28bcfe1744603ffe0bb52bbc1dd8381791eb6",
+  "0031_feedback_labels.sql": "bccde22c7679c70db193b7a2b758f01e6a668e36776d63a2efeb1ebee0cbfbff"
 }

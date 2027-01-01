@@ -42,7 +42,7 @@ import {
 } from "@/db/schema";
 import { checks } from "@/shop/attention-checks";
 import { findOrders } from "@/shop/search-orders";
-import { review } from "@/shop/moderation";
+import { labelFeedback, review } from "@/shop/moderation";
 import { history, send, resolveInbound } from "@/shop/messages";
 import { inboxRows, threadRows } from "@/shop/support-reads";
 import { markHandled, inboxEnabled } from "@/shop/support-mail";
@@ -90,6 +90,13 @@ import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
 import { reviewQueue } from "@/shop/feedback";
+import {
+  deliveredSince,
+  feedbackEntries,
+  rewardResult,
+  summarize,
+  topics,
+} from "@/shop/feedback-insights";
 import { pendingMail } from "@/shop/outbox";
 import { entriesSchema, rulesSchema } from "@/shop/materials";
 import { target } from "@/shop/transfer-link";
@@ -205,7 +212,7 @@ export const adminTools = [
   ),
   tool(
     "shop_settings",
-    "Read opening hours (minutes after midnight, extra days off), order time limits in opening hours, margin limits in percent, payment methods and email texts, each with the revision needed to save it.",
+    "Read opening hours (minutes after midnight, extra days off), order time limits in opening hours, margin limits in percent, payment methods, email texts and the discount for quotable feedback, each with the revision needed to save it.",
     {},
     "read",
     async () => {
@@ -227,7 +234,7 @@ export const adminTools = [
     "save_shop_setting",
     "Replace one whole setting from shop_settings after administrator review. Payment methods, opening hours and email texts affect customers right away.",
     {
-      key: z.enum(["hours", "limits", "margin", "payments", "mails"]),
+      key: z.enum(["hours", "limits", "margin", "payments", "mails", "reward"]),
       value: record,
       revision: z.int().min(0),
     },
@@ -817,6 +824,51 @@ export const adminTools = [
     { page },
     "read",
     async (a, c) => (await reviewQueue(db(), c.userId, a.page)).results,
+  ),
+  tool(
+    "feedback_report",
+    "What customers praise and criticise by topic and product, criticism nobody answered, published quotes with the revision to hide them, and what feedback discounts bring and cost since a date.",
+    { since: z.iso.date().default("2020-01-01") },
+    "read",
+    async (a) => {
+      const entries = await feedbackEntries(db(), a.since);
+      const { unanswered, ...summary } = summarize(entries);
+      return {
+        ...summary,
+        unanswered: unanswered.map(({ orderId, reference, response }) => ({
+          orderId,
+          reference,
+          response,
+        })),
+        published: entries
+          .filter(({ state }) => state === "published")
+          .map(({ orderId, revision, language, excerpt }) => ({
+            orderId,
+            revision,
+            language,
+            excerpt,
+          })),
+        delivered: await deliveredSince(db(), a.since),
+        rewards: await rewardResult(db(), a.since),
+      };
+    },
+  ),
+  tool(
+    "label_feedback",
+    "Correct what a response praises or criticises. Replaces all its topics.",
+    {
+      ...order,
+      labels: z
+        .array(
+          z.object({
+            topic: z.enum(topics),
+            mood: z.enum(["praise", "criticism"]),
+          }),
+        )
+        .max(topics.length),
+    },
+    "edit",
+    async (a) => ({ saved: await labelFeedback(a.orderId, a.labels) }),
   ),
   tool(
     "moderate_feedback",

@@ -157,7 +157,8 @@ const remote = {
       "message_history support_inbox resolve_support send_message outbox",
     "orders/transfers": "bank_transfer review_transfer link_transfer",
     changelog: "changelog",
-    "orders/feedback": "feedback_queue moderate_feedback",
+    "orders/feedback":
+      "feedback_queue feedback_report label_feedback moderate_feedback save_shop_setting",
     margin: "margin_report",
     rewards: "reward_policy save_reward_policy",
     products: "manage_products",
@@ -215,7 +216,7 @@ export const operations = {
     review_transfer: { kind: ["note", "close"] },
     record_payment: { method: ["collection", "transfer"] },
     save_shop_setting: {
-      key: ["hours", "limits", "margin", "payments", "mails"],
+      key: ["hours", "limits", "margin", "payments", "mails", "reward"],
       value: null,
       revision: null,
     },

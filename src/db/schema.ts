@@ -442,6 +442,19 @@ export const feedbackPublication = sqliteTable(
   ],
 );
 
+/** What a response praises and criticises, once staff have checked the
+ *  suggestion. No row means the suggestion still counts. */
+export const feedbackLabels = sqliteTable("feedbackLabel", {
+  orderId: text()
+    .primaryKey()
+    .references(() => feedback.orderId, { onDelete: "cascade" }),
+  labels: json()
+    .$type<{ topic: string; mood: "praise" | "criticism" }[]>()
+    .notNull(),
+  changedBy: text(),
+  changedAt: integer().notNull(),
+});
+
 export const feedbackPolicy = sqliteTable(
   "feedbackPolicy",
   {

@@ -11,6 +11,8 @@
   --waste-line: #ffd3bd;
   --note: #fffae6;
   --note-line: #efe0a6;
+  --praise: #0a8a50;
+  --criticism: #c2410c;
 }
 .dark {
   --busy: #ffb8cd;
@@ -23,6 +25,8 @@
   --waste-line: #5a3623;
   --note: #262110;
   --note-line: #564a1e;
+  --praise: #1f9d63;
+  --criticism: #dd6b35;
 }
 
 .radix-themes [data-action="plain"],

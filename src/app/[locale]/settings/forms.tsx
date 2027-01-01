@@ -24,7 +24,7 @@ type Props<K extends PreferenceKey> = {
 };
 
 /** One setting with its own save button, which wakes up on a change. */
-function Setting<K extends PreferenceKey>({
+export function Setting<K extends PreferenceKey>({
   name,
   saved,
   value,

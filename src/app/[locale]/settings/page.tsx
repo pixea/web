@@ -171,6 +171,7 @@ function describe({ key, value }: Pick<Change, "key" | "value">, sk: boolean) {
       (off ? (sk ? `, ďalšie voľno: ${off}` : `, days off: ${off}`) : "")
     );
   }
+  if (key === "reward") return v.percent + " %";
   if (key === "margin")
     return sk
       ? `dobrá od ${v.good} %, nízka pod ${v.low} %`
@@ -419,7 +420,12 @@ export default async function SettingsPage({
         by: change.changedBy,
         rows: [
           {
-            name: t[change.key][0],
+            name:
+              change.key === "reward"
+                ? sk
+                  ? "Zľava za hodnotenie"
+                  : "Discount for feedback"
+                : t[change.key][0],
             from: change.previous
               ? describe({ key: change.key, value: change.previous }, sk)
               : "",

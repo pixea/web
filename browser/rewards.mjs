@@ -474,6 +474,8 @@ test("optional permission earns one reward, only staff can publish and the custo
     await input.fill(text);
     await shot(admin, lang + "-review", sk ? 390 : 1280);
     await publish.click();
+    await input.waitFor({ state: "detached" });
+    await admin.goto(queue + "?view=website");
     await staff.locator("blockquote").getByText(text).waitFor();
     await shot(admin, lang + "-published", sk ? 390 : 1280);
     await contact.reload();
@@ -499,9 +501,11 @@ test("optional permission earns one reward, only staff can publish and the custo
         .click();
       await main.getByText(/Súhlas ste odvolali/).waitFor();
       await shot(customer, "sk-withdrawn", 390);
-      await admin.reload();
-    } else
+    } else {
       await staff.getByRole("button", { name: "Hide", exact: true }).click();
+      await staff.locator("blockquote").waitFor({ state: "detached" });
+    }
+    await admin.goto(queue);
     await staff
       .getByText(sk ? /Na kontrolu nečakajú/ : /No feedback waiting/)
       .waitFor();
