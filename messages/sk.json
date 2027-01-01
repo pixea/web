@@ -1120,7 +1120,8 @@
     "back": "Späť na pixea.sk",
     "menu": "Menu",
     "close": "Zavrieť menu",
-    "quick": "Rýchla navigácia"
+    "quick": "Rýchla navigácia",
+    "version": "Verzia {version}"
   },
   "Alerts": {
     "title": "Upozornenia z obchodu",
@@ -1128,5 +1129,28 @@
     "on": "Upozornenia sú zapnuté.",
     "off": "Upozornenia sú vypnuté.",
     "failed": "Upozornenia sa nepodarilo zmeniť. Skúste to znova."
+  },
+  "Changelog": {
+    "title": "Čo je nové",
+    "all": "Celá aplikácia",
+    "sections": "Časti aplikácie",
+    "hint": "Číslo pri časti je verzia, v ktorej sa naposledy zmenila.",
+    "areas": {
+      "app": "Administrácia",
+      "orders": "Objednávky",
+      "delivery": "Doručenie",
+      "messages": "Správy a e-maily",
+      "feedback": "Hodnotenia",
+      "products": "Produkty",
+      "users": "Používatelia",
+      "finance": "Financie",
+      "galleries": "Galérie",
+      "shop": "Obchod"
+    },
+    "kinds": {
+      "new": "Nové",
+      "improved": "Zlepšené",
+      "fixed": "Opravené"
+    }
   }
 }

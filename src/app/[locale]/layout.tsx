@@ -16,6 +16,7 @@ import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
 import Studio from "./studio";
 import { auth } from "@/auth";
+import { version } from "@/changelog";
 import { Workspace } from "@/components/workspace";
 import { rewardTestsEnabled } from "@/shop/rewards";
 import { photographer } from "@/studios/server";
@@ -76,6 +77,11 @@ export default async function RootLayout({
                     studio: !!studio,
                     rewards: rewardTestsEnabled(),
                   }}
+                  version={
+                    session?.user.role === "admin" || studio
+                      ? version
+                      : undefined
+                  }
                   header={
                     <>
                       <Header />

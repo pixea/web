@@ -91,7 +91,7 @@ function itemAt(pathname: string) {
 /** Which workspace a page belongs to for this person. Everything else, and
  *  every page for everyone else, is the public shop. */
 function areaOf(pathname: string, { admin, studio }: Access): Area | undefined {
-  if (pathname === "/auth")
+  if (pathname === "/auth" || pathname === "/changelog")
     return admin ? "admin" : studio ? "studio" : undefined;
   const item = itemAt(pathname);
   if (!item) return;
@@ -160,13 +160,22 @@ type MenuProps = {
   access: Access;
   active?: Item;
   counts: StaffCounts;
+  version?: string;
   onNavigate?: () => void;
 };
 
 const row =
   "flex min-h-10 items-center gap-3 rounded-[0.625rem] px-3 font-medium hover:bg-[var(--surface)] aria-[current=page]:bg-[var(--tint)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--link)] [@media(pointer:coarse)]:min-h-11";
 
-function Menu({ area, access, active, counts, onNavigate }: MenuProps) {
+function Menu({
+  area,
+  access,
+  active,
+  counts,
+  version,
+  onNavigate,
+}: MenuProps) {
+  const pathname = usePathname();
   const t = useTranslations("Workspace");
   const other: Area = area === "admin" ? "studio" : "admin";
   const entry = (key: Item) => {
@@ -253,6 +262,17 @@ function Menu({ area, access, active, counts, onNavigate }: MenuProps) {
           <ArrowLeftIcon aria-hidden className="size-5 shrink-0" />
           {t("back")}
         </Link>
+        {version && (
+          <Link
+            href="/changelog"
+            prefetch={false}
+            onClick={onNavigate}
+            aria-current={pathname === "/changelog" ? "page" : undefined}
+            className="flex min-h-8 items-center px-3 text-[0.8125rem] text-[var(--muted)] hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-[var(--link)] [@media(pointer:coarse)]:min-h-11"
+          >
+            {t("version", { version })}
+          </Link>
+        )}
       </div>
     </>
   );
@@ -322,11 +342,13 @@ function PhoneMenu(props: MenuProps) {
  *  never reloads what is on screen. Only the navigation around it changes. */
 export function Workspace({
   access,
+  version,
   header,
   footer,
   children,
 }: {
   access: Access;
+  version?: string;
   header: ReactNode;
   footer: ReactNode;
   children: ReactNode;
@@ -342,7 +364,7 @@ export function Workspace({
         ? "purchases"
         : "account"
       : itemAt(pathname);
-  const menu = area && { area, access, active, counts };
+  const menu = area && { area, access, active, counts, version };
   return (
     <div className="page-shift" data-workspace={area}>
       {menu ? (

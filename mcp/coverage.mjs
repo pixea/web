@@ -55,6 +55,7 @@ export const coverage = [
     [],
     "Production including correction and delivery checks, communications, downloads and payments",
   ],
+  ["staff", ["changelog"], [], "Versions and what changed"],
   ["staff", ["orders/feedback"], [], "Anonymous feedback moderation"],
   [
     "staff",
@@ -167,7 +168,9 @@ export const remoteCoverage = [
       names.split(" "),
     ]),
   ),
-  ...coverage.filter(([role]) => role === "reviewer"),
+  ...coverage.filter(
+    ([role, [page]]) => role === "reviewer" || page === "changelog",
+  ),
 ];
 
 // Include multiplexed operations in the SDK check. A tool can still exist
@@ -202,7 +205,12 @@ export const operations = {
       status: ["new", "processed", "prepared", "delivery", "delivered"],
     },
     draft_product: { mode: ["create", "update"] },
-    save_delivery_settings: { packeta: null, dpd: null, cod: null, locations: null },
+    save_delivery_settings: {
+      packeta: null,
+      dpd: null,
+      cod: null,
+      locations: null,
+    },
     save_shop_details: { values: null, revision: null },
     save_user: { role: ["customer", "admin"] },
   },

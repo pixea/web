@@ -82,7 +82,31 @@ test("staff and professionals work outside the shop's navigation", async (t) => 
     await phone.waitForURL(origin + "/sk");
   }
 
+  for (const [user, sections] of [
+    ["admin", 9],
+    ["pro", 2],
+  ]) {
+    const page = await visit(user, 320);
+    await page.goto(user === "admin" ? "/sk/prehlad" : "/sk/galeria/sprava");
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("link", { name: /^Verzia \d/ })
+      .click();
+    await page.waitForURL(origin + "/sk/co-je-nove");
+    await page.getByRole("heading", { level: 1, name: "Čo je nové" }).waitFor();
+    await fits(page);
+    const nav = page.getByRole("navigation", { name: "Časti aplikácie" });
+    assert.equal(await nav.getByRole("link").count(), sections + 1);
+    await nav.getByRole("link", { name: /^Galérie/ }).click();
+    await page.waitForURL(/area=galleries/);
+    await nav.locator("[aria-current=true]", { hasText: "Galérie" }).waitFor();
+  }
+
   const buyer = await visit("buyer", 1280);
+  const refused = await buyer.goto("/sk/co-je-nove");
+  assert.equal(refused.status(), 404);
+  assert.equal(await buyer.getByText("Zlepšené").count(), 0);
   await buyer.goto("/sk/auth?tab=account");
   await buyer.locator("footer").waitFor();
   assert.equal(await buyer.locator("[data-workspace]").count(), 0);

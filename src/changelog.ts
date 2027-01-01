@@ -1,0 +1,231 @@
+/** What changed for the people who run Pixea and for studios, newest first.
+ *  The top entry is the version of the app and must match package.json.
+ *  See "Versions and the changelog" in AGENTS.md. */
+export const areas = [
+  "app",
+  "orders",
+  "delivery",
+  "messages",
+  "feedback",
+  "products",
+  "users",
+  "finance",
+  "galleries",
+  "shop",
+] as const;
+export type Area = (typeof areas)[number];
+
+/** Studios never see changes to the admin. */
+export const studioAreas: readonly Area[] = ["galleries", "shop"];
+
+export const kinds = ["new", "improved", "fixed"] as const;
+export type Kind = (typeof kinds)[number];
+
+type Change = { area: Area; kind: Kind; sk: string; en: string };
+export type Release = { version: string; date: string; changes: Change[] };
+
+export const releases: readonly Release[] = [
+  {
+    version: "0.5.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "app",
+        kind: "new",
+        sk: "Administrácia má vlastný bočný panel a cestu späť na pixea.sk.",
+        en: "The admin has its own side panel and a way back to pixea.sk.",
+      },
+      {
+        area: "app",
+        kind: "new",
+        sk: "Prehľad ukazuje otvorené objednávky, problémy, správy bez odpovede a otváracie hodiny.",
+        en: "The dashboard shows open orders, problems, unanswered messages and opening hours.",
+      },
+      {
+        area: "app",
+        kind: "new",
+        sk: "Verzia aplikácie a zoznam zmien sú dostupné v dolnej časti panela.",
+        en: "The app version and its changes are at the bottom of the panel.",
+      },
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Zmenu stavu môžete vrátiť späť, kým neodíde e-mail zákazníkovi.",
+        en: "You can undo a status change until the customer's email leaves.",
+      },
+      {
+        area: "orders",
+        kind: "improved",
+        sk: "Údaje o fotke a fotoaparáte sú v tabuľke spolu s ostrosťou tlače.",
+        en: "Photo and camera details are in a table with the print sharpness.",
+      },
+      {
+        area: "orders",
+        kind: "improved",
+        sk: "Odhad materiálu sa odpíše sám po kontrole objednávky.",
+        en: "Estimated material is written off once an order passes review.",
+      },
+      {
+        area: "messages",
+        kind: "improved",
+        sk: "Správy sú rozdelené na nezodpovedané, všetky, čakajúce na odoslanie a odoslané.",
+        en: "Messages are split into to answer, all, waiting to send and sent.",
+      },
+      {
+        area: "messages",
+        kind: "new",
+        sk: "V časti Môj účet si zapnete e-mail o nových objednávkach a správach.",
+        en: "Turn on emails about new orders and messages in My account.",
+      },
+      {
+        area: "feedback",
+        kind: "improved",
+        sk: "Počet hodnotení na schválenie vidíte priamo v paneli.",
+        en: "The panel shows how many reviews wait for approval.",
+      },
+      {
+        area: "users",
+        kind: "improved",
+        sk: "Profesionál je rola s galériami a vlastnými cenami.",
+        en: "Professional is a role with galleries and custom prices.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Štúdio má vlastný bočný panel s galériami a objednávkami.",
+        en: "The studio has its own side panel with galleries and orders.",
+      },
+      {
+        area: "shop",
+        kind: "improved",
+        sk: "Pokladňa ukáže všetky chýbajúce údaje naraz.",
+        en: "Checkout shows every missing field at once.",
+      },
+    ],
+  },
+  {
+    version: "0.4.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "delivery",
+        kind: "new",
+        sk: "Osobný odber, Packeta a DPD po Slovensku.",
+        en: "Local pickup, Packeta and DPD within Slovakia.",
+      },
+      {
+        area: "delivery",
+        kind: "fixed",
+        sk: "Opravené spojenie s Packetou.",
+        en: "Fixed the connection to Packeta.",
+      },
+    ],
+  },
+  {
+    version: "0.3.0",
+    date: "2026-12-31",
+    changes: [
+      {
+        area: "app",
+        kind: "improved",
+        sk: "Údaje obchodu upravíte na jednom mieste.",
+        en: "Shop details are edited in one place.",
+      },
+      {
+        area: "app",
+        kind: "new",
+        sk: "Administrátori sa môžu prihlásiť cez Google.",
+        en: "Administrators can sign in with Google.",
+      },
+      {
+        area: "shop",
+        kind: "fixed",
+        sk: "Objednávka ostane platná aj počas potvrdzovania fotiek.",
+        en: "Orders stay valid while photos are being confirmed.",
+      },
+    ],
+  },
+  {
+    version: "0.2.0",
+    date: "2026-12-29",
+    changes: [
+      {
+        area: "messages",
+        kind: "improved",
+        sk: "Všetky e-maily majú jednotný vzhľad.",
+        en: "Every email has the same design.",
+      },
+      {
+        area: "messages",
+        kind: "improved",
+        sk: "Pripomienky a ponuky dostanú iba ľudia, ktorí s nimi súhlasili.",
+        en: "Reminders and offers go only to people who agreed.",
+      },
+      {
+        area: "shop",
+        kind: "improved",
+        sk: "Prehľadnejšie kroky objednávky a karty produktov v nej.",
+        en: "Clearer order steps and product cards in the order.",
+      },
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-12-27",
+    changes: [
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Faktúry, mesačný export pre účtovníctvo a prehľad marže.",
+        en: "Invoices, a monthly accounting export and a margin report.",
+      },
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Párovanie prevodov z Fio banky s objednávkami.",
+        en: "Transfers from Fio are matched with orders.",
+      },
+      {
+        area: "feedback",
+        kind: "new",
+        sk: "Hodnotenia sú súkromné, kým zákazník nesúhlasí so zverejnením.",
+        en: "Reviews stay private until the customer agrees to publish them.",
+      },
+      {
+        area: "users",
+        kind: "new",
+        sk: "Dohodnuté ceny pre overených zákazníkov.",
+        en: "Agreed prices for verified customers.",
+      },
+      {
+        area: "shop",
+        kind: "improved",
+        sk: "Jednoduchší pohyb v objednávke a prihlásení.",
+        en: "Simpler steps through the order and sign-in.",
+      },
+    ],
+  },
+];
+
+export const version = releases[0].version;
+
+/** The releases one person may read, without the changes meant for others. */
+export function visibleReleases(admin: boolean) {
+  if (admin) return releases;
+  return releases
+    .map((release) => ({
+      ...release,
+      changes: release.changes.filter(({ area }) => studioAreas.includes(area)),
+    }))
+    .filter(({ changes }) => changes.length);
+}
+
+/** A section carries the version of the app that last changed it. */
+export function sectionVersions(list: readonly Release[]) {
+  return areas.flatMap((area) => {
+    const last = list.find(({ changes }) =>
+      changes.some((change) => change.area === area),
+    );
+    return last ? [{ area, version: last.version, date: last.date }] : [];
+  });
+}

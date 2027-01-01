@@ -1120,7 +1120,8 @@
     "back": "Back to pixea.sk",
     "menu": "Menu",
     "close": "Close menu",
-    "quick": "Quick navigation"
+    "quick": "Quick navigation",
+    "version": "Version {version}"
   },
   "Alerts": {
     "title": "Shop alerts",
@@ -1128,5 +1129,28 @@
     "on": "Alerts are on.",
     "off": "Alerts are off.",
     "failed": "Couldn’t change the alerts. Try again."
+  },
+  "Changelog": {
+    "title": "What’s new",
+    "all": "Whole app",
+    "sections": "App sections",
+    "hint": "Each section shows the version that last changed it.",
+    "areas": {
+      "app": "Admin",
+      "orders": "Orders",
+      "delivery": "Delivery",
+      "messages": "Messages and emails",
+      "feedback": "Feedback",
+      "products": "Products",
+      "users": "Users",
+      "finance": "Finance",
+      "galleries": "Galleries",
+      "shop": "Shop"
+    },
+    "kinds": {
+      "new": "New",
+      "improved": "Improved",
+      "fixed": "Fixed"
+    }
   }
 }

@@ -328,6 +328,7 @@ for (const locale of ["en", "sk"]) {
       await hidePhotos(main);
       await main.getByRole("radio", { name: "10 × 15 cm" }).click();
       await showPhotos(main);
+      await soft.nth(1).waitFor({ state: "detached" });
       await soft.waitFor();
       const item = await read();
       assert.equal(

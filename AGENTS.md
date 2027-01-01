@@ -21,6 +21,12 @@ Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” a
 - Keep localized paths in `src/i18n/routing.ts`. OpenNext currently treats Node.js proxy support as experimental. Test `src/proxy.ts` changes in the built Worker.
 - Use only local credentials and synthetic data for routine tests. Keep `.env.local`, `.dev.vars`, build output and local Wrangler state out of commits.
 
+## Versions and the changelog
+
+The app version and its history live in `src/changelog.ts`. Admins and professionals open them from the bottom of the side panel. Customers can't.
+
+When a change is visible to staff, studios or customers, add a release on top in the same pull request: raise the minor version for something new and the patch version for a fix, and set the same version in `package.json` and `package-lock.json`. Write each change in Slovak and English, in plain words, under the section it belongs to. A section's version is the release that last changed it. Professionals only see the sections in `studioAreas`, so keep internal details out of those. Skip refactoring, tests and tooling.
+
 ## Brand
 
 Colours, fonts, logos and app icons come from `@pixea/brand` in [pixea/resources](https://github.com/pixea/resources). Change them there. After installing a new version, run `node scripts/brand.mjs` to copy the logos and icons into `public/`.
