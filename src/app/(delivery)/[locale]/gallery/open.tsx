@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export default function OpenGallery({ sk }: { sk: boolean }) {
+export default function OpenGallery({ sk, studio }: { sk: boolean; studio: boolean }) {
+  const [welcome, setWelcome] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     async function open() {
@@ -19,6 +20,10 @@ export default function OpenGallery({ sk }: { sk: boolean }) {
       return true;
     }
     function redeem() {
+      const landing = studio && !location.hash;
+      setWelcome(landing);
+      setFailed(false);
+      if (landing) return;
       void open()
         .catch(() => false)
         .then((ok) => {
@@ -28,7 +33,19 @@ export default function OpenGallery({ sk }: { sk: boolean }) {
     redeem();
     window.addEventListener("hashchange", redeem);
     return () => window.removeEventListener("hashchange", redeem);
-  }, []);
+  }, [studio]);
+  if (welcome) return (
+    <section className="m-auto max-w-lg py-20 text-center">
+      <h1 className="display text-[var(--link)]">
+        {sk ? "Súkromné galérie" : "Private galleries"}
+      </h1>
+      <p className="mt-4 text-gray-11">
+        {sk
+          ? "Svoje fotografie otvoríte cez odkaz od fotografa."
+          : "Use the private link from your photographer to open your photos."}
+      </p>
+    </section>
+  );
   if (failed) return <Unavailable sk={sk} />;
   return (
     <p className="my-auto text-center" role="status">

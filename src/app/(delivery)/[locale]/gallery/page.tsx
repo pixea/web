@@ -9,7 +9,7 @@ export default async function Invitation() {
   const studio = await publicStudio();
   return (
     <GalleryFrame locale={locale} studio={studio}>
-      <OpenGallery sk={locale === "sk"} />
+      <OpenGallery sk={locale === "sk"} studio={!!studio?.name} />
     </GalleryFrame>
   );
 }

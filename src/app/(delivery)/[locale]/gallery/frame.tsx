@@ -89,9 +89,16 @@ export default function GalleryFrame({
           {children}
         </main>
         <footer className="mt-12 border-t border-gray-6 py-6 text-center text-sm text-gray-11">
-          {sk
-            ? "Galériu, tlač a doručenie objednávok zabezpečuje Pixea."
-            : "Powered by Pixea, which prints and delivers your orders."}
+          {sk ? "Galériu, tlač a doručenie objednávok zabezpečuje " : "Powered by "}
+          <a
+            className="font-medium underline underline-offset-4 hover:text-[var(--link)]"
+            href={"https://pixea.sk/" + locale}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Pixea
+          </a>
+          {sk ? "." : ", which prints and delivers your orders."}
         </footer>
       </div>
     </div>

@@ -36,6 +36,7 @@ export default async function GalleryPage({
     >
       <View
         key={id + gallery.revision}
+        studioName={owner.name}
         gallery={{
           id,
           title: gallery.title,

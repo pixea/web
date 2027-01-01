@@ -220,8 +220,8 @@ export function LivePreview({
             >
               {value
                 ? sk
-                  ? "Obchod"
-                  : "Storefront"
+                  ? "Objednávka"
+                  : "Print order"
                 : sk
                   ? "Galéria"
                   : "Gallery"}
@@ -274,8 +274,8 @@ export function LivePreview({
           >
             {shop
               ? sk
-                ? "Vytlačte si spomienky"
-                : "Print your memories"
+                ? "Nastavenia tlače"
+                : "Print settings"
               : sk
                 ? "Rodina Nováková"
                 : "The Novák family"}
@@ -284,8 +284,8 @@ export function LivePreview({
             {!shop && <ArrowDownTrayIcon className="size-5" aria-hidden />}
             {shop
               ? sk
-                ? "Objednať"
-                : "Start an order"
+                ? "Pokračovať"
+                : "Continue"
               : sk
                 ? "Stiahnuť všetko"
                 : "Download all"}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Head from "next/head";
+import { headers } from "next/headers";
 import "@pixea/brand/fonts.css";
 import "@/studios/font-faces";
 import "../globals.css";
@@ -7,17 +7,16 @@ import { Flex, Theme } from "@radix-ui/themes";
 import { ThemeProvider } from "next-themes";
 
 import { NextIntlClientProvider } from "next-intl";
-import { routing } from "@/i18n/routing";
+import { getPathname, routing } from "@/i18n/routing";
 import { siteIcons } from "@/lib/icons";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getMessages } from "next-intl/server";
 import { LoadingBar } from "@/components/loading-bar";
 import { PullGradient } from "@/components/pull-gradient";
 import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
-import { publicStudio } from "@/studios/server";
+import { publicStudio, sharedGallery } from "@/studios/server";
 import { theme } from "@/studios/identity";
-import Studio from "./studio";
 import Footer from "./footer";
 import themeConfig from "../_themes/config";
 import { Locales } from "@/i18n/locales";
@@ -44,21 +43,28 @@ export default async function RootLayout({
     notFound();
   }
 
-  const [messages, studio] = await Promise.all([getMessages(), publicStudio()]);
+  const [request, studio] = await Promise.all([headers(), publicStudio()]);
+  const surface = request.get("x-pixea-surface");
+  if (studio?.name && surface === "site") {
+    redirect(getPathname({ locale, href: "/gallery" }));
+  }
+  const embedded = surface === "embedded";
+  const gallery = request.get("x-pixea-gallery");
+  const identity = embedded
+    ? studio ?? (gallery ? (await sharedGallery(gallery))?.owner : undefined)
+    : undefined;
+  const chrome = !embedded && !studio?.name;
+  const messages = await getMessages();
 
   return (
     <html lang={locale} suppressHydrationWarning>
-      <Head>
-        <meta name="apple-mobile-web-app-title" content="Pixea" />
-      </Head>
-
       <body className="bg-[var(--page)] antialiased">
         <ThemeProvider attribute="class">
           <Theme
             {...themeConfig}
-            style={studio?.name ? theme(studio) : undefined}
+            style={identity?.name ? theme(identity) : undefined}
             className={
-              "shop flex flex-col" + (studio?.name ? " studio-theme" : "")
+              "shop flex flex-col" + (identity?.name ? " studio-theme" : "")
             }
           >
             <NextIntlClientProvider messages={messages}>
@@ -74,8 +80,7 @@ export default async function RootLayout({
                   >
                     {messages.Header.skip}
                   </a>
-                  <Header />
-                  <Studio locale={locale} studio={studio} />
+                  {chrome && <Header />}
 
                   <Flex
                     direction="column"
@@ -94,7 +99,7 @@ export default async function RootLayout({
                     </main>
                   </Flex>
 
-                  <Footer />
+                  {chrome && <Footer />}
                 </div>
               </ToastProvider>
             </NextIntlClientProvider>

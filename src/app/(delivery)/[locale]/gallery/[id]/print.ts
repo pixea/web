@@ -4,7 +4,6 @@ import { getLocale } from "next-intl/server";
 import type { Locales } from "@/i18n/locales";
 import { guestCartId } from "@/db/cart";
 import { site } from "@/studios/server";
-import { redirect } from "next/navigation";
 import { printSelection as addSelection } from "@/studios/print";
 
 export async function printSelection(
@@ -33,5 +32,5 @@ export async function printSelection(
       }
     },
   );
-  if (result) redirect(result.url);
+  return result?.url;
 }

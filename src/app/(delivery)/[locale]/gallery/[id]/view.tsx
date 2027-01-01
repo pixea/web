@@ -16,6 +16,7 @@ import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
 import { printSelection } from "./print";
 
 type Props = {
+  studioName: string | null;
   gallery: {
     id: string;
     title: string;
@@ -50,7 +51,7 @@ function limitLabel(sk: boolean, min: number, max: number) {
   return `Vyberte ${range} ${unit}`;
 }
 
-export default function View({ gallery, photos, products, locale }: Props) {
+export default function View({ gallery, photos, products, locale, studioName }: Props) {
   const sk = locale === "sk";
   const { id, revision } = gallery;
   const storage = "favourites-" + id + "-" + revision;
@@ -82,6 +83,8 @@ export default function View({ gallery, photos, products, locale }: Props) {
   const [filter, setFilter] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
+  const orderDialog = useRef<HTMLDialogElement>(null);
+  const [order, setOrder] = useState<{ url: string; selection: string }>();
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<number>();
   const visible = filter ? chosen : photos.map((_, i) => i);
@@ -137,6 +140,31 @@ export default function View({ gallery, photos, products, locale }: Props) {
   const size = formatFileSize(photos.reduce((sum, p) => sum + p.size, 0));
   return (
     <>
+      <dialog
+        ref={orderDialog}
+        className="gallery-order"
+        aria-label={sk ? "Objednávka fotografií" : "Order prints"}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-gray-6 px-4 py-2 sm:px-6">
+          <button type="button"
+            onClick={() => orderDialog.current?.close()}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium text-[var(--link)] hover:underline">
+            <ChevronLeftIcon className="size-5" aria-hidden />
+            {sk ? "Späť do galérie" : "Back to gallery"}
+          </button>
+          <strong className="studio-title truncate text-lg sm:text-xl">
+            {studioName || gallery.title}
+          </strong>
+        </div>
+        {order && (
+          <iframe
+            title={sk ? "Objednávka fotografií" : "Order prints"}
+            src={order.url + (order.url.includes("?") ? "&" : "?") + "gallery=" + id}
+            referrerPolicy="no-referrer"
+            className="min-h-0 w-full flex-1 border-0"
+          />
+        )}
+      </dialog>
       <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] md:gap-10 lg:gap-16">
         <Image
           priority
@@ -202,6 +230,12 @@ export default function View({ gallery, photos, products, locale }: Props) {
                 ? " Stiahnite každú časť zvlášť. Pri prerušení zopakujte iba danú časť."
                 : " Save each part separately. If a download stops, retry just that part.")}
           </p>
+          {order && (
+            <button type="button" className="btn btn-quiet mt-3"
+              onClick={() => orderDialog.current?.showModal()}>
+              {sk ? "Späť k objednávke" : "Resume order"}
+            </button>
+          )}
           {!!products.length && (
             <details className="mt-5 border-t border-gray-6 pt-4">
               <summary className="cursor-pointer py-2 font-semibold text-blue-11">
@@ -238,14 +272,24 @@ export default function View({ gallery, photos, products, locale }: Props) {
                         onClick={() =>
                           start(async () => {
                             setFailed(false);
-                            await printSelection(
+                            const selection = product.id + ":" + (only ?? "all");
+                            if (order?.selection === selection) {
+                              orderDialog.current?.showModal();
+                              return;
+                            }
+                            const url = await printSelection(
                               id,
                               revision,
                               only,
                               product.id,
                               product.updated,
                             );
-                            setFailed(true);
+                            if (!url) {
+                              setFailed(true);
+                              return;
+                            }
+                            setOrder({ url, selection });
+                            orderDialog.current?.showModal();
                           })
                         }
                       >

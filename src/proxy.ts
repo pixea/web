@@ -21,13 +21,31 @@ export default function proxy(request: NextRequest) {
   const isCart = cartPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
-  if (!isCart) return handleI18nRouting(request);
+
+  // Only print checkout and receipts can be framed inside a gallery.
+  // Never rely on client-provided headers for a gallery identity.
+  const receipt = Object.entries(routing.pathnames["/receipt/[id]"]).some(
+    ([lang, path]) => pathname.startsWith("/" + lang + path.split("[id]")[0]),
+  );
+  const gallery = request.nextUrl.searchParams.get("gallery");
+  const frame = isCart && gallery && uuidV4.test(gallery) ? gallery : "";
+  const embedded = frame || request.headers.get("sec-fetch-dest") === "iframe";
+  const surface = isCart || receipt ? (embedded ? "embedded" : "order") : "site";
+  request.headers.set("x-pixea-surface", surface);
+  request.headers.set("x-pixea-gallery", frame);
+  const respond = () => {
+    const response = handleI18nRouting(request);
+    if (isCart || receipt)
+      response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
+    return response;
+  };
+  if (!isCart) return respond();
 
   // The initial render and the browser must see the same private cart.
   const current = request.cookies.get("cartId")?.value;
   const cartId = current && uuidV4.test(current) ? current : crypto.randomUUID();
   request.cookies.set("cartId", cartId);
-  const response = handleI18nRouting(request);
+  const response = respond();
   response.cookies.set("cartId", cartId, {
     maxAge: 60 * 60 * 24 * 31,
     httpOnly: true,
