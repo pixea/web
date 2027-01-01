@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
@@ -45,7 +46,7 @@ export default async function OrderPage({
 }) {
   const locale = (await getLocale()) as Locales;
   const { id } = await params;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({
       locale,
       href: { pathname: "/orders/[id]", params: { id } },

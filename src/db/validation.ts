@@ -1,3 +1,4 @@
+import { accountRoles } from "../lib/acl.ts";
 import { sequence } from "../shop/sequence.ts";
 import z from "zod";
 
@@ -138,7 +139,14 @@ export const productSchema = z.object({
 
 export const userSchema = z.object({
   name: z.string().optional().nullable(),
-  role: z.enum(["customer", "admin"]).default("customer"),
+  roles: z
+    .array(z.enum(accountRoles))
+    .min(1)
+    .max(accountRoles.length)
+    .refine(
+      (roles) =>
+        roles.includes("customer") && new Set(roles).size === roles.length,
+    ),
   company: z.string().optional().nullable(),
   companyId: z.string().optional().nullable(),
   taxId: z.string().optional().nullable(),

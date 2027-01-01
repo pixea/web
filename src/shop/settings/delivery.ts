@@ -1,4 +1,5 @@
 "use server";
+import { can } from "@/lib/acl";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -32,7 +33,7 @@ const form = z.object({
     ),
 });
 export async function saveDelivery(_state: string, data: FormData) {
-  if ((await auth())?.user.role !== "admin") return "error";
+  if (!can((await auth())?.user, "backOffice")) return "error";
   const result = form.safeParse(Object.fromEntries(data));
   if (!result.success) return "invalid";
   await getDb()

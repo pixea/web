@@ -1,14 +1,8 @@
 import { Badge } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 
-export type AccountRole = "admin" | "photographer" | "customer";
-
-/** Photographer access is a separate switch, so staff can have it too. */
-export function accountRoles(role?: string, photographer = false) {
-  const roles: AccountRole[] = role === "admin" ? ["admin"] : [];
-  if (photographer) roles.push("photographer");
-  return roles.length ? roles : (["customer"] as AccountRole[]);
-}
+import type { AccountRole } from "@/lib/acl";
+export type { AccountRole } from "@/lib/acl";
 
 export function RoleBadges({
   roles,

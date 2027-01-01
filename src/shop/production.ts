@@ -1,4 +1,5 @@
 "use server";
+import { can } from "@/lib/acl";
 import { sequence } from "./sequence";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -39,7 +40,7 @@ export async function update(
 }
 
 export async function verify(id: string) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const db = getDb().$client;
   const pending = await pendingMail(db, id);
   for (const item of pending) {
@@ -53,13 +54,13 @@ export async function verify(id: string) {
 }
 
 export async function retry(id: string) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   await flush(id);
   revalidatePath("/[locale]/orders", "layout");
 }
 
 export async function resolve(id: string, message: Pending, form: FormData) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const result = form.get("provider");
   if (result !== "accepted" && result !== "rejected") return;
   const db = getDb().$client;

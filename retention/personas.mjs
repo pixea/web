@@ -1,4 +1,5 @@
 // Imported exclusively by the persistent dev preview Worker.
+import { adminAccess } from "../src/db/permissions.ts";
 import { createHmac } from "node:crypto";
 import { toolbar } from "./toolbar.mjs";
 
@@ -160,7 +161,7 @@ export async function withPersonas(request, env, next) {
   const operator =
     token &&
     (await env.DB.prepare(
-      "SELECT user.id,session.expires FROM session JOIN user ON user.id=session.userId WHERE sessionToken=? AND expires>? AND role='admin' AND emailVerified IS NOT NULL AND email NOT LIKE '%@personas.example.invalid'",
+      `SELECT user.id,session.expires FROM session JOIN user ON user.id=session.userId WHERE sessionToken=? AND expires>? AND ${adminAccess} AND emailVerified IS NOT NULL AND email NOT LIKE '%@personas.example.invalid'`,
     )
       .bind(token, Date.now())
       .first());

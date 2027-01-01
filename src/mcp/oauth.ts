@@ -1,9 +1,11 @@
+import { can } from "@/lib/acl";
 import { liveMcp } from "../../mcp/paths.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Session } from "next-auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
+import { readRoles } from "@/db/roles";
 import { approvedPhotographer } from "@/studios/gallery-list";
 
 export const servers = {
@@ -171,7 +173,7 @@ export async function allowed(server: Audience, user?: Session["user"]) {
   if (server === "customer") return !user || user.verified;
   if (!user?.verified || !user.id) return false;
   return server === "staff"
-    ? user.role === "admin"
+    ? can(user, "backOffice")
     : !!(await approvedPhotographer(getDb(), user));
 }
 export async function identity(grant: Grant) {
@@ -186,6 +188,7 @@ export async function identity(grant: Grant) {
     columns: {
       id: true,
       role: true,
+      roles: true,
       email: true,
       emailVerified: true,
       phone: true,
@@ -205,12 +208,18 @@ export async function identity(grant: Grant) {
     sign(user.email) !== grant.identity
   )
     return;
+  const roles = await readRoles(getDb(), user);
   const session: Session = {
     expires: new Date(grant.expires).toISOString(),
     user: {
       ...user,
       verified: true,
-      role: grant.server === "staff" ? user.role : "customer",
+      roles: roles.filter(
+        (role) =>
+          role === "customer" ||
+          (grant.server === "staff" && role === "admin") ||
+          (grant.server === "professionals" && role === "photographer"),
+      ),
       company: user.company ?? undefined,
       companyId: user.companyId ?? undefined,
       phone: user.phone ?? undefined,

@@ -31,6 +31,7 @@
     "guestAccount": "You are not signed in.",
     "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
+      "galleries": "My galleries",
       "account": "Account",
       "orders": "Orders",
       "products": "Products",
@@ -350,7 +351,7 @@
     "name": "Name",
     "company": "Company",
     "email": "Email",
-    "role": "Role",
+    "role": "Roles",
     "created": "Created",
     "updated": "Updated",
     "actions": "Actions",
@@ -360,7 +361,13 @@
     "delete": "Delete",
     "back": "Back",
     "save": "Save",
-    "photographer": "Photographer access",
+    "permissions": {
+      "customer": "Place orders and track purchases. Included with every account.",
+      "photographer": "Brand a studio and share private galleries with clients.",
+      "admin": "Manage the shop, orders, users and their roles."
+    },
+    "verifiedRequired": "Photographers need a verified email. Remove this role before changing the address.",
+    "revoke": "Remove Photographer and permanently disable all shared gallery links?",
     "unverified": "Email unverified",
     "saved": "Saved",
     "image": "Profile image",

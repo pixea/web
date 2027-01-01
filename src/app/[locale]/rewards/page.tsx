@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import StaffHeading from "../orders/heading";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -14,7 +15,7 @@ import PolicyForm from "./form";
 export default async function RewardsPage() {
   if (!rewardTestsEnabled()) notFound();
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({ locale, href: "/rewards" });
     redirect("/" + locale + "/auth?" + new URLSearchParams({ redirect: path }));
   }

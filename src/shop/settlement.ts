@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -13,7 +14,7 @@ export async function settleOrder(id: string, method: Payment, cents: number) {
   const user = (await auth())?.user;
   if (
     !user?.id ||
-    user.role !== "admin" ||
+    !can(user, "backOffice") ||
     typeof id !== "string" ||
     !["transfer", "collection"].includes(method) ||
     !Number.isSafeInteger(cents) ||

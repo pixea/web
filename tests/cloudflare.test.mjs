@@ -390,7 +390,7 @@ test("built Worker with disposable D1, R2 and a local email sink", async (t) => 
       );
       const session = await (await user("/api/auth/session")).json();
       assert.equal(session.user.email, email);
-      assert.equal(session.user.role, "customer");
+      assert.deepEqual(session.user.roles, ["customer"]);
       assert.equal((await user("/en/order")).status, 200);
     },
   );

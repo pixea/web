@@ -1,27 +1,28 @@
 "use client";
 
+import { assignedRoles } from "@/lib/acl";
 import { useActionState } from "react";
 import { Records, RecordActions, RecordDates } from "../orders/records";
-import { Badge, Button } from "@radix-ui/themes";
-import { useLocale, useTranslations } from "next-intl";
+import { RoleBadges } from "@/components/account-role";
+import { useTranslations } from "next-intl";
 
 import { User } from "@/db/schema";
-import { Locales } from "@/i18n/locales";
+
 import { useActionToast } from "@/components/toast/toast";
 
 import { deleteUserAction } from "./actions";
 import { ActionState } from "@/lib/utils";
 
-import { setPhotographer } from "../gallery/actions";
-
 type Row = Pick<
   User,
-  "id" | "email" | "role" | "name" | "company" | "created" | "updated"
+  "id" | "email" | "role" | "roles" | "name" | "company" | "created" | "updated"
 > & { verified: Date | null; photographer: boolean | null };
 
 const UsersTable = ({ users }: { users: Row[] }) => {
   const t = useTranslations("Users");
-  const locale = useLocale() as Locales;
+  const role = useTranslations("Header.role");
+  const roles = (user: Row) =>
+    assignedRoles(user.roles, user.role, !!user.photographer);
 
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteUserAction,
@@ -34,15 +35,14 @@ const UsersTable = ({ users }: { users: Row[] }) => {
       <Records
         items={users}
         search={(user) =>
-          [user.name, user.email, user.company, t(user.role)].join(" ")
+          [
+            user.name,
+            user.email,
+            user.company,
+            ...roles(user).map((key) => role(key)),
+          ].join(" ")
         }
-        columns={[
-          t("name"),
-          t("role"),
-          t("photographer"),
-          t("updated"),
-          t("actions"),
-        ]}
+        columns={[t("name"), t("role"), t("updated"), t("actions")]}
       >
         {(user) => (
           <>
@@ -57,50 +57,14 @@ const UsersTable = ({ users }: { users: Row[] }) => {
                 <span className="block text-gray-11">{user.company}</span>
               )}
             </td>
-            <td className="text-right sm:text-left">
-              <Badge size="2" color={user.role === "admin" ? "blue" : "gray"}>
-                {t(user.role)}
-              </Badge>
-            </td>
-            <td className="col-span-2 flex items-center justify-between gap-2 sm:table-cell">
-              <span className="font-medium sm:hidden">{t("photographer")}</span>
-              {user.verified ? (
-                <form
-                  action={setPhotographer.bind(
-                    null,
-                    user.id,
-                    !user.photographer,
-                  )}
-                >
-                  <Button
-                    variant="soft"
-                    size={{ initial: "3", sm: "2" }}
-                    type="submit"
-                    onClick={(event) => {
-                      if (
-                        user.photographer &&
-                        !window.confirm(
-                          locale === "sk"
-                            ? "Odobrať prístup a zrušiť všetky odkazy na galérie?"
-                            : "Revoke access and disable every shared gallery link?",
-                        )
-                      )
-                        event.preventDefault();
-                    }}
-                    color={user.photographer ? "red" : "blue"}
-                    highContrast={!!user.photographer}
-                  >
-                    {user.photographer
-                      ? locale === "sk"
-                        ? "Odobrať prístup"
-                        : "Revoke access"
-                      : locale === "sk"
-                        ? "Povoliť"
-                        : "Approve"}
-                  </Button>
-                </form>
-              ) : (
-                <span className="text-gray-11">{t("unverified")}</span>
+            <td className="col-span-2 sm:table-cell">
+              <div className="flex flex-wrap gap-1.5">
+                <RoleBadges roles={roles(user)} />
+              </div>
+              {!user.verified && (
+                <span className="mt-1 block text-sm text-gray-11">
+                  {t("unverified")}
+                </span>
               )}
             </td>
             <RecordDates created={user.created} updated={user.updated} />

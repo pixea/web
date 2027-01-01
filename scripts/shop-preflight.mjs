@@ -1,3 +1,4 @@
+import { adminAccess } from "../src/db/permissions.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { shopDetails } from "../src/lib/shop-details.ts";
 
 export const counts = `
 SELECT
-  (SELECT count(*) FROM user WHERE role='admin' AND emailVerified IS NOT NULL AND email IS NOT NULL) staff,
+  (SELECT count(*) FROM user WHERE ${adminAccess} AND emailVerified IS NOT NULL AND email IS NOT NULL) staff,
   count(*) products,
   count(*) FILTER (WHERE coalesce(trim(json_extract(pricing,'$.formula')),'')=''
     OR coalesce(json_array_length(size,'$.options'),0)=0

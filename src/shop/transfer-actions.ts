@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import {
   lookupTransfer,
   linkTransfer,
@@ -19,7 +20,7 @@ export async function review(
   text: string,
 ) {
   const user = (await auth())?.user;
-  if (user?.role !== "admin" || !user.id) return false;
+  if (!can(user, "backOffice") || !user.id) return false;
   const saved = await reviewTransfer(
     getDb().$client,
     id,
@@ -35,7 +36,7 @@ export async function review(
 async function staffBank() {
   const user = (await auth())?.user;
   if (
-    user?.role !== "admin" ||
+    !can(user, "backOffice") ||
     !user.id ||
     process.env.PIXEA_ENVIRONMENT !== "production" ||
     process.env.PIXEA_FIO_MODE !== "match"

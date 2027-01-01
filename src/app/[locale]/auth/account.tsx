@@ -1,5 +1,6 @@
 "use client";
 
+import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import { Tabs, Switch } from "@radix-ui/themes";
 import type { Session } from "next-auth";
@@ -119,7 +120,7 @@ const Account = ({
         </Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="orders">
-        {user.role === "admin" && (
+        {can(user, "backOffice") && (
           <Link href="/orders" className="text-link mt-3">
             {t("orders.manage")} →
           </Link>

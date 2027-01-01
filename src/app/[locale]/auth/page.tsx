@@ -5,7 +5,7 @@ import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
-import { accountRoles, RoleBadges } from "@/components/account-role";
+import { RoleBadges } from "@/components/account-role";
 import getDb from "@/db";
 import { subscribed } from "@/shop/consent";
 import { photographer } from "@/studios/server";
@@ -60,7 +60,7 @@ const AuthPage = async ({
       </Access>
     );
 
-  const { id, name, email, role } = session.user;
+  const { id, name, email, roles } = session.user;
   const reminders = !!(await getDb()
     .$client.prepare(`SELECT 1 FROM user WHERE id=? AND ${subscribed}`)
     .bind(id)
@@ -75,7 +75,7 @@ const AuthPage = async ({
             <h1>
               {name || t("my") + " Pixea"}
               <RoleBadges
-                roles={accountRoles(role, studio)}
+                roles={roles ?? []}
                 className="ml-3 align-middle"
               />
             </h1>

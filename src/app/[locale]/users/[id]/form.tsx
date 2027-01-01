@@ -1,5 +1,11 @@
 "use client";
 
+import { accountRoles, type AccountRole } from "@/lib/acl";
+import {
+  ShoppingBagIcon,
+  CameraIcon,
+  ShieldCheckIcon,
+} from "@heroicons/react/24/outline";
 import { FieldLabel } from "@/components/field-label";
 import { startTransition, useActionState, useState } from "react";
 import { Button, TextField } from "@radix-ui/themes";
@@ -7,10 +13,29 @@ import { useTranslations } from "next-intl";
 import type { User } from "@/db/schema";
 import { saveUserAction } from "../actions";
 
-type Profile = Omit<User, "cart" | "created" | "emailVerified">;
+type Profile = Omit<User, "cart" | "created" | "emailVerified" | "roles"> & {
+  roles: AccountRole[];
+};
+const icons = {
+  customer: ShoppingBagIcon,
+  photographer: CameraIcon,
+  admin: ShieldCheckIcon,
+};
 
-export default function UserForm({ user }: { user: Profile }) {
+export default function UserForm({
+  user,
+  verified,
+}: {
+  user: Profile;
+  verified: boolean;
+}) {
   const t = useTranslations("Users");
+  const role = useTranslations("Header.role");
+  const [selected, setSelected] = useState(user.roles);
+  const [email, setEmail] = useState(user.email);
+  const removing =
+    user.roles.includes("photographer") && !selected.includes("photographer");
+  const available = !!verified && user.email === email;
   const auth = useTranslations("Auth");
   const countries = auth.raw("address.country") as Record<string, string>;
   const [state, action, pending] = useActionState(saveUserAction, {
@@ -32,6 +57,11 @@ export default function UserForm({ user }: { user: Profile }) {
         type={type}
         required={type === "email"}
         defaultValue={value ?? ""}
+        onChange={
+          type === "email"
+            ? (event) => setEmail(event.target.value.trim())
+            : undefined
+        }
       />
     </label>
   );
@@ -48,26 +78,69 @@ export default function UserForm({ user }: { user: Profile }) {
           !window.confirm(t("changeEmail"))
         )
           return;
+        if (removing && !window.confirm(t("revoke"))) return;
         setChanged(false);
         startTransition(() => action(data));
       }}
     >
       <input type="hidden" name="id" value={user.id} />
       <input type="hidden" name="updated" value={user.updated} />
+      <fieldset disabled={pending}>
+        <legend className="mb-3 text-lg font-semibold">{t("role")}</legend>
+        <input type="hidden" name="roles" value="customer" />
+        <div className="grid gap-3 md:grid-cols-3">
+          {accountRoles.map((key) => {
+            const Icon = icons[key];
+            const active = selected.includes(key);
+            const locked =
+              key === "customer" ||
+              (key === "photographer" && !available && !active);
+            return (
+              <label
+                key={key}
+                className={`rounded-2xl border p-4 has-[:focus-visible]:outline ${locked ? "" : "cursor-pointer"} ${active ? "border-blue-9 bg-[var(--tint)]" : "border-gray-6 hover:bg-gray-2"}`}
+              >
+                <span className="flex items-center gap-2 text-base font-semibold">
+                  <Icon className="size-5 text-blue-11" aria-hidden />
+                  {role(key)}
+                  <input
+                    type="checkbox"
+                    className="ml-auto size-5 accent-[var(--action)]"
+                    aria-label={role(key)}
+                    name="roles"
+                    value={key}
+                    disabled={locked}
+                    checked={active}
+                    onChange={() =>
+                      setSelected(
+                        active
+                          ? selected.filter((r) => r !== key)
+                          : [...selected, key],
+                      )
+                    }
+                  />
+                </span>
+                <span className="mt-2 block font-normal text-gray-11">
+                  {t("permissions." + key)}
+                </span>
+                {key === "photographer" && !available && (
+                  <span className="mt-1 block text-red-11">
+                    {t("verifiedRequired")}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+        {removing && (
+          <p role="alert" className="mt-3 text-red-11">
+            {t("revoke")}
+          </p>
+        )}
+      </fieldset>
       <fieldset disabled={pending} className="grid gap-4 xs:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">{auth("basic")}</legend>
         {field("name", auth("name"), user.name)}
-        <label className="grid gap-1.5">
-          <FieldLabel required>{t("role")}</FieldLabel>
-          <select
-            name="role"
-            defaultValue={user.role}
-            className="h-10 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal"
-          >
-            <option value="customer">{t("customer")}</option>
-            <option value="admin">{t("admin")}</option>
-          </select>
-        </label>
         {field("email", t("email"), user.email, "email")}
         {field("phone", auth("phone"), user.phone, "tel")}
       </fieldset>
@@ -122,14 +195,19 @@ export default function UserForm({ user }: { user: Profile }) {
         </summary>
         {field("image", "URL", user.image)}
       </details>
-      <div className="flex items-center justify-between gap-4 border-t border-gray-6 pt-5">
+      <div className="sticky bottom-0 z-[1] flex items-center justify-between gap-4 border-t border-gray-6 bg-gray-1 py-3">
         <span
           role={state.result === "error" ? "alert" : "status"}
           className="text-red-12"
         >
           {!changed && !pending && state.result === "error" && t(state.message)}
         </span>
-        <Button type="submit" size="3" disabled={saved} loading={pending}>
+        <Button
+          type="submit"
+          size="3"
+          disabled={saved || (!available && selected.includes("photographer"))}
+          loading={pending}
+        >
           {t(saved ? "saved" : "save")}
         </Button>
       </div>

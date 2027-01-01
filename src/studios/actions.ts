@@ -1,40 +1,14 @@
 "use server";
 
+import { studioAccess } from "../db/permissions.ts";
 import { randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
-import { auth } from "@/auth";
 import getDb from "@/db";
 import { galleries } from "@/db/schema";
 import { managedGallery, photographer, site } from "@/studios/server";
 import { capacity, maxBytes } from "@/studios/delivery";
-
-export async function setPhotographer(userId: string, enabled: boolean) {
-  if ((await auth())?.user.role !== "admin" || typeof enabled !== "boolean")
-    return;
-  const db = getDb().$client;
-  const grant = db
-    .prepare(
-      `INSERT INTO photographer (userId, enabled)
-    SELECT id,? FROM user WHERE id=? AND emailVerified IS NOT NULL
-    ON CONFLICT(userId) DO UPDATE SET enabled=excluded.enabled`,
-    )
-    .bind(Number(enabled), userId);
-  const result = enabled
-    ? await grant.run()
-    : (
-        await db.batch([
-          grant,
-          db
-            .prepare(
-              "UPDATE gallery SET share=NULL,host=NULL,revision=revision+1 WHERE photographerId=?",
-            )
-            .bind(userId),
-        ])
-      )[0];
-  return result.meta.changes === 1;
-}
 
 const title = z.string().trim().min(1).max(100);
 
@@ -51,16 +25,14 @@ export async function createGallery(form: FormData) {
   )
     return;
   const id = crypto.randomUUID();
-  await getDb()
-    .insert(galleries)
-    .values({
-      id,
-      photographerId: owner.userId,
-      title: name.data,
-      retentionDays,
-      ownerLocale: await getLocale(),
-    });
-  return id;
+  const inserted = await getDb()
+    .$client.prepare(
+      `INSERT INTO gallery (id, photographerId, title, retentionDays, ownerLocale)
+     SELECT ?,p.userId,?,?,? FROM photographer p WHERE p.userId=? AND ${studioAccess}`,
+    )
+    .bind(id, name.data, retentionDays, await getLocale(), owner.userId)
+    .run();
+  if (inserted.meta.changes === 1) return id;
 }
 
 export async function manage(id: string, revision: number, form: FormData) {
@@ -76,6 +48,7 @@ export async function manage(id: string, revision: number, form: FormData) {
     eq(galleries.id, id),
     eq(galleries.revision, revision),
     eq(galleries.photographerId, owner.userId),
+    sql`exists(select 1 from photographer p where p.userId=${owner.userId} and ${sql.raw(studioAccess)})`,
   );
   if (operation === "extend" && gallery.expiresAt) {
     const extra = Number(form.get("extra"));
@@ -97,11 +70,8 @@ export async function manage(id: string, revision: number, form: FormData) {
     update.share = null;
     update.host = null;
   } else if (operation === "share") {
-    const { root } = await site();
-    // The persistent preview has one protected origin. No wildcard dev
-    // subdomains or OAuth grants exist for individual studio slugs there.
-    update.host =
-      owner.slug && root !== "dev.pixea.sk" ? owner.slug + "." + root : root;
+    const { root, preview } = await site();
+    update.host = owner.slug && !preview ? owner.slug + "." + root : root;
     update.expiresAt =
       gallery.expiresAt ?? Date.now() + gallery.retentionDays * 86400000;
     update.share = randomBytes(32).toString("base64url");
@@ -126,7 +96,7 @@ export async function manage(id: string, revision: number, form: FormData) {
       const [, saved] = await d1.batch([
         d1
           .prepare(
-            "DELETE FROM galleryPhoto WHERE id=? AND galleryId=? AND EXISTS (SELECT 1 FROM gallery WHERE id=? AND revision=? AND share IS NULL)",
+            `DELETE FROM galleryPhoto WHERE id=? AND galleryId=? AND EXISTS (SELECT 1 FROM gallery JOIN photographer p ON p.userId=gallery.photographerId WHERE gallery.id=? AND revision=? AND share IS NULL AND ${studioAccess})`,
           )
           .bind(photo, id, id, revision),
         d1
@@ -171,7 +141,7 @@ export async function reservePhotos(id: string, input: unknown) {
       `INSERT INTO galleryPhoto (id,galleryId,name,size,created)
     SELECT value->>'id',?,value->>'name',value->>'size',
       strftime('%Y-%m-%dT%H:%M:%fZ','now',printf('+%f seconds',key*0.001)) FROM json_each(?)
-    WHERE EXISTS (SELECT 1 FROM gallery WHERE id=? AND share IS NULL)
+    WHERE EXISTS (SELECT 1 FROM gallery JOIN photographer p ON p.userId=gallery.photographerId WHERE gallery.id=? AND share IS NULL AND ${studioAccess})
     AND (SELECT count(*) FROM galleryPhoto WHERE galleryId=? AND (ready=1 OR julianday(created)>julianday('now','-1 hour'))) <= ?`,
     )
     .bind(id, JSON.stringify(rows), id, id, capacity - rows.length)

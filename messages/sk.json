@@ -31,6 +31,7 @@
     "guestAccount": "Nie ste prihlásený.",
     "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {
+      "galleries": "Moje galérie",
       "account": "Účet",
       "orders": "Objednávky",
       "products": "Produkty",
@@ -350,7 +351,7 @@
     "name": "Meno",
     "company": "Právnická osoba",
     "email": "E-mail",
-    "role": "Rola",
+    "role": "Roly",
     "created": "Vytvorené",
     "updated": "Upravené",
     "actions": "Akcie",
@@ -360,7 +361,13 @@
     "delete": "Vymazať",
     "back": "Späť",
     "save": "Uložiť",
-    "photographer": "Prístup fotografa",
+    "permissions": {
+      "customer": "Môže objednávať a sledovať svoje objednávky. Platí pre každý účet.",
+      "photographer": "Môže nastaviť svoje štúdio a zdieľať súkromné galérie s klientmi.",
+      "admin": "Spravuje obchod, objednávky, používateľov a ich roly."
+    },
+    "verifiedRequired": "Fotograf potrebuje overený e-mail. Pri zmene adresy najprv odoberte túto rolu.",
+    "revoke": "Odobrať rolu fotografa a natrvalo zrušiť všetky odkazy na galérie?",
     "unverified": "Neoverený e-mail",
     "saved": "Uložené",
     "image": "Profilová fotografia",

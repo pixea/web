@@ -1,9 +1,11 @@
+import { can } from "@/lib/acl";
 import StaffHeading from "../../orders/heading";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { readRoles } from "@/db/roles";
 import getDb from "@/db";
 import { users, customerPrices } from "@/db/schema";
 import UserForm from "./form";
@@ -16,7 +18,7 @@ const UserEditPage = async ({
 }) => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/users`)}`);
   }
 
@@ -53,7 +55,11 @@ const UserEditPage = async ({
         title={user.name || user.email || t("edit")}
         back={{ href: "/users", label: t("title") }}
       />
-      <UserForm key={id} user={user} />
+      <UserForm
+        key={id}
+        user={{ ...user, roles: await readRoles(getDb(), user) }}
+        verified={!!emailVerified}
+      />
       <Prices
         key={"prices" + id}
         user={id}

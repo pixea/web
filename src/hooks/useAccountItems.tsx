@@ -1,5 +1,7 @@
+import { can } from "@/lib/acl";
 import {
   UserIcon,
+  CameraIcon,
   ShoppingBagIcon,
   Squares2X2Icon,
   UserGroupIcon,
@@ -31,7 +33,14 @@ const shop = [
 ] as const;
 
 export default function useAccountItems(session?: Session | null) {
-  return session?.user.role === "admin"
-    ? [account, ...shop]
-    : [account, orders];
+  const galleries = {
+    name: "accountItems.galleries",
+    icon: CameraIcon,
+    href: "/gallery/manage",
+  } as const;
+  return [
+    account,
+    ...(can(session?.user, "manageGalleries") ? [galleries] : []),
+    ...(can(session?.user, "backOffice") ? shop : [orders]),
+  ];
 }

@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import StaffHeading from "../heading";
 import {
   ArrowRightIcon,
@@ -41,7 +42,7 @@ export default async function AttentionPage({
 }: {
   searchParams: Promise<{ reason?: string; hours?: string; page?: string }>;
 }) {
-  if ((await auth())?.user.role !== "admin") notFound();
+  if (!can((await auth())?.user, "backOffice")) notFound();
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
   const view = staff[locale];

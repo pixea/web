@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import StaffHeading from "../orders/heading";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -11,7 +12,7 @@ import { desc, eq } from "drizzle-orm";
 const UsersPage = async () => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/users`)}`);
   }
 
@@ -23,6 +24,7 @@ const UsersPage = async () => {
       name: usersSchema.name,
       company: usersSchema.company,
       email: usersSchema.email,
+      roles: usersSchema.roles,
       role: usersSchema.role,
       created: usersSchema.created,
       updated: usersSchema.updated,

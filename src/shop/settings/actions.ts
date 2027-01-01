@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -20,7 +21,7 @@ function parse(input: unknown) {
 
 const admin = async () => {
   const user = (await auth())?.user;
-  return user?.role === "admin" ? user : undefined;
+  return can(user, "backOffice") ? user : undefined;
 };
 
 /** Checks the values and returns them the way they would be saved. */

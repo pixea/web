@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import StaffHeading from "../../orders/heading";
 import { Badge, Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -17,7 +18,7 @@ const ProductEditPage = async ({
 }) => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
   }
 

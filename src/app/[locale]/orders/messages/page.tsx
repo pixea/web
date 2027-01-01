@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { Inbox, Thread } from "./inbox";
 import { Link } from "@/i18n/navigation";
 import { inboxEnabled } from "@/shop/support-mail";
@@ -29,7 +30,7 @@ export default async function Messages({
   }>;
 }) {
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({ locale, href: "/orders/messages" });
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }

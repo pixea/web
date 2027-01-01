@@ -1,17 +1,17 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { activeStudio } from "../db/roles.ts";
+import { can, type AccountRole } from "../lib/acl.ts";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type getDb from "@/db";
 import { galleries, photographers } from "../db/schema.ts";
 
-type Viewer = { id?: string; verified: boolean } | undefined;
+type Viewer =
+  { id?: string; verified: boolean; roles?: AccountRole[] } | undefined;
 type Database = ReturnType<typeof getDb>;
 
 export async function approvedPhotographer(db: Database, user: Viewer) {
-  if (!user?.verified || !user.id) return;
+  if (!user?.id || !can(user, "manageGalleries")) return;
   return db.query.photographers.findFirst({
-    where: and(
-      eq(photographers.userId, user.id),
-      eq(photographers.enabled, true),
-    ),
+    where: and(eq(photographers.userId, user.id), activeStudio),
   });
 }
 
@@ -26,6 +26,13 @@ export async function listGalleries(db: Database, user: Viewer, page?: number) {
     .select({
       id: galleries.id,
       title: galleries.title,
+      cover:
+        page === undefined
+          ? sql<
+              string | null
+            >`coalesce(${galleries.coverId}, (select id from galleryPhoto where galleryId=gallery.id and ready=1 order by created, id limit 1))`
+          : galleries.coverId,
+      revision: galleries.revision,
       shared: isNotNull(galleries.share),
       expiresAt: galleries.expiresAt,
     })
@@ -40,7 +47,8 @@ export async function listGalleries(db: Database, user: Viewer, page?: number) {
   return {
     owner,
     galleries: (page === undefined ? rows : rows.slice(0, pageSize)).map(
-      ({ id, title, shared, expiresAt }) => ({
+      ({ id, title, shared, expiresAt, cover, revision }) => ({
+        ...(page === undefined ? { cover, revision } : {}),
         id,
         title,
         expiresAt,
