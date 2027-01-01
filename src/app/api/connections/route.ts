@@ -17,12 +17,12 @@ import {
   issue,
   json,
   principal,
-  servers,
   valid,
   type Grant,
 } from "@/mcp/oauth";
 import { caller } from "@/lib/request-actor";
 import { resolveReview, verifyReview } from "@/mcp/reviews";
+import { servers } from "@/mcp/identity";
 import { registry } from "@/mcp/registry";
 import { destination, putPhoto } from "@/mcp/upload";
 import { Problem } from "@/mcp/tools";
@@ -30,7 +30,7 @@ import { Problem } from "@/mcp/tools";
 const denied = () =>
   page(
     "Access unavailable",
-    'Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. Professionals requires the Photographer role. Back Office requires the Admin role.',
+    'Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. Pixea Studio requires the Photographer role. Pixea Admin requires the Admin role.',
     403,
   );
 async function handler(req: Request) {
@@ -92,13 +92,13 @@ async function handler(req: Request) {
       );
     if (post) return issue(url, server, who, decision === "approve");
     const scope =
-      server === "staff"
+      server === "admin"
         ? "View customer information and original print details, manage orders, payments, users, messages and settings."
-        : server === "professionals"
+        : server === "studio"
           ? "View and edit your studio, photos, galleries and sharing."
           : "View your account, orders and invited galleries, upload photos, edit your cart and prepare checkout. You can also send a draft or favourites to this app.";
     return page(
-      "Connect " + servers[server] + "?",
+      "Connect " + servers[server].title + "?",
       "<p>" +
         account +
         "</p><p>" +
@@ -255,7 +255,7 @@ async function handler(req: Request) {
         "<p>" +
           account +
           " · " +
-          servers[grant.server] +
+          servers[grant.server].title +
           "</p>" +
           show(result) +
           ("name" in result
@@ -284,7 +284,7 @@ async function handler(req: Request) {
         "<p>" +
           account +
           " · " +
-          servers[grant.server] +
+          servers[grant.server].title +
           "</p>" +
           show(result) +
           (post
@@ -316,9 +316,7 @@ async function handler(req: Request) {
       );
     }
     const dest = destination.parse(Object.fromEntries(q));
-    if (
-      grant.server !== (dest.kind === "gallery" ? "professionals" : "customer")
-    )
+    if (grant.server !== (dest.kind === "gallery" ? "studio" : "customer"))
       return denied();
     if (!post)
       return page(
@@ -371,10 +369,11 @@ async function handler(req: Request) {
     "Connected apps",
     account +
       (results
+        .filter((g) => valid(g.server))
         .map(
           (g) =>
             "<p>" +
-            servers[g.server] +
+            servers[g.server].title +
             " · " +
             escape(g.callback) +
             " · expires " +

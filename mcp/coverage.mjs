@@ -30,21 +30,21 @@ export const coverage = [
     "Invitation access, favourites, downloads and print selection",
   ],
   [
-    "professionals",
+    "studio",
     ["gallery/manage"],
     ["list_galleries"],
     "Studio settings and creating galleries",
   ],
   [
-    "professionals",
+    "studio",
     ["gallery/manage/[id]"],
     [],
     "Uploads, delivery, sharing, expiry changes and revocation",
   ],
-  ["staff", ["dashboard"], [], "Overview of open orders, issues and messages"],
-  ["staff", ["orders"], ["pending_orders", "order_history"], "Order search"],
+  ["admin", ["dashboard"], [], "Overview of open orders, issues and messages"],
+  ["admin", ["orders"], ["pending_orders", "order_history"], "Order search"],
   [
-    "staff",
+    "admin",
     [
       "orders/[id]",
       "orders/accounting",
@@ -55,16 +55,16 @@ export const coverage = [
     [],
     "Production including correction and delivery checks, communications, downloads and payments",
   ],
-  ["staff", ["changelog"], [], "App version and what changed"],
-  ["staff", ["orders/feedback"], [], "Anonymous feedback moderation"],
+  ["admin", ["changelog"], [], "App version and what changed"],
+  ["admin", ["orders/feedback"], [], "Anonymous feedback moderation"],
   [
-    "staff",
+    "admin",
     ["margin", "rewards", "products", "products/[id]"],
     [],
     "Reports, promotions and product settings",
   ],
-  ["staff", ["users", "users/[id]"], [], "Access administration"],
-  ["staff", ["shop-details"], [], "Contact and company details"],
+  ["admin", ["users", "users/[id]"], [], "Access administration"],
+  ["admin", ["shop-details"], [], "Contact and company details"],
   [
     "reviewer",
     [
@@ -80,7 +80,7 @@ export const coverage = [
 ];
 
 export function verifyCoverage(routes, tools, matrix = coverage) {
-  const audiences = ["customer", "professionals", "staff"];
+  const audiences = ["customer", "studio", "admin"];
   for (const audience of audiences)
     if (!Array.isArray(tools[audience]))
       throw Error("Missing server " + audience);
@@ -130,14 +130,14 @@ const remote = {
     "gallery/[id]":
       "shared_photos save_favourites print_selection download_selection gallery_preview",
   },
-  professionals: {
+  studio: {
     changelog: "changelog",
     "gallery/manage":
       "studio save_studio suggest_brand list_galleries create_gallery review_status",
     "gallery/manage/[id]":
       "gallery upload_photo gallery_preview edit_gallery manage_gallery",
   },
-  staff: {
+  admin: {
     dashboard: "pending_orders attention order_history support_inbox",
     orders:
       "pending_orders order_history search_orders attention review_status",
@@ -175,7 +175,7 @@ export const remoteCoverage = [
 // Include multiplexed operations in the SDK check. A tool can still exist
 // after a supported action or a required UI input has been removed.
 export const operations = {
-  professionals: {
+  studio: {
     edit_gallery: { operation: ["rename", "cover"] },
     manage_gallery: {
       operation: ["share", "stop", "remove", "extend"],
@@ -197,7 +197,7 @@ export const operations = {
       file: null,
     },
   },
-  staff: {
+  admin: {
     refund: { "request.action": ["prepare", "discard", "submit"] },
     outbox: { operation: ["check", "retry", "accepted", "rejected"] },
     invoice_delivery: { operation: ["check", "dispatch", "resend"] },

@@ -66,7 +66,7 @@ export const actions = {
       POST: "save_checkout_draft save_favourites open_invitation",
     },
   },
-  professionals: {
+  studio: {
     "app/[locale]/gallery/actions": {
       createGallery: "create_gallery",
       manage: "edit_gallery manage_gallery",
@@ -98,7 +98,7 @@ export const actions = {
       "operation:remove": "manage_gallery",
     },
   },
-  staff: {
+  admin: {
     "app/[locale]/orders/accounting/actions": { exportMonth: "export_month" },
     "app/[locale]/orders/[id]/page": {
       recordCancellation: "cancel_order",

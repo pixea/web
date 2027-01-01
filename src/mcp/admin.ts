@@ -155,7 +155,7 @@ async function validateSettings(input: Values, revision: number) {
     lockedFields: blocked.map((row) => row.name),
   };
 }
-export const staffTools = [
+export const adminTools = [
   tool(
     "shop_details",
     "Read current shop, legal and tax details, invoice locks and paginated change history.",

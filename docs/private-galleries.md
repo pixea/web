@@ -1,6 +1,6 @@
 # Private gallery pilot
 
-In **Users → Roles**, staff can assign Photographer and Admin independently to the same verified account. Everyone keeps Customer. Photographer adds **My galleries** to the account menu. Removing Photographer closes shared links and revokes Professionals connections. Restoring it requires new links and a new connection.
+In **Users → Roles**, staff can assign Photographer and Admin independently to the same verified account. Everyone keeps Customer. Photographer adds **My galleries** to the account menu. Removing Photographer closes shared links and revokes Studio connections. Restoring it requires new links and a new connection.
 
 Apply migration 0025 and [backfill existing accounts](account-roles.md) before deploying the Worker. Only the account role list controls access. Use the role editor so revocations and studio provisioning happen in the same transaction.
 

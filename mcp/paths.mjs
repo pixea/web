@@ -1,6 +1,6 @@
 // Access must not expose the consent, review, upload or account pages.
 // Use literal matches. Adding another server never grants it public ingress.
-export const machinePaths = ["customer", "professionals", "staff"].flatMap(
+export const machinePaths = ["customer", "studio", "admin"].flatMap(
   (server) => {
     const base = "/mcp/" + server;
     return [
