@@ -445,13 +445,11 @@ test(
       const { picker } = await client.call("upload_photo", args);
       if (pageFor) {
         const page = await pageFor(id, picker);
-        await page
-          .locator("input[name=original]")
-          .setInputFiles({
-            name: "photo.jpg",
-            mimeType: "image/jpeg",
-            buffer: original,
-          });
+        await page.locator("input[name=original]").setInputFiles({
+          name: "photo.jpg",
+          mimeType: "image/jpeg",
+          buffer: original,
+        });
         await page.getByRole("button", { name: "Upload photo" }).click();
         await page.getByRole("heading", { name: "Upload results" }).waitFor();
         await page.close();
@@ -1259,7 +1257,7 @@ test(
   },
 );
 test(
-  "private production uses the storefront Access identity for consent and OAuth for machine requests",
+  "production requires signed storefront access and a selected verified account with the requested role",
   { skip: !built },
   async (t) => {
     // All requests below use a disposable Miniflare instance. Its outbound
@@ -1311,11 +1309,44 @@ test(
       "4ea2bfecdba42f8ae6f564fb754d18024a7a9e84cacd488ad5d517e726f89746";
     const assertion = await sign(audience);
     const guest = "cartId=" + crypto.randomUUID();
+    // The verified Pixea login and the tester's storefront email may differ.
+    const addLogin = async (id, role, verified = true) => {
+      const session = crypto.randomUUID();
+      await db
+        .prepare(
+          "INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)",
+        )
+        .bind(id, id + "@example.invalid", verified ? Date.now() : null, role)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
+        )
+        .bind(session, id, Date.now() + 3600000)
+        .run();
+      return "__Secure-authjs.session-token=" + session;
+    };
+    const enroll = (id) =>
+      db
+        .prepare(
+          "INSERT INTO mcpBeta(userId,email) SELECT id,email FROM user WHERE id=?",
+        )
+        .bind(id)
+        .run();
     const browser = {
       "cf-access-jwt-assertion": assertion,
-      cookie: guest,
+      cookie: await addLogin("buyer", "customer"),
       origin: root,
     };
+    const admin = { ...browser, cookie: await addLogin("admin", "admin") };
+    const unverified = {
+      ...browser,
+      cookie: await addLogin("pending", "admin", false),
+    };
+    await enroll("pending");
+    await db
+      .prepare("INSERT INTO photographer(userId,enabled) VALUES('admin',1)")
+      .run();
     const json = (data, headers = {}) => ({
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
@@ -1343,7 +1374,28 @@ test(
     });
     const consent = "/api/connections?server=customer&" + query;
     for (const headers of [
-      { cookie: guest },
+      browser,
+      admin,
+      unverified,
+      { ...browser, cookie: guest },
+    ]) {
+      for (const path of [
+        consent,
+        "/api/connections",
+        "/api/connections?draft=apps",
+      ]) {
+        const denied = await send(path, { headers });
+        assert.equal(denied.status, 403);
+        assert.equal(
+          denied.headers.get("set-cookie")?.includes("cartId=") ?? false,
+          false,
+        );
+      }
+    }
+    await enroll("buyer");
+    for (const headers of [
+      { cookie: browser.cookie },
+      { ...browser, cookie: guest },
       { ...browser, "cf-access-jwt-assertion": await sign("different-app") },
       { ...browser, "cf-access-jwt-assertion": await sign(audience, "-10s") },
     ])
@@ -1388,10 +1440,52 @@ test(
       ).status,
       403,
     );
-    const approved = await send(
-      consent,
-      form({ decision: "approve" }, browser),
-    );
+    const approve = (path, headers) =>
+      send(path, form({ decision: "approve" }, headers));
+    assert.equal((await approve(consent, admin)).status, 403);
+    await enroll("admin");
+    for (const role of ["professionals", "staff"]) {
+      const base = root + "/mcp/" + role;
+      const registration = await send(
+        "/mcp/" + role + "/register",
+        json({ redirect_uris: [redirect_uri] }),
+      );
+      const params = new URLSearchParams(query);
+      params.set("client_id", (await registration.json()).client_id);
+      params.set("resource", base);
+      const path = "/api/connections?server=" + role + "&" + params;
+      assert.equal((await approve(path, browser)).status, 403);
+      const permission = await approve(path, admin);
+      assert.equal(permission.status, 303);
+      const token = await send(
+        "/mcp/" + role + "/token",
+        form({
+          grant_type: "authorization_code",
+          code: new URL(permission.headers.get("location")).searchParams.get(
+            "code",
+          ),
+          client_id: params.get("client_id"),
+          redirect_uri,
+          code_verifier,
+          resource: base,
+        }),
+      );
+      assert.equal(token.status, 200);
+      const auth = {
+        authorization: "Bearer " + (await token.json()).access_token,
+      };
+      const list = json({ jsonrpc: "2.0", id: 2, method: "tools/list" }, auth);
+      assert.equal((await send("/mcp/" + role, list)).status, 200);
+      await db
+        .prepare(
+          role === "staff"
+            ? "UPDATE user SET role='customer' WHERE id='admin'"
+            : "UPDATE photographer SET enabled=0 WHERE userId='admin'",
+        )
+        .run();
+      assert.equal((await send("/mcp/" + role, list)).status, 401);
+    }
+    const approved = await approve(consent, browser);
     assert.equal(approved.status, 303);
     const code = new URL(approved.headers.get("location")).searchParams.get(
       "code",
@@ -1408,10 +1502,12 @@ test(
       }),
     );
     assert.equal(exchange.status, 200);
-    const { access_token } = await exchange.json();
+    const { access_token, refresh_token } = await exchange.json();
     assert(access_token);
     const lifetime = await db
-      .prepare("SELECT expires-created AS duration FROM mcpGrant")
+      .prepare(
+        "SELECT expires-created AS duration FROM mcpGrant WHERE betaUserId='buyer'",
+      )
       .first("duration");
     assert.equal(lifetime, 86400000);
     const auth = { authorization: "Bearer " + access_token };
@@ -1444,12 +1540,97 @@ test(
     const shop = (await info.json()).result.structuredContent;
     assert.equal(shop.checkout, false);
     assert.equal(shop.policy, undefined);
+    const requestTools = async (token) =>
+      (
+        await send(
+          "/mcp/customer",
+          json(tools, { authorization: "Bearer " + token }),
+        )
+      ).status;
+    const refresh = (token) =>
+      send(
+        "/mcp/customer/token",
+        form({
+          grant_type: "refresh_token",
+          client_id,
+          refresh_token: token,
+          resource,
+        }),
+      );
+    // A prior rollout's unbound grant must remain unusable, even for an invitee.
+    await db
+      .prepare("UPDATE mcpGrant SET betaUserId=NULL WHERE server='customer'")
+      .run();
+    assert.equal(await requestTools(access_token), 401);
+    assert.equal((await refresh(refresh_token)).status, 400);
+    await db
+      .prepare("UPDATE mcpGrant SET betaUserId='buyer' WHERE server='customer'")
+      .run();
+    await db
+      .prepare("UPDATE user SET email='other@example.invalid' WHERE id='buyer'")
+      .run();
+    assert.equal((await send(consent, { headers: browser })).status, 403);
+    assert.equal(await requestTools(access_token), 401);
+    assert.equal((await refresh(refresh_token)).status, 400);
+    await db
+      .prepare("UPDATE user SET email='buyer@example.invalid' WHERE id='buyer'")
+      .run();
+    const rotated = await refresh(refresh_token);
+    assert.equal(rotated.status, 200);
+    const next = await rotated.json();
+    assert.equal(await requestTools(next.access_token), 200);
+    const pending = await approve(consent, browser);
+    assert.equal(pending.status, 303);
+    await db.prepare("DELETE FROM mcpBeta WHERE userId='buyer'").run();
+    assert.equal((await approve(consent, browser)).status, 403);
+    assert.equal(await requestTools(next.access_token), 401);
+    assert.equal((await refresh(next.refresh_token)).status, 400);
+    await enroll("buyer");
+    assert.equal(await requestTools(next.access_token), 401);
     assert.equal(
-      (await send("/mcp/customer/revoke", form({ token: access_token })))
-        .status,
+      (
+        await send(
+          "/mcp/customer/token",
+          form({
+            grant_type: "authorization_code",
+            code: new URL(pending.headers.get("location")).searchParams.get(
+              "code",
+            ),
+            client_id,
+            redirect_uri,
+            code_verifier,
+            resource,
+          }),
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      await db
+        .prepare("SELECT count(*) AS n FROM mcpGrant WHERE betaUserId='admin'")
+        .first("n"),
+      2,
+    );
+    const again = await approve(consent, browser);
+    const active = await send(
+      "/mcp/customer/token",
+      form({
+        grant_type: "authorization_code",
+        code: new URL(again.headers.get("location")).searchParams.get("code"),
+        client_id,
+        redirect_uri,
+        code_verifier,
+        resource,
+      }),
+    );
+    assert.equal(active.status, 200);
+    const fresh = (await active.json()).access_token;
+    assert.equal(await requestTools(fresh), 200);
+    assert.equal(
+      (await send("/mcp/customer/revoke", form({ token: fresh }))).status,
       200,
     );
-    assert.equal((await send("/mcp/customer", json(tools, auth))).status, 401);
+    assert.equal(await requestTools(fresh), 401);
     assert.equal(mail.length, 0);
   },
 );

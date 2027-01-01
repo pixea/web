@@ -11,6 +11,8 @@ import { guestCartId } from "@/db/cart";
 import {
   allowed,
   authorization,
+  betaGrantFilter,
+  betaMember,
   db,
   enabled,
   identity,
@@ -30,7 +32,7 @@ import { Problem } from "@/mcp/tools";
 const denied = () =>
   page(
     "Access unavailable",
-    'Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. An approved studio or administrator account is required for those connections.',
+    'Production connections require an invited account. Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. An approved studio or administrator account is required for those connections.',
     403,
   );
 async function handler(req: Request) {
@@ -42,6 +44,8 @@ async function handler(req: Request) {
   const post = req.method === "POST";
   if (post && req.headers.get("origin") !== url.origin) return denied();
   if (Number(req.headers.get("content-length")) > 33600000) return denied();
+  const user = (await auth())?.user;
+  if (live && !(await betaMember(user))) return denied();
   const data = post ? await req.formData() : undefined;
   const decision = data?.get("decision");
   const verify = q.get("verify");
@@ -53,7 +57,6 @@ async function handler(req: Request) {
       : decision !== "approve" && decision !== "deny")
   )
     return denied();
-  const user = (await auth())?.user;
   const server = q.get("server");
   if (
     [
@@ -67,8 +70,8 @@ async function handler(req: Request) {
     ].filter((key) => q.has(key)).length > 1
   )
     return denied();
-  let guest = await guestCartId();
-  if (!user && !guest && server === "customer" && !post) {
+  let guest = live ? undefined : await guestCartId();
+  if (!live && !user && !guest && server === "customer" && !post) {
     guest = crypto.randomUUID();
     (await cookies()).set("cartId", guest, {
       httpOnly: true,
@@ -117,10 +120,13 @@ async function handler(req: Request) {
     invite = q.get("invite"),
     draft = q.get("draft");
   const d = db();
+  const beta = betaGrantFilter(url.origin);
   if (draft === "apps" && !post) {
     const rows = await d
       .prepare(
-        "SELECT id,callback,created FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL ORDER BY created DESC",
+        "SELECT id,callback,created FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
+          beta +
+          " ORDER BY created DESC",
       )
       .bind(url.origin, who.principal, who.identity, Date.now())
       .all<{ id: string; callback: string; created: number }>();
@@ -137,7 +143,8 @@ async function handler(req: Request) {
       .prepare(
         "SELECT * FROM mcpGrant WHERE id=" +
           (id || verify ? "(SELECT grantId FROM mcpReview WHERE id=?)" : "?") +
-          " AND principal=? AND identity=? AND origin=? AND expires>? AND access IS NOT NULL",
+          " AND principal=? AND identity=? AND origin=? AND expires>? AND access IS NOT NULL" +
+          beta,
       )
       .bind(
         id || verify || upload || remove || invite || draft,
@@ -363,7 +370,8 @@ async function handler(req: Request) {
   if (post) return denied();
   const { results } = await d
     .prepare(
-      "SELECT id,server,callback,expires FROM mcpGrant WHERE origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL",
+      "SELECT id,server,callback,expires FROM mcpGrant WHERE origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
+        beta,
     )
     .bind(url.origin, who.principal, who.identity, Date.now())
     .all<Grant>();

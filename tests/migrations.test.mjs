@@ -150,3 +150,35 @@ test("MCP migrations preserve legacy dev grants and revocation clears reviews an
   assert.equal(db.prepare("SELECT count(*) n FROM mcpDraft").get().n, 0);
   assert.equal(db.prepare("SELECT count(*) n FROM mcpReview").get().n, 0);
 });
+
+test("production beta removal clears only its grants, reviews and drafts on upgrade", (t) => {
+  const { db, apply } = setup(t);
+  const beta = files.findIndex((f) => f.name === "0023_mcp_beta.sql");
+  assert(beta > 0);
+  files.slice(1, beta).forEach(apply);
+  db.exec(`INSERT INTO user(id,email,emailVerified) VALUES ('buyer','tester@example.invalid',1);
+    INSERT INTO mcpGrant (id,server,origin,client,callback,challenge,principal,identity,created,expires)
+      VALUES ('old','customer','https://dev.pixea.sk','fixture','fixture','fixture','u:buyer','digest',1,2)`);
+  apply(files[beta]);
+  assert.equal(
+    db.prepare("SELECT betaUserId FROM mcpGrant WHERE id='old'").get()
+      .betaUserId,
+    null,
+  );
+  db.exec(`INSERT INTO mcpBeta(userId,email) SELECT id,email FROM user WHERE id='buyer';
+    INSERT INTO mcpGrant (id,server,origin,client,callback,challenge,principal,identity,created,expires,betaUserId)
+      VALUES ('live','customer','https://pixea.sk','fixture','fixture','fixture','u:buyer','digest',1,2,'buyer');
+    INSERT INTO mcpReview (id,grantId,tool,expires,state) VALUES ('r','live','checkout',2,'waiting');
+    INSERT INTO mcpDraft (grantId,topic,payload,expires) VALUES ('live','checkout:c','encrypted',2);
+    DELETE FROM mcpBeta WHERE userId='buyer'`);
+  assert.equal(db.prepare("SELECT count(*) n FROM mcpReview").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) n FROM mcpDraft").get().n, 0);
+  assert.deepEqual(
+    db
+      .prepare("SELECT id FROM mcpGrant")
+      .all()
+      .map((row) => row.id),
+    ["old"],
+  );
+  assert.equal(db.prepare("SELECT count(*) n FROM user").get().n, 1);
+});
