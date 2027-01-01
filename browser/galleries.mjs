@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -573,13 +574,22 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   );
   assert.equal((await photos.list()).objects.length, 12);
   const imported = cart.items[1].files.items[0];
+  const grant = await db
+    .prepare("SELECT share,host,photographerId FROM gallery WHERE id=?")
+    .bind(id)
+    .first();
+  const studioGrant = createHash("sha256")
+    .update(JSON.stringify([id, grant.share, grant.host, grant.photographerId]))
+    .digest("hex");
   await checkRecord(imported, files[2].buffer, {
+    studioGrant,
     gallery: "High Tatras",
     studio: null,
   });
   const html = await (await guest.request.get(guest.url())).text();
   assert.doesNotMatch(html, /Fixture Camera|Private Author|ExposureTime/);
   assert.ok(!html.includes(imported.metadata.checksum));
+  assert.ok(!html.includes(studioGrant));
   const words = "Z každej jednu fotku 10 × 15 cm.";
   await description.fill(words);
   await button(order, "Pripraviť objednávku").click();

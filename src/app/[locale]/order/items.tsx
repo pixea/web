@@ -36,7 +36,9 @@ export default async function OrderItems({
   return lines.map(({ item, product, quote }) => {
     const photos = item.files?.items ?? [];
     const agreement = priced?.find(
-      (line) => line.item.id === item.id && line.customerPercent,
+      (line) =>
+        line.item.id === item.id &&
+        (line.customerPercent || line.galleryPercent),
     );
     const perPhoto = product?.files.piecePerFile !== false;
     const dimensions = quote.ok
@@ -98,7 +100,7 @@ export default async function OrderItems({
               locale={locale}
               cents={agreement?.cents ?? quote.cents}
               before={quote.cents}
-              percent={agreement?.customerPercent}
+              percent={agreement?.customerPercent ?? agreement?.galleryPercent}
             />
           ) : undefined
         }
@@ -197,9 +199,13 @@ export async function reviewItems(
       price: quote.ok && (
         <LinePrice
           locale={locale}
-          cents={line?.customerPercent ? line.cents : quote.cents}
+          cents={
+            line?.customerPercent || line?.galleryPercent
+              ? line.cents
+              : quote.cents
+          }
           before={quote.cents}
-          percent={line?.customerPercent}
+          percent={line?.customerPercent ?? line?.galleryPercent}
         />
       ),
       error:

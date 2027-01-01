@@ -28,6 +28,18 @@ Apply migration 0028 before enabling either flow. Existing galleries keep their 
 
 Run `node --test browser/proofing.mjs` after the Worker build to exercise access control, submission, editing, ZIP and printing.
 
+## Photographer share of print sales (#101)
+
+Apply the additive migration `0029_studio_rates.sql` before updating the Worker. Existing studios start with no share. The pilot UI allows 1–30 whole percent, with 0 to disable. Confirm the cap and discount priority with staff before enabling live offers.
+
+An administrator opens **Users → photographer → Photographer share**. A new assignment defaults to margin. Changes keep the photographer’s choice. In **My galleries → Studio settings**, the photographer can keep the entire percentage as margin or give it all to clients across their galleries. On €50 of eligible prints at 20%, the client pays €50 and the studio earns €10, or the client pays €40 and the studio earns €0. Delivery and payment fees stay the same.
+
+Only a complete line of printable shots from one current invitation qualifies. The server verifies the invitation and host, active owner, delivery mode and file membership when quoting. The final database write rechecks the rate and gallery against the exact cart and catalog. Changes require another review. Ordinary uploads, mixed-source lines and other studios’ shots cannot inherit a rate. Each eligible studio uses its own percentage, rounded in cents across its lines. A gallery share takes precedence for the whole order, including in margin mode. Personal prices, saved-cart offers and feedback rewards do not stack with it. Unused rewards remain available.
+
+Only client discounts appear in invitation copy, gallery recommendations and client totals. Accepted amounts stay fixed. Margin is recorded separately from the customer receipt. Staff see it on the order. The studio sees totals for paid orders and orders awaiting payment, excluding cancellations. These totals track customer payments. Payouts to photographers and adjustments for returns require separate reconciliation.
+
+After the Worker dry run, run `node --test tests/studio-rates.test.mjs` and `node --test browser/studio-rates.mjs` with local Chromium. Set `STUDIO_RATE_SHOTS` to an output directory for synthetic browser previews.
+
 ## Studio styles
 
 The browser samples up to five colours from the logo. **Read site details** checks a public HTTPS homepage without sending anything to OpenAI. The Worker reads up to 256 KiB for the title, site name, description, theme colour, embedded styles, body style and up to four headings. It can read up to 128 KiB from one same-origin stylesheet within the same 4.5-second deadline. It ignores query strings, imports, redirects, third-party assets, scripts and images. It sends no account cookies.

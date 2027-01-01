@@ -1,3 +1,5 @@
+import StudioRate from "@/components/studio-rate";
+import { currentRate } from "@/studios/rates";
 import { can, assignedRoles } from "@/lib/acl";
 import StaffHeading from "../../orders/heading";
 import { Container } from "@radix-ui/themes";
@@ -43,6 +45,9 @@ const UserEditPage = async ({
     })
     .from(customerPrices)
     .where(eq(customerPrices.userId, id));
+  const photographer =
+    !!emailVerified && assignedRoles(user.roles).includes("photographer");
+  const rate = photographer ? await currentRate(id) : null;
   const products = await getDb().query.products.findMany();
   const active = products.filter(
     (p) =>
@@ -61,6 +66,14 @@ const UserEditPage = async ({
         verified={!!emailVerified}
         mcpBeta={await betaMember({ ...user, verified: !!emailVerified })}
       />
+      {photographer && (
+        <StudioRate
+          key={"share" + id}
+          owner={id}
+          rate={rate}
+          sk={locale === "sk"}
+        />
+      )}
       <Prices
         key={"prices" + id}
         user={id}

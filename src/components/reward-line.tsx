@@ -16,17 +16,20 @@ export default function RewardLine({
   const until =
     reward.expiresAt && !accepted ? deadline(reward.expiresAt, locale) : null;
   const label =
-    reward.source === "customer"
-      ? (locale === "sk" ? "Vaša zľava" : "Your discount") +
+    reward.source === "gallery"
+      ? (locale === "sk" ? "Zľava od fotografa" : "Photographer discount") +
         (reward.percent ? " · " + percentage(reward.percent, locale) : "")
-      : reward.source === "reminder"
-        ? locale === "sk"
-          ? "Zľava " + reward.percent + " % na tlač"
-          : reward.percent + "% off prints"
-        : t("saving", {
-            percent: reward.percent,
-            eligible: money(reward.eligible, locale),
-          });
+      : reward.source === "customer"
+        ? (locale === "sk" ? "Vaša zľava" : "Your discount") +
+          (reward.percent ? " · " + percentage(reward.percent, locale) : "")
+        : reward.source === "reminder"
+          ? locale === "sk"
+            ? "Zľava " + reward.percent + " % na tlač"
+            : reward.percent + "% off prints"
+          : t("saving", {
+              percent: reward.percent,
+              eligible: money(reward.eligible, locale),
+            });
   return (
     <p className="flex justify-between gap-3 text-[var(--ok)]">
       <span>

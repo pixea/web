@@ -1,3 +1,6 @@
+import { galleryPricing } from "@/studios/rates";
+import { reduction } from "@/shop/customer-prices";
+import type { StudioPrice } from "@/shop/studio-pricing";
 import { editorPhoto } from "@/utils/photo-fit";
 import getDb from "@/db";
 import { auth } from "@/auth";
@@ -46,6 +49,38 @@ export async function accountRate(productId: string) {
   return price?.percent;
 }
 
+// Keep rounding consistent across multiple print lines from the same studio.
+export function studioLine(
+  product: Product,
+  item: ShoppingCartItem,
+  items: ShoppingCartItem[],
+  cents: number,
+  prices: StudioPrice[],
+  catalog: Product[],
+) {
+  const rate = prices.find((p) => p.item === item.id);
+  if (rate?.mode !== "client") return { cents, percent: undefined };
+  const ids = new Set(
+    prices.filter((p) => p.owner === rate.owner).map((p) => p.item),
+  );
+  let prior = 0;
+  for (const entry of items) {
+    if (entry.id === item.id) break;
+    if (!entry.id || !ids.has(entry.id)) continue;
+    const q = quoteItem(
+      entry.productId === product.id
+        ? product
+        : catalog.find((p) => p.id === entry.productId),
+      entry,
+    );
+    if (q.ok) prior += q.cents;
+  }
+  return {
+    cents: cents - reduction(cents, rate.percent, prior),
+    percent: rate.percent,
+  };
+}
+
 export async function editorView(
   cart: ShoppingCart,
   product: Product,
@@ -67,13 +102,31 @@ export async function editorView(
     ...draft,
     pendingUploads: [],
   });
-  const percent = await accountRate(product.id);
+  const items = (cart.items ?? []).map((entry) =>
+    entry.id === item.id ? draft : entry,
+  );
+  if (!items.includes(draft)) items.push(draft);
+  const { prices } = await galleryPricing(items);
+  const rate = prices.length ? undefined : await accountRate(product.id);
+  const studio =
+    quote.ok && prices.length
+      ? studioLine(
+          product,
+          draft,
+          items,
+          quote.cents,
+          prices,
+          prices.length > 1 ? await getDb().query.products.findMany() : [],
+        )
+      : undefined;
+  const percent = studio?.percent ?? rate;
   const cents =
-    quote.ok && percent
-      ? agreementLine(product, item, cart.items ?? [], quote.cents, percent)
+    studio?.cents ??
+    (quote.ok && rate
+      ? agreementLine(product, item, items, quote.cents, rate)
       : quote.ok
         ? quote.cents
-        : null;
+        : null);
   return {
     saved: cart.saved,
     cartId: cart.id,

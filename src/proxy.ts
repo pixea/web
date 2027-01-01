@@ -28,7 +28,8 @@ export default function proxy(request: NextRequest) {
     ([lang, path]) => pathname.startsWith("/" + lang + path.split("[id]")[0]),
   );
   const gallery = request.nextUrl.searchParams.get("gallery");
-  const frame = isCart && gallery && uuidV4.test(gallery) ? gallery : "";
+  const frame =
+    (isCart || receipt) && gallery && uuidV4.test(gallery) ? gallery : "";
   const embedded = frame || request.headers.get("sec-fetch-dest") === "iframe";
   const policy = [
     routing.pathnames["/terms"],

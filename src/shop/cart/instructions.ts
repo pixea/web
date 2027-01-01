@@ -4,7 +4,8 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { editCart, readCart } from "@/db/cart";
 import { agreementLine } from "@/shop/customer-prices";
-import { activeProducts, editorView, accountRate } from "./editor";
+import { galleryPricing } from "@/studios/rates";
+import { activeProducts, editorView, accountRate, studioLine } from "./editor";
 import {
   orderPlan,
   prepareOrder,
@@ -47,7 +48,8 @@ export async function suggest(
   const source = scope(content, draft);
   if (!source) return { error: "changed" as const };
   const locale = (await getLocale()) as Locales;
-  const result = prepareOrder(await activeProducts(locale), source, order);
+  const catalog = await activeProducts(locale);
+  const result = prepareOrder(catalog, source, order);
   if (!result) return { error: "unsupported" as const };
   const replaced = new Set(source.lines.map((line) => line.id));
   const at = Math.max(
@@ -63,9 +65,10 @@ export async function suggest(
       needsConfirmation: true,
     })),
   );
+  const { prices } = await galleryPricing(items);
   const rates = new Map<string, number | undefined>();
   for (const { product } of result.lines)
-    if (!rates.has(product.id))
+    if (!prices.length && !rates.has(product.id))
       rates.set(product.id, await accountRate(product.id));
   const numbers = new Map(source.files.map((file) => [file.id, file.number]));
   const lines = result.lines.map(({ product, quote, soft }) => {
@@ -75,9 +78,11 @@ export async function suggest(
       name: product.name[locale],
       size: item.size.dimensions,
       options: options(product, item, locale),
-      cents: percent
-        ? agreementLine(product, item, items, quote.cents, percent)
-        : quote.cents,
+      cents: prices.length
+        ? studioLine(product, item, items, quote.cents, prices, catalog).cents
+        : percent
+          ? agreementLine(product, item, items, quote.cents, percent)
+          : quote.cents,
       quantity: quote.quantity,
       soft,
       perPhoto: quote.perPhoto,
@@ -162,11 +167,7 @@ export async function saveNote(
     item.needsConfirmation = true;
   }, cartId);
   const item = cart.items!.find((i) => i.id === id)!;
-  return editorView(
-    cart,
-    products.find((p) => p.id === item.productId)!,
-    item,
-  );
+  return editorView(cart, products.find((p) => p.id === item.productId)!, item);
 }
 
 export async function confirmSettings(

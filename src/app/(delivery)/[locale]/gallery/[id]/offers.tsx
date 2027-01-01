@@ -26,6 +26,7 @@ export default function Offers({
   locale,
   showcase,
   only,
+  percent,
   preview,
   pending,
   showAll,
@@ -35,6 +36,7 @@ export default function Offers({
   locale: Locales;
   showcase: number[];
   only: string | null;
+  percent?: number;
   preview: (index: number) => string;
   pending: boolean;
   showAll: () => void;
@@ -52,6 +54,15 @@ export default function Offers({
         <h2 id="print-title" className="studio-title !text-2xl sm:!text-3xl">
           {sk ? "Do albumu alebo na stenu?" : "For the album or the wall?"}
         </h2>
+        {percent && (
+          <p className="mt-3 inline-flex rounded-full bg-[var(--tint)] px-3 py-1.5 text-sm font-medium text-[var(--link)]">
+            {sk
+              ? "Zľava od fotografa · " + percent + " % na tlač z tejto galérie"
+              : "Photographer discount · " +
+                percent +
+                "% off prints from this gallery"}
+          </p>
+        )}
         <p className="mt-2 text-sm text-gray-11">
           {sk
             ? "Vyberte si produkt a rovno dolaďte rozmer a počet kusov."
@@ -77,12 +88,15 @@ export default function Offers({
           const count = one ? 1 : showcase.length;
           const indexes = one ? String(featured) : only;
           const limit = printLimit(count, product);
+          const total = (product.cents ?? 0) * count;
           const price =
             product.cents &&
             new Intl.NumberFormat(locale, {
               style: "currency",
               currency: "EUR",
-            }).format((product.cents * count) / 100);
+            }).format(
+              (total - Math.round((total * (percent ?? 0)) / 100)) / 100,
+            );
           const caption = magnet
             ? sk
               ? "Na chladničku aj pre blízkych"

@@ -25,5 +25,6 @@
   "0024_packeta_check.sql": "5cde5a291dd73ee26820419100f903bd5e7c3ee9fabbf231ea9c37fed0ecff15",
   "0025_account_roles_studio_identity.sql": "8f2547bb99d1c740de0c492df7321971093881f8ccaa5e6a68c60cb1e2ea98d3",
   "0026_mcp_beta.sql": "909a494d37703c9e428a639417fd50b83fe12807be6c90b8e10a1e2e40445e9b",
-  "0028_gallery_delivery.sql": "12a1a1b968da36e2ca808e7fd4456408cf8b2eadc2fc5929814336559ad682d5"
+  "0028_gallery_delivery.sql": "12a1a1b968da36e2ca808e7fd4456408cf8b2eadc2fc5929814336559ad682d5",
+  "0029_studio_rates.sql": "28bb409cba4cfe67847907b05505da22e0fc1fa46858c6748c63bc315f8bcba8"
 }

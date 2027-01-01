@@ -1,3 +1,4 @@
+import { orderGallery } from "@/lib/loading";
 import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Details } from "@/shop/model";
@@ -23,7 +24,12 @@ export function useCheckoutSubmission({
       sessionStorage.removeItem(storageKey);
     } catch {}
     if (onPlaced) return onPlaced();
-    router.replace({ pathname: "/receipt/[id]", params: { id } });
+    const gallery = orderGallery();
+    router.replace({
+      pathname: "/receipt/[id]",
+      params: { id },
+      ...(gallery && { query: { gallery } }),
+    });
   }
   async function checkReceipt() {
     if (!recover) return setError("retry");

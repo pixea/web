@@ -865,3 +865,51 @@ export const packetaCheck = sqliteTable("packetaCheck", {
   boxes: integer(),
   checkedAt: integer(),
 });
+
+// An allocation belongs to the studio, independently of the owner's personal prices.
+export const studioRates = sqliteTable(
+  "studioRate",
+  {
+    photographerId: text()
+      .primaryKey()
+      .references(() => photographers.userId, { onDelete: "cascade" }),
+    percent: integer().notNull(),
+    mode: text({ enum: ["margin", "client"] })
+      .notNull()
+      .default("margin"),
+    revision: text().notNull(),
+    changedBy: text().notNull(),
+    changedAt: integer().notNull(),
+  },
+  (t) => [
+    check(
+      "studio_percent",
+      sql`typeof(${t.percent})='integer' AND ${t.percent} BETWEEN 1 AND 99`,
+    ),
+    check("studio_mode", sql`${t.mode} IN ('margin','client')`),
+  ],
+);
+
+// Private settlement details must never appear in the client order payload.
+export const studioMargins = sqliteTable(
+  "studioMargin",
+  {
+    orderId: text()
+      .notNull()
+      .references(() => orders.id),
+    itemId: text().notNull(),
+    photographerId: text().notNull(),
+    galleryId: text().notNull(),
+    percent: integer().notNull(),
+    base: integer().notNull(),
+    cents: integer().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orderId, t.itemId] }),
+    index("studio_margin_by_owner").on(t.photographerId, t.orderId),
+    check(
+      "studio_margin_amount",
+      sql`${t.cents} > 0 AND ${t.cents} <= ${t.base}`,
+    ),
+  ],
+);

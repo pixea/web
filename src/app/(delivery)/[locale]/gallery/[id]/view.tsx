@@ -22,6 +22,7 @@ type Props = {
   gallery: {
     id: string;
     title: string;
+    percent?: number;
     cover: string | null;
     proof: boolean;
     delivered: boolean;
@@ -210,6 +211,7 @@ export default function View({
         </div>
         {order && (
           <iframe
+            data-gallery={id}
             title={sk ? "Objednávka fotografií" : "Order prints"}
             src={
               order.url +
@@ -381,6 +383,7 @@ export default function View({
           locale={locale}
           showcase={showcase}
           only={only}
+          percent={gallery.percent}
           preview={(i) => url(photos[i]) + "&preview"}
           pending={pending}
           showAll={() => setFilter(false)}

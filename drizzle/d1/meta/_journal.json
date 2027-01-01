@@ -204,6 +204,13 @@
       "when": 1798832507281,
       "tag": "0028_gallery_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798838759009,
+      "tag": "0029_studio_rates",
+      "breakpoints": true
     }
   ]
 }

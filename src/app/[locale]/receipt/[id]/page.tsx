@@ -377,6 +377,7 @@ export default async function Receipt({
                   cents,
                   beforeReward,
                   customerPercent,
+                  galleryPercent,
                 }) => {
                   const files = item.files.items.map((file) => (
                     <li className="[overflow-wrap:anywhere]" key={file.id}>
@@ -399,7 +400,7 @@ export default async function Receipt({
                             locale={locale}
                             cents={cents}
                             before={beforeReward}
-                            percent={customerPercent}
+                            percent={customerPercent ?? galleryPercent}
                           />
                         </strong>
                       </div>

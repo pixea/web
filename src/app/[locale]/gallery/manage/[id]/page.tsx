@@ -1,3 +1,4 @@
+import { currentRate } from "@/studios/rates";
 import { FieldLabel } from "@/components/field-label";
 import { Button, Container, Heading, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
@@ -29,6 +30,7 @@ export default async function Manager({
   if (!current) notFound();
   const { gallery } = current;
   const key = invitation(gallery);
+  const rate = key ? await currentRate(gallery.photographerId) : null;
   const locale = (await getLocale()) as Locales;
   const sk = locale === "sk";
   const deadline = deadlineLabel(gallery.expiresAt, locale);
@@ -139,7 +141,8 @@ export default async function Manager({
                     : "Free downloads"}
             </p>
             <CopyLink
-              key={gallery.delivery}
+              key={gallery.delivery + (rate?.revision ?? "")}
+              percent={rate?.mode === "client" ? rate.percent : undefined}
               proof={proof}
               sk={sk}
               deadline={deadline}

@@ -9,20 +9,27 @@ export default function CopyLink({
   link,
   deadline,
   proof,
+  percent,
 }: {
   sk: boolean;
   link: string;
   deadline: string | null;
   proof: boolean;
+  percent?: number;
 }) {
   const [text, setText] = useState(
     proof
       ? sk
         ? "Vyberte si v galérii zábery na spracovanie."
         : "Choose the shots you would like me to edit."
-      : sk
-        ? "Vaše zábery sú pripravené na stiahnutie."
-        : "Your photographs are ready to download.",
+      : (sk
+          ? "Vaše zábery sú pripravené na stiahnutie."
+          : "Your photographs are ready to download.") +
+          (percent
+            ? sk
+              ? " Na tlač z tejto galérie máte odo mňa zľavu " + percent + " %."
+              : " Enjoy " + percent + "% off prints from this gallery."
+            : ""),
   );
   const [includeDate, setIncludeDate] = useState(true);
   const { show } = useToast();

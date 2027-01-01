@@ -77,6 +77,18 @@ export default async function OrderPage({
       : null;
   const { entries, originals } = printJob(order, locale);
   const sk = locale === "sk";
+  const { results: margins } = await getDb()
+    .$client.prepare(
+      `SELECT m.photographerId,p.name,m.percent,sum(m.cents) amount FROM studioMargin m
+    LEFT JOIN photographer p ON p.userId=m.photographerId WHERE orderId=? GROUP BY m.photographerId,m.percent`,
+    )
+    .bind(id)
+    .all<{
+      photographerId: string;
+      name: string | null;
+      percent: number;
+      amount: number;
+    }>();
   const expired =
     order.photoExpires !== null &&
     order.photoExpires <= new Date().getTime() &&
@@ -329,6 +341,30 @@ export default async function OrderPage({
                 })}
               </ul>
             </section>
+          ))}
+          {margins.map((row) => (
+            <div
+              key={row.photographerId}
+              className="ml-auto mt-4 max-w-md rounded-xl border border-gray-6 p-4 text-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <strong>
+                  {sk ? "Marža fotografa" : "Photographer margin"} ·{" "}
+                  {row.percent} %
+                </strong>
+                <strong>{money(row.amount, locale)}</strong>
+              </div>
+              <p>{row.name || row.photographerId}</p>
+              <p className="text-gray-11">
+                {order.cancelledAt
+                  ? sk
+                    ? "Objednávka bola zrušená"
+                    : "Order cancelled"
+                  : sk
+                    ? "Zahrnutá v cene tlače. Klient platí plnú cenu."
+                    : "Included in the print price. The client pays full price."}
+              </p>
+            </div>
           ))}
           {order.snapshot.reward && (
             <div className="ml-auto mt-4 max-w-md">

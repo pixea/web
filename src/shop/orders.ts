@@ -1,3 +1,5 @@
+import { galleryPricing } from "@/studios/rates";
+import { allocateStudio } from "./studio-pricing";
 import { createHash } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import type { Session } from "next-auth";
@@ -145,6 +147,29 @@ export async function priceCart(review: ReturnType<typeof reviewCart>) {
       },
     });
   }
+  const studio = await galleryPricing(items);
+  if (studio.prices.length) {
+    const { lines: priced, reward } = allocateStudio(lines, studio.prices);
+    const subtotal = priced.reduce((sum, line) => sum + line.cents, 0);
+    if (!Number.isSafeInteger(subtotal)) return;
+    const revision = digest([
+      cart.source,
+      cart.content.id,
+      cart.content.saved,
+      priced,
+      studio.prices,
+    ]);
+    return {
+      catalog,
+      lines: priced,
+      reward,
+      award: null,
+      prices: [],
+      studio,
+      subtotal,
+      revision,
+    };
+  }
   const prices =
     cart.source === "user" && !cart.access
       ? await customerPrices(getDb().$client, cart.userId, items)
@@ -202,7 +227,7 @@ export async function priceCart(review: ReturnType<typeof reviewCart>) {
     ...(award ? [award] : []),
     ...(priced.reward?.expiresAt ? [priced.reward] : []),
   ]);
-  return { catalog, ...priced, award, prices, subtotal, revision };
+  return { catalog, ...priced, award, prices, studio, subtotal, revision };
 }
 
 export async function originalsPresent(cart: ActiveCart, lines: Line[]) {

@@ -1,3 +1,6 @@
+import StudioRate from "@/components/studio-rate";
+import { currentRate } from "@/studios/rates";
+import { money } from "@/shop/copy";
 import { FieldLabel } from "@/components/field-label";
 import { Container, Button, TextField, Badge } from "@radix-ui/themes";
 import {
@@ -32,6 +35,16 @@ export default async function GalleriesPage({
   const sk = locale === "sk";
   const { root, domain, preview } = await site();
   const settings = (await searchParams).view === "studio";
+  const rate = settings ? await currentRate(owner.userId) : null;
+  const amounts = settings
+    ? await getDb()
+        .$client.prepare(
+          `SELECT sum(iif(o.paid=1,m.cents,0)) paid,sum(iif(o.paid=0,m.cents,0)) pending
+    FROM studioMargin m JOIN "order" o ON o.id=m.orderId WHERE o.cancelledAt IS NULL AND m.photographerId=?`,
+        )
+        .bind(owner.userId)
+        .first<{ paid: number; pending: number }>()
+    : null;
   const tab =
     "flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-gray-11 aria-[current]:border-blue-9 aria-[current]:text-blue-11";
   return (
@@ -77,19 +90,37 @@ export default async function GalleriesPage({
         </Link>
       </nav>
       {settings ? (
-        <Studio
-          sk={sk}
-          root={domain}
-          preview={preview}
-          slug={owner.slug}
-          name={owner.name}
-          accent={owner.accent}
-          background={owner.background}
-          tagline={owner.tagline}
-          website={owner.website}
-          typography={owner.typography}
-          logo={!!owner.logo}
-        />
+        <>
+          {rate && <StudioRate rate={rate} sk={sk} />}
+          {amounts && !!(amounts.paid || amounts.pending) && (
+            <section className="mb-6 max-w-3xl rounded-xl border border-gray-6 p-4">
+              <h2 className="font-semibold">
+                {sk ? "Marža z objednávok" : "Order margins"}
+              </h2>
+              <p>
+                {sk ? "Zaplatené objednávky" : "Paid orders"} ·{" "}
+                {money(amounts.paid, sk ? "sk" : "en")}
+              </p>
+              <p>
+                {sk ? "Čaká na platbu klienta" : "Awaiting client payment"} ·{" "}
+                {money(amounts.pending, sk ? "sk" : "en")}
+              </p>
+            </section>
+          )}
+          <Studio
+            sk={sk}
+            root={domain}
+            preview={preview}
+            slug={owner.slug}
+            name={owner.name}
+            accent={owner.accent}
+            background={owner.background}
+            tagline={owner.tagline}
+            website={owner.website}
+            typography={owner.typography}
+            logo={!!owner.logo}
+          />
+        </>
       ) : (
         <div className="grid items-start gap-8 md:grid-cols-[1.25fr_1fr]">
           <form

@@ -1,4 +1,11 @@
 import {
+  allocateStudio,
+  matchesGrant,
+  studioSnapshot,
+  type StudioQuote,
+} from "./studio-pricing.ts";
+import { quoteItem } from "../utils/pricing.ts";
+import {
   applyDiscount,
   catalogMatches,
   catalogSnapshot,
@@ -27,6 +34,7 @@ export async function commitOrder(
   products: Product[],
   award: Reward | null = null,
   prices: CustomerPrice[] = [],
+  studio: StudioQuote = { grants: [], prices: [] },
 ) {
   const estimates = snapshot.lines.flatMap(({ item, quantity }) => {
     const product = products.find((p) => p.id === item.productId);
@@ -54,6 +62,65 @@ export async function commitOrder(
     return null;
   const { email, phone, delivery, address } = snapshot.checkout;
   const reward = snapshot.reward;
+  const hasStudio = studio.prices.length > 0;
+  let margins: ReturnType<typeof allocateStudio>["margins"] = [];
+  if (hasStudio) {
+    if (
+      award ||
+      prices.length ||
+      !studio.grants.length ||
+      snapshot.lines.length !== cart.content.items?.length
+    )
+      return null;
+    const inputs = new Map(cart.content.items.map((item) => [item.id, item]));
+    if (
+      inputs.size !== cart.content.items.length ||
+      new Set(studio.grants.map((g) => g.item)).size !== studio.grants.length ||
+      studio.grants.some((g) => !matchesGrant(g, inputs.get(g.item)))
+    )
+      return null;
+    const bases = [];
+    for (const [i, line] of snapshot.lines.entries()) {
+      const input = cart.content.items[i];
+      const q = quoteItem(
+        products.find((p) => p.id === input.productId),
+        input,
+      );
+      if (
+        !q.ok ||
+        q.item.id !== line.item.id ||
+        line.customerPercent !== undefined ||
+        line.galleryDiscountCents !== undefined
+      )
+        return null;
+      bases.push({
+        ...line,
+        item: q.item,
+        cents: q.cents,
+        beforeReward: undefined,
+        galleryPercent: undefined,
+      });
+    }
+    const expected = allocateStudio(bases, studio.prices);
+    const total = expected.lines.reduce(
+      (sum, l) => sum + l.cents,
+      snapshot.deliveryFee + snapshot.paymentFee,
+    );
+    if (
+      total !== snapshot.total ||
+      JSON.stringify(expected.reward) !== JSON.stringify(reward) ||
+      expected.lines.some(
+        (l, i) =>
+          l.cents !== snapshot.lines[i].cents ||
+          l.beforeReward !== snapshot.lines[i].beforeReward ||
+          l.galleryPercent !== snapshot.lines[i].galleryPercent ||
+          JSON.stringify(l.item) !== JSON.stringify(snapshot.lines[i].item),
+      )
+    )
+      return null;
+    margins = expected.margins;
+  } else if (snapshot.lines.some((l) => l.galleryPercent !== undefined))
+    return null;
   const original = snapshot.lines.map(
     ({ beforeReward, customerPercent, ...line }) => ({
       ...line,
@@ -80,63 +147,68 @@ export async function commitOrder(
           reward.expiresAt - reminderLifetime,
         )
       : undefined;
-  if (reward?.source === "reminder") {
-    if (
-      !offer ||
-      !user ||
-      award ||
-      !reward.expiresAt ||
-      reward.expiresAt <= Date.now() ||
-      offer.saving.percent !== reward.percent ||
-      offer.saving.reason !== reward.reason ||
-      offer.saving.cents !== reward.cents ||
-      offer.saving.eligible !== reward.eligible ||
-      offer.lines.length !== snapshot.lines.length ||
+  if (!hasStudio) {
+    if (reward?.source === "reminder") {
+      if (
+        !offer ||
+        !user ||
+        award ||
+        !reward.expiresAt ||
+        reward.expiresAt <= Date.now() ||
+        offer.saving.percent !== reward.percent ||
+        offer.saving.reason !== reward.reason ||
+        offer.saving.cents !== reward.cents ||
+        offer.saving.eligible !== reward.eligible ||
+        offer.lines.length !== snapshot.lines.length ||
+        snapshot.lines.some(
+          (line, i) =>
+            line.galleryDiscountCents ||
+            line.beforeReward !== offer.lines[i].beforeReward ||
+            line.cents !== offer.lines[i].cents,
+        ) ||
+        snapshot.total !==
+          snapshot.lines.reduce(
+            (sum, line) => sum + line.cents,
+            snapshot.deliveryFee + snapshot.paymentFee,
+          )
+      )
+        return null;
+    } else if (reward) {
+      if (
+        !user ||
+        (reward.source !== "feedback" && reward.source !== "customer")
+      )
+        return null;
+      const priced = agreed.reward ? agreed : applyReward(original, award);
+      if (
+        !priced.reward ||
+        reward.source !== priced.reward.source ||
+        reward.percent !== priced.reward.percent ||
+        reward.reason !== priced.reward.reason ||
+        reward.eligible !== priced.reward.eligible ||
+        reward.cents !== priced.reward.cents ||
+        reward.expiresAt !== undefined ||
+        priced.lines.some(
+          (line, i) =>
+            line.cents !== snapshot.lines[i].cents ||
+            line.beforeReward !== snapshot.lines[i].beforeReward ||
+            line.customerPercent !== snapshot.lines[i].customerPercent,
+        ) ||
+        snapshot.total !==
+          priced.lines.reduce(
+            (sum, line) => sum + line.cents,
+            snapshot.deliveryFee + snapshot.paymentFee,
+          )
+      )
+        return null;
+    } else if (
       snapshot.lines.some(
-        (line, i) =>
-          line.galleryDiscountCents ||
-          line.beforeReward !== offer.lines[i].beforeReward ||
-          line.cents !== offer.lines[i].cents,
-      ) ||
-      snapshot.total !==
-        snapshot.lines.reduce(
-          (sum, line) => sum + line.cents,
-          snapshot.deliveryFee + snapshot.paymentFee,
-        )
+        (line) =>
+          line.beforeReward !== undefined || line.customerPercent !== undefined,
+      )
     )
       return null;
-  } else if (reward) {
-    if (!user || (reward.source !== "feedback" && reward.source !== "customer"))
-      return null;
-    const priced = agreed.reward ? agreed : applyReward(original, award);
-    if (
-      !priced.reward ||
-      reward.source !== priced.reward.source ||
-      reward.percent !== priced.reward.percent ||
-      reward.reason !== priced.reward.reason ||
-      reward.eligible !== priced.reward.eligible ||
-      reward.cents !== priced.reward.cents ||
-      reward.expiresAt !== undefined ||
-      priced.lines.some(
-        (line, i) =>
-          line.cents !== snapshot.lines[i].cents ||
-          line.beforeReward !== snapshot.lines[i].beforeReward ||
-          line.customerPercent !== snapshot.lines[i].customerPercent,
-      ) ||
-      snapshot.total !==
-        priced.lines.reduce(
-          (sum, line) => sum + line.cents,
-          snapshot.deliveryFee + snapshot.paymentFee,
-        )
-    )
-      return null;
-  } else if (
-    snapshot.lines.some(
-      (line) =>
-        line.beforeReward !== undefined || line.customerPercent !== undefined,
-    )
-  )
-    return null;
+  }
   const matches = user
     ? 'SELECT 1 FROM "user" WHERE id=? AND cart=?' +
       (resume ? " AND email=? AND emailVerified IS NOT NULL" : "")
@@ -146,6 +218,7 @@ export async function commitOrder(
       `
     INSERT INTO "order" (id,reference,checkoutKey,owner,snapshot,total,email,phone,userId,delivery,deliveryAddress,materialEstimates)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (${matches})
+    ${studio.grants.length ? "AND (" + studioSnapshot + ")=?" : ""}
     AND (${priceSnapshot})=?
     AND (SELECT json_array(orderId,percent) FROM (${checkoutReward()})) IS ?
     AND ${catalogMatches}
@@ -178,10 +251,13 @@ export async function commitOrder(
       cartOwner,
       JSON.stringify(cart.content),
       ...(resume ? [resume.email] : []),
-      user && !resume ? account : null,
+      ...(studio.grants.length
+        ? [JSON.stringify(studio.grants), JSON.stringify(studio.prices)]
+        : []),
+      user && !resume && !hasStudio ? account : null,
       productIds(cart.content.items),
       priceKey(prices),
-      user && !resume && !agreed.reward ? account : null,
+      user && !resume && !hasStudio && !agreed.reward ? account : null,
       award ? JSON.stringify([award.orderId, award.percent]) : null,
       catalogSnapshot(products),
       ...(offer
@@ -216,6 +292,20 @@ export async function commitOrder(
   const [accepted] = await db.batch([
     insert,
     consume,
+    ...(margins.length
+      ? [
+          db
+            .prepare(
+              `
+      INSERT INTO studioMargin(orderId,itemId,photographerId,galleryId,percent,base,cents)
+      SELECT o.id, j.value ->> '$.itemId', j.value ->> '$.photographerId', j.value ->> '$.galleryId',
+        j.value ->> '$.percent',j.value ->> '$.base',j.value ->> '$.cents'
+      FROM "order" o, json_each(?) j WHERE o.id=?
+    `,
+            )
+            .bind(JSON.stringify(margins), id),
+        ]
+      : []),
     db
       .prepare(
         `INSERT OR IGNORE INTO orderPhoto(objectKey,orderId)

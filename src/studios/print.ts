@@ -1,3 +1,4 @@
+import { studioGrant } from "@/shop/studio-pricing";
 import { printDefaults } from "./offer";
 import { activeProducts } from "@/shop/cart/editor";
 import { readCart, startCart, editCart } from "@/db/cart";
@@ -43,6 +44,7 @@ export async function printSelection(
     );
   if (!(await offer())) return;
   const line = crypto.randomUUID();
+  const grant = studioGrant(current.gallery);
   const bucket = getPhotos();
   const items = [];
   for (let i = 0; i < selected.length; i += 6) {
@@ -63,6 +65,7 @@ export async function printSelection(
           ...photoIdentity(object),
           ...storedCamera(object.customMetadata?.camera),
           gallery: current.gallery.title,
+          studioGrant: grant,
           studio: current.owner.name,
           ...(width && height
             ? { width: Number(width), height: Number(height) }

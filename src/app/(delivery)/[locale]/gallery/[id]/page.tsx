@@ -1,3 +1,4 @@
+import { currentRate } from "@/studios/rates";
 import { printOffer } from "@/studios/offer";
 import { auth } from "@/auth";
 import { rememberRecipient } from "@/studios/recipient";
@@ -20,11 +21,12 @@ export default async function GalleryPage({
   if (!current) notFound();
   const { gallery, owner } = current;
   const locale = (await getLocale()) as Locales;
-  const [photos, products] = await Promise.all([
+  const [photos, products, rate] = await Promise.all([
     originals(id),
     gallery.delivery === "selection"
       ? []
       : activeProducts(locale).catch(() => []),
+    gallery.delivery === "selection" ? null : currentRate(owner.userId),
   ]);
   if (!photos.length) notFound();
   const user = (await auth())?.user;
@@ -43,6 +45,7 @@ export default async function GalleryPage({
         gallery={{
           id,
           title: gallery.title,
+          percent: rate?.mode === "client" ? rate.percent : undefined,
           proof: gallery.delivery === "selection",
           submitted:
             gallery.delivery === "selection" ? gallery.selection : null,

@@ -106,6 +106,7 @@ export async function acceptCheckout(
       quote.catalog,
       quote.award,
       quote.prices,
+      quote.studio,
     );
     if (id) {
       if (resume) await clearResume?.();

@@ -41,10 +41,12 @@ export type Saving = {
 } & (
   | { source?: "reminder" | "feedback"; percent: number }
   | { source: "customer"; percent?: number }
+  | { source: "gallery"; percent?: number }
 );
 export type Line = {
   beforeReward?: number;
   customerPercent?: number;
+  galleryPercent?: number;
   galleryDiscountCents?: number;
   item: OrderItemPayload;
   name: Record<Locales, string>;
