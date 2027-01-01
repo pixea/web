@@ -9,7 +9,7 @@ import {
   listStaffOrders,
 } from "../src/shop/staff-orders.ts";
 import {
-  approvedPhotographer,
+  photographerProfile,
   listGalleries,
 } from "../src/studios/gallery-list.ts";
 import { deadlineLabel } from "../src/studios/deadline.ts";
@@ -200,7 +200,7 @@ export function professionalsServer({ db, connection }) {
             nextPage: list.nextPage,
           };
         },
-        (user) => approvedPhotographer(db, user),
+        (user) => photographerProfile(db, user),
       ),
   );
   return server;

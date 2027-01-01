@@ -30,7 +30,7 @@ import { Problem } from "@/mcp/tools";
 const denied = () =>
   page(
     "Access unavailable",
-    'Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. An approved studio or administrator account is required for those connections.',
+    'Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. Professionals requires the Photographer role. Back Office requires the Admin role.',
     403,
   );
 async function handler(req: Request) {

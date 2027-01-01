@@ -17,11 +17,11 @@ async function fixture(t, name, size) {
     .update(album + "." + host + "." + share)
     .digest("base64url");
   await db
-    .prepare("INSERT INTO user(id,emailVerified) VALUES ('owner',1)")
+    .prepare(
+      "INSERT INTO user(id,emailVerified,roles) VALUES ('owner',1,json_array('customer','photographer'))",
+    )
     .run();
-  await db
-    .prepare("INSERT INTO photographer (userId,enabled) VALUES ('owner',1)")
-    .run();
+  await db.prepare("INSERT INTO photographer (userId) VALUES ('owner')").run();
   await db
     .prepare(
       "INSERT INTO gallery (id,photographerId,title,share,host) VALUES (?,'owner','Valley',?,?)",
@@ -114,7 +114,9 @@ test("500 originals across five free gallery downloads in the Worker", async (t)
   );
   await bucket.delete(keys[499]);
   assert.equal((await read("&part=5")).status, 409);
-  await db.prepare("UPDATE photographer SET enabled=0").run();
+  await db
+    .prepare("UPDATE user SET roles=json_array('customer') WHERE id='owner'")
+    .run();
   assert.equal((await read("&part=1")).status, 404);
 });
 
@@ -217,7 +219,7 @@ test("cancelling a signed-in ZIP leaves the invitation undelivered until a full 
   await db.batch([
     db
       .prepare(
-        "INSERT INTO user(id,email,emailVerified,role) VALUES ('client','client@example.invalid',?,'customer')",
+        "INSERT INTO user(id,email,emailVerified,roles) VALUES ('client','client@example.invalid',?,json_array('customer'))",
       )
       .bind(Date.now()),
     db

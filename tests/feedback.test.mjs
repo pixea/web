@@ -25,11 +25,11 @@ async function setup(t) {
   t.after(close);
   await db
     .prepare(
-      `INSERT INTO user(id,email,emailVerified,role) VALUES
-    ('buyer','buyer@example.invalid',1,'customer'),
-    ('other','other@example.invalid',1,'customer'),
-    ('pending','pending@example.invalid',NULL,'customer'),
-    ('staff','staff@example.invalid',1,'admin')`,
+      `INSERT INTO user(id,email,emailVerified,roles) VALUES
+    ('buyer','buyer@example.invalid',1,json_array('customer')),
+    ('other','other@example.invalid',1,json_array('customer')),
+    ('pending','pending@example.invalid',NULL,json_array('customer')),
+    ('staff','staff@example.invalid',1,json_array('customer','admin'))`,
     )
     .run();
   const order = (

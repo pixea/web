@@ -149,20 +149,24 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   for (const [id, name, role, verified] of [
     ["buyer", "Martina Holá", "customer", 1],
     ["new", "Michal Rybár", "customer", null],
-    ["owner", "Daniel Kováč", "customer", 1],
+    ["owner", "Daniel Kováč", "photographer", 1],
     ["admin", "Nina Urbanová", "admin", 1],
     ["lipa", "Eva Nováková", "admin", 1],
   ])
     await db
       .prepare(
-        "INSERT INTO user(id,name,email,role,emailVerified) VALUES(?,?,?,?,?)",
+        "INSERT INTO user(id,name,email,roles,emailVerified) VALUES(?,?,?,?,?)",
       )
-      .bind(id, name, id + "@example.invalid", role, verified)
+      .bind(
+        id,
+        name,
+        id + "@example.invalid",
+        JSON.stringify(role === "customer" ? ["customer"] : ["customer", role]),
+        verified,
+      )
       .run();
   await db
-    .prepare(
-      "INSERT INTO photographer(userId,enabled,name) VALUES ('owner',1,'Tatry')",
-    )
+    .prepare("INSERT INTO photographer(userId,name) VALUES ('owner','Tatry')")
     .run();
   await db.prepare("UPDATE user SET reminderLocale='sk' WHERE id='lipa'").run();
   const admin = await visit("admin"),

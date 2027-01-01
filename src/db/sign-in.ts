@@ -17,7 +17,6 @@ export async function createUser(user: AdapterUser) {
     .insert(users)
     .values({
       ...user,
-      role: "customer",
       roles: ["customer"],
       reminderLocale: locale === "en" ? "en" : "sk",
     })

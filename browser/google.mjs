@@ -427,7 +427,7 @@ test("verified admins link Google with one email code and keep their role on ano
   const shop = await fixture(t);
   await shop.db
     .prepare(
-      "INSERT INTO user(id,email,role,emailVerified) VALUES('staff',?,'admin',?)",
+      "INSERT INTO user(id,email,roles,emailVerified) VALUES('staff',?,json_array('customer','admin'),?)",
     )
     .bind(email, Date.now())
     .run();
@@ -461,9 +461,7 @@ test("a promoted Gmail customer keeps the same Google login", async (t) => {
   const customer = await first.session();
   assert.deepEqual(customer.roles, ["customer"]);
   await shop.db
-    .prepare(
-      "UPDATE user SET role='admin',roles=json_array('customer','admin') WHERE id=?",
-    )
+    .prepare("UPDATE user SET roles=json_array('customer','admin') WHERE id=?")
     .bind(customer.id)
     .run();
 
@@ -484,7 +482,7 @@ test("reject forged or mismatched identities, unverified admins and changed link
   );
   await shop.db
     .prepare(
-      "INSERT INTO user(id,email,role) VALUES('staff','staff@example.invalid','admin')",
+      "INSERT INTO user(id,email,roles) VALUES('staff','staff@example.invalid',json_array('customer','admin'))",
     )
     .run();
   await shop.db

@@ -118,13 +118,19 @@ test(
       const token = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,roles) VALUES(?,?,?,?)",
         )
         .bind(
           id,
           id + "@example.invalid",
           Date.now(),
-          id === "staff" ? "admin" : "customer",
+          JSON.stringify(
+            id === "staff"
+              ? ["customer", "admin"]
+              : id === "editor"
+                ? ["customer", "photographer"]
+                : ["customer"],
+          ),
         )
         .run();
       await db
@@ -135,9 +141,7 @@ test(
         .run();
       tokens[id] = "authjs.session-token=" + token;
     }
-    await db
-      .prepare("INSERT INTO photographer(userId,enabled) VALUES('editor',1)")
-      .run();
+    await db.prepare("INSERT INTO photographer(userId) VALUES('editor')").run();
     let pageFor;
     if (process.env.PIXEA_MCP_BROWSER === "1") {
       const { chromium } = createRequire(
@@ -451,13 +455,11 @@ test(
       const { picker } = await client.call("upload_photo", args);
       if (pageFor) {
         const page = await pageFor(id, picker);
-        await page
-          .locator("input[name=original]")
-          .setInputFiles({
-            name: "photo.jpg",
-            mimeType: "image/jpeg",
-            buffer: original,
-          });
+        await page.locator("input[name=original]").setInputFiles({
+          name: "photo.jpg",
+          mimeType: "image/jpeg",
+          buffer: original,
+        });
         await page.getByRole("button", { name: "Upload photo" }).click();
         await page.getByRole("heading", { name: "Upload results" }).waitFor();
         await page.close();
@@ -686,6 +688,47 @@ test(
       );
       return state.result;
     };
+    const editRoles = async (roles) => {
+      const { profile } = await staff.call("users", { userId: "editor" });
+      const change = await staff.call("save_user", {
+        userId: profile.id,
+        email: profile.email,
+        updated: profile.updated,
+        roles,
+      });
+      await approve(staff, "staff", change);
+      const updated = await staff.call("users", { userId: "editor" });
+      assert.deepEqual(updated.profile.roles, roles);
+    };
+    assert(!staff.names.includes("approve_professional"));
+    await editRoles(["customer", "photographer", "admin"]);
+    const dualStaff = await connect("staff", "editor");
+    assert(dualStaff.names.includes("users"));
+    assert(!studio.names.includes("users"));
+    assert(!dualStaff.names.includes("save_studio"));
+    const accounts = await staff.call("users", { search: "editor" });
+    assert(JSON.stringify(accounts).includes("photographer"));
+    if (pageFor) {
+      const account = await pageFor("staff", origin + "/en/users/editor");
+      for (const role of ["Admin", "Photographer"])
+        assert(
+          await account
+            .getByRole("checkbox", { name: role, exact: true })
+            .isChecked(),
+        );
+      await account.close();
+    }
+    await editRoles(["customer", "photographer"]);
+    assert.equal(
+      (
+        await fetch(origin + "/mcp/staff", {
+          method: "POST",
+          headers: { ...dualStaff.headers, "content-type": "application/json" },
+          body: "{}",
+        })
+      ).status,
+      401,
+    );
     const logo = await studio.call("save_studio", {
       name: "Test Studio",
       accent: "#223344",
@@ -1271,7 +1314,9 @@ test(
     assert.equal(newKeys.length, 1);
     const stored = await bucket.get(newKeys[0]);
     assert.deepEqual(Buffer.from(await stored.arrayBuffer()), original);
-    await db.prepare("UPDATE user SET role='customer' WHERE id='staff'").run();
+    await db
+      .prepare("UPDATE user SET roles=json_array('customer') WHERE id='staff'")
+      .run();
     const denied = async (server, c) =>
       assert.equal(
         (
@@ -1284,7 +1329,9 @@ test(
         401,
       );
     await denied("staff", staff);
-    await db.prepare("UPDATE photographer SET enabled=0").run();
+    await db
+      .prepare("UPDATE user SET roles=json_array('customer') WHERE id='editor'")
+      .run();
     await denied("professionals", studio);
     await customer.revoke();
     await denied("customer", customer);

@@ -366,7 +366,7 @@
       "photographer": "Brand a studio and share private galleries with clients.",
       "admin": "Manage the shop, orders, users and their roles."
     },
-    "verifiedRequired": "Photographers need a verified email. Remove this role before changing the address.",
+    "verifiedRequired": "This role requires a verified email. Remove it before changing the address.",
     "revoke": "Remove Photographer and permanently disable all shared gallery links?",
     "unverified": "Email unverified",
     "saved": "Saved",

@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { activeStudio } from "@/db/roles";
 import getDb from "@/db";
 import { galleries, galleryPhotos, photographers } from "@/db/schema";
-import { approvedPhotographer } from "./gallery-list";
+import { photographerProfile } from "./gallery-list";
 import { uuidV4 } from "@/utils/uuid";
 
 export async function site() {
@@ -26,7 +26,7 @@ export async function studioUser() {
 }
 
 export async function photographer() {
-  return approvedPhotographer(getDb(), await studioUser());
+  return photographerProfile(getDb(), await studioUser());
 }
 
 export async function managedGallery(id: string) {

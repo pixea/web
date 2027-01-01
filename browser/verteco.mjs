@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -57,10 +58,11 @@ for (const locale of ["sk", "en"])
       const token = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,role) VALUES('staff','staff@example.invalid',?,'admin')",
+          "INSERT INTO user(id,email,emailVerified) VALUES('staff','staff@example.invalid',?)",
         )
         .bind(now)
         .run();
+      await assignRole(db, "staff", "admin");
       await db
         .prepare(
           "INSERT INTO session(sessionToken,userId,expires) VALUES(?,'staff',?)",

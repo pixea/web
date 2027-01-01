@@ -1,21 +1,11 @@
 export const accountRoles = ["customer", "photographer", "admin"] as const;
 export type AccountRole = (typeof accountRoles)[number];
 
-// Customer capabilities belong to every account. Neither elevated role
-// implies the other. Null roles identify records from before the ACL rollout.
-export function assignedRoles(
-  roles: AccountRole[] | null | undefined,
-  legacyRole?: string,
-  legacyStudio = false,
-) {
+// Every account can shop. Only explicit role assignments confer other access.
+export function assignedRoles(roles?: readonly AccountRole[] | null) {
   return accountRoles.filter(
     (role) =>
-      role === "customer" ||
-      (roles != null
-        ? roles.includes(role)
-        : role === "admin"
-          ? legacyRole === "admin"
-          : legacyStudio),
+      role === "customer" || (Array.isArray(roles) && roles.includes(role)),
   );
 }
 
@@ -30,7 +20,6 @@ export function can<T extends Principal>(
   permission: keyof typeof permissions,
 ): user is T & { roles: AccountRole[] } {
   return (
-    !!user?.roles?.includes(permissions[permission]) &&
-    (permission !== "manageGalleries" || user.verified)
+    user?.verified === true && !!user.roles?.includes(permissions[permission])
   );
 }

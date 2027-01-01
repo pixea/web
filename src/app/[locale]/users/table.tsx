@@ -15,14 +15,13 @@ import { ActionState } from "@/lib/utils";
 
 type Row = Pick<
   User,
-  "id" | "email" | "role" | "roles" | "name" | "company" | "created" | "updated"
-> & { verified: Date | null; photographer: boolean | null };
+  "id" | "email" | "roles" | "name" | "company" | "created" | "updated"
+> & { verified: Date | null };
 
 const UsersTable = ({ users }: { users: Row[] }) => {
   const t = useTranslations("Users");
   const role = useTranslations("Header.role");
-  const roles = (user: Row) =>
-    assignedRoles(user.roles, user.role, !!user.photographer);
+  const roles = (user: Row) => assignedRoles(user.roles);
 
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteUserAction,

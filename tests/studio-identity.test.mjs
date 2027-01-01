@@ -12,7 +12,7 @@ import {
 } from "../src/studios/identity.ts";
 import { contrast } from "../src/components/shop/contrast.ts";
 
-test("session and raw D1 checks agree for legacy and explicit roles, even when old flags disagree", () => {
+test("session and raw D1 checks agree and ignore legacy flags even when roles are null", () => {
   const db = new DatabaseSync(":memory:");
   db.exec(
     "CREATE TABLE user(id, role, roles, emailVerified); CREATE TABLE photographer(userId, enabled); INSERT INTO user VALUES (1,NULL,NULL,NULL); INSERT INTO photographer VALUES (1,0)",
@@ -35,12 +35,11 @@ test("session and raw D1 checks agree for legacy and explicit roles, even when o
             );
             db.prepare("UPDATE photographer SET enabled=?").run(enabled);
             const account = {
-              roles: assignedRoles(roles, role, !!enabled),
+              roles: assignedRoles(roles),
               verified,
             };
-            const admin = roles ? roles.includes("admin") : role === "admin";
-            const photographer =
-              verified && (roles ? roles.includes("photographer") : !!enabled);
+            const admin = verified && !!roles?.includes("admin");
+            const photographer = verified && !!roles?.includes("photographer");
             assert.equal(can(account, "backOffice"), admin);
             assert.equal(can(account, "manageGalleries"), photographer);
             const row = db

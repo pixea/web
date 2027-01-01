@@ -127,20 +127,35 @@ export async function runPreview(
     });
     cleanup.unshift(() => api(access + "/policies/" + policy.id, "DELETE"));
     if (suite === "roles") {
-      for (const role of ["customer", "admin"]) {
+      for (const [role, roles] of Object.entries({
+        customer: ["customer"],
+        admin: ["customer", "admin"],
+        photographer: ["customer", "photographer"],
+        both: ["customer", "photographer", "admin"],
+      })) {
         const id = crypto.randomUUID(),
           email = "browser-" + id + "@example.invalid";
         sessions[role] = crypto.randomUUID();
+        if (roles.includes("photographer"))
+          cleanup.push(() =>
+            sql(
+              "DELETE FROM photographer WHERE userId IN (SELECT id FROM user WHERE id=? AND email=?)",
+              id,
+              email,
+            ),
+          );
         cleanup.push(() =>
           sql("DELETE FROM user WHERE id=? AND email=?", id, email),
         );
         await sql(
-          "INSERT INTO user(id,email,name,role) VALUES(?,?,?,?)",
+          "INSERT INTO user(id,email,name,roles,emailVerified) VALUES(?,?,?,?,1)",
           id,
           email,
           "Pixea test " + role,
-          role,
+          JSON.stringify(roles),
         );
+        if (roles.includes("photographer"))
+          await sql("INSERT INTO photographer(userId) VALUES(?)", id);
         await sql(
           "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
           sessions[role],

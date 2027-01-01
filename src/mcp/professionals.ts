@@ -51,7 +51,7 @@ export const professionalTools = [
   ),
   tool(
     "studio",
-    "Read approved studio branding, URL and capacity.",
+    "Read your studio branding, URL and capacity.",
     {},
     "read",
     async (_, c) => {

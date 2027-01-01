@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -16,16 +17,11 @@ test("an admin changes the shop's details in one place", async (t) => {
   const { db, origin } = shop;
   async function signIn(id, role, photographer) {
     await db
-      .prepare(
-        "INSERT INTO user(id,email,emailVerified,role,name) VALUES(?,?,1,?,?)",
-      )
-      .bind(id, id + "@example.invalid", role, "Eva " + id)
+      .prepare("INSERT INTO user(id,email,emailVerified,name) VALUES(?,?,1,?)")
+      .bind(id, id + "@example.invalid", "Eva " + id)
       .run();
-    if (photographer)
-      await db
-        .prepare("INSERT INTO photographer(userId,enabled) VALUES(?,1)")
-        .bind(id)
-        .run();
+    await assignRole(db, id, role);
+    if (photographer) await assignRole(db, id, "photographer");
     const token = crypto.randomUUID();
     await db
       .prepare("INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)")

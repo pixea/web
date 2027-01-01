@@ -71,14 +71,14 @@ export async function sampleShop() {
     await db.insert(schema.users).values(
       ["professionals", "other", "staff"].map((id) => ({
         id,
-        role: id === "staff" ? "admin" : "customer",
+        roles:
+          id === "staff" ? ["customer", "admin"] : ["customer", "photographer"],
         emailVerified: new Date(),
       })),
     );
     await db.insert(schema.photographers).values(
       ["professionals", "other"].map((userId) => ({
         userId,
-        enabled: true,
         logo: "private-logo",
       })),
     );

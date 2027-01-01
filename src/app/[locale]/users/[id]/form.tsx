@@ -13,7 +13,10 @@ import { useTranslations } from "next-intl";
 import type { User } from "@/db/schema";
 import { saveUserAction } from "../actions";
 
-type Profile = Omit<User, "cart" | "created" | "emailVerified" | "roles"> & {
+type Profile = Omit<
+  User,
+  "cart" | "created" | "emailVerified" | "role" | "roles"
+> & {
   roles: AccountRole[];
 };
 const icons = {
@@ -92,9 +95,7 @@ export default function UserForm({
           {accountRoles.map((key) => {
             const Icon = icons[key];
             const active = selected.includes(key);
-            const locked =
-              key === "customer" ||
-              (key === "photographer" && !available && !active);
+            const locked = key === "customer" || (!available && !active);
             return (
               <label
                 key={key}
@@ -123,7 +124,7 @@ export default function UserForm({
                 <span className="mt-2 block font-normal text-gray-11">
                   {t("permissions." + key)}
                 </span>
-                {key === "photographer" && !available && (
+                {key !== "customer" && !available && (
                   <span className="mt-1 block text-red-11">
                     {t("verifiedRequired")}
                   </span>
@@ -205,7 +206,7 @@ export default function UserForm({
         <Button
           type="submit"
           size="3"
-          disabled={saved || (!available && selected.includes("photographer"))}
+          disabled={saved || (!available && selected.length > 1)}
           loading={pending}
         >
           {t(saved ? "saved" : "save")}
