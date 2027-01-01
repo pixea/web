@@ -187,6 +187,7 @@ export const actions = {
     },
     "app/api/staff/feedback/route": { GET: "feedback_report" },
     "shop/staff-note-actions": { saveNote: "save_team_note" },
+    "app/api/staff/customers/route": { GET: "users" },
     "app/api/staff/orders/route": { GET: "pending_orders order_history" },
     "app/api/staff/search/route": { POST: "search_shop" },
     "app/api/staff/labels/route": { GET: "dispatch_queue" },

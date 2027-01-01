@@ -8,6 +8,8 @@ import { TextField } from "@radix-ui/themes";
 import type { Product } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
 import { money, percentage } from "@/shop/copy";
+import { MarginLevel } from "@/components/margin-level";
+import type { Preferences } from "@/shop/settings/preferences";
 import { priceExample, type CustomerPrice } from "@/shop/customer-prices";
 import { saveCustomerPrice } from "@/shop/save-price";
 
@@ -18,11 +20,13 @@ export default function Prices({
   products,
   prices,
   verified,
+  limits,
 }: {
   user: string;
   products: Product[];
   prices: CustomerPrice[];
   verified: boolean;
+  limits: Preferences["margin"];
 }) {
   const locale = useLocale() as Locales;
   const t = useTranslations("CustomerPrice");
@@ -33,11 +37,70 @@ export default function Prices({
   return (
     <section
       id="prices"
-      className="card my-8 !gap-4 text-sm font-medium [&_input]:font-normal"
+      className="card !gap-4 text-sm font-medium [&_input]:font-normal"
     >
       <h2>{t("title")}</h2>
       {!verified && (
         <p className="font-normal text-gray-11">{t("verification")}</p>
+      )}
+      {prices.length > 0 && (
+        <ul className="font-normal">
+          {prices.map((rate) => {
+            const item = products.find((p) => p.id === rate.productId);
+            if (!item) return null;
+            const size = Math.max(
+              0,
+              item.size.options.findIndex((s) => s.common),
+            );
+            const example = priceExample(
+              item,
+              size,
+              startOptions(item),
+              Math.max(1, item.files.min ?? 1),
+              rate.percent,
+            );
+            return (
+              <li
+                key={rate.productId}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--line)] py-3 text-[0.9375rem]"
+              >
+                <div className="min-w-0 flex-1 basis-40">
+                  <strong className="font-semibold">{item.name[locale]}</strong>
+                  <span className="block text-sm text-[var(--muted)]">
+                    {item.size.options[size]?.dimensions
+                      .map((mm) => mm / 10)
+                      .join(" × ")}{" "}
+                    cm
+                  </span>
+                </div>
+                <span className="tabular-nums">
+                  −{percentage(rate.percent, locale)}
+                </span>
+                {example?.net !== undefined && (
+                  <span className="tabular-nums">
+                    <s className="text-sm text-[var(--muted)]">
+                      {money(example.gross!, locale)}
+                    </s>{" "}
+                    <strong>{money(example.net, locale)}</strong>
+                  </span>
+                )}
+                {!!example?.net && example.cost !== undefined && (
+                  <MarginLevel
+                    ratio={(example.net - example.cost) / example.net}
+                    limits={limits}
+                  />
+                )}
+                <Action
+                  type="button"
+                  aria-pressed={rate.productId === product?.id}
+                  onClick={() => setId(rate.productId)}
+                >
+                  {t("change")}
+                </Action>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {product && (
         <>
@@ -74,6 +137,16 @@ export default function Prices({
   );
 }
 
+const startOptions = (product: Product) =>
+  product.configuration.map(
+    (field) =>
+      field.default ||
+      (field.type === "radio-card" && field.required
+        ? field.options[0]?.id
+        : "") ||
+      "",
+  );
+
 function PriceForm({
   user,
   product,
@@ -101,16 +174,7 @@ function PriceForm({
       product.size.options.findIndex((s) => s.common),
     ),
   );
-  const [options, setOptions] = useState(
-    product.configuration.map(
-      (field) =>
-        field.default ||
-        (field.type === "radio-card" && field.required
-          ? field.options[0]?.id
-          : "") ||
-        "",
-    ),
-  );
+  const [options, setOptions] = useState(startOptions(product));
   const example = priceExample(
     product,
     size,

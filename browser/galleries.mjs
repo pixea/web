@@ -149,18 +149,18 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await admin.goto("/sk");
   await admin.getByRole("button", { name: /Účet/ }).click();
   await admin.getByRole("menuitem", { name: "Administrácia" }).click();
-  await admin.getByRole("link", { name: "Používatelia" }).click();
+  await admin.getByRole("link", { name: "Zákazníci" }).click();
   await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");
   async function setRole(id, grant) {
-    await access(id).getByRole("link", { name: "Edit" }).click();
+    await access(id).getByRole("link").first().click();
     const box = admin.getByRole("checkbox", {
       name: "Photographer",
       exact: true,
     });
     await box.setChecked(grant);
     if (!grant) admin.once("dialog", (dialog) => dialog.accept());
-    await button(admin.locator("main form").first(), "Save").click();
+    await button(admin.locator("#profile form"), "Save").click();
     await button(admin, "Saved").waitFor();
     await admin.goto("/en/users");
     assert.equal(

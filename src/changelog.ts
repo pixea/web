@@ -27,6 +27,24 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.15.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "users",
+        kind: "improved",
+        sk: "Používatelia sa volajú Zákazníci. Vidíte, koľko a kedy naposledy objednali, máte skupiny, export a tlačidlo Napísať.",
+        en: "Users are now called Customers. See how much and when they last ordered, with groups, an export and a Write button.",
+      },
+      {
+        area: "users",
+        kind: "new",
+        sk: "Detail zákazníka ukazuje objednávky, zaplatenú sumu, čo ešte má zaplatiť, dohodnuté ceny s maržou a poznámku pre tím.",
+        en: "Customer details show orders, what they paid and still owe, agreed prices with their margin, and a team note.",
+      },
+    ],
+  },
+  {
     version: "0.14.0",
     date: "2027-01-01",
     changes: [

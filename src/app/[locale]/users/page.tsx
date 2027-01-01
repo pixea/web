@@ -1,45 +1,89 @@
-import { PageHeading } from "@/components/workspace-ui";
+import { Action, PageHeading } from "@/components/workspace-ui";
 import { can } from "@/lib/acl";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
-import UsersTable from "./table";
-import getDb from "@/db";
-import { users as usersSchema } from "@/db/schema";
-import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { mcpMember } from "@/db/permissions";
-import { desc, sql } from "drizzle-orm";
+import { auth } from "@/auth";
+import getDb from "@/db";
+import { Link } from "@/i18n/navigation";
+import {
+  customerList,
+  groups,
+  inGroup,
+  quietDays,
+  type Group,
+} from "@/shop/customers";
+import UsersTable from "./table";
 
-const UsersPage = async () => {
+export default async function UsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ group?: string }>;
+}) {
   const locale = await getLocale();
-  const session = await auth();
-  if (!can(session?.user, "backOffice")) {
+  if (!can((await auth())?.user, "backOffice"))
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/users`)}`);
-  }
-
+  const sk = locale === "sk";
   const t = await getTranslations("Users");
-
-  const users = await getDb()
-    .select({
-      id: usersSchema.id,
-      name: usersSchema.name,
-      company: usersSchema.company,
-      email: usersSchema.email,
-      roles: usersSchema.roles,
-      created: usersSchema.created,
-      updated: usersSchema.updated,
-      verified: usersSchema.emailVerified,
-      mcpBeta: sql.raw(mcpMember).mapWith(Boolean),
-    })
-    .from(usersSchema)
-    .orderBy(desc(usersSchema.created));
-
+  const { group: asked } = await searchParams;
+  const group: Group = groups.find((value) => value === asked) ?? "all";
+  const customers = await customerList(getDb().$client);
+  const names: Record<Group, string> = sk
+    ? {
+        all: "Všetci",
+        pro: "Fotografi",
+        returning: "Vracajúci sa",
+        quiet: "Dlho neobjednali",
+        team: "Tím",
+      }
+    : {
+        all: "All",
+        pro: "Photographers",
+        returning: "Returning",
+        quiet: "Quiet",
+        team: "Team",
+      };
   return (
     <Container className="w-full" mt="5">
-      <PageHeading title={t("title")} />
-      <UsersTable users={users} />
+      <PageHeading title={t("title")}>
+        <Action asChild>
+          <a
+            href={
+              "/api/staff/customers?" + new URLSearchParams({ group, locale })
+            }
+            download
+          >
+            {sk ? "Exportovať" : "Export"}
+          </a>
+        </Action>
+      </PageHeading>
+      <nav aria-label={sk ? "Skupiny" : "Groups"} className="tabs mt-4">
+        {groups.map((value) => (
+          <Link
+            key={value}
+            prefetch={false}
+            href={{
+              pathname: "/users",
+              query: value === "all" ? {} : { group: value },
+            }}
+            aria-current={value === group ? "page" : undefined}
+          >
+            {names[value]}{" "}
+            {customers.filter((item) => inGroup(item, value)).length}
+          </Link>
+        ))}
+      </nav>
+      {group === "quiet" && (
+        <p className="mt-4 text-[var(--muted)]">
+          {sk
+            ? `Posledná objednávka je staršia ako ${quietDays} dní.`
+            : `Their last order is over ${quietDays} days old.`}
+        </p>
+      )}
+      <UsersTable
+        key={group}
+        users={customers.filter((item) => inGroup(item, group))}
+      />
     </Container>
   );
-};
-
-export default UsersPage;
+}

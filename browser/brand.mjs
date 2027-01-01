@@ -242,7 +242,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await box.check();
   await both(admin, "roles", false);
   async function saveRoles() {
-    await btn(admin.locator("main form").first(), "Save").click();
+    await btn(admin.locator("#profile form"), "Save").click();
     await btn(admin, "Saved").waitFor();
   }
   await saveRoles();

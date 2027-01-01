@@ -34,7 +34,7 @@
       "account": "Account",
       "orders": "Orders",
       "products": "Products",
-      "users": "Users",
+      "users": "Customers",
       "settings": "Settings",
       "dashboard": "Administration",
       "studio": "Studio",
@@ -350,7 +350,7 @@
     "plain": "Use plain text"
   },
   "Users": {
-    "title": "User administration",
+    "title": "Customers",
     "name": "Name",
     "company": "Company",
     "email": "Email",
@@ -1060,6 +1060,7 @@
     "empty": "No feedback waiting for review."
   },
   "CustomerPrice": {
+    "change": "Change",
     "verification": "You can set a discount once the customer verifies their email.",
     "title": "Customer prices",
     "product": "Product",
@@ -1138,7 +1139,7 @@
     "feedback": "Feedback",
     "materials": "Materials",
     "products": "Products",
-    "users": "Users",
+    "users": "Customers",
     "accounting": "Accounting",
     "margin": "Margin",
     "rewards": "Rewards",
@@ -1177,7 +1178,7 @@
       "messages": "Messages and emails",
       "feedback": "Feedback",
       "products": "Products",
-      "users": "Users",
+      "users": "Customers",
       "finance": "Finance",
       "settings": "Settings",
       "galleries": "Galleries",

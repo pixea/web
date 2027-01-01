@@ -34,7 +34,7 @@
       "account": "Účet",
       "orders": "Objednávky",
       "products": "Produkty",
-      "users": "Používatelia",
+      "users": "Zákazníci",
       "settings": "Nastavenia",
       "dashboard": "Administrácia",
       "studio": "Štúdio",
@@ -350,7 +350,7 @@
     "plain": "Použiť čistý text"
   },
   "Users": {
-    "title": "Administrácia používateľov",
+    "title": "Zákazníci",
     "name": "Meno",
     "company": "Právnická osoba",
     "email": "E-mail",
@@ -1060,6 +1060,7 @@
     "empty": "Na kontrolu nečakajú žiadne hodnotenia."
   },
   "CustomerPrice": {
+    "change": "Upraviť",
     "verification": "Zľavu môžete nastaviť po overení e-mailovej adresy zákazníka.",
     "title": "Individuálne ceny",
     "product": "Produkt",
@@ -1138,7 +1139,7 @@
     "feedback": "Hodnotenia",
     "materials": "Materiál",
     "products": "Produkty",
-    "users": "Používatelia",
+    "users": "Zákazníci",
     "accounting": "Účtovníctvo",
     "margin": "Marža",
     "rewards": "Odmeny",
@@ -1177,7 +1178,7 @@
       "messages": "Správy a e-maily",
       "feedback": "Hodnotenia",
       "products": "Produkty",
-      "users": "Používatelia",
+      "users": "Zákazníci",
       "finance": "Financie",
       "settings": "Nastavenia",
       "galleries": "Galérie",

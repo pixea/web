@@ -321,7 +321,7 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
   const access = main
     .getByRole("row")
     .filter({ hasText: "customer@example.invalid" });
-  await access.getByRole("link", { name: "Upraviť" }).click();
+  await access.getByRole("link").first().click();
   await main.getByRole("checkbox", { name: "Fotograf", exact: true }).check();
   await main.getByRole("button", { name: "Uložiť", exact: true }).click();
   await main.getByRole("button", { name: "Uložené", exact: true }).waitFor();
@@ -337,8 +337,7 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
   );
   await admin.setViewportSize({ width: 390, height: 900 });
   await search.fill("MAYA");
-  const edit = main.getByRole("link", { name: "Upraviť" });
-  await edit.click();
+  await main.locator("tbody a").first().click();
   await admin.waitForURL("**/sk/pouzivatelia/customer");
   await capture("account-sk");
   const before = await user();
@@ -380,9 +379,10 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
     .waitFor();
   await capture("users-dark");
   await search.fill("guest@");
+  await main.locator("tbody a").first().click();
   await remove.click();
   await modal.getByRole("button", { name: "Delete" }).click();
-  await modal.waitFor({ state: "hidden" });
+  await admin.waitForURL("**/en/users");
   assert.equal(
     await db.prepare("SELECT count(*) FROM user").first("count(*)"),
     2,

@@ -2,7 +2,13 @@ import { payments, tabs, type Filters } from "./order-list";
 
 export type OrderQuery = Partial<
   Record<
-    "stage" | "history" | "product" | "delivery" | "payment" | "page",
+    | "stage"
+    | "history"
+    | "product"
+    | "customer"
+    | "delivery"
+    | "payment"
+    | "page",
     string
   >
 >;
@@ -16,6 +22,10 @@ export function orderFilters(query: OrderQuery): Filters {
     product:
       typeof query.product === "string" && query.product.length <= 100
         ? query.product || undefined
+        : undefined,
+    customer:
+      typeof query.customer === "string" && query.customer.length <= 100
+        ? query.customer || undefined
         : undefined,
     delivery: ["courier", "zbox", "personal"].find(
       (value) => value === query.delivery,

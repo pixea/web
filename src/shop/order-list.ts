@@ -5,12 +5,14 @@ import { sequence, stages, type Status } from "./sequence.ts";
 
 /* The order list staff work from: one tab per stage, filters and details. */
 
-export const tabs = ["open", ...sequence, "cancelled"] as const;
+export const tabs = ["open", ...sequence, "cancelled", "any"] as const;
 export type Tab = (typeof tabs)[number];
 export const payments = ["paid", "unpaid", "collection"] as const;
 export type Filters = {
   tab: Tab;
   product?: string;
+  /** One account. */
+  customer?: string;
   delivery?: string;
   payment?: (typeof payments)[number];
 };
@@ -41,10 +43,11 @@ export type ListRow = {
 const accepted =
   "o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL";
 
-function where({ tab, product, delivery, payment }: Filters) {
+function where({ tab, product, customer, delivery, payment }: Filters) {
   const sql = [accepted];
   const params: string[] = [];
-  if (tab === "cancelled") sql.push("o.cancelledAt IS NOT NULL");
+  if (tab === "any") sql.push("1");
+  else if (tab === "cancelled") sql.push("o.cancelledAt IS NOT NULL");
   else {
     sql.push("o.cancelledAt IS NULL");
     if (tab === "open")
@@ -59,6 +62,10 @@ function where({ tab, product, delivery, payment }: Filters) {
       "EXISTS (SELECT 1 FROM json_each(o.snapshot,'$.lines') l WHERE json_extract(l.value,'$.item.productId')=?)",
     );
     params.push(product);
+  }
+  if (customer) {
+    sql.push("o.userId=?");
+    params.push(customer);
   }
   if (delivery) {
     sql.push("json_extract(o.snapshot,'$.checkout.delivery')=?");
@@ -78,7 +85,7 @@ export async function orderList(
   { page = 1, size = listSize, corrections = false, now = Date.now() } = {},
 ) {
   const { sql, params } = where(filters);
-  const closed = filters.tab === "delivered" || filters.tab === "cancelled";
+  const closed = ["delivered", "cancelled", "any"].includes(filters.tab);
   const sort = (table: string) =>
     closed
       ? `${table}.created DESC,${table}.id DESC`
@@ -133,11 +140,16 @@ export async function orderList(
 
 /** How many open orders are in each stage. Finished ones only keep growing,
  *  so nobody needs their number. */
-export async function stageCounts(db: D1Database) {
+export async function stageCounts(
+  db: D1Database,
+  filters: Omit<Filters, "tab"> = {},
+) {
+  const { sql, params } = where({ ...filters, tab: "open" });
   const { results } = await db
     .prepare(
-      `SELECT o.status,count(*) n FROM "order" o WHERE ${where({ tab: "open" }).sql} GROUP BY o.status`,
+      `SELECT o.status,count(*) n FROM "order" o WHERE ${sql} GROUP BY o.status`,
     )
+    .bind(...params)
     .all<{ status: Order["status"]; n: number }>();
   const counts: Partial<Record<Tab, number>> = { open: 0 };
   for (const { status, n } of results) {

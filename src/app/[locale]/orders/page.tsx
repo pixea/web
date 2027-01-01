@@ -37,14 +37,17 @@ export default async function OrdersPage({
   const db = getDb();
   const [{ rows, next }, counts, products] = await Promise.all([
     orderList(db.$client, filters, locale, { page, corrections: enabled() }),
-    stageCounts(db.$client),
+    stageCounts(db.$client, filters),
     db.query.products.findMany({ columns: { id: true, name: true } }),
   ]);
   const t = staff[locale];
   const { tab, ...narrow } = filters;
   const narrowed = Object.values(narrow).some(Boolean);
   const stage = (value: string) => (value === "open" ? undefined : value);
+  // Across all stages only when coming from one customer.
+  const shownTabs = tabs.filter((value) => value !== "any" || narrow.customer);
   const names = {
+    any: sk ? "Všetky" : "All",
     ...copy[locale].status,
     open: sk ? "Otvorené" : "Open",
     prepared: sk ? "Pripravené" : "Ready",
@@ -72,7 +75,7 @@ export default async function OrdersPage({
       </PageHeading>
       <OrderSearch locale={locale}>
         <nav aria-label={t.stage} className="tabs mt-4">
-          {tabs.map((value) => (
+          {shownTabs.map((value) => (
             <Link
               key={value}
               prefetch={false}
@@ -92,6 +95,11 @@ export default async function OrdersPage({
             .map(({ id, name }) => ({ id, name: name[locale] }))
             .sort((a, b) => a.name.localeCompare(b.name, locale))}
         />
+        {narrow.customer && rows[0] && (
+          <p className="mb-3 font-semibold">
+            {(sk ? "Zákazník: " : "Customer: ") + rows[0].name}
+          </p>
+        )}
         {rows.length ? (
           <OrdersTable
             key={tab}

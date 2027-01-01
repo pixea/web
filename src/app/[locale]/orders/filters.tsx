@@ -4,7 +4,12 @@ import { useTransition } from "react";
 import { Action } from "@/components/workspace-ui";
 import { useRouter } from "@/i18n/navigation";
 
-type Value = { product?: string; delivery?: string; payment?: string };
+type Value = {
+  product?: string;
+  customer?: string;
+  delivery?: string;
+  payment?: string;
+};
 
 export function Filters({
   value,

@@ -90,6 +90,7 @@ import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
 import { reviewQueue } from "@/shop/feedback";
+import { customerDetail } from "@/shop/customers";
 import { readNote } from "@/shop/staff-note";
 import { saveNote } from "@/shop/staff-note-actions";
 import { staffSearch } from "@/shop/staff-search";
@@ -1043,13 +1044,14 @@ export const adminTools = [
   ),
   tool(
     "users",
-    "List accounts or inspect a specific user with roles, MCP beta membership, studio and agreed prices.",
+    "List accounts or inspect a specific user with roles, MCP beta membership, studio, agreed prices, orders, what they paid and still owe.",
     { userId: id.optional(), page, search: optional },
     "read",
     async (a) => {
       if (a.userId)
         return {
           profile: await getUser(a.userId),
+          summary: await customerDetail(db(), a.userId),
           studio: await getDb().query.photographers.findFirst({
             columns: { logo: false },
             where: eq(photographers.userId, a.userId),
