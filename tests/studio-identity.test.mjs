@@ -12,10 +12,10 @@ import {
 } from "../src/studios/identity.ts";
 import { contrast } from "../src/components/shop/contrast.ts";
 
-test("session and raw D1 checks agree and ignore legacy flags even when roles are null", () => {
+test("session and D1 both require explicit roles even when a studio exists", () => {
   const db = new DatabaseSync(":memory:");
   db.exec(
-    "CREATE TABLE user(id, role, roles, emailVerified); CREATE TABLE photographer(userId, enabled); INSERT INTO user VALUES (1,NULL,NULL,NULL); INSERT INTO photographer VALUES (1,0)",
+    "CREATE TABLE user(id, role, roles, emailVerified); CREATE TABLE photographer(userId); INSERT INTO user VALUES (1,NULL,NULL,NULL); INSERT INTO photographer VALUES (1)",
   );
   try {
     for (const roles of [
@@ -26,30 +26,28 @@ test("session and raw D1 checks agree and ignore legacy flags even when roles ar
       ["customer", "admin", "photographer"],
     ]) {
       for (const role of ["customer", "admin"])
-        for (const enabled of [0, 1])
-          for (const verified of [false, true]) {
-            db.prepare("UPDATE user SET role=?, roles=?, emailVerified=?").run(
-              role,
-              roles && JSON.stringify(roles),
-              verified ? 1 : null,
-            );
-            db.prepare("UPDATE photographer SET enabled=?").run(enabled);
-            const account = {
-              roles: assignedRoles(roles),
-              verified,
-            };
-            const admin = verified && !!roles?.includes("admin");
-            const photographer = verified && !!roles?.includes("photographer");
-            assert.equal(can(account, "backOffice"), admin);
-            assert.equal(can(account, "manageGalleries"), photographer);
-            const row = db
-              .prepare(
-                `SELECT ${adminAccess} AS staff, ${studioAccess} AS studio FROM user JOIN photographer p ON user.id=p.userId`,
-              )
-              .get();
-            assert.equal(!!row.staff, admin);
-            assert.equal(!!row.studio, photographer);
-          }
+        for (const verified of [false, true]) {
+          db.prepare("UPDATE user SET role=?, roles=?, emailVerified=?").run(
+            role,
+            roles && JSON.stringify(roles),
+            verified ? 1 : null,
+          );
+          const account = {
+            roles: assignedRoles(roles),
+            verified,
+          };
+          const admin = verified && !!roles?.includes("admin");
+          const photographer = verified && !!roles?.includes("photographer");
+          assert.equal(can(account, "backOffice"), admin);
+          assert.equal(can(account, "manageGalleries"), photographer);
+          const row = db
+            .prepare(
+              `SELECT ${adminAccess} AS staff, ${studioAccess} AS studio FROM user JOIN photographer p ON user.id=p.userId`,
+            )
+            .get();
+          assert.equal(!!row.staff, admin);
+          assert.equal(!!row.studio, photographer);
+        }
     }
     assert.equal(can({ verified: true }, "manageGalleries"), false);
     assert.equal(can(null, "backOffice"), false);

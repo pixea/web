@@ -456,8 +456,6 @@ export const photographers = sqliteTable("photographer", {
   userId: text()
     .primaryKey()
     .references(() => users.id),
-  // Retained for the one-time backfill. This profile confers no permissions.
-  enabled: integer({ mode: "boolean" }).notNull().default(false),
   slug: text().unique(),
   name: text(),
   accent: text(),
