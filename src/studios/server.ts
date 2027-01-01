@@ -1,3 +1,4 @@
+import { studioSite } from "./hosts";
 import { caller } from "@/lib/request-actor";
 import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -11,13 +12,11 @@ import { uuidV4 } from "@/utils/uuid";
 
 export async function site() {
   const host = (await headers()).get("host")?.toLowerCase();
-  const local = host?.match(/^(?:[a-z0-9-]+\.)?(localhost(?::\d+)?)$/);
-  const root =
-    local?.[1] ??
-    (process.env.PIXEA_ENVIRONMENT === "preview" && host === "dev.pixea.sk"
-      ? host
-      : new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host);
-  return { host, root, protocol: local ? "http://" : "https://" };
+  return studioSite(
+    host,
+    process.env.PIXEA_ENVIRONMENT,
+    process.env.PIXEA_MAIL_ORIGIN,
+  );
 }
 
 export async function studioUser() {

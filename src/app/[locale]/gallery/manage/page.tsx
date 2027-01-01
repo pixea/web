@@ -30,7 +30,7 @@ export default async function GalleriesPage({
   const { owner, galleries: list } = result;
   const locale = await getLocale();
   const sk = locale === "sk";
-  const { root } = await site();
+  const { root, domain, preview } = await site();
   const settings = (await searchParams).view === "studio";
   const tab =
     "flex items-center gap-2 py-3 px-1 border-b-2 border-transparent text-gray-11 aria-[current]:border-blue-9 aria-[current]:text-blue-11";
@@ -53,7 +53,7 @@ export default async function GalleriesPage({
           </h1>
           {owner.slug && (
             <p className="mt-1 break-all text-gray-11">
-              {owner.slug}.{root}
+              {owner.slug}.{domain}
             </p>
           )}
         </div>
@@ -79,7 +79,8 @@ export default async function GalleriesPage({
       {settings ? (
         <Studio
           sk={sk}
-          root={root}
+          root={domain}
+          preview={preview}
           slug={owner.slug}
           name={owner.name}
           accent={owner.accent}
@@ -119,9 +120,7 @@ export default async function GalleriesPage({
               <span className="min-w-0 break-words">
                 {sk ? "Súkromný odkaz na " : "Private link on "}
                 <strong>
-                  {owner.slug && root !== "dev.pixea.sk"
-                    ? owner.slug + "."
-                    : ""}
+                  {owner.slug && !preview ? owner.slug + "." : ""}
                   {root}
                 </strong>
               </span>

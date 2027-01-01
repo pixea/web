@@ -31,6 +31,7 @@ type Props = Identity & {
   sk: boolean;
   slug: string | null;
   root: string;
+  preview: boolean;
   name: string | null;
   logo: boolean;
 };
@@ -193,13 +194,19 @@ export default function Studio(props: Props) {
             <p className="mb-1 font-medium">
               {sk ? "Adresa štúdia" : "Studio address"}
             </p>
-            <a
-              className="text-link break-all"
-              href={`//${slug}.${root}/${sk ? "sk" : "en"}`}
-            >
-              {slug}.{root}{" "}
-              <ArrowUpRightIcon className="inline size-4" aria-hidden />
-            </a>
+            {props.preview ? (
+              <span className="break-all">
+                {slug}.{root}
+              </span>
+            ) : (
+              <a
+                className="text-link break-all"
+                href={`//${slug}.${root}/${sk ? "sk" : "en"}`}
+              >
+                {slug}.{root}{" "}
+                <ArrowUpRightIcon className="inline size-4" aria-hidden />
+              </a>
+            )}
           </div>
         ) : (
           <label className="grid gap-1.5 font-medium">

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { studioSite } from "../src/studios/hosts.ts";
 import { assignedRoles, can } from "../src/lib/acl.ts";
 import { adminAccess, studioAccess } from "../src/db/permissions.ts";
 import {
@@ -130,4 +131,29 @@ test("brand controls and links keep contrast with pale, saturated and dark artwo
     assert.ok(contrast(s["--studio-bright"], s["--studio-dark"]) >= 7);
     assert.ok(!s["--studio-accent"].includes(";"));
   }
+});
+
+test("only known preview hosts can manage studios on a protected preview deployment", () => {
+  for (const host of [
+    "dev.pixea.sk",
+    "e127abc7.pixea.sk",
+    "e127abc7-pixea-production.duras.workers.dev",
+    "codex-photographer-roles-8c24db101f.pixea.sk",
+  ]) {
+    const site = studioSite(host, "preview");
+    assert.equal(site.preview, true);
+    assert.equal(site.root, host);
+    assert.equal(site.domain, "pixea.sk");
+    assert.equal(studioSite(host, "production").root, "pixea.sk");
+  }
+  for (const host of [
+    "lipa.pixea.sk",
+    "e127abc7.pixea.sk.other.com",
+    "dev.other.com",
+    "e127abc7-pixea-production.other.workers.dev",
+  ]) {
+    assert.equal(studioSite(host, "preview").preview, false);
+    assert.notEqual(studioSite(host, "preview").root, host);
+  }
+  assert.equal(studioSite("lipa.localhost:8787").root, "localhost:8787");
 });
