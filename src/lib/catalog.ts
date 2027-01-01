@@ -5,6 +5,7 @@ import getDb from "@/db";
 import { products } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
 import {
+  storefrontName,
   hasListing,
   hasPrintSizes,
   hasPrintPrice,
@@ -30,9 +31,9 @@ const activeProducts = cache(async () => {
     .where(eq(products.status, "active"))
     .orderBy(desc(products.created), products.id);
 
-  return rows.filter(
-    (product) => hasListing(product, locale) && hasPrintSizes(product),
-  );
+  return rows
+    .map((row) => ({ ...row, name: storefrontName(row.name) }))
+    .filter((product) => hasListing(product, locale) && hasPrintSizes(product));
 });
 
 export const getCatalog = cache(async () =>

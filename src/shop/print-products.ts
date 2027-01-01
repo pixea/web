@@ -3,6 +3,13 @@ import type getDb from "@/db";
 import { products, type Product } from "../db/schema.ts";
 import type { Locales } from "@/i18n/locales";
 
+/** Keep the storefront consistent while old catalogues still use the former name. */
+export function storefrontName(name: Product["name"]) {
+  return name.sk === "Fotografia na doske"
+    ? { ...name, sk: "Fotopanel" }
+    : name;
+}
+
 export function hasListing(
   product: Pick<Product, "name" | "slug">,
   locale: Locales,
@@ -38,10 +45,12 @@ export async function listPrintProducts(
     .from(products)
     .where(eq(products.status, "active"))
     .orderBy(asc(products.created), asc(products.id));
-  return rows.filter(
-    (product) =>
-      hasListing(product, locale) &&
-      hasPrintPrice(product) &&
-      hasPrintSizes(product),
-  );
+  return rows
+    .map((row) => ({ ...row, name: storefrontName(row.name) }))
+    .filter(
+      (product) =>
+        hasListing(product, locale) &&
+        hasPrintPrice(product) &&
+        hasPrintSizes(product),
+    );
 }

@@ -44,7 +44,6 @@
     "language": "Language",
     "help": {
       "title": "Not sure what to choose?",
-      "sizes": "Compare sizes",
       "how": "How it works",
       "advice": "Ask us for advice"
     }
@@ -143,13 +142,15 @@
   },
   "Phone": {
     "title": "Photos on another device?",
-    "benefit": "Sign in with the same email on both. No password needed, and your bag will be there too.",
+    "benefit": "Sign in on your phone and computer with the same email to share photos and your cart. No password needed.",
     "account": "Sign in there with the same email. You’ll find this bag with all your photos.",
     "signIn": "Sign in",
     "ended": "This link is no longer active.",
     "offline": "Updates paused. Reconnecting…",
     "own": "My bag",
-    "uploading": "Uploading on another device"
+    "uploading": "Uploading on another device",
+    "larger": "Guests can upload up to {guest} per file. Sign in for up to {account} per file.",
+    "wait": "Wait for the other uploads to finish first."
   },
   "Correction": {
     "request": "Request corrections",
@@ -366,6 +367,11 @@
       "photographer": "Brand a studio and share private galleries with clients.",
       "admin": "Manage the shop, orders, users and their roles."
     },
+    "beta": "MCP private beta",
+    "inviteBeta": "Allow connections to ChatGPT and Gemini",
+    "betaHint": "The user will see setup instructions in their profile. Their roles still determine which servers they can use.",
+    "betaVerified": "A verified, unchanged email address is required.",
+    "removeBeta": "Remove beta access and disconnect all production MCP apps for this account?",
     "verifiedRequired": "This role requires a verified email. Remove it before changing the address.",
     "revoke": "Remove Photographer and permanently disable all shared gallery links?",
     "unverified": "Email unverified",
@@ -377,6 +383,26 @@
     "stale": "This account changed since you opened it. Reload before saving."
   },
   "Auth": {
+    "mcp": {
+      "title": "Connect Pixea to an AI app",
+      "beta": "Private beta",
+      "choose": "Choose a server",
+      "customer": "Work with your photos, cart and orders.",
+      "studio": "Manage your studio, galleries and shared photos.",
+      "admin": "Manage orders, payments, customer accounts and shop settings.",
+      "copy": "Copy URL",
+      "copied": "Copied",
+      "manual": "Select and copy the URL above.",
+      "add": "Add the server to your app",
+      "chat": "In ChatGPT on the web, create a custom app in Apps. Enable developer mode if required. Enter the server name and URL, then choose OAuth.",
+      "gemini": "In Gemini on the web, open Connected Apps and add a custom app. Paste the server URL and connect.",
+      "help": "Setup and availability",
+      "allow": "Check the request in Pixea",
+      "check": "Check that the app, account and server match your choices before allowing access. Add each server separately.",
+      "live": "This is the live shop. Access lasts up to 24 hours.",
+      "dev": "This is the test shop. Access lasts up to seven days.",
+      "manage": "Manage connected apps"
+    },
     "emails": "Emails from us",
     "title": "Sign in without a password",
     "description": "Enter your email and we’ll send you a one-time code. New here? We’ll create your account.",
@@ -778,34 +804,34 @@
     "tryText": "Pick a size and see how big the print will be. You can compare it with an A4 sheet and try your own photo.",
     "how": "Three steps and you’re done",
     "stepText": {
-      "files": "Choose your photos, size and finish. You see the price and size straight away.",
+      "files": "Upload photos and choose a product, size and finish. See the preview and price right away.",
       "delivery": "Local pickup, Packeta or DPD home delivery in Slovakia.",
-      "check": "Check your order and the final price, then send it."
+      "check": "Check the total and place your order. Track it online and get updates by email."
     },
     "delivery": {
       "title": "From our printer to your hands",
       "text": "Collect your order in person, at a Packeta pickup point or Z-BOX, or choose DPD home delivery in Slovakia."
     },
     "visit": {
-      "title": "We’re happy to advise you in person",
-      "text": "We’re a print shop you can visit or call. DPD Pickup and Balíkovo parcels are here too."
+      "title": "We’re here to help",
+      "text": "Need help choosing a product, size or material? Email us or give us a call."
     },
     "promises": {
       "title": "What you can count on",
-      "private": {
-        "big": "60 days",
-        "title": "Then your photos are deleted",
-        "text": "The period starts at delivery, so you can still ask for a reprint. We handle your data in line with the GDPR."
-      },
       "experience": {
-        "big": "10+ years",
+        "big": "15+ years",
         "title": "Of printing experience",
         "text": "Our print shop team looks after every order."
       },
       "sharp": {
         "big": "0 surprises",
-        "title": "We warn you if a photo may print blurry",
-        "text": "You see the size, the crop and the price before you order."
+        "title": "We check every order",
+        "text": "See the size, crop and price up front. We flag potential issues and check each order after you place it."
+      },
+      "prints": {
+        "big": "100,000+",
+        "title": "Prints made",
+        "text": "From small photos for albums to large prints for the wall."
       }
     },
     "questions": {
@@ -836,7 +862,8 @@
       "title": "Your best photo is still in your phone",
       "text": "Give it a place where you’ll see it every day."
     },
-    "carriers": "Delivery companies we work with"
+    "carriers": "Delivery companies we work with",
+    "filesAndPrint": "Files and printing"
   },
   "Footer": {
     "home": "Home",
@@ -935,7 +962,7 @@
         "glossy": "Glossy",
         "matte": "Matte",
         "glossyText": "Mirrors the light. Colours look deep and vivid.",
-        "matteText": "Scatters the light. Calm, with hardly any reflections."
+        "matteText": "A finely textured surface scatters light, keeping colours rich with less glare."
       },
       "canvas": {
         "title": "Come closer",
@@ -947,13 +974,13 @@
         "corner": "Corner",
         "side": "Side",
         "wholeText": "Three finished canvases. Choose what you want to see up close.",
-        "weaveText": "The photo is printed right on the fabric. Up close you can see the threads.",
+        "weaveText": "Look closely to see the fine weave of the cotton canvas. Its matte surface softens reflections.",
         "cornerText": "The canvas is folded over the frame, so the corner stays soft.",
         "sideText": "The picture doesn’t stop at the front. It carries on around the side."
       },
       "panel": {
         "title": "Thick enough to stand out",
-        "text": "Your photo sits on a solid board. From the side you’ll see its clean, straight edge.",
+        "text": "The rigid backing lets you display the photo without a frame. From the side you can see the thickness and clean edge of the panel.",
         "alt": "The corners of four finished panels showing how thick their boards are"
       },
       "other": {
@@ -968,20 +995,19 @@
     "optionsText": "You’ll choose these when you order."
   },
   "Range": {
-    "title": "Every size, every surface",
-    "text": "All to the same scale. Pick a surface and see how it changes.",
-    "looks": "Surface",
     "glossy": "Glossy photo",
     "matte": "Matte photo",
-    "canvas": "Canvas",
-    "panel": "Panel",
-    "sizes": "Sizes in centimetres",
     "notes": {
       "glossy": "Vivid colours and a mirror-like shine.",
       "matte": "Soft and calm, with hardly any reflections.",
       "canvas": "Woven fabric with soft, wrapped edges.",
       "panel": "A solid board with a clean, straight edge."
-    }
+    },
+    "detail": "Close-up",
+    "preview": "Preview",
+    "ask": "Ask about magnets",
+    "magnets": "Photo magnets",
+    "magnetText": "Put your favourite moments on the fridge."
   },
   "Guarantee": {
     "open": "Your legal guarantee rights",

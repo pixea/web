@@ -138,7 +138,8 @@ async function pauseTransfers(t, page) {
 for (const locale of ["sk", "en"]) {
   const sk = locale === "sk";
   test(
-    locale + " files come first, then the prompt, then manual settings",
+    locale +
+      " accepted uploads open the prompt immediately, then manual settings",
     async (t) => {
       const { page, main, request, button, capture, read, upload, send } =
         await setup(
@@ -179,10 +180,9 @@ for (const locale of ["sk", "en"]) {
           .click(),
       ]);
       await chooser.setFiles(file);
-      await main.locator("#files").getByRole("progressbar").first().waitFor();
-      await main.getByText("butterfly.jpg", { exact: true }).waitFor();
-      await capture("files");
-      await leaveFiles(page);
+      await request.waitFor();
+      assert.equal(new URL(page.url()).hash, "#print");
+      assert.equal(await request.inputValue(), sk ? "Fotografia " : "");
       await main.locator("progress").waitFor();
       await main.locator('.photo[data-state="ready"]').first().waitFor();
       // Describing the order always comes first.
@@ -362,14 +362,14 @@ for (const preview of [true, false]) {
   test(
     preview
       ? "sample rates allow preview review but never submission"
-      : "missing shipping keeps checkout paused in production",
+      : "unapproved terms keep checkout paused in production",
     async (t) => {
       const { main, db, upload, request, send, button, proceed } = await setup(
         t,
         "en",
         async () => ({ kind: "direct", choices: [order(1)] }),
         390,
-        { preview, checkout: false, drafts: true },
+        { preview, checkout: false, drafts: false },
       );
       await upload(["public/family.jpg"]);
       await request.fill("Two matte prints");
@@ -385,6 +385,8 @@ for (const preview of [true, false]) {
         .locator("input[name=email]:enabled")
         .fill("buyer@example.invalid");
       await main.locator("input[name=phone]").fill("+421 900 000 000");
+      await main.locator("input[value=zbox]").check();
+      await main.locator('input[autocomplete="name"]').fill("Test Buyer");
       await main.locator("select[name=point]").selectOption("1");
       await button("Review order").click();
       await main.getByRole("checkbox").check();
@@ -999,6 +1001,8 @@ test("files can be added later, follow-ups change the items and every step leads
   await page.waitForURL(/step=files/);
   await main.locator("#files li").nth(1).waitFor();
   await main.locator("input[type=file]").setInputFiles("public/family.jpg");
+  await request.waitFor();
+  await main.getByRole("button", { name: /Files/ }).click();
   await main.locator("#files li").nth(2).waitFor();
   // A new file has the next number and only it is described.
   assert.deepEqual(
@@ -1058,4 +1062,72 @@ test("files can be added later, follow-ups change the items and every step leads
   await main.getByText("6 prints", { exact: true }).waitFor();
   await proceed();
   assert.equal((await cart()).items[0].price, 12);
+});
+
+test("site drags stay out of an order, external files join the numbered draft", async (t) => {
+  const { main, page, request, upload, read } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "clarify", choices: [] }),
+    1024,
+  );
+  await upload(["public/family.jpg"]);
+  await main.locator("progress").waitFor({ state: "detached" });
+  await main.getByText("What can we make?").click();
+  await main.locator(".catalog-print[data-material=paper]").waitFor();
+  await request.fill("Photo print ");
+  await main
+    .locator("details button")
+    .filter({ hasText: "Photo print" })
+    .click();
+  assert.equal(await request.inputValue(), "Photo print");
+  await request.fill("10x15");
+  const drop = (internal) =>
+    page.evaluate(async (internal) => {
+      const dataTransfer = new DataTransfer();
+      const source = document.querySelector(".catalog-print img");
+      const file = await (await fetch("/design/dog.jpg")).blob();
+      dataTransfer.items.add(
+        new File([file], "dog.jpg", { type: "image/jpeg" }),
+      );
+      const drag = (target, type) =>
+        target.dispatchEvent(
+          new DragEvent(type, {
+            dataTransfer,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      if (internal) drag(source, "dragstart");
+      drag(document.body, "dragenter");
+      drag(document.body, "drop");
+      if (internal) drag(source, "dragend");
+    }, internal);
+  await drop(true);
+  await drop(false);
+  await main.locator('img[alt="dog.jpg"]').first().waitFor();
+  await main.locator("progress").waitFor({ state: "detached" });
+  assert.equal(await request.inputValue(), "10x15");
+  assert.deepEqual(
+    (await read()).files.items.map((f) => f.name),
+    ["family.jpg", "dog.jpg"],
+  );
+});
+
+test("an oversized guest upload offers sign-in without advancing", async (t) => {
+  const { main, page } = await setup(t, "en", undefined, 390);
+  await main.locator("input[type=file]").evaluate((input) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(
+      new File([new Uint8Array(33 * 1024 * 1024)], "large.jpg", {
+        type: "image/jpeg",
+      }),
+    );
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const alert = main.getByRole("alert");
+  await alert.getByRole("link", { name: "Sign in" }).waitFor();
+  assert.match(await alert.innerText(), /large.jpg.*32 MB.*10 GB/s);
+  assert.equal(new URL(page.url()).hash, "");
 });

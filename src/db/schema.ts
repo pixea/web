@@ -456,8 +456,6 @@ export const photographers = sqliteTable("photographer", {
   userId: text()
     .primaryKey()
     .references(() => users.id),
-  // Retained for the one-time backfill. This profile confers no permissions.
-  enabled: integer({ mode: "boolean" }).notNull().default(false),
   slug: text().unique(),
   name: text(),
   accent: text(),
@@ -766,6 +764,15 @@ export const invoiceFailures = sqliteTable(
   ],
 );
 
+// Only explicitly enrolled, verified Pixea logins can use production MCP.
+// Keep the enrollment tied to the approved address if an admin edits the user.
+export const mcpBeta = sqliteTable("mcpBeta", {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text().notNull(),
+});
+
 // A connection is scoped to one OAuth resource and one Pixea principal.
 // Only digests of the random OAuth credentials are persisted.
 export const mcpGrants = sqliteTable(
@@ -785,8 +792,12 @@ export const mcpGrants = sqliteTable(
     access: text().unique(),
     until: integer(),
     refresh: text().unique(),
+    betaUserId: text().references(() => mcpBeta.userId, {
+      onDelete: "cascade",
+    }),
   },
   (table) => [
+    index("mcpGrant_beta").on(table.betaUserId),
     index("mcpGrant_owner").on(table.principal),
     index("mcpGrant_expiry").on(table.expires),
   ],

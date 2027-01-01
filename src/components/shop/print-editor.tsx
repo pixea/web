@@ -396,6 +396,7 @@ export function PrintEditor({
         // Stays in place while the photos are open, so nothing typed is lost.
         <div hidden={editing}>
           {instructions(openFiles)}
+          <div className="mt-4 w-fit">{add}</div>
           <StepBar back={back ?? openFiles}>
             <button type="button" className="btn btn-main shrink-0" disabled>
               {orderItem("continue")}
@@ -522,6 +523,7 @@ export function PrintEditor({
                                 src={item.thumb}
                                 alt=""
                                 sizes="128px"
+                                imageClassName="object-contain"
                                 className="size-full"
                               />
                             ) : (
@@ -606,7 +608,21 @@ function useFileDrop(onFiles: (files: File[]) => void) {
   const drop = useEffectEvent(onFiles);
   useEffect(() => {
     let depth = 0;
+    // A drag started in this document can expose the site's artwork as
+    // a File in Safari and Chrome. Only accept files from outside the page.
+    let internal = false;
+    const start = () => {
+      internal = true;
+    };
+    const reset = () => {
+      internal = false;
+      depth = 0;
+      setDragging(false);
+    };
+    const accepts = (event: DragEvent) =>
+      !internal && event.dataTransfer?.types.includes("Files");
     const enter = (event: DragEvent) => {
+      if (!accepts(event)) return;
       event.preventDefault();
       depth += 1;
       setDragging(true);
@@ -615,19 +631,27 @@ function useFileDrop(onFiles: (files: File[]) => void) {
       depth = Math.max(0, depth - 1);
       if (!depth) setDragging(false);
     };
-    const over = (event: DragEvent) => event.preventDefault();
+    const over = (event: DragEvent) => {
+      if (accepts(event)) event.preventDefault();
+    };
     const release = (event: DragEvent) => {
-      event.preventDefault();
-      depth = 0;
-      setDragging(false);
+      const accepted = accepts(event);
+      if (accepted || (internal && event.dataTransfer?.types.includes("Files")))
+        event.preventDefault();
+      reset();
+      if (!accepted) return;
       const files = Array.from(event.dataTransfer?.files ?? []);
       if (files.length) drop(files);
     };
+    document.addEventListener("dragstart", start, true);
+    document.addEventListener("dragend", reset, true);
     document.addEventListener("dragenter", enter);
     document.addEventListener("dragleave", leave);
     document.addEventListener("dragover", over);
     document.addEventListener("drop", release);
     return () => {
+      document.removeEventListener("dragstart", start, true);
+      document.removeEventListener("dragend", reset, true);
       document.removeEventListener("dragenter", enter);
       document.removeEventListener("dragleave", leave);
       document.removeEventListener("dragover", over);

@@ -296,11 +296,6 @@ export async function scenario({ page, context, browser }, options) {
           el.dispatchEvent(new Event("change", { bubbles: true }));
         }, count);
         const main = page.locator("main");
-        await main
-          .locator("#files li")
-          .nth(count - 1)
-          .waitFor();
-        await main.getByRole("button", { name: "Continue" }).click();
         const request = main.getByRole("textbox", { name: "Your request" });
         await request.or(main.locator("#settings")).first().waitFor();
         const guided = await request.isVisible();

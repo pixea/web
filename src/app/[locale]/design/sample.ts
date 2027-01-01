@@ -43,8 +43,8 @@ export const samplePhotos: Photo[] = [
     id: "sample-family",
     name: "family.jpg",
     src: "/family.jpg",
-    width: 640,
-    height: 427,
+    width: 1920,
+    height: 1282,
   },
 ];
 

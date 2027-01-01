@@ -1,9 +1,13 @@
-/** New files wait on the first step until the customer continues. */
+/** New uploads advance automatically. Files can still be revisited. */
 export async function leaveFiles(page) {
   const main = page.locator("main");
-  await main.locator("#files li").first().waitFor();
-  await main
-    .getByRole("button", { name: /^(Continue|Pokračovať)$/, disabled: false })
-    .click();
-  await main.locator("#files").waitFor({ state: "detached" });
+  const files = main.locator("#files li").first();
+  const print = main.locator("#print-request, #settings, #photos").first();
+  await files.or(print).first().waitFor();
+  if (await files.isVisible()) {
+    await main
+      .getByRole("button", { name: /^(Continue|Pokračovať)$/, disabled: false })
+      .click();
+    await main.locator("#files").waitFor({ state: "detached" });
+  }
 }

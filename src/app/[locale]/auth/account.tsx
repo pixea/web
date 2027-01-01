@@ -1,5 +1,6 @@
 "use client";
 
+import Connections, { type Endpoint } from "./connections";
 import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import { Tabs, Switch } from "@radix-ui/themes";
@@ -52,10 +53,12 @@ const countries = [
 const Account = ({
   session,
   reminders,
+  connections,
   children,
 }: {
   session: Session;
   reminders: boolean;
+  connections: Endpoint[];
   children: React.ReactNode;
 }) => {
   const searchParams = useSearchParams();
@@ -63,7 +66,11 @@ const Account = ({
 
   const t = useTranslations("Auth");
 
-  const tab = searchParams.get("tab") === "orders" ? "orders" : "account";
+  const requested = searchParams.get("tab");
+  const tab =
+    requested === "orders" || (requested === "mcp" && connections.length)
+      ? requested
+      : "account";
   const handleTab = (next: string) => {
     router.push({ pathname: "/auth", query: { tab: next } }, { scroll: false });
   };
@@ -118,7 +125,13 @@ const Account = ({
         <Tabs.Trigger value="account">
           <UserIcon className="mr-2 size-4" /> {t("account")}
         </Tabs.Trigger>
+        {connections.length > 0 && <Tabs.Trigger value="mcp">MCP</Tabs.Trigger>}
       </Tabs.List>
+      {connections.length > 0 && (
+        <Tabs.Content value="mcp">
+          <Connections endpoints={connections} />
+        </Tabs.Content>
+      )}
       <Tabs.Content value="orders">
         {can(user, "backOffice") && (
           <Link href="/orders" className="text-link mt-3">

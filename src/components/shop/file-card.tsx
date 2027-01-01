@@ -21,7 +21,13 @@ export function FileCard({
       <div className="relative">
         <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-[0.875rem] bg-[var(--surface)]">
           {picture ? (
-            <Photo src={picture} alt="" sizes="256px" className="size-full" />
+            <Photo
+              src={picture}
+              alt=""
+              sizes="256px"
+              imageClassName="object-contain"
+              className="size-full"
+            />
           ) : (
             <span className="grid size-full place-items-center text-sm font-semibold">
               {type}

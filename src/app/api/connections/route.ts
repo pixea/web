@@ -6,6 +6,8 @@ import { exchangeDraft, target } from "@/mcp/drafts";
 import { word } from "@/shop/settings/fields";
 import {
   buttons,
+  consentPage,
+  connectionsPage,
   page,
   escape,
   show,
@@ -17,6 +19,8 @@ import { guestCartId } from "@/db/cart";
 import {
   allowed,
   authorization,
+  betaGrantFilter,
+  betaMember,
   db,
   enabled,
   identity,
@@ -33,21 +37,36 @@ import { registry } from "@/mcp/registry";
 import { destination, putPhoto } from "@/mcp/upload";
 import { Problem } from "@/mcp/tools";
 
-const denied = () =>
-  page(
-    "Access unavailable",
-    'Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. Pixea Studio requires the Photographer role. Pixea Admin requires the Admin role.',
-    403,
-  );
 async function handler(req: Request) {
   const url = new URL(req.url),
     q = url.searchParams;
   if (!enabled(url)) return new Response(null, { status: 404 });
   const live = process.env.PIXEA_ENVIRONMENT === "production";
+  const language =
+    (await cookies()).get("NEXT_LOCALE")?.value ??
+    req.headers.get("accept-language") ??
+    "en";
+  const sk = /^sk(?:-|,|;|$)/i.test(language);
+  const denied = () =>
+    page(
+      sk ? "Prístup nie je k dispozícii" : "Access unavailable",
+      (live
+        ? sk
+          ? "Na prepojenie potrebujete pozvánku do súkromnej bety. "
+          : "Production connections require an invitation. "
+        : "") +
+        (sk
+          ? 'Prihláste sa do svojho overeného <a target="_blank" rel="noopener" href="/sk/auth">účtu Pixea</a>, vráťte sa sem a obnovte stránku. Pixea Studio vyžaduje rolu Fotograf a Pixea Admin rolu Admin.'
+          : 'Sign in to your verified <a target="_blank" rel="noopener" href="/en/auth">Pixea account</a>, then return here and reload. Pixea Studio requires the Photographer role. Pixea Admin requires the Admin role.'),
+      403,
+      sk,
+    );
   if (live && !(await approvedBrowser(req))) return denied();
   const post = req.method === "POST";
   if (post && req.headers.get("origin") !== url.origin) return denied();
   if (Number(req.headers.get("content-length")) > 33600000) return denied();
+  const user = (await auth())?.user;
+  if (live && !(await betaMember(user))) return denied();
   const data = post ? await req.formData() : undefined;
   const decision = data?.get("decision");
   const verify = q.get("verify");
@@ -59,7 +78,6 @@ async function handler(req: Request) {
       : decision !== "approve" && decision !== "deny")
   )
     return denied();
-  const user = (await auth())?.user;
   const server = q.get("server");
   if (
     [
@@ -73,8 +91,8 @@ async function handler(req: Request) {
     ].filter((key) => q.has(key)).length > 1
   )
     return denied();
-  let guest = await guestCartId();
-  if (!user && !guest && server === "customer" && !post) {
+  let guest = live ? undefined : await guestCartId();
+  if (!live && !user && !guest && server === "customer" && !post) {
     guest = crypto.randomUUID();
     (await cookies()).set("cartId", guest, {
       httpOnly: true,
@@ -96,29 +114,11 @@ async function handler(req: Request) {
         "Check the callback URL and PKCE challenge.",
         400,
       );
-    if (post)
-      return returnToClient(
-        await issue(url, server, who, decision === "approve"),
-      );
-    const scope =
-      server === "admin"
-        ? "View customer information and original print details, manage orders, payments, users, messages and settings."
-        : server === "studio"
-          ? "View and edit your studio, photos, galleries and sharing."
-          : "View your account, orders and invited galleries, upload photos, edit your cart and prepare checkout. You can also send a draft or favourites to this app.";
-    return page(
-      "Connect " + servers[server].title + "?",
-      "<p>" +
-        account +
-        "</p><p>" +
-        scope +
-        "</p><p>Only approve if you started this connection. The app can read private data for up to " +
-        (live ? "24 hours" : "seven days") +
-        ". Consequential actions require separate review.</p><p>Return to <strong>" +
-        escape(a.callbackUri) +
-        "</strong></p>" +
-        buttons("Allow connection"),
-    );
+    if (post) {
+      const redirect = await issue(url, server, who, decision === "approve");
+      return redirect ? returnToClient(redirect, sk) : denied();
+    }
+    return consentPage(server, user?.email, a.callbackUri, sk);
   }
   const id = q.get("review"),
     upload = q.get("upload"),
@@ -126,10 +126,13 @@ async function handler(req: Request) {
     invite = q.get("invite"),
     draft = q.get("draft");
   const d = db();
+  const beta = betaGrantFilter(url.origin);
   if (draft === "apps" && !post) {
     const rows = await d
       .prepare(
-        "SELECT id,callback,created FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL ORDER BY created DESC",
+        "SELECT id,callback,created FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
+          beta +
+          " ORDER BY created DESC",
       )
       .bind(url.origin, who.principal, who.identity, Date.now())
       .all<{ id: string; callback: string; created: number }>();
@@ -146,7 +149,8 @@ async function handler(req: Request) {
       .prepare(
         "SELECT * FROM mcpGrant WHERE id=" +
           (id || verify ? "(SELECT grantId FROM mcpReview WHERE id=?)" : "?") +
-          " AND principal=? AND identity=? AND origin=? AND expires>? AND access IS NOT NULL",
+          " AND principal=? AND identity=? AND origin=? AND expires>? AND access IS NOT NULL" +
+          beta,
       )
       .bind(
         id || verify || upload || remove || invite || draft,
@@ -162,8 +166,12 @@ async function handler(req: Request) {
         return denied();
       await d.prepare("DELETE FROM mcpGrant WHERE id=?").bind(remove).run();
       return page(
-        "Connection revoked",
-        "Reconnect in the client to use it again.",
+        sk ? "Prepojenie bolo zrušené" : "Connection revoked",
+        sk
+          ? "Ak chcete aplikáciu znova používať, prepojte ju ešte raz."
+          : "Reconnect in the client to use it again.",
+        200,
+        sk,
       );
     }
     const actor = await identity(grant);
@@ -370,28 +378,15 @@ async function handler(req: Request) {
   if (post) return denied();
   const { results } = await d
     .prepare(
-      "SELECT id,server,callback,expires FROM mcpGrant WHERE origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL",
+      "SELECT id,server,callback,expires FROM mcpGrant WHERE origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
+        beta,
     )
     .bind(url.origin, who.principal, who.identity, Date.now())
     .all<Grant>();
-  return page(
-    "Connected apps",
-    account +
-      (results
-        .filter((g) => valid(g.server))
-        .map(
-          (g) =>
-            "<p>" +
-            servers[g.server].title +
-            " · " +
-            escape(g.callback) +
-            " · expires " +
-            new Date(g.expires).toISOString() +
-            '</p><form method="post" action="?remove=' +
-            g.id +
-            '"><button name="decision" value="approve">Revoke</button></form>',
-        )
-        .join("") || "<p>No active connections.</p>"),
+  return connectionsPage(
+    account,
+    results.filter((g) => valid(g.server)),
+    sk,
   );
 }
 async function handle(req: Request) {

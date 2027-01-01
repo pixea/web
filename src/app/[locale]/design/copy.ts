@@ -87,7 +87,7 @@ const sk: Copy = {
   products: {
     prints: ["Fotografie", "Do albumu, rámika aj na chladničku."],
     canvas: ["Obraz na plátne", "Napnutý na ráme, pripravený na zavesenie."],
-    panel: ["Panely", "Pevné, rovné a moderné."],
+    panel: ["Fotopanel", "Pevné, rovné a moderné."],
   },
   finish: {
     id: "finish",

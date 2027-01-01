@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { users, customerPrices } from "@/db/schema";
+import { betaMember } from "@/mcp/oauth";
 import UserForm from "./form";
 import Prices from "./prices";
 
@@ -58,6 +59,7 @@ const UserEditPage = async ({
         key={id}
         user={{ ...user, roles: assignedRoles(user.roles) }}
         verified={!!emailVerified}
+        mcpBeta={await betaMember({ ...user, verified: !!emailVerified })}
       />
       <Prices
         key={"prices" + id}

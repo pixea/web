@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Photo } from "./photo";
+import { Print3D, type Material } from "./print-3d";
 import { printed, toSize } from "./print";
 
 export type PreviewPhoto = {
@@ -14,10 +15,12 @@ export type PreviewPhoto = {
 /** The customer's own photos in the shape they will be printed in. */
 export function PrintPreview({
   photos,
+  material,
   size,
   className,
 }: {
   photos: PreviewPhoto[];
+  material?: Material;
   /** In millimetres. */
   size?: number[];
   className?: string;
@@ -48,6 +51,17 @@ export function PrintPreview({
           "[grid-area:1/1] shadow-md",
           pile && "border-2 border-white",
         );
+        if (material && photo.src)
+          return (
+            <Print3D
+              key={photo.id}
+              src={photo.src}
+              sizes="240px"
+              material={material}
+              className="catalog-print"
+              style={box}
+            />
+          );
         return photo.src ? (
           <Photo
             key={photo.id}

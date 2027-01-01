@@ -5,6 +5,11 @@ import { DatabaseSync } from "node:sqlite";
 import { migrateProduction, migrations } from "../scripts/migrations.mjs";
 
 const files = migrations();
+const drop = files.findIndex(
+  (f) => f.name === "0027_remove_photographer_flag.sql",
+);
+assert(drop > 0);
+const beforeDrop = files.slice(0, drop);
 
 function setup(t) {
   const db = new DatabaseSync(":memory:");
@@ -38,7 +43,7 @@ function setup(t) {
   };
   const run = (
     write = () => assert.fail("Unexpected migration"),
-    plan = files,
+    plan = beforeDrop,
   ) => migrateProduction(request, "prod", write, plan);
   return { db, target, recovery, run, apply };
 }
@@ -49,7 +54,7 @@ test("upgrade existing records, verify the journal and rerun without writes", as
     INSERT INTO "order"(id,userId,email,items) VALUES ('o','u','test@example.invalid','["original"]');
     INSERT INTO "guest-cart"(id,content) VALUES ('cart','{"items":["original"]}');
     INSERT INTO product(id) VALUES ('print')`);
-  await run(() => files.slice(1).forEach(apply));
+  await run(() => beforeDrop.slice(1).forEach(apply));
   await run();
   assert.equal(
     db
@@ -69,8 +74,47 @@ test("upgrade existing records, verify the journal and rerun without writes", as
   );
   assert.equal(
     db.prepare("SELECT count(*) n FROM d1_migrations").get().n,
-    files.length,
+    beforeDrop.length,
   );
+});
+
+test("manual studio migration preserves roles, profiles, galleries and photos", async (t) => {
+  const { db, apply, run } = setup(t);
+  beforeDrop.slice(1).forEach(apply);
+  db.exec(`
+    INSERT INTO user(id,emailVerified,roles) VALUES
+      ('owner',1,json_array('customer','photographer','admin')),
+      ('dormant',1,json_array('customer'));
+    INSERT INTO photographer(userId,slug,name,logo) VALUES
+      ('owner','studio','Studio','logo'),('dormant','old','Old',NULL);
+    INSERT INTO gallery(id,photographerId,title,share) VALUES ('g','owner','Wedding','link');
+    INSERT INTO galleryPhoto(id,galleryId,name,size) VALUES ('p','g','image.jpg',123);
+  `);
+  const data = () =>
+    db
+      .prepare(
+        `
+    SELECT u.id,u.roles,p.slug,p.name,p.logo,g.title,g.share,a.name AS photo
+    FROM user u JOIN photographer p ON u.id=p.userId
+    LEFT JOIN gallery g ON g.photographerId=u.id
+    LEFT JOIN galleryPhoto a ON a.galleryId=g.id ORDER BY u.id
+  `,
+      )
+      .all();
+  const original = data();
+  await assert.rejects(run(undefined, files), /Coordinate.*0027/);
+  apply(files[drop]);
+  assert.deepEqual(data(), original);
+  assert.equal(
+    db
+      .prepare(
+        "SELECT count(*) n FROM pragma_table_info('photographer') WHERE name='enabled'",
+      )
+      .get().n,
+    0,
+  );
+  await run(() => files.slice(drop + 1).forEach(apply), files);
+  await run(undefined, files);
 });
 
 test("reject the wrong database, missing recovery point, unsafe SQL or unexpected history before writing", async (t) => {
@@ -87,12 +131,12 @@ test("reject the wrong database, missing recovery point, unsafe SQL or unexpecte
   }
   await assert.rejects(
     run(undefined, [
-      ...files,
+      ...beforeDrop,
       { name: "0007_drop.sql", sql: "DROP TABLE user;" },
     ]),
     /Coordinate/,
   );
-  const changed = structuredClone(files);
+  const changed = structuredClone(beforeDrop);
   changed[1].sql += "\nDROP TABLE product;";
   await assert.rejects(run(undefined, changed), /Coordinate/);
   recovery.bookmark = "";
@@ -125,7 +169,7 @@ test("a bad foreign key blocks publication even on a retry", async (t) => {
     INSERT INTO "order"(id,userId,email) VALUES('o','missing','test@example.invalid');
     PRAGMA foreign_keys=on`);
   await assert.rejects(
-    run(() => files.slice(1).forEach(apply)),
+    run(() => beforeDrop.slice(1).forEach(apply)),
     /integrity/,
   );
   await assert.rejects(run(), /integrity/);
@@ -149,4 +193,36 @@ test("MCP migrations preserve legacy dev grants and revocation clears reviews an
   db.exec("DELETE FROM mcpGrant WHERE id='g'");
   assert.equal(db.prepare("SELECT count(*) n FROM mcpDraft").get().n, 0);
   assert.equal(db.prepare("SELECT count(*) n FROM mcpReview").get().n, 0);
+});
+
+test("production beta removal clears only its grants, reviews and drafts on upgrade", (t) => {
+  const { db, apply } = setup(t);
+  const beta = files.findIndex((f) => f.name === "0026_mcp_beta.sql");
+  assert(beta > 0);
+  files.slice(1, beta).forEach(apply);
+  db.exec(`INSERT INTO user(id,email,emailVerified) VALUES ('buyer','tester@example.invalid',1);
+    INSERT INTO mcpGrant (id,server,origin,client,callback,challenge,principal,identity,created,expires)
+      VALUES ('old','customer','https://dev.pixea.sk','fixture','fixture','fixture','u:buyer','digest',1,2)`);
+  apply(files[beta]);
+  assert.equal(
+    db.prepare("SELECT betaUserId FROM mcpGrant WHERE id='old'").get()
+      .betaUserId,
+    null,
+  );
+  db.exec(`INSERT INTO mcpBeta(userId,email) SELECT id,email FROM user WHERE id='buyer';
+    INSERT INTO mcpGrant (id,server,origin,client,callback,challenge,principal,identity,created,expires,betaUserId)
+      VALUES ('live','customer','https://pixea.sk','fixture','fixture','fixture','u:buyer','digest',1,2,'buyer');
+    INSERT INTO mcpReview (id,grantId,tool,expires,state) VALUES ('r','live','checkout',2,'waiting');
+    INSERT INTO mcpDraft (grantId,topic,payload,expires) VALUES ('live','checkout:c','encrypted',2);
+    DELETE FROM mcpBeta WHERE userId='buyer'`);
+  assert.equal(db.prepare("SELECT count(*) n FROM mcpReview").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) n FROM mcpDraft").get().n, 0);
+  assert.deepEqual(
+    db
+      .prepare("SELECT id FROM mcpGrant")
+      .all()
+      .map((row) => row.id),
+    ["old"],
+  );
+  assert.equal(db.prepare("SELECT count(*) n FROM user").get().n, 1);
 });

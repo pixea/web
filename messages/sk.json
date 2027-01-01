@@ -44,7 +44,6 @@
     "language": "Jazyk",
     "help": {
       "title": "Neviete si vybrať?",
-      "sizes": "Porovnať rozmery",
       "how": "Ako to funguje",
       "advice": "Poraďte sa s nami"
     }
@@ -143,13 +142,15 @@
   },
   "Phone": {
     "title": "Máte fotky na inom zariadení?",
-    "benefit": "Prihláste sa na oboch rovnakým e-mailom. Heslo netreba a košík nájdete aj tam.",
+    "benefit": "Prihláste sa v mobile aj v počítači rovnakým e-mailom. Fotky aj košík nájdete na oboch zariadeniach. Heslo nepotrebujete.",
     "account": "Prihláste sa na ňom rovnakým e-mailom. Nájdete tam tento košík so všetkými fotkami.",
     "signIn": "Prihlásiť sa",
     "ended": "Tento odkaz už neplatí.",
     "offline": "Zmeny sa teraz nesynchronizujú. Skúšame to znova.",
     "own": "Môj košík",
-    "uploading": "Nahráva sa na druhom zariadení"
+    "uploading": "Nahráva sa na druhom zariadení",
+    "larger": "Bez prihlásenia môžete nahrať súbor do {guest}. Po prihlásení až do {account}.",
+    "wait": "Najprv počkajte na dokončenie nahrávania."
   },
   "Correction": {
     "request": "Požiadať o úpravy",
@@ -366,6 +367,11 @@
       "photographer": "Môže nastaviť svoje štúdio a zdieľať súkromné galérie s klientmi.",
       "admin": "Spravuje obchod, objednávky, používateľov a ich roly."
     },
+    "beta": "Súkromná beta MCP",
+    "inviteBeta": "Povoliť prepojenie s ChatGPT a Gemini",
+    "betaHint": "V profile sa zobrazí návod na prepojenie. Dostupné servery závisia od rolí používateľa.",
+    "betaVerified": "Účet musí mať overený e-mail, ktorý sa pri úprave nezmení.",
+    "removeBeta": "Odobrať prístup do bety a zrušiť všetky produkčné MCP prepojenia tohto účtu?",
     "verifiedRequired": "Táto rola vyžaduje overený e-mail. Pri zmene adresy ju najprv odoberte.",
     "revoke": "Odobrať rolu fotografa a natrvalo zrušiť všetky odkazy na galérie?",
     "unverified": "Neoverený e-mail",
@@ -377,6 +383,26 @@
     "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku."
   },
   "Auth": {
+    "mcp": {
+      "title": "Prepojenie Pixea s AI aplikáciou",
+      "beta": "Súkromná beta",
+      "choose": "Vyberte server",
+      "customer": "Pracujte so svojimi fotkami, košíkom a objednávkami.",
+      "studio": "Spravujte svoje štúdio, galérie a zdieľané fotky.",
+      "admin": "Spravujte objednávky, platby, zákaznícke účty a nastavenia obchodu.",
+      "copy": "Kopírovať URL",
+      "copied": "Skopírované",
+      "manual": "Označte a skopírujte adresu vyššie.",
+      "add": "Pridajte server do aplikácie",
+      "chat": "Vo webovej verzii ChatGPT vytvorte v časti Apps vlastnú aplikáciu. Ak je to potrebné, zapnite režim pre vývojárov. Zadajte názov servera a jeho URL. Vyberte OAuth.",
+      "gemini": "Vo webovej verzii Gemini otvorte Connected Apps a pridajte vlastnú aplikáciu. Vložte URL servera a spustite prepojenie.",
+      "help": "Návod a dostupnosť",
+      "allow": "Skontrolujte žiadosť v Pixea",
+      "check": "Pred povolením prístupu skontrolujte aplikáciu, účet a vybraný server. Každý server pridajte samostatne.",
+      "live": "Pripájate sa k reálnemu obchodu. Prístup platí najviac 24 hodín.",
+      "dev": "Pripájate sa k testovaciemu obchodu. Prístup platí najviac sedem dní.",
+      "manage": "Spravovať prepojené aplikácie"
+    },
     "emails": "E-maily od nás",
     "title": "Prihláste sa bez hesla",
     "description": "Zadajte e-mail a pošleme vám jednorazový kód. Ak účet ešte nemáte, vytvoríme vám ho.",
@@ -778,34 +804,34 @@
     "tryText": "Vyberte rozmer a pozrite sa, aký veľký bude výtlačok. Môžete ho porovnať s hárkom A4 a vyskúšať aj vlastnú fotku.",
     "how": "Tri kroky a hotovo",
     "stepText": {
-      "files": "Vyberiete fotky, rozmer aj povrch. Cenu a veľkosť vidíte hneď.",
+      "files": "Nahrajte fotky a vyberte si produkt, rozmer a povrch. Náhľad aj cenu uvidíte hneď.",
       "delivery": "Osobný odber, Packeta alebo kuriér DPD v rámci Slovenska.",
-      "check": "Skontrolujete si objednávku aj konečnú cenu a odošlete ju."
+      "check": "Skontrolujte cenu a odošlite objednávku. Jej stav môžete sledovať online. O zmenách vám napíšeme e-mail."
     },
     "delivery": {
       "title": "Od našej tlačiarne až k vám",
       "text": "Objednávku si môžete vyzdvihnúť osobne, na odbernom mieste Packety alebo v Z-BOXe. Kuriér DPD vám ju doručí na adresu na Slovensku."
     },
     "visit": {
-      "title": "Radi vám poradíme osobne",
-      "text": "Sme tlačiareň, kam môžete prísť alebo zavolať. Nájdete tu aj DPD Pickup a Balíkovo."
+      "title": "Radi vám poradíme",
+      "text": "Potrebujete pomôcť s výberom produktu, rozmeru alebo materiálu? Napíšte nám alebo zavolajte."
     },
     "promises": {
       "title": "Na čo sa môžete spoľahnúť",
-      "private": {
-        "big": "60 dní",
-        "title": "Potom vaše fotky vymažeme",
-        "text": "Lehota plynie od doručenia, aby ste mohli požiadať o dotlač. Údaje spracúvame v súlade s GDPR."
-      },
       "experience": {
-        "big": "10+ rokov",
+        "big": "15+ rokov",
         "title": "Skúseností s tlačou",
         "text": "O každú objednávku sa stará náš tím v tlačiarni."
       },
       "sharp": {
         "big": "0 prekvapení",
-        "title": "Na nižšiu ostrosť vás vopred upozorníme",
-        "text": "Rozmer, orez aj cenu vidíte ešte pred objednaním."
+        "title": "Každú objednávku skontrolujeme",
+        "text": "Rozmer, orez aj cenu uvidíte vopred. Upozorníme vás na možné problémy a po odoslaní objednávku skontrolujeme."
+      },
+      "prints": {
+        "big": "100 000+",
+        "title": "Hotových výtlačkov",
+        "text": "Od malých fotografií do albumu až po veľké obrazy na stenu."
       }
     },
     "questions": {
@@ -836,7 +862,8 @@
       "title": "Vaša najkrajšia fotka je stále v mobile",
       "text": "Dajte jej miesto, kde ju uvidíte každý deň."
     },
-    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme"
+    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme",
+    "filesAndPrint": "Súbory a tlač"
   },
   "Footer": {
     "home": "Domov",
@@ -935,7 +962,7 @@
         "glossy": "Lesklá",
         "matte": "Matná",
         "glossyText": "Odráža svetlo. Farby sú sýte a živé.",
-        "matteText": "Svetlo rozptýli. Pôsobí pokojne, takmer bez odleskov."
+        "matteText": "Jemná štruktúra rozptýli svetlo. Farby zostanú sýte aj bez výrazných odleskov."
       },
       "canvas": {
         "title": "Poďte bližšie",
@@ -947,13 +974,13 @@
         "corner": "Roh",
         "side": "Bok",
         "wholeText": "Tri hotové fotoplátna. Vyberte, čo chcete vidieť zblízka.",
-        "weaveText": "Fotka je vytlačená priamo na tkanine. Zblízka vidno jej vlákna.",
+        "weaveText": "Na bavlnenom plátne zblízka vidno jemnú väzbu vlákien. Matný povrch tlmí odlesky.",
         "cornerText": "Plátno je preložené cez rám, preto roh zostáva mäkký.",
         "sideText": "Obraz sa nekončí vpredu. Pokračuje aj na boku."
       },
       "panel": {
         "title": "Hrúbka, ktorá vynikne",
-        "text": "Vaša fotka je na pevnej doske. Pri pohľade zboku uvidíte jej čistú a rovnú hranu.",
+        "text": "Fotku na pevnej doske môžete vystaviť bez rámu. Zboku vynikne hrúbka fotopanela a jeho rovná hrana.",
         "alt": "Rohy štyroch hotových panelov, na ktorých vidno hrúbku dosky"
       },
       "other": {
@@ -968,20 +995,19 @@
     "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
   },
   "Range": {
-    "title": "Všetky rozmery aj povrchy",
-    "text": "Všetko v rovnakej mierke. Vyberte povrch a pozrite si rozdiel.",
-    "looks": "Povrch",
     "glossy": "Lesklá fotka",
     "matte": "Matná fotka",
-    "canvas": "Fotoplátno",
-    "panel": "Panel",
-    "sizes": "Rozmery v centimetroch",
     "notes": {
       "glossy": "Živé farby a zrkadlový lesk.",
       "matte": "Jemná a pokojná, takmer bez odleskov.",
       "canvas": "Tkané plátno s mäkkými hranami.",
       "panel": "Pevná doska s čistou a rovnou hranou."
-    }
+    },
+    "detail": "Detail",
+    "preview": "Náhľad",
+    "ask": "Opýtať sa na magnetky",
+    "magnets": "Magnetky",
+    "magnetText": "Obľúbené zábery aj na chladničke."
   },
   "Guarantee": {
     "open": "Vaše práva zo zákonnej záruky",

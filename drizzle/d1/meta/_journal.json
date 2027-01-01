@@ -183,6 +183,20 @@
       "when": 1798822820172,
       "tag": "0025_account_roles_studio_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798823432698,
+      "tag": "0026_mcp_beta",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798831470368,
+      "tag": "0027_remove_photographer_flag",
+      "breakpoints": true
     }
   ]
 }

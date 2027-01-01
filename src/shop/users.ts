@@ -22,6 +22,9 @@ export const saveUserAction = async (
   const updated = formData.get("updated");
   if (typeof id !== "string" || typeof updated !== "string")
     return error("invalid");
+  const beta = formData.get("mcpBeta");
+  if (beta !== null && beta !== "true" && beta !== "false")
+    return error("invalid");
   const read = (key: string) => String(formData.get(key) ?? "").trim() || null;
   const address = Object.fromEntries(
     ["street", "additional", "city", "zip", "country"]
@@ -58,7 +61,7 @@ export const saveUserAction = async (
         and(
           eq(users.id, id),
           eq(users.updated, updated),
-          roles.length > 1
+          roles.length > 1 || beta === "true"
             ? sql`${users.emailVerified} is not null and ${users.email}=${parsed.data.email}`
             : undefined,
         ),
@@ -80,6 +83,28 @@ export const saveUserAction = async (
         )
         .bind(id, marker),
     );
+    // Keep an unchanged invitation (and its live grants). Changing the
+    // login or explicitly opting out cascades to its grants and reviews.
+    statements.push(
+      d1
+        .prepare(
+          `DELETE FROM mcpBeta WHERE userId IN (
+        ${target} AND (? OR emailVerified IS NULL OR email IS NOT mcpBeta.email)
+      )`,
+        )
+        .bind(id, marker, beta === "false" ? 1 : 0),
+    );
+    if (beta === "true") {
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO mcpBeta(userId,email)
+          SELECT id,email FROM user WHERE id=? AND updated=? AND emailVerified IS NOT NULL
+          ON CONFLICT(userId) DO NOTHING`,
+          )
+          .bind(id, marker),
+      );
+    }
     // Reassigning a role must not revive an old connection or invitation.
     for (const [role, server] of [
       ["admin", "admin"],
@@ -116,6 +141,7 @@ export const saveUserAction = async (
   }
 
   revalidatePath("/[locale]/users", "layout");
+  revalidatePath("/[locale]/auth", "page");
   return success();
 };
 

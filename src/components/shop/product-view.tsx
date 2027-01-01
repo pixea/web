@@ -47,10 +47,27 @@ export function ProductView({
   const shop = useTranslations("Shop");
   const home = useTranslations("Home");
   const locale = useLocale();
-  const material = materialOf(image);
+  const material = materialOf(image, name);
+  const example = material === "magnet" ? "/design/dog.jpg" : butterfly;
   // Only these pictures show a material up close, so only they get its show.
   const closeUp = closeUps.some((file) => image?.endsWith(`/${file}.jpg`));
-  const custom = !!image && !closeUp;
+  const visibleOptions = options.filter((option) => {
+    if (
+      !closeUp ||
+      (material !== "paper" && material !== "magnet") ||
+      !/^(finish|povrch)$/i.test(option.name.trim())
+    )
+      return true;
+    const finishes = option.choices.map(({ name }) =>
+      name.trim().toLowerCase(),
+    );
+    return !(
+      finishes.length === 2 &&
+      finishes.some((name) => /^(matte|mat|matný|matná)$/.test(name)) &&
+      finishes.some((name) => /^(glossy|gloss|lesk|lesklý|lesklá)$/.test(name))
+    );
+  });
+  const custom = !!image && !closeUp && material !== "magnet";
   const sorted = [...sizes].sort((a, b) => a.short * a.long - b.short * b.long);
   const middle = sorted[Math.floor(sorted.length / 2)];
   // The print has the shape of a size people can really order.
@@ -85,7 +102,7 @@ export function ProductView({
       <article className="product-hero">
         <Photo
           aria-hidden
-          src={custom ? image : butterfly}
+          src={custom ? image : example}
           alt=""
           sizes="64px"
           skeleton={false}
@@ -133,13 +150,18 @@ export function ProductView({
                 </div>
               </>
             )}
-            {print(custom ? image : butterfly, custom ? name : t("example"))}
+            {print(custom ? image : example, custom ? name : t("example"))}
           </div>
         </TurnPrint>
       </article>
 
       <div className="product-body">
-        <MaterialShow material={closeUp ? material : undefined} image={image} />
+        {material !== "magnet" && (
+          <MaterialShow
+            material={closeUp ? material : undefined}
+            image={image}
+          />
+        )}
 
         {sorted.length > 0 && (
           <section className="reveal">
@@ -151,14 +173,14 @@ export function ProductView({
           </section>
         )}
 
-        {options.length > 0 && (
+        {visibleOptions.length > 0 && (
           <section className="reveal">
             <header className="home-head">
               <h2>{t("options")}</h2>
               <p>{t("optionsText")}</p>
             </header>
             <dl className="product-options">
-              {options.map((option) => (
+              {visibleOptions.map((option) => (
                 <div key={option.id}>
                   <dt>{option.name}</dt>
                   <dd>
