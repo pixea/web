@@ -77,6 +77,7 @@ export const actions = {
     "studios/brand": {
       saveStudio: "save_studio",
       suggestBrand: "suggest_brand",
+      suggestStyles: "suggest_brand",
     },
     "app/api/gallery/[id]/route": {
       GET: "gallery gallery_preview",

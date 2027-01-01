@@ -17,6 +17,10 @@ export type Suggestions = {
   typography?: Typography;
 };
 
+export const defaultStudioColours = {
+  accent: "#224db9",
+  background: "#f5f7fc",
+};
 export const colour = /^#[a-f0-9]{6}$/i;
 
 // A studio can link to its public homepage. Never interpret credentials,
@@ -75,7 +79,7 @@ export function theme(
   const accent =
     identity.accent && colour.test(identity.accent)
       ? identity.accent
-      : "#224db9";
+      : defaultStudioColours.accent;
   const tint =
     identity.background && colour.test(identity.background)
       ? identity.background
@@ -139,19 +143,43 @@ export function logoColours(pixels: Uint8ClampedArray) {
   );
 }
 
+// Only resolve CSS against an already validated homepage origin. Discard
+// cache-busting parameters. Never pass a page-supplied token to another host.
+export function publicStylesheet(origin: string, href: string) {
+  if (href.length > 512) return;
+  try {
+    const url = new URL(href, origin);
+    if (
+      url.origin !== origin ||
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      !/^\/[a-z0-9._~/-]+\.css$/i.test(url.pathname)
+    )
+      return;
+    return url.origin + url.pathname;
+  } catch {
+    return;
+  }
+}
+
 export function styleHints(css: string, themeColor?: string) {
   const colours = new Set<string>();
-  for (const match of [
-    themeColor,
-    ...css.matchAll(
-      /(?:--[\w-]*(?:brand|accent|primary|background)|background(?:-color)?|color)\s*:\s*(#[a-f\d]{6}|#[a-f\d]{3})\b/gi,
-    ),
-  ].slice(0, 100)) {
-    const raw = typeof match === "string" ? match.trim() : match?.[1];
-    if (!raw) continue;
+  function add(raw: string) {
     const c = raw.length === 4 ? raw.replace(/[a-f\d]/gi, "$&$&") : raw;
     if (colour.test(c)) colours.add(c.toLowerCase());
-    if (colours.size === 5) break;
+  }
+  if (themeColor) add(themeColor.trim());
+  let checked = 0;
+  for (const match of css.matchAll(
+    /(?:--[\w-]{0,64}(?:brand|accent|primary|background)|background(?:-color)?|color)\s*:\s*(?:(#[a-f\d]{6}|#[a-f\d]{3})\b|rgb\(\s*(\d{1,3})[ ,]+(\d{1,3})[ ,]+(\d{1,3})\s*\))/gi,
+  )) {
+    if (match[1]) add(match[1]);
+    else {
+      const channels = match.slice(2, 5).map(Number);
+      if (channels.every((n) => n <= 255)) add(hex(channels));
+    }
+    if (colours.size === 5 || ++checked === 100) break;
   }
   const family = css.match(/font-family\s*:\s*([^;}]{1,140})/i)?.[1];
   const typography: Typography | undefined = !family

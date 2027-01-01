@@ -133,7 +133,7 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
-        if (studioSite && request.url === "https://lipa.studio/")
+        if (studioSite && new URL(request.url).origin === "https://lipa.studio")
           return studioSite(request, Response);
         if (
           mcpAccessKeys &&

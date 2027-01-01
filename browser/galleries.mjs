@@ -684,6 +684,13 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.equal(await form.locator("input[name=slug]").inputValue(), "admin");
   await form.locator("input[name=slug]").fill("blue-hill");
   await form.locator("input[name=logo]").setInputFiles(files[0]);
+  // This Worker has no OpenAI key. A failed suggestion keeps the manual draft usable.
+  await button(form, "Suggest 3 styles with AI").click();
+  await form.getByText(/AI styles are unavailable/).waitFor();
+  assert.equal(
+    await form.locator("input[name=name]").inputValue(),
+    "Blue Hill",
+  );
   await button(form, "Save").click();
   await other.getByText("Saved", { exact: true }).waitFor();
   const home = form.getByRole("link", { name: /blue-hill\.localhost/ });

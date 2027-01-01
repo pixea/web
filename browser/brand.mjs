@@ -1,18 +1,45 @@
-import { request } from "node:http";
+import { request as localRequest } from "node:http";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { options } from "./studio-fixture.mjs";
 import { startShop } from "./local.mjs";
 
 test("combined roles, studio suggestions and branded private delivery", async (t) => {
   let visits = 0;
+  let badModel = false;
+  let redirectNext = false;
+  const modelCalls = [];
   const { db, mf, close, origin } = await startShop({
     checkout: true,
+    interpret(input) {
+      modelCalls.push(input);
+      if (badModel) return { options: [{ title: "Malformed proposal" }] };
+      if (input.instructions.includes("Write in Slovak"))
+        return {
+          options: options.map((option, i) => ({
+            ...option,
+            title: ["Ranné svetlo", "Zlatá hodina", "Jemné tóny"][i],
+            reason: [
+              "Zelená z loga a krémové pozadie z webu jemne zvýraznia rodinné portréty.",
+              "Teplý odtieň pripomína slnko v logu.",
+              "Chladný odtieň vyváži teplé farby loga.",
+            ][i],
+            tagline: "Rodinná fotografia · Bratislava",
+          })),
+        };
+      return { options };
+    },
     studioSite(request, Response) {
-      visits++;
       assert.equal(request.headers.get("cookie"), null);
-      if (visits === 1)
+      if (request.url === "https://lipa.studio/theme.css")
+        return new Response("h1 {color:rgb(24, 49, 99)}", {
+          headers: { "Content-Type": "text/css" },
+        });
+      assert.equal(request.url, "https://lipa.studio/");
+      visits++;
+      if (redirectNext)
         return new Response(null, {
           status: 302,
           headers: { Location: "https://lipa.studio/" },
@@ -22,8 +49,10 @@ test("combined roles, studio suggestions and branded private delivery", async (t
         <meta property="og:site_name" content="Lipa Studio">
         <meta name="description" content="Family photography · Bratislava">
         <meta name="theme-color" content="#32604d">
+        <link rel="stylesheet" href="https://other.invalid/site.css">
+        <link rel="stylesheet" href="/theme.css?v=cache">
         <style>body { background:#f7f3e9; color:#bd704d; font-family:Georgia,serif }</style>
-        </head><body></body></html>`,
+        </head><body><h1>Family portraits in Bratislava</h1><script>SECRET</script><p>SECRET</p></body></html>`,
         { headers: { "Content-Type": "text/html" } },
       );
     },
@@ -69,7 +98,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
       headers["x-forwarded-proto"] = "https";
       const url = new URL(req.url());
       const res = await new Promise((resolve, reject) => {
-        const local = request(
+        const local = localRequest(
           origin + url.pathname + url.search,
           { method: req.method(), headers },
           resolve,
@@ -255,19 +284,176 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     .first()
     .click();
   await both(pro, "logo");
+  // Supplying sources does not contact OpenAI until the photographer asks.
+  const suggest = btn(form, "Suggest 3 styles with AI");
+  const modal = pro.getByRole("dialog");
+  async function openStyles() {
+    await suggest.click();
+    await modal.getByText("Morning light").waitFor();
+  }
+  async function captureIdeas(name) {
+    if (!process.env.BRAND_SHOTS) return;
+    for (const width of [1360, 390]) {
+      await pro.setViewportSize({ width, height: width === 390 ? 844 : 940 });
+      await modal.waitFor();
+      await pro.waitForTimeout(200);
+      const size = await modal.evaluate((el) => ({
+        width: el.clientWidth,
+        scroll: el.scrollWidth,
+        height: el.scrollHeight,
+      }));
+      assert.ok(size.width >= size.scroll, name + " exceeds dialog width");
+      // Extend the viewport to show the entire scrollable dialog in one image.
+      await pro.setViewportSize({
+        width,
+        height: Math.max(width === 390 ? 844 : 940, size.height + 112),
+      });
+      await shot(pro, name, false);
+    }
+    await pro.setViewportSize({ width: 1360, height: 940 });
+  }
+  assert.equal(modelCalls.length, 0);
+  await form.locator("[name=website]").fill("lipa.studio");
+  await both(pro, "ai-start");
+  await openStyles();
+  assert.equal(modelCalls.length, 1);
+  const request = modelCalls[0];
+  assert.equal(request.store, false);
+  assert.equal(request.text.format.strict, true);
+  const [text, logo] = request.input[0].content;
+  assert.equal(logo.type, "input_image");
+  assert.ok(JSON.parse(text.text).homepage.colours.includes("#183163"));
+  assert.match(logo.image_url, /^data:image\/png;base64,iVBOR/);
+  assert.equal(JSON.parse(text.text).homepage.name, "Lipa Studio");
+  assert.ok(
+    JSON.parse(text.text).homepage.headings.includes(
+      "Family portraits in Bratislava",
+    ),
+  );
+  assert.ok(JSON.parse(text.text).homepage.colours.includes("#32604d"));
+  assert.doesNotMatch(
+    text.text,
+    /example.invalid|SECRET|lipa\.png|<script|https:|gallery\//i,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare("SELECT name FROM photographer WHERE userId='lipa'")
+        .first()
+    ).name,
+    null,
+  );
+  await captureIdeas("ai-compare");
+  await modal.getByText("Amber hour").click();
+  await btn(modal, "Storefront").click();
+  assert.equal(
+    await modal.locator("input[name=accent]").inputValue(),
+    "#9d4c30",
+  );
+  await captureIdeas("ai-store");
+  await modal.getByLabel("Tagline").fill("Together, as you are");
+  await modal.locator("input[name=accent]").fill("#7a3b2b");
+  await modal.getByText("Classic", { exact: true }).last().click();
+  await modal.getByText("Soft focus").click();
+  await btn(modal, "Gallery").click();
+  await captureIdeas("ai-minimal");
+  await modal.getByText("Amber hour").click();
+  assert.equal(
+    await modal.getByLabel("Tagline").inputValue(),
+    "Together, as you are",
+  );
+  assert.equal(
+    await modal.locator("input[name=typography]:checked").inputValue(),
+    "classic",
+  );
+  await captureIdeas("ai-edit");
+  await btn(modal, "Cancel").click();
+  await modal.waitFor({ state: "hidden" });
+  assert.equal(await form.locator("[name=name]").inputValue(), "");
+  await btn(form, "Compare styles").click();
+  assert.equal(
+    await modal.locator("input[name=accent]").inputValue(),
+    "#7a3b2b",
+  );
+  await btn(modal, "Reset style").click();
+  assert.equal(
+    await modal.locator("input[name=accent]").inputValue(),
+    "#9d4c30",
+  );
+  await modal.getByText("Morning light").click();
+  await modal.getByLabel("Tagline").fill("Real moments · Bratislava");
+  await btn(modal, "Apply to draft").click();
+  await modal.waitFor({ state: "hidden" });
+  assert.equal(await form.locator("[name=name]").inputValue(), "Lipa Studio");
+  assert.equal(
+    await form.locator("[name=tagline]").inputValue(),
+    "Real moments · Bratislava",
+  );
+  assert.equal(await form.locator("[name=slug]").inputValue(), "lipa");
+  assert.equal(
+    (
+      await db
+        .prepare("SELECT name FROM photographer WHERE userId='lipa'")
+        .first()
+    ).name,
+    null,
+  );
+  await both(pro, "ai-draft");
+  badModel = true;
+  await btn(form, "New ideas").click();
+  await form.getByText(/AI styles are unavailable/).waitFor();
+  badModel = false;
+  assert.equal(
+    await form.locator("[name=tagline]").inputValue(),
+    "Real moments · Bratislava",
+  );
+  await both(pro, "ai-error");
+  // Save the edited option, reload and use the persisted image without resubmitting a file.
+  await btn(form, "Save").click();
+  await pro.getByText("Saved", { exact: true }).waitFor();
+  await pro.reload();
+  await form.getByText("From logo").waitFor();
+  assert.equal(
+    await form.locator("[name=tagline]").inputValue(),
+    "Real moments · Bratislava",
+  );
+  await form.locator("[name=website]").fill("");
+  await openStyles();
+  assert.equal(modelCalls[2].input[0].content[1].type, "input_image");
+  assert.equal(
+    JSON.parse(modelCalls[2].input[0].content[0].text).homepage,
+    undefined,
+  );
+  await pro.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
+  await form.locator("[name=website]").fill("lipa.studio");
+  await btn(form, "Remove logo").click();
+  await openStyles();
+  assert.equal(modelCalls[3].input[0].content.length, 1);
+  await pro.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
+  await pro.reload();
+  await form.getByText("From logo").waitFor();
+  visits = 0;
+  redirectNext = true;
+
   await form.locator("[name=website]").fill("http://127.0.0.1");
-  assert.ok(await btn(form, "Find styles").isDisabled());
+  assert.ok(await btn(form, "Read site details").isDisabled());
   await form.locator("[name=website]").fill("lipa.studio");
   assert.equal(visits, 0);
-  await btn(form, "Find styles").click();
+  await btn(form, "Read site details").click();
   await form.getByText(/No usable styles found/).waitFor();
   assert.equal(visits, 1);
   await both(pro, "fallback");
-  await btn(form, "Find styles").click();
+  redirectNext = false;
+  await btn(form, "Read site details").click();
   await btn(form, "Apply suggestions").waitFor();
   assert.equal(visits, 2);
   await both(pro, "hints");
-  assert.equal(await form.locator("[name=name]").inputValue(), "");
+  assert.equal(
+    await form.locator("[name=tagline]").inputValue(),
+    "Real moments · Bratislava",
+  );
   await btn(form, "Apply suggestions").click();
   assert.equal(await form.locator("[name=name]").inputValue(), "Lipa Studio");
   assert.equal(await form.locator("[name=accent]").inputValue(), "#32604d");
@@ -290,6 +476,12 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await pro.goto("/sk/galeria/sprava?view=studio");
   await form.locator("[name=name]").waitFor();
   await both(pro, "studio-sk");
+  await btn(form, "Navrhnúť 3 štýly s AI").click();
+  await modal.getByText("Ranné svetlo").waitFor();
+  assert.equal(modelCalls.length, 5);
+  await captureIdeas("ai-sk");
+  await pro.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
   await pro.goto("/en/gallery/manage");
   await pro.locator("input[name=title]").fill("The Novák family");
   await both(pro, "first");

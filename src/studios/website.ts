@@ -1,24 +1,29 @@
-import { homepage, styleHints, type Suggestions } from "./identity";
+import {
+  homepage,
+  publicStylesheet,
+  styleHints,
+  type Suggestions,
+} from "./identity";
 
-// Only use Cloudflare Workers' public fetch. Do not follow redirects, load
-// linked assets, run scripts or forward any client headers to the site.
-export async function inspectHomepage(
-  input: string,
-): Promise<Suggestions | undefined> {
-  const origin = homepage(input);
-  if (!origin || typeof HTMLRewriter === "undefined") return;
-  const response = await fetch(origin, {
-    headers: { Accept: "text/html" },
+// Use the Worker's public fetch only. No cookies, redirects or user headers.
+async function readPublic(
+  url: string,
+  type: "text/html" | "text/css",
+  signal: AbortSignal,
+) {
+  const response = await fetch(url, {
+    headers: { Accept: type },
     credentials: "omit",
     redirect: "manual",
-    signal: AbortSignal.timeout(4500),
+    signal,
   });
   const reader = response.body?.getReader();
   if (!reader) return;
-  const limit = 256 * 1024;
+  const limit = (type === "text/html" ? 256 : 128) * 1024;
   if (
     response.status !== 200 ||
-    !/^text\/html(?:;|$)/i.test(response.headers.get("content-type") ?? "")
+    response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+      type
   ) {
     await reader.cancel();
     return;
@@ -37,10 +42,31 @@ export async function inspectHomepage(
     await reader.cancel();
   }
 
+  return bytes.subarray(0, length);
+}
+
+export async function inspectHomepage(
+  input: string,
+  includeStylesheet = false,
+): Promise<(Suggestions & { headings: string[] }) | undefined> {
+  const origin = homepage(input);
+  if (!origin || typeof HTMLRewriter === "undefined") return;
+  const signal = AbortSignal.timeout(4500);
+  const bytes = await readPublic(origin, "text/html", signal);
+  if (!bytes) return;
+  let stylesheet: string | undefined;
   let title = "",
     css = "";
+  const headings: string[] = [];
   const meta = new Map<string, string>();
   const parsed = new HTMLRewriter()
+    .on("head link[rel~=stylesheet]", {
+      element(el) {
+        const href = el.getAttribute("href");
+        if (includeStylesheet && !stylesheet && href)
+          stylesheet = publicStylesheet(origin, href);
+      },
+    })
     .on("head meta", {
       element(el) {
         const key = (
@@ -60,21 +86,43 @@ export async function inspectHomepage(
         css += chunk.text;
       },
     })
+    .on("body h1, body h2", {
+      element() {
+        headings.push("");
+      },
+      text(chunk) {
+        if (headings.length && headings.length <= 4) {
+          const index = headings.length - 1;
+          headings[index] = (headings[index] + chunk.text).slice(0, 120);
+        }
+      },
+    })
     .on("body", {
       element(el) {
         css += ";" + (el.getAttribute("style") ?? "");
       },
     })
     .transform(
-      new Response(bytes.subarray(0, length), {
+      new Response(bytes, {
         headers: { "Content-Type": "text/html" },
       }),
     );
   await parsed.arrayBuffer();
+  if (stylesheet) {
+    // At most one CSS file, sharing the homepage deadline. Never load its imports.
+    const extra = await readPublic(stylesheet, "text/css", signal).catch(
+      () => undefined,
+    );
+    if (extra) css += ";" + new TextDecoder().decode(extra);
+  }
   const clean = (s?: string) => s?.replace(/\s+/g, " ").trim();
   const name = clean(meta.get("og:site_name") ?? meta.get("og:title") ?? title);
   const tagline = clean(meta.get("og:description") ?? meta.get("description"));
   return {
+    headings: headings
+      .slice(0, 4)
+      .map((s) => clean(s) || "")
+      .filter(Boolean),
     name: name && name.length <= 60 ? name : undefined,
     tagline: tagline && tagline.length <= 100 ? tagline : undefined,
     ...styleHints(css, meta.get("theme-color")),

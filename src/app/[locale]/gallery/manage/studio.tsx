@@ -10,21 +10,24 @@ import {
 import Image from "next/image";
 import { Button, TextField } from "@radix-ui/themes";
 import {
-  ArrowDownTrayIcon,
   ArrowUpTrayIcon,
   ArrowUpRightIcon,
   GlobeAltIcon,
-  SparklesIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import {
+  LivePreview,
+  StyleFields,
+  typeNames,
+  type Draft,
+} from "./style-fields";
+import StyleIdeas from "./style-ideas";
 import { useToastAfter } from "@/components/toast/toast";
 import { saveStudio, suggestBrand } from "@/studios/brand";
 import {
-  colour,
-  fonts,
+  defaultStudioColours,
   homepage,
   logoColours,
-  theme,
   type Identity,
   type Suggestions,
 } from "@/studios/identity";
@@ -46,46 +49,6 @@ function samples(image: HTMLImageElement) {
   return logoColours(context.getImageData(0, 0, 96, 96).data);
 }
 
-function Colour({
-  label,
-  name,
-  value,
-  change,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  change: (value: string) => void;
-}) {
-  return (
-    <div className="min-w-0">
-      <label htmlFor={name} className="block text-sm font-medium">
-        {label}
-      </label>
-      <div className="mt-1 flex min-h-11 items-center gap-2 rounded-xl border border-gray-7 px-2 focus-within:ring-2">
-        <input
-          type="color"
-          aria-label={label}
-          value={colour.test(value) ? value : "#ffffff"}
-          className="size-8 shrink-0 cursor-pointer rounded-lg"
-          onChange={(event) => change(event.target.value)}
-        />
-        <input
-          id={name}
-          name={name}
-          required
-          pattern="#[a-fA-F0-9]{6}"
-          maxLength={7}
-          spellCheck={false}
-          className="min-w-0 w-full bg-transparent font-mono text-sm uppercase outline-none"
-          value={value}
-          onChange={(event) => change(event.target.value)}
-        />
-      </div>
-    </div>
-  );
-}
-
 export default function Studio(props: Props) {
   const { sk, slug, root, logo } = props;
   const [status, submit, pending] = useActionState(saveStudio, "");
@@ -94,8 +57,12 @@ export default function Studio(props: Props) {
   const [address, setAddress] = useState(slug ?? "");
   const [tagline, setTagline] = useState(props.tagline ?? "");
   const [website, setWebsite] = useState(props.website ?? "");
-  const [accent, setAccent] = useState(props.accent ?? "#224db9");
-  const [background, setBackground] = useState(props.background ?? "#f5f7fc");
+  const [accent, setAccent] = useState(
+    props.accent ?? defaultStudioColours.accent,
+  );
+  const [background, setBackground] = useState(
+    props.background ?? defaultStudioColours.background,
+  );
   const [type, setType] = useState(props.typography ?? "modern");
   const [logoUrl, setLogoUrl] = useState("");
   const [remove, setRemove] = useState(false);
@@ -104,15 +71,20 @@ export default function Studio(props: Props) {
   const [suggestions, setSuggestions] = useState<Suggestions | null>();
   const [reading, setReading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const [shop, setShop] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [applied, setApplied] = useState(false);
   const image = logoUrl || (logo && !remove ? "/api/studio/logo?mine" : "");
   const url = homepage(website);
-  const styles = theme({ accent, background, typography: type });
-  const names = {
-    modern: sk ? "Moderné" : "Modern",
-    classic: sk ? "Klasické" : "Classic",
-    minimal: sk ? "Jednoduché" : "Minimal",
-  };
+  const context = { sk, image: badLogo ? "" : image, address, root };
+  const draft = { name: studio, tagline, accent, background, typography: type };
+  function changeDraft(next: Partial<Draft>) {
+    if (next.name !== undefined) setStudio(next.name);
+    if (next.tagline !== undefined) setTagline(next.tagline);
+    if (next.accent !== undefined) setAccent(next.accent);
+    if (next.background !== undefined) setBackground(next.background);
+    if (next.typography !== undefined) setType(next.typography);
+  }
+  const names = typeNames(sk);
   const uploadError = sk
     ? "Skontrolujte veľkosť a formát loga."
     : "Check the size and format of the logo.";
@@ -127,6 +99,7 @@ export default function Studio(props: Props) {
     if (status === "saved") {
       if (file.current) file.current.value = "";
       setRemove(false);
+      setApplied(false);
       return { type: "success", message: sk ? "Uložené" : "Saved" };
     }
     return {
@@ -193,7 +166,7 @@ export default function Studio(props: Props) {
       }}
       className="grid gap-8 md:grid-cols-2 md:gap-10"
     >
-      <fieldset disabled={pending} className="min-w-0 space-y-5">
+      <fieldset disabled={pending || generating} className="min-w-0 space-y-5">
         <legend className="mb-4 text-xl font-bold">
           {sk ? "Značka štúdia" : "Studio identity"}
         </legend>
@@ -264,8 +237,8 @@ export default function Studio(props: Props) {
           <h2>{sk ? "Návrhy vzhľadu" : "Brand suggestions"}</h2>
           <p className="mt-1 text-sm text-gray-11">
             {sk
-              ? "Vyberte farbu z loga alebo použite údaje z webu. Zmeny sa prejavia až po uložení."
-              : "Pick a colour from your logo or use details from your site. Changes are private until you save."}
+              ? "Nahrajte logo alebo zadajte web. AI vám navrhne tri štýly. Zmeny sa prejavia až po uložení."
+              : "Add a logo or website for three AI style ideas. You can also choose colours and type yourself."}
           </p>
         </div>
         <div className="rounded-2xl border border-dashed border-gray-7 p-4">
@@ -384,8 +357,7 @@ export default function Studio(props: Props) {
               loading={reading}
               onClick={inspect}
             >
-              <SparklesIcon className="size-5" aria-hidden />
-              {sk ? "Načítať" : "Find styles"}
+              {sk ? "Načítať údaje" : "Read site details"}
             </Button>
           </div>
           <p className="mt-1.5 text-sm text-gray-11">
@@ -445,138 +417,38 @@ export default function Studio(props: Props) {
             )}
           </div>
         </div>
+        <StyleIdeas
+          key={image + "|" + website}
+          {...context}
+          name={studio}
+          website={website}
+          file={file}
+          busy={generating}
+          setBusy={setGenerating}
+          disabled={reading || badLogo || !!(website && !url)}
+          apply={(style) => {
+            changeDraft(style);
+            setApplied(true);
+            setSuggestions(undefined);
+          }}
+        />
       </fieldset>
       <div className="min-w-0">
         <div className="grid gap-5 md:sticky md:top-24">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2>{sk ? "Živý náhľad" : "Live preview"}</h2>
-            <div className="flex rounded-xl bg-gray-2 p-1 text-sm font-medium">
-              {[false, true].map((value) => (
-                <button
-                  type="button"
-                  key={String(value)}
-                  aria-pressed={shop === value}
-                  onClick={() => setShop(value)}
-                  className="min-h-9 rounded-lg px-3 aria-pressed:bg-gray-1 aria-pressed:shadow-sm"
-                >
-                  {value
-                    ? sk
-                      ? "Obchod"
-                      : "Storefront"
-                    : sk
-                      ? "Galéria"
-                      : "Gallery"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="overflow-hidden rounded-2xl border border-gray-6 shadow-sm">
-            <div className="flex items-center justify-center gap-1.5 bg-gray-2 px-4 py-2 text-sm text-gray-11">
-              <span className="truncate">
-                {address ? address + "." : ""}
-                {root}
-              </span>
-            </div>
-            <div
-              style={styles}
-              className="studio-preview px-5 pb-6 text-center"
-            >
-              <div className="flex min-h-20 items-center justify-center gap-3 py-3">
-                {image && !badLogo && (
-                  <Image
-                    unoptimized
-                    width={60}
-                    height={44}
-                    className="h-11 w-14 object-contain"
-                    src={image}
-                    alt=""
-                  />
-                )}
-                <div className="min-w-0 break-words">
-                  <div className="studio-title text-2xl leading-tight">
-                    {studio || (sk ? "Vaše štúdio" : "Your studio")}
-                  </div>
-                  {tagline && <div className="mt-1 text-sm">{tagline}</div>}
-                </div>
-              </div>
-              <Image
-                unoptimized
-                width={600}
-                height={270}
-                src={shop ? "/products/photo.jpg" : "/family.jpg"}
-                className="aspect-[2.4] w-full rounded-xl object-cover"
-                alt=""
-              />
-              <p className="studio-title mt-4 text-3xl">
-                {shop
-                  ? sk
-                    ? "Vytlačte si spomienky"
-                    : "Print your memories"
-                  : sk
-                    ? "Rodina Nováková"
-                    : "The Novák family"}
-              </p>
-              <span className="btn btn-main mt-3">
-                {!shop && <ArrowDownTrayIcon className="size-5" aria-hidden />}
-                {shop
-                  ? sk
-                    ? "Objednať"
-                    : "Start an order"
-                  : sk
-                    ? "Stiahnuť všetko"
-                    : "Download all"}
-              </span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Colour
-              label={sk ? "Farba značky" : "Accent colour"}
-              name="accent"
-              value={accent}
-              change={setAccent}
-            />
-            <Colour
-              label={sk ? "Odtieň pozadia" : "Background tint"}
-              name="background"
-              value={background}
-              change={setBackground}
-            />
-          </div>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">
-              {sk ? "Písmo nadpisov" : "Heading style"}
-            </legend>
-            <div className="grid grid-cols-3 gap-2">
-              {fonts.map((key) => (
-                <label
-                  key={key}
-                  className="cursor-pointer rounded-xl border border-gray-6 p-2 text-center has-[:checked]:border-blue-9 has-[:checked]:bg-[var(--tint)] has-[:focus-visible]:outline"
-                >
-                  <input
-                    type="radio"
-                    className="sr-only"
-                    name="typography"
-                    value={key}
-                    checked={type === key}
-                    onChange={() => setType(key)}
-                  />
-                  <span
-                    aria-hidden
-                    style={theme({ accent, background, typography: key })}
-                    className="studio-title block text-2xl"
-                  >
-                    Aa
-                  </span>
-                  <span className="text-sm">{names[key]}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <LivePreview {...context} draft={draft} />
+          <StyleFields sk={sk} draft={draft} change={changeDraft} />
+          {applied && (
+            <p role="status" className="text-sm text-blue-11">
+              {sk
+                ? "Štýl je v návrhu. Zverejníte ho uložením."
+                : "Style applied to your draft. Save to publish it."}
+            </p>
+          )}
           <Button
             size="3"
             type="submit"
             loading={pending}
-            disabled={badLogo || !!(website && !url)}
+            disabled={generating || reading || badLogo || !!(website && !url)}
           >
             {sk ? "Uložiť" : "Save"}
           </Button>
