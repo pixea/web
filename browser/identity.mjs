@@ -1278,6 +1278,8 @@ test("the account's role sits beside the name in the menus and on the account pa
       await page.setViewportSize({ width: 1280, height: 844 });
       await page.goto(`/${locale}/auth?tab=account`);
       await page.locator("main h1").getByText(label, { exact: true }).waitFor();
+      // The account page of staff and professionals has its own side menu.
+      await page.goto(`/${locale}`);
       await page
         .locator('header button[data-signed-in="true"]:visible')
         .click();

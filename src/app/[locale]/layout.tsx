@@ -15,6 +15,10 @@ import { PullGradient } from "@/components/pull-gradient";
 import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
 import Studio from "./studio";
+import { auth } from "@/auth";
+import { Workspace } from "@/components/workspace";
+import { rewardTestsEnabled } from "@/shop/rewards";
+import { photographer } from "@/studios/server";
 import Footer from "./footer";
 import themeConfig from "../_themes/config";
 import { Locales } from "@/i18n/locales";
@@ -41,7 +45,11 @@ export default async function RootLayout({
     notFound();
   }
 
-  const messages = await getMessages();
+  const [messages, session, studio] = await Promise.all([
+    getMessages(),
+    auth(),
+    photographer(),
+  ]);
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -54,20 +62,30 @@ export default async function RootLayout({
           <Theme {...themeConfig} className="shop flex flex-col">
             <NextIntlClientProvider messages={messages}>
               <ToastProvider>
+                <a
+                  href="#main"
+                  className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
+                >
+                  {messages.Header.skip}
+                </a>
                 {/* Pulling past the top moves this wrapper, not <body>, so
                     fixed toasts and dialogs stay on the viewport. */}
-                <div className="page-shift">
+                <Workspace
+                  access={{
+                    admin: session?.user.role === "admin",
+                    studio: !!studio,
+                    rewards: rewardTestsEnabled(),
+                  }}
+                  header={
+                    <>
+                      <Header />
+                      <Studio locale={locale} />
+                    </>
+                  }
+                  footer={<Footer />}
+                >
                   <PullGradient />
                   <LoadingBar />
-                  <a
-                    href="#main"
-                    className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
-                  >
-                    {messages.Header.skip}
-                  </a>
-                  <Header />
-                  <Studio locale={locale} />
-
                   <Flex
                     direction="column"
                     align="center"
@@ -84,9 +102,7 @@ export default async function RootLayout({
                       {children}
                     </main>
                   </Flex>
-
-                  <Footer />
-                </div>
+                </Workspace>
               </ToastProvider>
             </NextIntlClientProvider>
           </Theme>

@@ -9,7 +9,6 @@ import { accountRoles, RoleBadges } from "@/components/account-role";
 import getDb from "@/db";
 import { subscribed } from "@/shop/consent";
 import { photographer } from "@/studios/server";
-import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { googleClient } from "@/lib/google";
@@ -94,11 +93,6 @@ const AuthPage = async ({
             </h1>
             <p className="mt-1 text-[var(--muted)]">{email}</p>
           </div>
-          {studio && (
-            <Link href="/gallery/manage" className="text-link">
-              {locale === "sk" ? "Moje galérie" : "My galleries"} →
-            </Link>
-          )}
         </header>
         <Profile
           session={session}

@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+test("staff and professionals work outside the shop's navigation", async (t) => {
+  const shop = await startShop();
+  t.after(() => shop.close());
+  const { db, origin } = shop;
+  const expires = Date.now() + 1e7;
+  for (const [id, role] of [
+    ["admin", "admin"],
+    ["pro", "customer"],
+    ["buyer", "customer"],
+  ])
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO user(id,name,email,emailVerified,role) VALUES(?,?,?,1,?)",
+        )
+        .bind(id, id, id + "@example.invalid", role),
+      db
+        .prepare(
+          "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
+        )
+        .bind(id, id, expires),
+    ]);
+  await db
+    .prepare("INSERT INTO photographer(userId,enabled) VALUES('pro',1)")
+    .run();
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  async function visit(user, width) {
+    const context = await browser.newContext({
+      baseURL: origin,
+      viewport: { width, height: 800 },
+    });
+    context.setDefaultTimeout(10_000);
+    await context.addCookies([
+      { name: "authjs.session-token", value: user, url: origin },
+    ]);
+    return context.newPage();
+  }
+  const fits = async (page) =>
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+
+  for (const [user, entry, area, start, other] of [
+    ["admin", "Administrácia", "Administrácia", "/sk/prehlad", "Produkty"],
+    ["pro", "Štúdio", "Štúdio", "/sk/galeria/sprava", "Moje objednávky"],
+  ]) {
+    const page = await visit(user, 1280);
+    await page.goto("/sk");
+    await page.getByRole("link", { name: entry, exact: true }).click();
+    await page.waitForURL(origin + start);
+    const panel = page.getByRole("navigation", { name: area });
+    await panel.waitFor();
+    assert.equal(await page.locator("footer").count(), 0);
+    await panel.getByRole("link", { name: other }).click();
+    await panel.locator("[aria-current=page]", { hasText: other }).waitFor();
+    await page.getByRole("link", { name: "Späť na pixea.sk" }).click();
+    await page.waitForURL(origin + "/sk");
+    await page.locator("footer").waitFor();
+    assert.equal(await panel.count(), 0);
+
+    const phone = await visit(user, 320);
+    await phone.goto("/sk");
+    await fits(phone);
+    await phone.goto(start);
+    await fits(phone);
+    await phone.getByRole("navigation", { name: "Rýchla navigácia" }).waitFor();
+    await phone.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = phone.getByRole("dialog");
+    await menu.getByRole("link", { name: "Môj účet" }).click();
+    await menu.waitFor({ state: "detached" });
+    await phone.waitForURL(/tab=account/);
+    await phone.getByRole("button", { name: "Menu", exact: true }).click();
+    await menu.getByRole("link", { name: "Späť na pixea.sk" }).click();
+    await phone.waitForURL(origin + "/sk");
+  }
+
+  const buyer = await visit("buyer", 1280);
+  await buyer.goto("/sk/auth?tab=account");
+  await buyer.locator("footer").waitFor();
+  assert.equal(await buyer.locator("[data-workspace]").count(), 0);
+  assert.equal(
+    await buyer.getByRole("link", { name: /Administrácia|Štúdio/ }).count(),
+    0,
+  );
+});

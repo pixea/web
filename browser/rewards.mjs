@@ -67,6 +67,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   assert.match(await attempt(origin, admin, 0, policy), /stale/);
   await admin.goto("/sk/objednavky");
   await shot(admin, "queue-sk", 390);
+  await admin.getByRole("button", { name: "Menu", exact: true }).click();
   await admin.getByRole("link", { name: "Odmeny", exact: true }).click();
   await mode.waitFor();
   await shot(admin, "random-sk", 390);

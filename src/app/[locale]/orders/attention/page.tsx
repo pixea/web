@@ -11,7 +11,12 @@ import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
-import { groupAttention, receiptHours, type Stage } from "@/shop/attention";
+import {
+  groupAttention,
+  receiptHours,
+  type Stage,
+  workingHours,
+} from "@/shop/attention";
 import { staff } from "@/shop/staff-labels";
 import { attentionLabels, elapsed } from "@/shop/attention-labels";
 import { LiveRefresh } from "@/components/live-refresh";
@@ -80,9 +85,9 @@ export default async function AttentionPage({
   });
   return (
     <Container mt="5" className="w-full">
-      <StaffHeading title={sk ? "Na riešenie" : "Needs attention"} />
+      <StaffHeading title={sk ? "Problémy" : "Problems"} />
       <div className="mt-2">
-        <WorkingHours now={now} locale={locale} />
+        <WorkingHours now={now} {...workingHours(now)} locale={locale} />
       </div>
       <form
         method="get"

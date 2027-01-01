@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import type { NavigationProps } from "@/app/[locale]/header";
 import { Link } from "@/i18n/navigation";
 import Personalized from "../desktop-menu/personalized";
-import { DashboardLink, LanguageMenu, OrderLink } from "../store-navigation";
+import { LanguageMenu, OrderLink, WorkspaceLink } from "../store-navigation";
 import MobileMenu from "./menu";
 
 export default function MobileNavigation(props: NavigationProps) {
@@ -38,7 +38,7 @@ export default function MobileNavigation(props: NavigationProps) {
           compact
         />
         <OrderLink {...props} />
-        <DashboardLink session={props.session} />
+        <WorkspaceLink {...props} />
         <MobileMenu {...props} />
       </div>
     </div>

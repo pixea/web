@@ -73,6 +73,20 @@ export function reviewQueue(db: D1Database, staff: string, page: number) {
     }>();
 }
 
+/** Reviews a customer allowed us to publish that nobody has decided on yet. */
+export async function waitingReviews(db: D1Database) {
+  const row = await db
+    .prepare(
+      `SELECT count(*) AS waiting
+    FROM feedbackPublication p JOIN feedback f USING(orderId)
+    WHERE p.withdrawnAt IS NULL AND p.hiddenAt IS NULL AND p.excerpt IS NULL
+      AND p.permissionVersion=? AND f.percent=5`,
+    )
+    .bind(publicationVersion)
+    .first<{ waiting: number }>();
+  return row?.waiting ?? 0;
+}
+
 export function anonymous(text: string) {
   return (
     text.trim().length >= 1 &&

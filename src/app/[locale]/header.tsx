@@ -10,8 +10,6 @@ import { getCurrentCartItemCountAction } from "@/shop/cart/actions";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, hasListing } from "@/lib/catalog";
 import { getTiles } from "@/lib/tiles";
-import { StaffNav } from "@/components/staff-nav";
-import { rewardTestsEnabled } from "@/shop/rewards";
 import { photographer } from "@/studios/server";
 
 export type NavigationProps = {
@@ -68,16 +66,11 @@ export default async function Header() {
   };
 
   return (
-    <>
-      <header className="sticky top-0 z-10 border-b border-gray-5 bg-gray-1 p-4">
-        <Container className="w-full">
-          <MobileNavigation {...navigation} />
-          <DesktopNavigation {...navigation} />
-        </Container>
-      </header>
-      {session?.user.role === "admin" && (
-        <StaffNav rewards={rewardTestsEnabled()} />
-      )}
-    </>
+    <header className="sticky top-0 z-10 border-b border-gray-5 bg-gray-1 p-4">
+      <Container className="w-full">
+        <MobileNavigation {...navigation} />
+        <DesktopNavigation {...navigation} />
+      </Container>
+    </header>
   );
 }

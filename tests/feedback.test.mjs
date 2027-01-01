@@ -11,6 +11,7 @@ import {
   anonymous,
   feedbackStatus,
   reviewQueue,
+  waitingReviews,
   reviewResponse,
   publicExcerpt,
   withdraw,
@@ -109,6 +110,7 @@ test("permission is explicit, verified, tied to one delivered order and never gr
   assert.equal(results.filter(Boolean).length, 1);
   assert.equal((await feedbackStatus(db, "race", "buyer")).percent, 5);
   assert.equal((await reviewQueue(db, "staff", 1)).results.length, 2);
+  assert.equal(await waitingReviews(db), 2);
   assert.equal((await reviewQueue(db, "other", 1)).results.length, 0);
   assert.equal(await publicExcerpt(db, "en"), null);
   await db
@@ -166,6 +168,7 @@ test("only staff can post an original excerpt and neither replacement nor withdr
   assert.equal(await withdraw(db, "fourth", "buyer"), true);
   assert.equal(await publish("fourth", critical), false);
   assert.equal((await reviewQueue(db, "staff", 1)).results.length, 0);
+  assert.equal(await waitingReviews(db), 0);
   assert.equal((await lookup()).percent, 5);
 });
 

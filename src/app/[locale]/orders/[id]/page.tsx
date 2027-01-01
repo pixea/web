@@ -34,7 +34,7 @@ import { staff } from "@/shop/staff-labels";
 import { missingPhotos, printJob } from "@/shop/print-job";
 import RewardLine from "@/components/reward-line";
 import Materials from "./materials";
-import PhotoDetails from "./photo-details";
+import { PhotoDetails, Sharpness } from "./photo-details";
 import Settlement from "./form";
 import Fulfilment from "./fulfilment";
 
@@ -257,7 +257,7 @@ export default async function OrderPage({
                   <p className="whitespace-pre-wrap">{line.item.comment}</p>
                 </div>
               )}
-              <ul className="grid gap-4 xs:grid-cols-2">
+              <ul className="grid items-start gap-x-6 gap-y-4 xs:grid-cols-2">
                 {byLine[i]?.map(({ copies, photo, index }) => {
                   const source = line.item.files.items[photo];
                   const crop = printCrop(
@@ -271,7 +271,7 @@ export default async function OrderPage({
                       key={photo}
                       id={`photo-${i}-${photo}`}
                       tabIndex={-1}
-                      className="flex min-w-0 scroll-mt-24 items-center gap-3 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
+                      className="flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-1 rounded-2 target:bg-red-2 target:px-2 target:py-1 target:outline target:outline-2 target:outline-offset-4 target:outline-red-7"
                     >
                       {url && (
                         <PrintPreview
@@ -280,11 +280,11 @@ export default async function OrderPage({
                           label={`${i + 1}.${photo + 1} · ${source.name}`}
                         />
                       )}
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="break-all text-sm font-medium">
                           {photo + 1}. {source.name}
                         </p>
-                        <PhotoDetails
+                        <Sharpness
                           file={source}
                           dimensions={line.item.size.dimensions}
                           locale={locale}
@@ -318,6 +318,7 @@ export default async function OrderPage({
                           )}
                         </div>
                       </div>
+                      <PhotoDetails file={source} locale={locale} />
                     </li>
                   );
                 })}

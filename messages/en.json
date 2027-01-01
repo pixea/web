@@ -36,7 +36,8 @@
       "products": "Products",
       "users": "Users",
       "shop": "Shop details",
-      "dashboard": "Dashboard"
+      "dashboard": "Administration",
+      "studio": "Studio"
     },
     "logout": "Log out",
     "skip": "Skip to content",
@@ -1094,11 +1095,10 @@
     "someone": "Unknown user",
     "original": "Original details"
   },
-  "StaffNav": {
-    "label": "Administration",
+  "Workspace": {
     "dashboard": "Dashboard",
     "orders": "Orders",
-    "attention": "Needs attention",
+    "attention": "Problems",
     "messages": "Messages",
     "feedback": "Feedback",
     "products": "Products",
@@ -1106,7 +1106,20 @@
     "accounting": "Accounting",
     "margin": "Margin",
     "rewards": "Rewards",
-    "shop": "Shop details"
+    "shop": "Shop details",
+    "admin": "Administration",
+    "studio": "Studio",
+    "work": "Work",
+    "store": "Shop",
+    "finance": "Finance",
+    "galleries": "My galleries",
+    "purchases": "My orders",
+    "account": "My account",
+    "logout": "Log out",
+    "back": "Back to pixea.sk",
+    "menu": "Menu",
+    "close": "Close menu",
+    "quick": "Quick navigation"
   },
   "Alerts": {
     "title": "Shop alerts",

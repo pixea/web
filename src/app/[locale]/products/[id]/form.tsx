@@ -102,7 +102,7 @@ const ProductForm = ({
 
   return (
     <Flex direction="column" gap="4">
-      <div className="sticky top-[72px] z-[1] mb-1 mt-2 border-b border-gray-6 bg-panel-solid py-3 md:top-[75px]">
+      <div className="sticky top-[3.75rem] z-[1] mb-1 mt-2 border-b border-gray-6 bg-panel-solid py-3 lg:top-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SegmentedControl.Root
             className="min-w-0 !max-w-full flex-1 max-[375px]:basis-full xs:flex-none max-xs:[&_.rt-SegmentedControlItemLabel]:!px-1"

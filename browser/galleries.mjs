@@ -155,7 +155,8 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     .run();
   await admin.goto("/sk");
   await admin.getByRole("button", { name: /Účet/ }).click();
-  await admin.getByRole("menuitem", { name: "Používatelia" }).click();
+  await admin.getByRole("menuitem", { name: "Administrácia" }).click();
+  await admin.getByRole("link", { name: "Používatelia" }).click();
   await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");
   for (const id of ["Maya", "Lukas"]) {

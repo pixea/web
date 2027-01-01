@@ -45,7 +45,7 @@ export default async function TransferReview({
       <StaffHeading
         back={{
           href: "/orders/attention",
-          label: sk ? "Na riešenie" : "Needs attention",
+          label: sk ? "Problémy" : "Problems",
         }}
         title={
           record.reason === "matched"

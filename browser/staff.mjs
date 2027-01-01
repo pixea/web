@@ -346,11 +346,17 @@ test("private print queue, original downloads and independent payment records", 
         });
     };
     await record("open");
-    assert.match(await details.innerText(), /Nikon Z 6/);
-    assert.match(
-      await details.innerText(),
-      /ƒ\/4 · 1\/250 s · ISO 800 · 50 mm/,
-    );
+    const photo = page.locator("#photo-0-0");
+    assert.equal(await photo.getByRole("table").count(), 0);
+    await photo.locator("summary").click();
+    for (const row of [
+      /(Camera|Fotoaparát) Nikon Z 6/,
+      /(Aperture|Clona) ƒ\/4/,
+      /(Shutter|Čas) 1\/250 s/,
+      /ISO 800/,
+      /(Focal length|Ohnisko) 50 mm/,
+    ])
+      await photo.getByRole("row", { name: row }).waitFor();
     assert.match(await details.innerText(), /\d PPI/);
     assert.doesNotMatch(await details.innerText(), /ETag|MD5|6f3460c967/);
     if (width === 390) {
@@ -743,6 +749,7 @@ test("private print queue, original downloads and independent payment records", 
     await page.getByRole("button", { name: /Landscape/ }).count(),
     0,
   );
+  await page.locator("#photo-0-0 summary").click();
   assert.match(await page.locator("#photo-0-0").innerText(), /Nikon/);
   await capture("expired-320");
 });

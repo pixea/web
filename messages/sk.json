@@ -36,7 +36,8 @@
       "products": "Produkty",
       "users": "Používatelia",
       "shop": "Údaje obchodu",
-      "dashboard": "Prehľad"
+      "dashboard": "Administrácia",
+      "studio": "Štúdio"
     },
     "logout": "Odhlásiť sa",
     "skip": "Prejsť na obsah",
@@ -1094,11 +1095,10 @@
     "someone": "Neznámy používateľ",
     "original": "Pôvodné údaje"
   },
-  "StaffNav": {
-    "label": "Administrácia",
+  "Workspace": {
     "dashboard": "Prehľad",
     "orders": "Objednávky",
-    "attention": "Na riešenie",
+    "attention": "Problémy",
     "messages": "Správy",
     "feedback": "Hodnotenia",
     "products": "Produkty",
@@ -1106,7 +1106,20 @@
     "accounting": "Účtovníctvo",
     "margin": "Marža",
     "rewards": "Odmeny",
-    "shop": "Údaje obchodu"
+    "shop": "Údaje obchodu",
+    "admin": "Administrácia",
+    "studio": "Štúdio",
+    "work": "Práca",
+    "store": "Obchod",
+    "finance": "Financie",
+    "galleries": "Moje galérie",
+    "purchases": "Moje objednávky",
+    "account": "Môj účet",
+    "logout": "Odhlásiť sa",
+    "back": "Späť na pixea.sk",
+    "menu": "Menu",
+    "close": "Zavrieť menu",
+    "quick": "Rýchla navigácia"
   },
   "Alerts": {
     "title": "Upozornenia z obchodu",

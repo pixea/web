@@ -1,46 +1,111 @@
-import type { Locales } from "@/i18n/locales";
-import { workingHours } from "@/shop/attention";
+"use client";
 
-/** Says whether the clock is running now, instead of quoting the timetable. */
+import { useEffect, useState } from "react";
+import type { Locales } from "@/i18n/locales";
+
+const zone = "Europe/Bratislava";
+const weekdays = {
+  sk: {
+    Mon: "v pondelok",
+    Tue: "v utorok",
+    Wed: "v stredu",
+    Thu: "vo štvrtok",
+    Fri: "v piatok",
+  },
+  en: {
+    Mon: "on Monday",
+    Tue: "on Tuesday",
+    Wed: "on Wednesday",
+    Thu: "on Thursday",
+    Fri: "on Friday",
+  },
+};
+
+/** Never longer than one working day. */
+function left(ms: number) {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** The shop's clock: the time there, until when it is open and how much of
+ *  the day is left. It runs on the server's time, not the device's. */
 export default function WorkingHours({
   now,
+  open,
+  change,
   locale,
 }: {
   now: number;
+  open: boolean;
+  change: number;
   locale: Locales;
 }) {
-  const { open, change } = workingHours(now);
+  const [time, setTime] = useState(now);
+  useEffect(() => {
+    const ahead = now - Date.now();
+    const timer = setInterval(() => setTime(Date.now() + ahead), 1000);
+    return () => clearInterval(timer);
+  }, [now]);
   const sk = locale === "sk";
-  const format = (options: Intl.DateTimeFormatOptions) =>
+  const format = (at: number, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(sk ? "sk" : "en-GB", {
       ...options,
-      timeZone: "Europe/Bratislava",
-    }).format(change);
-  const time = format({ hour: "numeric", minute: "2-digit" });
-  const day = format({ weekday: "long", day: "numeric", month: "long" });
-  const today =
-    day ===
-    new Intl.DateTimeFormat(sk ? "sk" : "en-GB", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      timeZone: "Europe/Bratislava",
-    }).format(now);
+      timeZone: zone,
+    }).format(at);
+  const clock = (at: number) =>
+    format(at, { hour: "numeric", minute: "2-digit" });
+  const date = (at: number) =>
+    format(at, { weekday: "long", day: "numeric", month: "long" });
+  const weekday = new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    timeZone: zone,
+  }).format(change) as keyof (typeof weekdays)["sk"];
+  const opens =
+    date(change) === date(time)
+      ? ""
+      : date(change) === date(time + 86_400_000)
+        ? sk
+          ? "zajtra "
+          : "tomorrow "
+        : weekdays[locale][weekday] + " ";
+  const remaining = change - time;
+  const soon = open && remaining <= 3_600_000;
   return (
-    <p className="flex items-center gap-2 text-[0.9375rem] text-[var(--muted)]">
-      <span
-        aria-hidden
-        className={`size-2.5 shrink-0 rounded-full ${open ? "bg-[var(--ok)]" : "bg-[var(--edge)]"}`}
-      />
-      <span>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <div className="flex items-baseline gap-3">
+        <time
+          dateTime={new Date(time).toISOString()}
+          className="text-4xl font-bold leading-none tabular-nums"
+        >
+          {clock(time)}
+        </time>
+        <span className="font-semibold">{date(time)}</span>
+      </div>
+      <p
+        className={
+          "flex items-center gap-2 rounded-full px-3 py-1.5 font-semibold " +
+          (soon
+            ? "bg-[color-mix(in_srgb,var(--brand-yellow)_24%,var(--page))]"
+            : open
+              ? "bg-green-3 text-green-12"
+              : "bg-[var(--surface)]")
+        }
+      >
+        <span
+          aria-hidden
+          className={`size-2.5 shrink-0 rounded-full ${soon ? "bg-[var(--brand-yellow)]" : open ? "bg-[var(--ok)]" : "bg-[var(--edge)]"}`}
+        />
         {open
           ? sk
-            ? `Máme pracovný čas, dnes do ${time}.`
-            : `We’re within working hours, today until ${time}.`
+            ? `Otvorené do ${clock(change)}, ešte ${left(remaining)}`
+            : `Open until ${clock(change)}, ${left(remaining)} left`
           : sk
-            ? `Sme mimo pracovného času. Začíname ${today ? "dnes" : day} o ${time}.`
-            : `We’re outside working hours. Back ${today ? "today" : "on " + day} at ${time}.`}
-      </span>
-    </p>
+            ? `Zatvorené, otvárame ${opens}o ${clock(change)}`
+            : `Closed, opens ${opens}at ${clock(change)}`}
+      </p>
+    </div>
   );
 }

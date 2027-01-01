@@ -13,7 +13,7 @@ import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
-import { groupAttention, stages } from "@/shop/attention";
+import { groupAttention, stages, workingHours } from "@/shop/attention";
 import { checks } from "@/shop/attention-checks";
 import { attentionLabels, elapsed } from "@/shop/attention-labels";
 import { copy, money } from "@/shop/copy";
@@ -92,7 +92,7 @@ export default async function DashboardPage() {
     <Container className="w-full" mt="5">
       <LiveRefresh />
       <StaffHeading title={sk ? "Prehľad" : "Dashboard"}>
-        <WorkingHours now={now} locale={locale} />
+        <WorkingHours now={now} {...workingHours(now)} locale={locale} />
       </StaffHeading>
 
       <ul className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -128,7 +128,7 @@ export default async function DashboardPage() {
         <div className="grid min-w-0 gap-5">
           <Section
             title={
-              (sk ? "Na riešenie" : "Needs attention") +
+              (sk ? "Problémy" : "Problems") +
               (issues.length ? ` · ${issues.length}` : "")
             }
             href="/orders/attention"

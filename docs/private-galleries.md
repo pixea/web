@@ -1,6 +1,6 @@
 # Private gallery pilot
 
-Staff set the role of a verified account to **Professional** under Users. Administrators can have the same access next to their role. It gives the owner a My galleries link in their account. It does not grant administrator access. Taking the role away stops the owner's invitations. Giving it back requires fresh links.
+Staff set the role of a verified account to **Professional** under Users. Administrators can have the same access next to their role. It gives the owner a Studio button in the shop’s header. The studio has its own navigation with galleries, orders and the account. It does not grant administrator access. Taking the role away stops the owner's invitations. Giving it back requires fresh links.
 
 A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
 

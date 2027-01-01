@@ -69,8 +69,8 @@ export default function ReviewForm({
       {closing && (
         <p className="text-sm text-gray-11">
           {sk
-            ? "Prevod zmizne zo zoznamu Na riešenie. Stav úhrady sa nezmení."
-            : "This transfer will leave Needs attention. The payment status stays unchanged."}
+            ? "Prevod zmizne zo zoznamu Problémy. Stav úhrady sa nezmení."
+            : "This transfer will leave Problems. The payment status stays unchanged."}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

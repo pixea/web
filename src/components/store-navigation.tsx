@@ -5,6 +5,7 @@ import {
   ChevronDownIcon,
   GlobeAltIcon,
   HomeIcon,
+  PhotoIcon,
   ShoppingBagIcon,
 } from "@heroicons/react/24/outline";
 import { Button, DropdownMenu } from "@radix-ui/themes";
@@ -109,19 +110,46 @@ export function LanguageMenu({ products }: Pick<NavigationProps, "products">) {
   );
 }
 
-/** The way into the administration, first in line for staff. */
-export function DashboardLink({ session }: Pick<NavigationProps, "session">) {
+/** The way into the administration or the studio, last in the shop's header. */
+export function WorkspaceLink({
+  session,
+  accountRole,
+}: Pick<NavigationProps, "session" | "accountRole">) {
   const t = useTranslations("Header");
-  if (session?.user.role !== "admin") return null;
+  const admin = session?.user.role === "admin";
+  const studio = accountRole.includes("photographer");
+  // On a phone there is room for one. The administration links to the studio.
   return (
-    <Button size="3" className="font-semibold max-[499px]:!px-2.5" asChild>
-      <Link href="/dashboard" prefetch={false}>
-        <HomeIcon aria-hidden className="size-5" />
-        <span className="max-[499px]:sr-only">
-          {t("accountItems.dashboard")}
-        </span>
-      </Link>
-    </Button>
+    <>
+      {studio && (
+        <Button
+          variant="soft"
+          size="3"
+          className={
+            "font-semibold max-[499px]:!px-2.5" +
+            (admin ? " max-lg:!hidden" : "")
+          }
+          asChild
+        >
+          <Link href="/gallery/manage" prefetch={false}>
+            <PhotoIcon aria-hidden className="size-5" />
+            <span className="max-[499px]:sr-only">
+              {t("accountItems.studio")}
+            </span>
+          </Link>
+        </Button>
+      )}
+      {admin && (
+        <Button size="3" className="font-semibold max-[499px]:!px-2.5" asChild>
+          <Link href="/dashboard" prefetch={false}>
+            <HomeIcon aria-hidden className="size-5" />
+            <span className="max-[499px]:sr-only">
+              {t("accountItems.dashboard")}
+            </span>
+          </Link>
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -129,7 +157,11 @@ export function OrderLink({
   products,
   cartItemCount,
   session,
-}: Pick<NavigationProps, "products" | "cartItemCount" | "session">) {
+  accountRole,
+}: Pick<
+  NavigationProps,
+  "products" | "cartItemCount" | "session" | "accountRole"
+>) {
   const t = useTranslations("Header");
   const staff = session?.user.role === "admin";
   if (!products.length && !cartItemCount) return null;
@@ -158,7 +190,17 @@ export function OrderLink({
             {t("openOrder")}
           </span>
         ) : (
-          <span className={staff ? "sr-only" : undefined}>{t("order")}</span>
+          <span
+            className={
+              staff
+                ? "sr-only"
+                : accountRole.includes("photographer")
+                  ? "max-[419px]:sr-only"
+                  : undefined
+            }
+          >
+            {t("order")}
+          </span>
         )}
         {cartItemCount > 0 && (
           <span className="count" data-long={cartItemCount > 99 || undefined}>

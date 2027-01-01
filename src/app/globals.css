@@ -36,6 +36,14 @@
   flex: 1;
   flex-direction: column;
 }
+/* The side panel next to the page. On smaller screens it folds into a bar on
+   top and another below. See workspace.tsx. */
+@media screen and (min-width: 1024px) {
+  .page-shift[data-workspace] {
+    display: grid;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+  }
+}
 /* Sits above the page, out of reach of normal scrolling. The browser's own
    bounce reveals it. See pull-gradient.tsx for browsers without one. */
 .pull-gradient {

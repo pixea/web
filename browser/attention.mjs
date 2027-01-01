@@ -126,7 +126,10 @@ test("staff action list separates missing checks and removes only resolved items
     await admin.setViewportSize({ width, height: 900 });
     await admin.goto(queue);
     await shot("attention-queue-" + width);
-    await admin.locator('nav a[href="' + href + '"]').click();
+    await admin
+      .locator('nav a[href="' + href + '"]:visible')
+      .first()
+      .click();
     await admin.waitForURL(origin + href);
     const jobs = admin.locator("main ul.border-y li");
     assert.equal(await jobs.count(), 4);
@@ -142,8 +145,8 @@ test("staff action list separates missing checks and removes only resolved items
     assert.match(
       await admin.locator("main").innerText(),
       width === 390
-        ? /v pracovnom čase|mimo pracovného času/
-        : /within working hours|outside working hours/,
+        ? /Otvorené do 16:00, ešte|Zatvorené, otvárame .*o 8:00/
+        : /Open until 16:00, .* left|Closed, opens .*at 0?8:00/,
     );
     await admin.locator("main details summary").last().click();
     const text = await admin.locator("main").innerText();
@@ -151,10 +154,7 @@ test("staff action list separates missing checks and removes only resolved items
     assert.match(text, /8:00.*16:00/);
     assert.match(text, /6 h/);
     assert.match(text, /24 h/);
-    assert.match(
-      text,
-      width === 390 ? /okrem sviatkov/ : /Slovak holidays/,
-    );
+    assert.match(text, width === 390 ? /okrem sviatkov/ : /Slovak holidays/);
     assert.match(text, /Verteco/);
     assert.ok(
       !text.includes("private@example.invalid") &&
