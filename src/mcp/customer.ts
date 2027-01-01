@@ -1,3 +1,5 @@
+import { deliveryDraft, exchangeDraft, favourites } from "./drafts";
+import { orderDocuments } from "./documents";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
@@ -5,23 +7,17 @@ import getDb from "@/db";
 import { users } from "@/db/schema";
 import { readCart } from "@/db/cart";
 import { cropSchema, copyCountSchema, orderItemSchema } from "@/db/validation";
-import {
-  activeProducts,
-  editorView,
-  printOptions,
-} from "@/shop/cart/editor";
+import { activeProducts, editorView, printOptions } from "@/shop/cart/editor";
 import * as editor from "@/shop/cart/actions";
 import {
   batchCopiesAction,
   mixSizesAction,
   undoPrintAction,
 } from "@/shop/cart/mix";
-import {
-  saveNote,
-  confirmSettings,
-  suggest,
-} from "@/shop/cart/instructions";
-import { plan } from "@/shop/instructions/plan";
+import { saveNote, confirmSettings, suggest } from "@/shop/cart/instructions";
+import { orderPlan } from "@/shop/instructions/plan";
+import { requestLimit } from "@/shop/instructions/check";
+import { draftOf, planned, ranges, scope } from "@/shop/request";
 import { saveAccount } from "@/shop/account";
 import { acceptCheckout, recoverOrder } from "@/shop/checkout";
 import { printSelection } from "@/studios/print";
@@ -33,18 +29,21 @@ import { shipping, shippingQuote, merchant } from "@/shop/delivery";
 import { billing } from "@/shop/invoices/model";
 import { getShop } from "@/db/shop";
 import { addressLine, fill } from "@/lib/shop-details";
-import { termsVersion } from "@/lib/policies";
+import { policyPage, termsVersion } from "@/lib/policies";
 import { policies } from "@/lib/shop-content";
 import { conversation } from "@/shop/conversation";
 import { repeatExpired } from "@/shop/reorder";
 import { saveResponse, consentVersion } from "@/shop/rewards";
-import { withdraw } from "@/shop/feedback";
+import { productImage, productLink } from "@/lib/catalog";
+import { getPathname } from "@/i18n/routing";
+import { startingPrice } from "@/utils/pricing";
+import { credited } from "@/shop/invoices/ledger";
+import { feedbackStatus, withdraw } from "@/shop/feedback";
 import { enabled, requests, previewSnapshot } from "@/shop/corrections/records";
 import { reviewCorrection } from "@/shop/corrections/actions";
 import { draft } from "@/shop/corrections/compare";
 import { selectPhotos, splitDelivery } from "@/studios/delivery";
 import { originals, sharedGallery } from "@/studios/server";
-import { inviteAction, endSharingAction } from "@/shop/cart/sharing";
 import en from "../../content/en.json";
 import sk from "../../content/sk.json";
 import { db } from "./oauth";
@@ -97,6 +96,11 @@ async function cartView(c: Context) {
   const cart = await readCart();
   if (!cart) return { items: [] };
   const q = await quoteCart(cart);
+  const draft =
+    draftOf(cart.content) ??
+    cart.content.items?.findLast((i) => !planned(cart.content, i.id));
+  const numbered = scope(cart.content);
+  const added = draft && scope(cart.content, draft.id);
   return {
     cartId: cart.content.id,
     saved: cart.content.saved,
@@ -108,11 +112,17 @@ async function cartView(c: Context) {
       needsConfirmation: i.needsConfirmation,
       total: q?.lines.find((l) => l.item.id === i.id)?.cents,
     })),
+    fileNumbers: {
+      described: ranges(numbered?.numbers ?? []),
+      new: added && {
+        itemId: draft.id,
+        numbers: ranges(added.numbers),
+      },
+    },
     revision: q?.revision,
     subtotal: q?.subtotal,
     currency: "EUR",
-    web: c.origin + "/en/order",
-    shareId: cart.content.share?.id,
+    web: c.origin + "/en/order?bag=1",
     undoId: cart.content.undo?.id,
   };
 }
@@ -198,6 +208,15 @@ export const customerTools = [
         products: rows.slice((page - 1) * 25, page * 25).map((p) => ({
           ...printOptions(p),
           label: p.name[language],
+          description: p.description[language],
+          image: productImage(p.image),
+          startingPriceEUR: startingPrice(p),
+          url:
+            c.origin +
+            getPathname({
+              locale: language,
+              href: productLink(p.slug[language]),
+            }),
           productId: p.id,
           slug: p.slug[language],
           updated: p.updated,
@@ -219,12 +238,15 @@ export const customerTools = [
       const cfg = shipping();
       const shop = await getShop();
       const locale = a.locale ?? c.locale;
-      const policy = a.policy && { en, sk }[locale][a.policy];
+      const policy =
+        a.policy && (await policyPage(a.policy, locale))
+          ? { en, sk }[locale][a.policy]
+          : undefined;
       return {
         support: { email: shop.email, phone: shop.phone },
         seller: shop.seller,
         shopAddress: addressLine(shop.shop),
-        checkout: !!cfg,
+        checkout: !!cfg && !!(await termsVersion(locale)),
         methods: methods(cfg),
         currency: "EUR",
         courier: cfg?.courier,
@@ -295,19 +317,29 @@ export const customerTools = [
   ),
   tool(
     "print_item",
-    "Read one print line, photo IDs, crop, metadata and price.",
+    "Read a print line, protected download links, crop, metadata and price.",
     { itemId: id },
     "read",
     async (a, c) => {
       const cart = required(await readCart());
       const line = required(cart.content.items?.find((i) => i.id === a.itemId));
-      return editorView(
+      const view = await editorView(
         cart.content,
         required(
           (await activeProducts(c.locale)).find((p) => p.id === line.productId),
         ),
         line,
       );
+      return {
+        ...view,
+        originals: view.item.files.items.map((file) => ({
+          photoId: file.id,
+          download:
+            c.origin +
+            "/api/s3/download?" +
+            new URLSearchParams({ item: a.itemId, photo: file.id! }),
+        })),
+      };
     },
   ),
   tool(
@@ -445,14 +477,33 @@ export const customerTools = [
   ),
   tool(
     "print_instructions",
-    "Preview structured printing instructions. Pass the approved confirmation from the preview to apply.",
-    { itemId: id, saved: id, plan, confirmation: id.optional() },
+    "Preview what the numbered files in the cart become. One order can hold several items. Pass itemId for new files, or leave it out to change the order described so far. Files left out are not printed. Pass the approved confirmation from the preview to apply.",
+    {
+      itemId: id.optional(),
+      saved: id,
+      request: z.string().trim().min(1).max(requestLimit),
+      order: orderPlan,
+      confirmation: id.optional(),
+    },
     "edit",
     async (a) => {
-      const { token, ...result } = required(
-        await suggest(a.itemId, a.saved, a.plan, a.confirmation),
+      const result = await suggest(
+        {
+          draft: a.itemId,
+          saved: a.saved,
+          text: a.request,
+          order: a.order,
+        },
+        a.confirmation ? { token: a.confirmation } : undefined,
       );
-      return { ...result, confirmation: token };
+      if ("error" in result)
+        throw new Problem(
+          result.error === "changed"
+            ? "The cart or price changed. Preview again."
+            : "Use listed products, sizes and options, and file numbers from cart.",
+        );
+      const { token, ...preview } = result;
+      return { ...preview, confirmation: token };
     },
   ),
   tool(
@@ -478,29 +529,19 @@ export const customerTools = [
     },
   ),
   tool(
-    "pair_phone",
-    "Grant a phone temporary upload access to this item. After approval Pixea shows the private QR code only in your browser.",
-    item,
-    "review",
-    async (a, c) => {
-      const { token } = await inviteAction(a.itemId, a.productId, a.cartId);
-      return {
-        paired: false,
-        invitationCreated: true,
-        privatePhone: c.origin + "/phone/" + c.locale + "#" + token,
-      };
-    },
-    { review: async (a, c) => ({ ...a, cart: await cartView(c) }) },
+    "checkout_draft",
+    "Read a partial delivery form shared with this connection. Checkout always needs a fresh review.",
+    { cartId: z.uuid() },
+    "read",
+    async (a, c) => exchangeDraft(c.grant, { kind: "checkout", ...a }),
   ),
   tool(
-    "end_sharing",
-    "Stop a linked phone from editing your cart.",
-    { shareId: id },
+    "save_checkout_draft",
+    "Save a partial delivery form for up to 24 hours. Use Load in the web checkout. Pass null to clear. Does not place an order.",
+    { cartId: z.uuid(), draft: deliveryDraft.nullable() },
     "edit",
-    async (a, c) => {
-      await endSharingAction(a.shareId);
-      return cartView(c);
-    },
+    async (a, c) =>
+      exchangeDraft(c.grant, { kind: "checkout", cartId: a.cartId }, a.draft),
   ),
   tool(
     "checkout",
@@ -556,15 +597,39 @@ export const customerTools = [
     "read",
     async (a, c) => {
       const o = required(await personalOrder(a.orderId));
+      const viewer = (await auth())?.user;
+      const adjusted = !o.paid && (await credited(db(), o.id));
       return {
         id: o.id,
+        feedback:
+          viewer?.verified &&
+          viewer.id &&
+          !o.cancelledAt &&
+          o.status === "delivered"
+            ? await feedbackStatus(db(), o.id, viewer.id)
+            : undefined,
+        adjusted,
+        paymentQrAt:
+          !o.cancelledAt &&
+          !o.paid &&
+          !adjusted &&
+          o.snapshot.bank &&
+          o.snapshot.checkout.payment === "transfer"
+            ? c.origin + "/en/receipt/" + o.id
+            : undefined,
+        photoExpires: o.photoExpires,
+        photoHold: o.photoHold,
         status: o.status,
         total: o.total,
         paid: o.paid,
         cancelledAt: o.cancelledAt,
         reference: o.reference,
         snapshot: o.snapshot,
-        messages: (await auth())?.user.verified ? await conversation(o.id) : [],
+        invoices: viewer?.verified
+          ? (await orderDocuments(o, c.origin, false)).invoices
+          : [],
+        settledCents: o.settledCents,
+        messages: viewer?.verified ? await conversation(o.id) : [],
         url: c.origin + "/en/receipt/" + o.id,
       };
     },
@@ -686,7 +751,7 @@ export const customerTools = [
     "Get correction flags, upload handles and editable proposal.",
     order,
     "read",
-    async (a) => {
+    async (a, c) => {
       await who();
       const o = required(await personalOrder(a.orderId));
       if (!enabled()) throw new Problem("Corrections disabled");
@@ -694,6 +759,19 @@ export const customerTools = [
       return {
         requestId: record.id,
         flags: record.flags,
+        originals: [
+          ...o.snapshot.lines.flatMap((l) => l.item.files.items),
+          ...record.uploads,
+        ].map((file) => ({
+          photoHandle: digest(file.s3Key),
+          name: file.name,
+          download:
+            c.origin +
+            "/api/corrections/" +
+            encodeURIComponent(o.id) +
+            "?key=" +
+            digest(file.s3Key),
+        })),
         uploads: record.uploads.map((f) => ({
           id: f.id,
           name: f.name,
@@ -735,19 +813,68 @@ export const customerTools = [
     { review: reviewChanges },
   ),
   tool(
-    "shared_galleries",
-    "Current invitations previously opened while signed in on this host.",
+    "open_invitation",
+    "Open a protected form to add a gallery for this connection. Never ask for a private URL or secret in chat.",
     {},
     "read",
-    async (_, c) => {
+    async (_, c) => ({
+      openAt:
+        c.origin + "/api/connections?invite=" + encodeURIComponent(c.grant.id),
+      instruction:
+        "Paste the invitation only on Pixea, then refresh shared_galleries.",
+    }),
+  ),
+  tool(
+    "save_favourites",
+    "Store distinct ascending photo indexes for this connection for up to 24 hours. Use Load in the gallery to copy to this browser. Use [] to clear.",
+    { galleryId: z.uuid(), revision, indexes: favourites },
+    "edit",
+    async (a, c) =>
+      exchangeDraft(
+        c.grant,
+        { kind: "favourites", galleryId: a.galleryId, revision: a.revision },
+        a.indexes,
+      ),
+  ),
+  tool(
+    "shared_galleries",
+    "Current invitations on this host. Use open_invitation to add a private link in Pixea.",
+    { page },
+    "read",
+    async (a, c) => {
+      if (c.grant.principal.startsWith("g:")) {
+        const rows = await db()
+          .prepare(
+            "SELECT substr(topic,12) id FROM mcpDraft WHERE grantId=? AND topic LIKE 'invitation:%' AND expires>? ORDER BY topic LIMIT 40 OFFSET ?",
+          )
+          .bind(c.grant.id, Date.now(), (a.page - 1) * 40)
+          .all<{ id: string }>();
+        const galleries = [];
+        for (const row of rows.results) {
+          const current = await sharedGallery(row.id);
+          if (current) {
+            const { id, revision, title, expiresAt } = current.gallery;
+            galleries.push({ id, revision, title, expiresAt });
+          }
+        }
+        return {
+          galleries,
+          nextPage: rows.results.length === 40 ? a.page + 1 : null,
+        };
+      }
       const user = await who();
       return {
         galleries: (
           await db()
             .prepare(
-              "SELECT g.id,g.revision,g.title,g.expiresAt FROM gallery g JOIN galleryRecipient r ON g.id=r.galleryId AND g.share=r.invitation JOIN photographer p ON p.userId=g.photographerId WHERE r.userId=? AND p.enabled=1 AND g.host=? AND (g.expiresAt IS NULL OR g.expiresAt>?) LIMIT 100",
+              "SELECT g.id,g.revision,g.title,g.expiresAt FROM gallery g JOIN galleryRecipient r ON g.id=r.galleryId AND g.share=r.invitation JOIN photographer p ON p.userId=g.photographerId WHERE r.userId=? AND p.enabled=1 AND g.host=? AND (g.expiresAt IS NULL OR g.expiresAt>?) ORDER BY g.id LIMIT 100 OFFSET ?",
             )
-            .bind(user.id, new URL(c.origin).host, Date.now())
+            .bind(
+              user.id,
+              new URL(c.origin).host,
+              Date.now(),
+              (a.page - 1) * 100,
+            )
             .all()
         ).results,
       };
@@ -764,6 +891,16 @@ export const customerTools = [
         photos = await originals(a.galleryId);
       return {
         revision: gallery.revision,
+        count: photos.length,
+        coverId: gallery.coverId,
+        favourites:
+          (
+            await exchangeDraft(c.grant, {
+              kind: "favourites",
+              galleryId: gallery.id,
+              revision: gallery.revision,
+            })
+          ).draft ?? [],
         photos: photos.slice((a.page - 1) * 40, a.page * 40).map((p, i) => ({
           ...p,
           index: (a.page - 1) * 40 + i,

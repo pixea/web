@@ -764,3 +764,64 @@ export const invoiceFailures = sqliteTable(
     ),
   ],
 );
+
+// A connection is scoped to one OAuth resource and one Pixea principal.
+// Only digests of the random OAuth credentials are persisted.
+export const mcpGrants = sqliteTable(
+  "mcpGrant",
+  {
+    id: text().primaryKey(),
+    server: text().notNull(),
+    origin: text().notNull(),
+    client: text().notNull(),
+    callback: text().notNull(),
+    challenge: text().notNull(),
+    principal: text().notNull(),
+    identity: text().notNull(),
+    created: integer().notNull(),
+    expires: integer().notNull(),
+    code: text().unique(),
+    access: text().unique(),
+    until: integer(),
+    refresh: text().unique(),
+  },
+  (table) => [
+    index("mcpGrant_owner").on(table.principal),
+    index("mcpGrant_expiry").on(table.expires),
+  ],
+);
+
+export const mcpReviews = sqliteTable(
+  "mcpReview",
+  {
+    id: text().primaryKey(),
+    grantId: text()
+      .notNull()
+      .references(() => mcpGrants.id, { onDelete: "cascade" }),
+    tool: text().notNull(),
+    payload: text(),
+    expires: integer().notNull(),
+    state: text().notNull(),
+    result: text(),
+  },
+  (table) => [
+    index("mcpReview_owner").on(table.grantId),
+    index("mcpReview_expiry").on(table.expires),
+  ],
+);
+
+export const mcpDrafts = sqliteTable(
+  "mcpDraft",
+  {
+    grantId: text()
+      .notNull()
+      .references(() => mcpGrants.id, { onDelete: "cascade" }),
+    topic: text().notNull(),
+    payload: text().notNull(),
+    expires: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.grantId, table.topic] }),
+    index("mcpDraft_expiry").on(table.expires),
+  ],
+);

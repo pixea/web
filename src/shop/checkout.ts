@@ -68,7 +68,7 @@ export async function acceptCheckout(
     if (resume && resume.email.toLowerCase() !== fees.checkout.email)
       return { error: "recipient" } as const;
     if (
-      (cart?.access && (!resume || user)) ||
+      (resume && user) ||
       cart?.content.items?.some((i) => i.needsConfirmation)
     )
       return { error: "changed" } as const;

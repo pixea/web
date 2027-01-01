@@ -56,8 +56,21 @@ test("invoice review links, filters and resolution preserve other staff work", a
       `UPDATE "order" SET photoExpires=1,status=CASE id WHEN '2701000123' THEN 'new' ELSE 'prepared' END`,
     )
     .run();
-  const post = (id, at = now) =>
-    issue(db, id, { kind: "advance" }, "staff", at, 0, client, () => at);
+  const post = async (id, at = now) => {
+    const invoice = await issue(
+      db,
+      id,
+      { kind: "advance" },
+      "staff",
+      at,
+      0,
+      client,
+      () => at,
+    );
+    // Unsent emails need attention too. Here they all went out.
+    await db.prepare("UPDATE outbox SET sent=created WHERE sent IS NULL").run();
+    return invoice;
+  };
   mock.mode = "invalid";
   await assert.rejects(post("2701000123"));
   mock.mode = "normal";

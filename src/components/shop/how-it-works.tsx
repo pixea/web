@@ -4,7 +4,7 @@ import { brandColors } from "./color-strip";
 import { Photo } from "./photo";
 
 const pictures = {
-  photos: (
+  files: (
     <span className="how-sizes">
       {[0, 1, 2].map((n) => (
         <span key={n}>
@@ -31,7 +31,7 @@ const pictures = {
 };
 
 /** What the customer does, told in three pictures. */
-const stepIds = ["photos", "delivery", "check"] as const;
+const stepIds = ["files", "delivery", "check"] as const;
 
 export function HowItWorks() {
   const t = useTranslations("Home");

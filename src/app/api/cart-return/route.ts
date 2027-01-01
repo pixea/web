@@ -52,11 +52,8 @@ export async function POST(request: NextRequest) {
   const jar = await cookies();
   const existing = jar.get(shareCookie);
   if (existing) {
-    const active = await openGrant(existing.value, "access");
-    if (
-      active &&
-      (!active.resume || active.account !== account || active.cart !== cart)
-    )
+    const active = await openGrant(existing.value);
+    if (active && (active.account !== account || active.cart !== cart))
       return reply(403);
   }
   const db = getDb().$client;
@@ -94,16 +91,13 @@ export async function POST(request: NextRequest) {
   }
   const access =
     !user &&
-    (await sealGrant(
-      {
-        account,
-        source: "user",
-        cart,
-        id: jti,
-        resume: { email, previous },
-      },
-      "access",
-    ));
+    (await sealGrant({
+      account,
+      source: "user",
+      cart,
+      id: jti,
+      resume: { email, previous },
+    }));
   const now = Date.now();
   // A retry can recover a lost response only in the same browser.
   const used = await db

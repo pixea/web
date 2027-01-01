@@ -6,8 +6,14 @@ import { useRef, useState, useTransition, type ComponentProps } from "react";
 import { Field } from "@/components/shop/field";
 import { useToast } from "@/components/toast/toast";
 import { useRouter } from "@/i18n/navigation";
-import { checkDetails, saveDetails } from "./actions";
-import { fields, label, word, type FieldName, type Values } from "./fields";
+import { checkDetails, saveDetails } from "@/shop/settings/actions";
+import {
+  fields,
+  label,
+  word,
+  type FieldName,
+  type Values,
+} from "@/shop/settings/fields";
 
 const identity: FieldName[] = [
   "seller.companyId",

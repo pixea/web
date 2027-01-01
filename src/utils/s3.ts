@@ -26,13 +26,18 @@ export function ownsUpload(cart: ActiveCart, key: string) {
   );
 }
 
-export function canViewPhoto(cart: ActiveCart, key: string) {
-  if (!cart.access) return ownsPhoto(cart, key);
+/** In an item, or numbered in the order without being printed. */
+function holdsPhoto({ content }: ActiveCart, key: string) {
   return (
-    cart.content.items?.some((line) =>
+    content.items?.some((line) =>
       line.files?.items.some((photo) => photo.s3Key === key),
-    ) === true
+    ) === true ||
+    content.request?.files.some((photo) => photo.s3Key === key) === true
   );
+}
+
+export function canViewPhoto(cart: ActiveCart, key: string) {
+  return cart.access ? holdsPhoto(cart, key) : ownsPhoto(cart, key);
 }
 
 export function ownsPhoto(cart: ActiveCart, key: string) {
@@ -40,8 +45,6 @@ export function ownsPhoto(cart: ActiveCart, key: string) {
     ownsUpload(cart, key) ||
     ((cart.source === "user" ||
       (typeof key === "string" && key.startsWith("gallery/"))) &&
-      cart.content.items?.some((item) =>
-        item.files?.items.some((file) => file.s3Key === key),
-      ) === true)
+      holdsPhoto(cart, key))
   );
 }

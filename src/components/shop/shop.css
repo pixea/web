@@ -768,10 +768,6 @@ textarea.input {
 .order-lines .order-line-actions {
   margin-top: 0;
 }
-/* Nothing but the check itself on the last step. */
-form[data-review] ~ .other-device {
-  display: none;
-}
 
 /* One toast for every short confirmation or failure that leaves the page in place.
    It portals onto <body>, which the pull bounce no longer transforms. */

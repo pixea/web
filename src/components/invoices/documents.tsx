@@ -3,14 +3,11 @@ import {
   DocumentTextIcon,
   PrinterIcon,
 } from "@heroicons/react/24/outline";
+import { documentPanel } from "@/shop/invoices/panel";
 import RefundForm from "./refund";
-import { refunds } from "@/shop/refunds/ledger";
-import { fioCredentials } from "@/shop/fio";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
-import { remaining } from "@/shop/invoices/allocation";
-import { documents, enabled } from "@/shop/invoices/ledger";
 import {
   day,
   supported,
@@ -18,8 +15,6 @@ import {
   terms,
 } from "@/shop/invoices/model";
 import type { AcceptedOrder } from "@/shop/orders";
-import { configured } from "@/shop/verteco/client";
-import { deliveries } from "@/shop/verteco/queue";
 import DeliveryStatus from "./delivery";
 import { Issue, Resend } from "./actions";
 import { BillingSummary } from "./billing";
@@ -33,48 +28,28 @@ export default async function Documents({
   locale: Locales;
   staff?: boolean;
 }) {
-  const { billing, payment } = order.snapshot.checkout;
-
-  const current = await documents(getDb().$client, order.id);
-  const active =
-    staff && enabled(process.env) && order.snapshot.invoicePolicy === "PX-SK-1";
+  const { billing } = order.snapshot.checkout;
+  const {
+    current,
+    active,
+    returns,
+    issued,
+    deposit,
+    total,
+    targets,
+    ready,
+    sent,
+    advance,
+  } = await documentPanel(getDb().$client, order, staff);
   if (!current.length && (!active || order.cancelledAt)) return null;
-  const returns =
-    active &&
-    process.env.PIXEA_FIO_MODE === "match" &&
-    fioCredentials(process.env) &&
-    current.some((doc) => doc.kind === "correction")
-      ? await refunds(getDb().$client, order.id)
-      : [];
-  const sk = locale === "sk";
-  const issued = current.find((d) => d.kind === "supply");
-  const deposit = current.find((d) => d.kind === "advance");
   const last = current.at(-1);
-  const total =
-    last?.snapshot.original?.revisedCents ?? issued?.grossCents ?? order.total;
-  const targets =
-    active && issued && total > 0
-      ? (() => {
-          try {
-            return remaining(order.snapshot, issued, current);
-          } catch {
-            return [];
-          }
-        })()
-      : undefined;
+  const sk = locale === "sk";
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeZone: "UTC",
   });
   const today = day(new Date().getTime());
   const structured = !!billing && structuredRequired(billing, today);
-  const ready = active && configured(process.env);
-  const sent =
-    staff &&
-    current.some((doc) => doc.snapshot.structuredDelivery === "verteco")
-      ? await deliveries(getDb().$client, order.id)
-      : [];
-  const advance = payment === "transfer" && order.paid && !deposit && !issued;
   return (
     <section
       id="documents"

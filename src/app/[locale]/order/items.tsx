@@ -4,7 +4,10 @@ import type { Line } from "@/shop/model";
 import { OrderLine } from "@/components/shop/order-line";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import type { Product } from "@/db/schema";
-import type { ShoppingCartItem } from "@/db/validation";
+import type { ShoppingCart, ShoppingCartItem } from "@/db/validation";
+import { numbersOf, planned } from "@/shop/request";
+import { resolveOptions } from "@/utils/pricing";
+import type { ReviewItem } from "./review";
 import { photoFit, cropArea } from "@/utils/photo-fit";
 import type { Quote } from "@/utils/pricing";
 import type { Locales } from "@/i18n/locales";
@@ -118,5 +121,95 @@ export default async function OrderItems({
         }
       />
     );
+  });
+}
+
+/** The same items for the print step, where they can still be changed. */
+export async function reviewItems(
+  cart: ShoppingCart,
+  lines: OrderItem[],
+  priced?: Line[],
+): Promise<ReviewItem[]> {
+  const t = await getTranslations("OrderItem");
+  const instructions = await getTranslations("Instructions");
+  const check = await getTranslations("PhotoCheck");
+  const locale = (await getLocale()) as Locales;
+  return lines.map(({ item, product, quote }) => {
+    const files = item.files?.items ?? [];
+    const perPhoto = product?.files.piecePerFile !== false;
+    const resolved = product && resolveOptions(product, item);
+    const size = quote.ok ? quote.item.size.dimensions : item.size?.dimensions;
+    const line = priced?.find((entry) => entry.item.id === item.id);
+    const counts = perPhoto
+      ? files.map((file) => file.pieces ?? item.files?.pieces ?? 1)
+      : [item.files?.pieces ?? 1];
+    const soft =
+      perPhoto && size
+        ? files.filter((file) => photoFit(file.metadata, size)?.soft).length
+        : 0;
+    const unchecked = !!item.needsConfirmation && !planned(cart, item.id);
+    return {
+      id: item.id!,
+      productId: product?.id,
+      name: product?.name[locale] ?? t("errors.product"),
+      numbers: numbersOf(
+        cart.request,
+        files.map((file) => file.id),
+      ),
+      photos: files.map((file) => ({
+        id: file.id,
+        src: file.hasThumbnail ? "/api/s3/thumbnail/" + file.s3Key : undefined,
+        type: file.name.split(".").pop()?.toUpperCase(),
+        width: file.metadata?.width as number | undefined,
+        height: file.metadata?.height as number | undefined,
+        crop: file.crop,
+      })),
+      size,
+      sizes: product?.size.options.map(({ dimensions }) => dimensions) ?? [],
+      options:
+        product?.configuration.flatMap((option) =>
+          option.type === "radio-card"
+            ? {
+                id: option.id,
+                name: option.name[locale],
+                required: !!option.required,
+                value:
+                  resolved?.configuration.find(({ id }) => id === option.id)
+                    ?.value ?? "",
+                choices: option.options.map(({ id, name }) => ({
+                  id,
+                  name: name[locale],
+                })),
+              }
+            : [],
+        ) ?? [],
+      details: [
+        ...(product && quote.ok ? options(product, quote.item, locale) : []),
+        quote.ok
+          ? t(quote.perPhoto ? "printCount" : "setCount", {
+              count: quote.quantity,
+            })
+          : "",
+        item.comment ? instructions("note") + " · " + item.comment : "",
+      ].filter(Boolean),
+      perPhoto,
+      copies: counts.every((n) => n === counts[0]) ? counts[0] : undefined,
+      price: quote.ok && (
+        <LinePrice
+          locale={locale}
+          cents={line?.customerPercent ? line.cents : quote.cents}
+          before={quote.cents}
+          percent={line?.customerPercent}
+        />
+      ),
+      error:
+        product && !quote.ok
+          ? t(`errors.${quote.error}`)
+          : unchecked
+            ? instructions("review")
+            : undefined,
+      note: soft ? check("softPhotos", { count: soft }) : undefined,
+      unchecked,
+    };
   });
 }

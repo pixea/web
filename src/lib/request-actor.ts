@@ -6,4 +6,5 @@ import type { Session } from "next-auth";
 export const caller = new AsyncLocalStorage<{
   session: Session | null;
   guest?: string;
+  guestConnection?: string;
 }>();

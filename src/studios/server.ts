@@ -1,7 +1,7 @@
 import { caller } from "@/lib/request-actor";
 import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { galleries, galleryPhotos, photographers } from "@/db/schema";
@@ -55,10 +55,19 @@ export function invitation(gallery: typeof galleries.$inferSelect) {
     .digest("base64url");
 }
 
+export function guestInvitation(
+  grantId: string,
+  gallery: typeof galleries.$inferSelect,
+) {
+  return createHmac("sha256", process.env.AUTH_SECRET!)
+    .update("guest-gallery:" + grantId + ":" + gallery.id + ":" + gallery.share)
+    .digest("base64url");
+}
+
 export async function sharedGallery(id: string, key?: string) {
   if (!uuidV4.test(id)) return;
   const actor = caller.getStore();
-  if (actor && !actor.session?.user.id) return;
+  if (actor && !actor.session?.user.id && !actor.guestConnection) return;
   const secret = actor
     ? undefined
     : (key ?? (await cookies()).get("gallery-" + id)?.value);
@@ -68,7 +77,23 @@ export async function sharedGallery(id: string, key?: string) {
     where: eq(galleries.id, id),
   });
   if (!gallery || gallery.host !== host || !invitation(gallery)) return;
-  if (actor) {
+  if (actor?.guestConnection) {
+    // An explicit grant in this browser, bound to the exact live invitation.
+    if (
+      !(await getDb()
+        .$client.prepare(
+          "SELECT 1 FROM mcpDraft WHERE grantId=? AND topic=? AND payload=? AND expires>?",
+        )
+        .bind(
+          actor.guestConnection,
+          "invitation:" + id,
+          guestInvitation(actor.guestConnection, gallery),
+          Date.now(),
+        )
+        .first())
+    )
+      return;
+  } else if (actor) {
     // Recipients must have opened this exact live invitation while signed in.
     if (
       !(await getDb()
@@ -92,6 +117,22 @@ export async function sharedGallery(id: string, key?: string) {
   ) {
     return { gallery, owner };
   }
+}
+
+export async function managedPhotos(id: string) {
+  const rows = await getDb()
+    .select()
+    .from(galleryPhotos)
+    .where(
+      and(
+        eq(galleryPhotos.galleryId, id),
+        sql`(ready=1 or julianday(created)>julianday('now','-1 hour'))`,
+      ),
+    )
+    .orderBy(galleryPhotos.created, galleryPhotos.id);
+  const photos = rows.filter((row) => row.ready);
+  const pending = rows.filter((row) => !row.ready);
+  return { rows, photos, pending };
 }
 
 export function originals(id: string) {

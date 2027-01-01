@@ -42,7 +42,7 @@ export default function PhotosScreen() {
   const router = useRouter();
   const [failed, setFailed] = useState<string[]>([]);
   const [opening, setOpening] = useState<Photo[]>([]);
-  const [panel, setPanel] = useState<Panel>("settings");
+  const [panel, setPanel] = useState<Panel>("files");
 
   const addFiles = async (files: File[]) => {
     setFailed([]);
@@ -78,11 +78,12 @@ export default function PhotosScreen() {
         title={print("settings")}
         panel={panel}
         onPanel={setPanel}
-        back={{ to: "/design/home", place: "home" }}
+        home="files"
         hint={t.photos.hint}
         preparing={busy}
-        photos={preview.photos.map((photo) => ({
+        photos={preview.photos.map((photo, index) => ({
           ...photo,
+          number: index + 1,
           thumb: photo.src,
           copies: photo.copies ?? 1,
         }))}

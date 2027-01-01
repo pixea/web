@@ -4,6 +4,8 @@ import type { Grant } from "./oauth";
 export type Context = {
   grant: Grant;
   operationId?: string;
+  confirmation?: string;
+  logo?: File;
   origin: string;
   userId: string;
   locale: "sk" | "en";
@@ -78,7 +80,6 @@ export function cleaned(input: unknown) {
         "checkoutKey",
         "access",
         "secret",
-        "privatePhone",
         "token",
         "metadataToken",
         "replyAddress",

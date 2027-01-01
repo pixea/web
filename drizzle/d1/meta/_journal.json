@@ -152,8 +152,22 @@
     {
       "idx": 21,
       "version": "6",
-      "when": 1798733611132,
-      "tag": "0021_staff_alerts",
+      "when": 1798733619941,
+      "tag": "0021_mcp_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798734321143,
+      "tag": "0022_mcp_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798818883219,
+      "tag": "0023_staff_alerts",
       "breakpoints": true
     }
   ]

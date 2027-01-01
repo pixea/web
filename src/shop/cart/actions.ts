@@ -12,6 +12,7 @@ import {
   orderItemSchema,
   type OrderItemFilePayload,
   type OrderItemPayload,
+  type ShoppingCart,
   type ShoppingCartItem,
 } from "@/db/validation";
 import { photoFit, type Crop } from "@/utils/photo-fit";
@@ -20,6 +21,7 @@ import { getPhotos, ownsPhoto } from "@/utils/s3";
 import { SUPPORTED_FILE_TYPES } from "@/utils/file";
 import { quoteItem, resolveOptions } from "@/utils/pricing";
 import { service } from "@/shop/instructions/service";
+import { forgetFiles, numberFile } from "@/shop/request";
 import { editorView } from "./editor";
 
 export async function getCurrentCartItemCountAction() {
@@ -32,17 +34,9 @@ const pendingFile = z.object({
   name: z.string().min(1).max(512),
 });
 
-async function changeItem(
-  id: string,
-  productId: string,
-  mutate: (item: ShoppingCartItem, product: Product) => void,
-  expectedCartId?: string,
-  previousProductId = productId,
-  expectedRevision?: string,
-) {
-  identifier.parse(id);
+async function activeProduct(id: string): Promise<Product> {
   const product = await getDb().query.products.findFirst({
-    where: eq(products.id, identifier.parse(productId)),
+    where: eq(products.id, identifier.parse(id)),
   });
   if (
     !product ||
@@ -50,6 +44,23 @@ async function changeItem(
     !product.pricing.formula?.trim()
   )
     throw new Error("Product unavailable");
+  return product;
+}
+
+async function changeItem(
+  id: string,
+  productId: string,
+  mutate: (
+    item: ShoppingCartItem,
+    product: Product,
+    cart: ShoppingCart,
+  ) => void,
+  expectedCartId?: string,
+  previousProductId = productId,
+  expectedRevision?: string,
+) {
+  identifier.parse(id);
+  const product = await activeProduct(productId);
   const cart = await editCart((cart) => {
     if (expectedRevision && expectedRevision !== cart.saved)
       throw new Error("Cart changed");
@@ -61,7 +72,7 @@ async function changeItem(
     } else if (item.productId !== previousProductId) {
       throw new Error("Product changed");
     }
-    mutate(item, product);
+    mutate(item, product, cart);
     if (!item.pendingUploads?.length) delete item.uploadOrder;
     delete item.pricing;
     delete item.price;
@@ -69,7 +80,11 @@ async function changeItem(
     const quote = quoteItem(product, item);
     if (quote.ok) item.price = quote.item.price;
   }, expectedCartId);
-  return editorView(cart, product, cart.items!.find((item) => item.id === id)!);
+  return editorView(
+    cart,
+    product,
+    cart.items!.find((item) => item.id === id)!,
+  );
 }
 
 export async function stageUploadsAction(
@@ -121,9 +136,16 @@ export async function addFileToCartItemAction(
   )
     throw new Error("Unsupported file");
 
-  const existing = cart.content.items
-    ?.find((item) => item.id === cartItemId)
-    ?.files?.items.find((file) => file.s3Key === s3Key);
+  const line = cart.content.items?.find((item) => item.id === cartItemId);
+  const existing = line?.files?.items.find((file) => file.s3Key === s3Key);
+  // Storing the photo usually adds it already. Confirming that changes
+  // nothing, so a price the customer is waiting for stays valid.
+  if (
+    line?.productId === productId &&
+    existing?.id === id &&
+    !line.pendingUploads?.some((entry) => entry.id === id)
+  )
+    return editorView(cart.content, await activeProduct(productId), line);
   if (
     !existing &&
     !s3Key.startsWith("gallery/") &&
@@ -144,7 +166,7 @@ export async function addFileToCartItemAction(
   return changeItem(
     cartItemId,
     productId,
-    (item, product) => {
+    (item, product, cart) => {
       const files = (item.files ??= { pieces: 1, items: [] });
       const attached = files.items.find(
         (entry) => entry.id === id || entry.s3Key === s3Key,
@@ -171,6 +193,7 @@ export async function addFileToCartItemAction(
           );
           files.items.splice(next < 0 ? files.items.length : next, 0, file);
         } else files.items.push(file);
+        numberFile(cart, cartItemId, file);
       }
       item.pendingUploads = item.pendingUploads?.filter(
         (entry) => entry.id !== id,
@@ -189,7 +212,7 @@ export async function removeFileFromCartItemAction(
   return changeItem(
     cartItemId,
     productId,
-    (item) => {
+    (item, _, cart) => {
       if (item.files)
         item.files.items = item.files.items.filter(
           (file) => file.id !== fileId,
@@ -198,6 +221,7 @@ export async function removeFileFromCartItemAction(
       item.pendingUploads = item.pendingUploads?.filter(
         (file) => file.id !== fileId,
       );
+      forgetFiles(cart, [fileId]);
     },
     cartId,
   );
@@ -306,8 +330,33 @@ export async function switchProductAction(
 
 export async function removeCartItemAction(cartItemId: string) {
   await editCart((cart) => {
-    cart.items = cart.items?.filter((item) => item.id !== cartItemId);
+    const removed = cart.items?.find((item) => item.id === cartItemId);
+    cart.items = cart.items?.filter((item) => item !== removed);
+    forgetFiles(cart, removed?.files?.items.map((file) => file.id) ?? []);
   });
+}
+
+/** Takes one numbered file out of the whole order. */
+export async function removeNumberedFileAction(id: string) {
+  identifier.parse(id);
+  const cart = await editCart((cart) => {
+    for (const item of cart.items ?? [])
+      if (item.files && cart.request?.items.includes(item.id!)) {
+        const left = item.files.items.filter((file) => file.id !== id);
+        if (left.length !== item.files.items.length) {
+          item.files.items = left;
+          delete item.price;
+        }
+      }
+    cart.items = cart.items?.filter(
+      (item) =>
+        item.files?.items.length ||
+        item.pendingUploads?.length ||
+        !cart.request?.items.includes(item.id!),
+    );
+    forgetFiles(cart, [id]);
+  });
+  return cart.saved;
 }
 
 export async function saveCropAction(

@@ -20,13 +20,7 @@ export async function attach(
     i.pendingUploads?.some((f) => f.id === id),
   );
   const pending = item?.pendingUploads?.find((f) => f.id === id);
-  if (
-    !pending ||
-    !item?.id ||
-    !item.productId ||
-    (cart.access && !cart.access.resume && cart.content.share?.item !== item.id)
-  )
-    return;
+  if (!pending || !item?.id || !item.productId) return;
   await addFileToCartItemAction(item.id, item.productId, {
     id,
     name: pending.name,

@@ -229,6 +229,10 @@ async function reviewChange(
       ),
     };
     current.items = items;
+    // Prints moved to another size still belong to the described order.
+    const { request } = current;
+    if (request && replaced.some((id) => request.items.includes(id)))
+      request.items = [...new Set([...request.items, ...replaced])];
   }, content.id);
   return { ...quote, saved: saved.saved, undo: saved.undo?.id };
 }

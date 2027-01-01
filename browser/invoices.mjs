@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { leaveFiles } from "./files.mjs";
 import { startShop } from "./local.mjs";
 import { day } from "../src/shop/invoices/model.ts";
 import { documents, issue } from "../src/shop/invoices/ledger.ts";
@@ -100,6 +101,7 @@ for (const locale of ["sk", "en"])
         mimeType: "image/jpeg",
         buffer: readFileSync("public/family.jpg"),
       });
+      await leaveFiles(customer);
       const button = (page, name) =>
         page.getByRole("button", { name, disabled: false });
       const field = (name) => main.locator("input[name=" + name + "]");

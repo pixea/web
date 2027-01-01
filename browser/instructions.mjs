@@ -1,3 +1,4 @@
+import { leaveFiles } from "./files.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -9,11 +10,17 @@ const print = {
   product: "sample",
   size: [100, 150],
   options: [{ id: "finish", value: "matte" }],
-  each: 2,
-  landscape: null,
-  portrait: null,
-  budget: null,
 };
+/** The first files, all printed the same way. */
+const order = (files = 2, each = 2, budget = null) => ({
+  budget,
+  items: [
+    {
+      ...print,
+      files: [{ from: 1, to: files, each, landscape: null, portrait: null }],
+    },
+  ],
+});
 const product = [
   {
     id: "finish",
@@ -80,16 +87,41 @@ async function setup(t, locale, interpret, width, options = {}) {
         animations: "disabled",
       });
   };
-  const upload = (
+  const upload = async (
     files = ["public/design/butterfly.jpg", "public/products/canvas.jpg"],
-  ) => main.locator("input[type=file]").setInputFiles(files);
+  ) => {
+    await main.locator("input[type=file]").setInputFiles(files);
+    await leaveFiles(page);
+  };
+  /** From the suggested items to delivery. */
+  const proceed = async () => {
+    await main.locator(".review-item").first().waitFor();
+    await main
+      .getByRole("button", {
+        name: sk ? "Pokračovať" : "Continue",
+        disabled: false,
+      })
+      .click();
+    await page.waitForURL(/bag=1/);
+  };
   const send = () =>
     button(sk ? "Pripraviť objednávku" : "Prepare my order").click();
   const read = async () =>
     JSON.parse(
       (await db.prepare('select content from "guest-cart"').first()).content,
     ).items[0];
-  return { ...shop, page, main, button, request, capture, upload, send, read };
+  return {
+    ...shop,
+    page,
+    main,
+    button,
+    request,
+    capture,
+    upload,
+    send,
+    read,
+    proceed,
+  };
 }
 
 async function pauseTransfers(t, page) {
@@ -105,134 +137,156 @@ async function pauseTransfers(t, page) {
 
 for (const locale of ["sk", "en"]) {
   const sk = locale === "sk";
-  test(locale + " photo picker precedes both ways to order", async (t) => {
-    const { page, main, request, button, capture, read, upload } = await setup(
-      t,
-      locale,
-      () => assert.fail("Manual settings sent a request"),
-      sk ? 390 : 1280,
-    );
-    if (sk) {
-      await page.goto(
-        "/sk/objednavka/polozka/" + crypto.randomUUID() + "?productId=sample",
-      );
-    }
-    const picker = main.getByLabel(sk ? "Vybrať fotky" : "Choose photos");
-    const manual = button(sk ? "Nastaviť ručne" : "Choose manually");
-    async function empty() {
-      await picker.waitFor({ state: "attached" });
-      assert.equal(
-        await main
-          .locator(
-            "#settings, textarea, select, [role=radio], input:not([type=file])",
-          )
-          .count(),
-        0,
-      );
-      assert.equal(await manual.count(), 0);
-      assert.doesNotMatch(await main.innerText(), /€|OpenAI/);
-    }
-    await empty();
-    await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
-    await capture("picker");
-    const release = await pauseTransfers(t, page);
-    const file = "public/design/butterfly.jpg";
-    const [chooser] = await Promise.all([
-      page.waitForEvent("filechooser"),
-      main
-        .getByText(sk ? "Vybrať fotky" : "Choose photos", { exact: true })
-        .click(),
-    ]);
-    await chooser.setFiles(file);
-    await main.locator("progress").waitFor();
-    await main.locator('.photo[data-state="ready"]').first().waitFor();
-    const bag = 'a[href$="bag=1"]';
-    assert.equal(await main.locator(bag).count(), 0);
-    const privacy = main.locator("summary");
-    const note = privacy.locator("#order-privacy");
-    assert.equal(
-      await request.getAttribute("aria-describedby"),
-      "order-privacy",
-    );
-    // A full sentence, in two lines at most on a phone.
-    assert.ok(
-      await note.evaluate(
-        (el) =>
-          el.offsetHeight <=
-          Math.ceil(2 * parseFloat(getComputedStyle(el).lineHeight)),
-      ),
-    );
-    assert.ok((await privacy.boundingBox()).height >= 44);
-    await privacy.click();
-    await main.getByText(/OpenAI/).waitFor();
-    await capture("privacy");
-    await privacy.press("Enter");
-    await main.getByText(/OpenAI/).waitFor({ state: "hidden" });
-    const draft = sk ? "Matný papier, prosím." : "Matte paper, please.";
-    const copies = button(sk ? "Dve kópie" : "Two copies");
-    await request.fill(draft);
-    await button(sk ? "Na darček" : "A gift").click();
-    assert.ok((await request.inputValue()).startsWith(draft));
-    await copies.click();
-    const two = sk ? "Dve kópie" : "Two copies";
-    assert.equal(await request.inputValue(), draft + " " + two);
-    await capture("while-uploading");
-    await copies.click();
-    assert.equal(await request.inputValue(), draft);
-    await manual.click();
-    assert.equal(await main.locator(bag).count(), 0);
-    const matte = main.getByRole("radio", { name: sk ? "Matný" : "Matte" });
-    await matte.click();
-    await main
-      .getByRole("radio", { name: sk ? "Matný" : "Matte", checked: true })
-      .waitFor();
-    const staged = await read();
-    assert.equal(staged.files?.items.length ?? 0, 0);
-    assert.equal(staged.pendingUploads.length, 1);
-    assert.equal(staged.configuration[0].value, "matte");
-    release();
-    await main
-      .getByRole("button", {
-        name: sk ? "Potvrdiť nastavenia" : "Confirm settings",
-        disabled: false,
-      })
-      .waitFor();
-    assert.equal((await read()).configuration[0].value, "matte");
-    await button(sk ? "Upraviť fotky" : "Edit photos").click();
-    await button(
-      sk ? "Odstrániť butterfly.jpg" : "Remove butterfly.jpg",
-    ).click();
-    await empty();
-    await upload([file]);
-    await request.waitFor();
-    await main.locator("progress").waitFor({ state: "detached" });
-    await page.locator("header " + bag + ":visible").click();
-    await page.waitForURL(/bag=1/);
-    // One unfinished item opens straight in its settings, never a dead end.
-    await main
-      .getByRole("button", {
-        name: sk ? "Potvrdiť nastavenia" : "Confirm settings",
-      })
-      .or(manual)
-      .first()
-      .waitFor();
-  });
-
   test(
-    locale + " accepting the quote opens delivery with editable print settings",
+    locale + " files come first, then the prompt, then manual settings",
     async (t) => {
-      const calls = [];
-      const { main, button, request, capture, upload, send, read, page } =
+      const { page, main, request, button, capture, read, upload, send } =
         await setup(
           t,
           locale,
-          async (payload) => {
-            calls.push(payload);
-            return { kind: "direct", choices: [print] };
-          },
-          sk ? 390 : 1240,
-          { checkout: false, preview: true },
+          async () => ({ kind: "clarify", choices: [] }),
+          sk ? 390 : 1280,
         );
+      if (sk) {
+        await page.goto(
+          "/sk/objednavka/polozka/" + crypto.randomUUID() + "?productId=sample",
+        );
+      }
+      const picker = main.getByLabel(sk ? "Vybrať súbory" : "Choose files");
+      const manual = button(sk ? "Nastaviť ručne" : "Choose manually");
+      async function empty() {
+        await picker.waitFor({ state: "attached" });
+        assert.equal(
+          await main
+            .locator(
+              "#settings, textarea, select, [role=radio], input:not([type=file])",
+            )
+            .count(),
+          0,
+        );
+        assert.equal(await manual.count(), 0);
+        assert.doesNotMatch(await main.innerText(), /€|OpenAI/);
+      }
+      await empty();
+      await main.locator('.photo[data-state="ready"]').nth(1).waitFor();
+      await capture("picker");
+      const release = await pauseTransfers(t, page);
+      const file = "public/design/butterfly.jpg";
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        main
+          .getByText(sk ? "Vybrať súbory" : "Choose files", { exact: true })
+          .click(),
+      ]);
+      await chooser.setFiles(file);
+      await main.locator("#files").getByRole("progressbar").first().waitFor();
+      await main.getByText("butterfly.jpg", { exact: true }).waitFor();
+      await capture("files");
+      await leaveFiles(page);
+      await main.locator("progress").waitFor();
+      await main.locator('.photo[data-state="ready"]').first().waitFor();
+      // Describing the order always comes first.
+      assert.equal(await manual.count(), 0);
+      const bag = 'a[href$="bag=1"]';
+      assert.equal(await main.locator(bag).count(), 0);
+      const privacy = main.locator("summary:has(#order-privacy)");
+      const note = privacy.locator("#order-privacy");
+      assert.equal(
+        await request.getAttribute("aria-describedby"),
+        "order-privacy",
+      );
+      // A full sentence, in two lines at most on a phone.
+      assert.ok(
+        await note.evaluate(
+          (el) =>
+            el.offsetHeight <=
+            Math.ceil(2 * parseFloat(getComputedStyle(el).lineHeight)),
+        ),
+      );
+      assert.ok((await privacy.boundingBox()).height >= 44);
+      await privacy.click();
+      await main.getByText(/OpenAI/).waitFor();
+      await capture("privacy");
+      await privacy.press("Enter");
+      await main.getByText(/OpenAI/).waitFor({ state: "hidden" });
+      const draft = sk ? "Matný papier, prosím." : "Matte paper, please.";
+      const copies = button(sk ? "Dve kópie" : "Two copies");
+      await request.fill(draft);
+      await button(sk ? "Na darček" : "A gift").click();
+      assert.ok((await request.inputValue()).startsWith(draft));
+      await copies.click();
+      const two = sk ? "Dve kópie" : "Two copies";
+      assert.equal(await request.inputValue(), draft + " " + two);
+      await capture("while-uploading");
+      await copies.click();
+      assert.equal(await request.inputValue(), draft);
+      // Opening the files again keeps the words.
+      await main.getByRole("button", { name: sk ? /Súbory/ : /Files/ }).click();
+      await leaveFiles(page);
+      assert.equal(await request.inputValue(), draft);
+      await send();
+      await manual.click();
+      assert.equal(await main.locator(bag).count(), 0);
+      const matte = main.getByRole("radio", { name: sk ? "Matný" : "Matte" });
+      await matte.click();
+      await main
+        .getByRole("radio", { name: sk ? "Matný" : "Matte", checked: true })
+        .waitFor();
+      const staged = await read();
+      assert.equal(staged.files?.items.length ?? 0, 0);
+      assert.equal(staged.pendingUploads.length, 1);
+      assert.equal(staged.configuration[0].value, "matte");
+      release();
+      await main
+        .getByRole("button", {
+          name: sk ? "Pokračovať" : "Continue",
+          disabled: false,
+        })
+        .waitFor();
+      assert.equal((await read()).configuration[0].value, "matte");
+      await button(sk ? "Upraviť fotky" : "Edit photos").click();
+      await button(
+        sk ? "Odstrániť butterfly.jpg" : "Remove butterfly.jpg",
+      ).click();
+      await empty();
+      await upload([file]);
+      await request.waitFor();
+      await main.locator("progress").waitFor({ state: "detached" });
+      await page.locator("header " + bag + ":visible").click();
+      await page.waitForURL(/bag=1/);
+      // Nothing goes to delivery before its settings are checked.
+      await main.locator(".review-item").getByRole("alert").waitFor();
+      assert.equal(
+        await button(sk ? "Pokračovať" : "Continue").isDisabled(),
+        true,
+      );
+    },
+  );
+
+  test(
+    locale + " a clear request becomes items that stay editable after delivery",
+    async (t) => {
+      const calls = [];
+      const {
+        main,
+        button,
+        request,
+        capture,
+        upload,
+        send,
+        read,
+        page,
+        proceed,
+      } = await setup(
+        t,
+        locale,
+        async (payload) => {
+          calls.push(payload);
+          return { kind: "direct", choices: [order()] };
+        },
+        sk ? 390 : 1240,
+        { checkout: false, preview: true },
+      );
       await upload();
       await request.waitFor();
       await main.locator("progress").waitFor({ state: "detached" });
@@ -245,8 +299,8 @@ for (const locale of ["sk", "en"]) {
         : "Two matte 10 × 15 cm prints of each.";
       await request.fill(words);
       await send();
-      const pick = button(sk ? "Použiť nastavenia" : "Use these settings");
-      await pick.waitFor();
+      await main.locator(".review-item").waitFor();
+      await main.getByText(words, { exact: true }).waitFor();
       await capture("choice");
       assert.equal(calls.length, 1);
       const sent = JSON.parse(calls[0].input);
@@ -260,10 +314,8 @@ for (const locale of ["sk", "en"]) {
         calls[0].input,
         /\.jpg|margin|formula|cost|s3Key|cartId|http|@|metadata|original\//i,
       );
-      assert.equal((await read()).files.items[0].pieces, 1);
       assert.equal((await read()).needsConfirmation, true);
-      await pick.click();
-      await page.waitForURL(/bag=1/);
+      await proceed();
       await main.locator("input[name=phone]:enabled").waitFor();
       assert.match(
         await main.locator('[aria-current="step"]').innerText(),
@@ -271,6 +323,21 @@ for (const locale of ["sk", "en"]) {
       );
       // The delivery step names the prints and leaves the photos out.
       assert.equal(await main.locator(".photo:visible").count(), 0);
+      // The price stays clear of the button, also on a small phone.
+      for (const width of sk ? [360, 390] : [1240]) {
+        await page.setViewportSize({ width, height: 844 });
+        const total = main.locator("form p.text-2xl:visible").last();
+        const next = main.locator("form button[type=submit]");
+        const [price, action] = [
+          await total.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect().right;
+          }),
+          (await next.boundingBox()).x,
+        ];
+        assert.ok(price <= action, `${price} overlaps ${action} at ${width}`);
+      }
       await capture("delivery");
       const item = await read();
       assert.equal(item.configuration[0].value, "matte");
@@ -297,18 +364,17 @@ for (const preview of [true, false]) {
       ? "sample rates allow preview review but never submission"
       : "missing shipping keeps checkout paused in production",
     async (t) => {
-      const { main, db, upload, request, send, button, page } = await setup(
+      const { main, db, upload, request, send, button, proceed } = await setup(
         t,
         "en",
-        async () => ({ kind: "direct", choices: [print] }),
+        async () => ({ kind: "direct", choices: [order(1)] }),
         390,
         { preview, checkout: false, drafts: true },
       );
       await upload(["public/family.jpg"]);
       await request.fill("Two matte prints");
       await send();
-      await button("Use these settings").click();
-      await page.waitForURL(/bag=1/);
+      await proceed();
       if (!preview) {
         await main.getByText(/Ordering is unavailable/).waitFor();
         assert.equal(await main.locator("input[name=email]").count(), 0);
@@ -337,47 +403,61 @@ for (const preview of [true, false]) {
   );
 }
 
-test("accepting one quote leaves other items unconfirmed and invalidates older quotes", async (t) => {
-  const { page, main, button, request, upload, send, read } = await setup(
+test("choosing one idea leaves other items unconfirmed and invalidates older ideas", async (t) => {
+  let calls = 0;
+  const { page, main, button, request, send, read } = await setup(
     t,
     "en",
-    async () => ({ kind: "direct", choices: [print] }),
+    async () =>
+      ++calls === 1
+        ? { kind: "clarify", choices: [] }
+        : { kind: calls === 2 ? "idea" : "direct", choices: [order(1)] },
     390,
   );
   const newItem = () =>
     "/en/order/item/" + crypto.randomUUID() + "?productId=sample";
   await page.goto(newItem());
-  await upload(["public/family.jpg", "README.md"]);
+  await main
+    .locator("input[type=file]")
+    .setInputFiles(["public/family.jpg", "README.md"]);
   const refusal = main.getByRole("alert").filter({ hasText: "README.md" });
-  await request.waitFor();
   await refusal.getByRole("button", { name: "Close" }).click();
   await refusal.waitFor({ state: "hidden" });
+  await leaveFiles(page);
+  await request.fill("Something nice");
+  await send();
   await button("Choose manually").click();
   await main.getByRole("radio", { name: "Glossy" }).click();
   await main
-    .getByRole("button", { name: "Confirm settings", disabled: false })
+    .getByRole("button", { name: "Continue", disabled: false })
     .waitFor();
   await main.locator("summary", { hasText: "More options" }).click();
   await button("Describe my order").click();
   await request.fill("Two matte prints");
   await send();
-  const apply = button("Use these settings");
-  await apply.waitFor();
+  const choose = button("Choose this");
+  await choose.waitFor();
 
   const other = await page.context().newPage();
   await other.goto(newItem());
   await other
     .locator("main input[type=file]")
     .setInputFiles("public/design/butterfly.jpg");
+  await leaveFiles(other);
   await other
     .getByRole("textbox", { name: "Your request" })
     .fill("Two matte prints");
   await other.getByRole("button", { name: "Prepare my order" }).click();
-  await other.getByRole("button", { name: "Use these settings" }).click();
+  await other.locator(".review-item").nth(1).waitFor();
   await other.getByText("Check and confirm your print settings.").waitFor();
-  assert.equal(await other.locator("input[name=phone]").count(), 0);
+  assert.equal(
+    await other
+      .getByRole("button", { name: "Continue", exact: true })
+      .isDisabled(),
+    true,
+  );
 
-  await apply.click();
+  await choose.click();
   await main.getByText(/selection or price changed/).waitFor();
   const first = await read();
   assert.equal(first.needsConfirmation, true);
@@ -421,13 +501,15 @@ test("clarification and a failed interpretation keep words editable and out of p
   await button("Save comment").click();
   await main.getByText(edited, { exact: true }).waitFor();
   await main.getByRole("radio", { name: "Matte" }).click();
-  const confirm = button("Confirm settings");
+  const confirm = button("Continue");
   await confirm.click();
   await page.waitForURL(/bag=1/);
   assert.equal((await read()).price, 4);
   assert.equal(requests, 2);
-  await button("Open on another device").click();
-  await page.getByRole("link", { name: "Sign in with email" }).click();
+  const bag = new URL(page.url());
+  await page.goto(
+    "/en/auth?redirect=" + encodeURIComponent(bag.pathname + bag.search),
+  );
   await page.waitForURL(/\/en\/auth\?/);
   const submit = main.locator(
     "form:has(input:not([type=hidden])) button[type=submit]",
@@ -491,17 +573,17 @@ test("manual works immediately without a model and can clear a comment", async (
   assert.equal((await read()).comment, undefined);
 });
 
-test("manual choice ignores a late reply during upload", async (t) => {
+test("going back to the files ignores a late reply and keeps the words", async (t) => {
   let finish, submitted;
   const response = new Promise((r) => (finish = r));
   const call = new Promise((r) => (submitted = r));
-  const { page, main, button, request, upload, send, read } = await setup(
+  const { page, main, request, upload, send, read } = await setup(
     t,
     "sk",
     async () => {
       submitted();
       await response;
-      return { kind: "direct", choices: [print] };
+      return { kind: "direct", choices: [order()] };
     },
     375,
   );
@@ -509,15 +591,17 @@ test("manual choice ignores a late reply during upload", async (t) => {
   await request.fill("Z každej dve");
   await send();
   await call;
-  await button("Nastaviť ručne").click();
+  await main.getByRole("button", { name: "Späť", exact: true }).click();
+  await main.locator("#files").waitFor();
   finish();
-  await main.getByRole("radio", { name: "Matný" }).click();
   await page.waitForLoadState("networkidle");
-  await main
-    .getByRole("button", { name: "Potvrdiť nastavenia", disabled: false })
-    .waitFor();
-  assert.equal((await read()).files.items[0].pieces, 1);
-  assert.equal(await request.count(), 0);
+  await main.getByText(/uložen|Nahrané/i).waitFor({ state: "detached" });
+  assert.equal(await main.locator("#files li").count(), 2);
+  await leaveFiles(page);
+  assert.equal(await request.inputValue(), "Z každej dve");
+  const item = await read();
+  assert.equal(item.files.items[0].pieces, 1);
+  assert.equal(item.needsConfirmation, true);
 });
 
 for (const locale of ["sk", "en"]) {
@@ -593,7 +677,7 @@ for (const locale of ["sk", "en"]) {
       await main.getByRole("radio", { name: sk ? "Matný" : "Matte" }).click();
       release();
       const confirm = main.getByRole("button", {
-        name: sk ? "Potvrdiť nastavenia" : "Confirm settings",
+        name: sk ? "Pokračovať" : "Continue",
         disabled: false,
       });
       await confirm.waitFor({ timeout: 170000 });
@@ -619,7 +703,7 @@ for (const locale of ["sk", "en"]) {
 
 test("ideas respect the print budget and a changed price needs a new review", async (t) => {
   let calls = 0;
-  const { main, button, request, capture, upload, send, read, db } =
+  const { main, button, request, capture, upload, send, read, db, proceed } =
     await setup(
       t,
       "sk",
@@ -627,11 +711,7 @@ test("ideas respect the print budget and a changed price needs a new review", as
         calls++;
         return {
           kind: "idea",
-          choices: [
-            { ...print, each: 4, budget: 1000 },
-            { ...print, budget: 1000 },
-            { ...print, each: 1, budget: 1000 },
-          ],
+          choices: [order(2, 4, 1000), order(2, 2, 1000), order(2, 1, 1000)],
         };
       },
       375,
@@ -643,63 +723,99 @@ test("ideas respect the print budget and a changed price needs a new review", as
   assert.equal(calls, 0);
   await request.fill("Niečo pre mamu do kuchyne do 10 €");
   await send();
-  await button("Vybrať").waitFor();
-  await main.getByText("4 výtlačky", { exact: true }).waitFor();
+  await main.getByText(/· 4 výtlačky/).waitFor();
+  await main.getByText(/· 2 výtlačky/).waitFor();
+  assert.equal(await button("Vybrať").count(), 2);
   await capture("idea");
-  await button("Ďalší nápad").click();
-  await main.getByText("2 výtlačky", { exact: true }).waitFor();
   await db
     .prepare(`update product set pricing='{"formula":"files.totalPieces * 3"}'`)
     .run();
-  await button("Vybrať").click();
+  await button("Vybrať").first().click();
   await main.getByText(/cena sa zmenili/).waitFor();
   assert.equal((await read()).configuration[0].value, "");
   assert.equal((await read()).needsConfirmation, true);
   assert.equal(calls, 1);
   await send();
   await button("Vybrať").click();
-  await main.locator("input[name=phone]:enabled").waitFor();
+  await proceed();
   assert.equal((await read()).price, 6);
   assert.equal(calls, 2);
 });
 
 test("an example submitted before the first byte applies to the whole selection once", async (t) => {
   const calls = [];
-  const { page, main, button, request, upload, send, read } = await setup(
-    t,
-    "en",
-    async (body) => {
-      calls.push(body);
-      return { kind: "direct", choices: [print] };
-    },
-    320,
-  );
+  const { page, main, button, request, upload, send, read, proceed } =
+    await setup(
+      t,
+      "en",
+      async (body) => {
+        calls.push(body);
+        return { kind: "direct", choices: [order()] };
+      },
+      320,
+    );
   const release = await pauseTransfers(t, page);
   await upload();
   await button("Two of each").click();
   assert.equal(calls.length, 0);
   assert.equal(await request.inputValue(), "Two of each");
   await send();
-  await main.getByText("Planned prints · 4").waitFor();
   const status = main.getByRole("status");
-  await status.getByText("Waiting for your photos to upload").waitFor();
+  // Every step is listed at once. Only the current one is not hidden.
+  await status
+    .locator("li:not([aria-hidden])")
+    .getByText("Waiting for your photos to upload")
+    .waitFor();
   assert.equal(await main.locator('.orb[data-state="working"]').count(), 1);
   assert.equal(JSON.parse(calls[0].input).geometry.unknown, 2);
   assert.equal((await read()).pendingUploads.length, 2);
-  assert.equal(await button("Use these settings").count(), 0);
   release();
-  await main.locator('.orb[data-state="done"]').waitFor();
-  await button("Use these settings").click();
-  await main.locator("input[name=phone]:enabled").waitFor();
+  await main.getByText("4 prints", { exact: true }).waitFor();
+  await proceed();
   assert.equal(calls.length, 1);
   assert.equal((await read()).price, 8);
+});
+
+test("a request waits for the last upload to be confirmed", async (t) => {
+  const { page, request, upload, send, main, read } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [order()] }),
+    390,
+  );
+  // The server attaches both photos at once. The browser hears about both
+  // when it confirms the first, while the second confirmation is on its way.
+  let confirmed = 0;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.after(() => release());
+  await page.route("**/*", async (route) => {
+    const call = route.request();
+    if (call.method() === "POST" && call.postData()?.includes('"s3Key"')) {
+      if (++confirmed === 1)
+        while ((await read()).files?.items.length !== 2)
+          await new Promise((r) => setTimeout(r, 50));
+      else await gate;
+    }
+    await route.fallback();
+  });
+  await upload();
+  await request.fill("Two matte prints of each.");
+  await send();
+  await main.locator("progress").waitFor({ state: "detached" });
+  // Long enough for a request that doesn't wait to go out.
+  await page.waitForTimeout(1000);
+  release();
+  await main.locator(".review-item").waitFor();
+  assert.equal(confirmed, 2);
+  assert.equal(await main.getByText(/selection or price changed/i).count(), 0);
 });
 
 test("the protected order rehearsal reaches delivery without placing an order", async (t) => {
   const { page, origin, read, db } = await setup(
     t,
     "en",
-    async () => ({ kind: "direct", choices: [print] }),
+    async () => ({ kind: "direct", choices: [order(1)] }),
     1280,
     { preview: true, checkout: false },
   );
@@ -716,10 +832,10 @@ test("the protected order rehearsal reaches delivery without placing an order", 
 });
 
 test("the editor sends bounded order timings without customer fields", async (t) => {
-  const { page, origin, button, request, upload, send } = await setup(
+  const { page, origin, request, upload, send, proceed } = await setup(
     t,
     "en",
-    async () => ({ kind: "direct", choices: [print] }),
+    async () => ({ kind: "direct", choices: [order()] }),
     390,
   );
   const url = origin + "/api/order-timing";
@@ -743,8 +859,7 @@ test("the editor sends bounded order timings without customer fields", async (t)
   const visible = received("offer");
   await send();
   await visible;
-  await button("Use these settings").click();
-  await page.waitForURL(/bag=1/);
+  await proceed();
   await page.waitForLoadState("networkidle");
   for (const stage of [
     "examples",
@@ -781,16 +896,85 @@ test("the editor sends bounded order timings without customer fields", async (t)
   assert.equal(await post({ ...event, text: "x".repeat(900) }), 413);
 });
 
-test("photos can be added after choosing and every step leads back", async (t) => {
-  const { page, main, button, request, upload, send, read, origin } =
+test("the order waits until every photo in the bag is confirmed", async (t) => {
+  const { page, main, button, upload, send, read, db } = await setup(
+    t,
+    "en",
+    async () => ({ kind: "direct", choices: [order()] }),
+    390,
+  );
+  const saved = async () =>
+    JSON.parse(
+      await db.prepare('select content from "guest-cart"').first("content"),
+    ).saved;
+  // The server has both photos before the browser confirms the first, and
+  // the second confirmation is slow.
+  let release, stored;
+  const held = new Promise((r) => (release = r));
+  const both = new Promise((r) => (stored = r));
+  t.after(() => release());
+  let transfers = 0;
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "PUT" &&
+      response.url().includes("/api/s3/single-part") &&
+      ++transfers === 2
+    )
+      stored();
+  });
+  let confirmations = 0;
+  let version;
+  await page.route("**/en/order*", async (route) => {
+    if (route.request().postData()?.includes("s3Key")) {
+      if (++confirmations === 1) {
+        await both;
+        version = await saved();
+      } else await held;
+    }
+    await route.continue().catch(() => {});
+  });
+  await upload();
+  await button("Two of each").click();
+  await send();
+  await main
+    .getByRole("status")
+    .locator("li:not([aria-hidden])")
+    .getByText("Checking sizes and price")
+    .waitFor();
+  await page.waitForTimeout(700);
+  // Confirming a photo the bag already has leaves its version alone.
+  assert.ok(version);
+  assert.equal(await saved(), version);
+  const { needsConfirmation, files, pendingUploads } = await read();
+  assert.deepEqual(
+    [needsConfirmation, files.items.length, pendingUploads.length],
+    [true, 2, 0],
+  );
+  assert.doesNotMatch(page.url(), /step=print/);
+  release();
+  await main.getByText("4 prints", { exact: true }).waitFor();
+});
+
+test("files can be added later, follow-ups change the items and every step leads back", async (t) => {
+  const calls = [];
+  const third = order();
+  third.items[0].files[0] = { ...third.items[0].files[0], from: 3, to: 3 };
+  const replies = [order(), third, order(3, 1)];
+  const { page, main, button, request, upload, send, proceed, db, origin } =
     await setup(
       t,
       "en",
-      async () => ({ kind: "direct", choices: [print] }),
+      async (body) => {
+        calls.push(JSON.parse(body.input));
+        return { kind: "direct", choices: [replies.shift()] };
+      },
       390,
     );
+  const cart = async () =>
+    JSON.parse(
+      await db.prepare('select content from "guest-cart"').first("content"),
+    );
   await upload();
-  await request.waitFor();
   // Every layer is round by itself, so the dot never depends on clipping.
   assert.deepEqual(
     await main.locator(".orb-ink").evaluate((ball) => {
@@ -804,67 +988,74 @@ test("photos can be added after choosing and every step leads back", async (t) =
     }),
     [true, true, true, true],
   );
-  await main.getByLabel("Add photos").setInputFiles(["public/family.jpg"]);
-  await main.getByText("3 photos", { exact: true }).waitFor();
-  // Looking at the photos keeps what was typed.
-  await request.fill("Matte, please");
-  await button("Edit photos").click();
-  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
-  await main
-    .locator("#photos")
-    .getByText("3 photos", { exact: true })
-    .waitFor();
-  // Every step reads the same: the order title, the progress, the way back,
-  // then the step title.
-  const tops = await main.evaluate((el) =>
-    ["h1", "nav", ".text-link", "h2"].map((name) =>
-      Math.round(
-        [...el.querySelectorAll(name)]
-          .find((node) => node.checkVisibility())
-          .getBoundingClientRect().top,
-      ),
-    ),
-  );
-  assert.deepEqual(
-    tops,
-    tops.toSorted((a, b) => a - b),
-  );
-  // Each one joins the grid as soon as its upload is done.
-  await main.locator("#photos li").nth(2).waitFor();
-  assert.equal(await main.locator("#photos li").count(), 3);
-  await button("Done").click();
-  await request.waitFor();
-  assert.equal(await request.inputValue(), "Matte, please");
   await button("Two of each").click();
   await send();
-  await button("Use these settings").click();
-  await main.locator("input[name=phone]:enabled").waitFor();
-  assert.equal((await read()).files.items.length, 3);
-  await main.getByRole("link", { name: "Back to print settings" }).click();
-  await page.waitForURL("**/en/order/item/*");
-  await main.getByText("3 photos", { exact: true }).waitFor();
-  await button("Continue").click();
-  await main.locator("input[name=phone]:enabled").waitFor();
-  await main
-    .getByRole("listitem")
-    .getByRole("link", { name: "Print", exact: true })
-    .click();
-  await page.waitForURL("**/en/order/item/*");
-  // The first step is where the photos are, and Done returns to the prints.
-  await main
-    .getByRole("listitem")
-    .getByRole("button", { name: "Photos", exact: true })
-    .click();
-  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
-  assert.equal(
-    await main.locator('[aria-current="step"]').innerText(),
-    "1\nPhotos",
+  await main.getByText("4 prints", { exact: true }).waitFor();
+  await proceed();
+  // Back at the bottom leads to the items, and Files at the top to the files.
+  await main.getByRole("link", { name: "Back", exact: true }).click();
+  await page.waitForURL(/step=print/);
+  await main.getByRole("link", { name: "Add files" }).click();
+  await page.waitForURL(/step=files/);
+  await main.locator("#files li").nth(1).waitFor();
+  await main.locator("input[type=file]").setInputFiles("public/family.jpg");
+  await main.locator("#files li").nth(2).waitFor();
+  // A new file has the next number and only it is described.
+  assert.deepEqual(
+    await main
+      .locator("#files li")
+      .evaluateAll((all) => all.map((li) => li.innerText.match(/^\d+/)?.[0])),
+    ["1", "2", "3"],
   );
-  await button("Done").click();
-  await main.locator("#settings").waitFor();
-  await main.getByRole("button", { name: "Back to photos" }).click();
-  await main.getByRole("heading", { name: "Edit your photos" }).waitFor();
-  await main.getByRole("button", { name: "Back to print settings" }).click();
-  await main.locator("#settings").waitFor();
-  assert.equal((await read()).files.items.length, 3);
+  await leaveFiles(page);
+  await request.waitFor();
+  await main.getByRole("link", { name: "Back", exact: true }).click();
+  await page.waitForURL(/step=print/);
+  // The unfinished item can't slip through to delivery.
+  assert.equal(await button("Continue").isDisabled(), true);
+  assert.equal((await cart()).items.length, 2);
+  await page.goto(origin + "/en/order?step=files");
+  await main.locator("#files li").nth(2).waitFor();
+  await leaveFiles(page);
+  await request.fill("The new one twice");
+  await send();
+  await main.locator(".review-item").nth(1).waitFor();
+  assert.deepEqual(calls[1].files, [[3, 3]]);
+  // Before its scripts arrive the page keeps typed words and takes no taps.
+  let release;
+  const gate = new Promise((r) => (release = r));
+  t.after(() => release());
+  const scripts = "**/_next/static/**/*.js*";
+  await page.route(scripts, async (route) => {
+    await gate;
+    await route.continue().catch(() => {});
+  });
+  await page.reload({ waitUntil: "commit" });
+  await main.locator(".review-item").nth(1).waitFor();
+  assert.equal(await button("Continue").isDisabled(), true);
+  await main
+    .getByRole("textbox", { name: "Anything else to change?" })
+    .fill("One of each");
+  release();
+  await main.getByRole("button", { name: "Change", disabled: false }).waitFor();
+  await page.unroute(scripts);
+  assert.equal(calls[1].current, undefined);
+  // A follow-up starts from what is already there.
+  const change = main.getByRole("textbox", {
+    name: "Anything else to change?",
+  });
+  await change.fill("One of each");
+  await button("Change").click();
+  await main.getByText("3 prints", { exact: true }).waitFor();
+  assert.equal(calls[2].current.length, 2);
+  const { items, request: described } = await cart();
+  assert.equal(items.length, 1);
+  assert.equal(items[0].files.items.length, 3);
+  assert.match(described.text, /The new one twice\s+One of each/);
+  // Copies change right on the item.
+  await main.getByRole("button", { name: /^Edit, / }).click();
+  await main.getByRole("button", { name: /^More copies/ }).click();
+  await main.getByText("6 prints", { exact: true }).waitFor();
+  await proceed();
+  assert.equal((await cart()).items[0].price, 12);
 });

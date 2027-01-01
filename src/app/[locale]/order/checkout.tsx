@@ -7,10 +7,13 @@ import { shipping, merchant } from "@/shop/delivery";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 import CheckoutForm from "@/components/shop/checkout-form";
-import { Steps } from "@/components/shop/steps";
+import { StepBar, Steps } from "@/components/shop/steps";
 import { delivery as sampleDelivery } from "../design/sample";
 import { placeOrder, recoverOrder } from "./actions";
 import OrderItems from "./items";
+
+const files = { pathname: "/order", query: { step: "files" } } as const;
+const print = { pathname: "/order", query: { step: "print" } } as const;
 
 export default async function Checkout({
   addItem,
@@ -25,12 +28,13 @@ export default async function Checkout({
   const waiting = (note?: React.ReactNode) => (
     <>
       {liveCart}
-      <Steps current={0} back={{ to: "/", place: "home" }} />
+      <Steps current={2} links={[files, print]} />
       <div className="grid gap-4">
         <OrderItems lines={lines} />
         {addItem}
         {note}
       </div>
+      <StepBar back={print}>{null}</StepBar>
     </>
   );
   const locale = (await getLocale()) as Locales;
@@ -53,10 +57,7 @@ export default async function Checkout({
     <CheckoutForm
       addItem={addItem}
       liveCart={liveCart}
-      back={{
-        pathname: "/order/item/[id]",
-        params: { id: lines.at(-1)!.item.id! },
-      }}
+      steps={[files, print]}
       place={sample ? undefined : placeOrder}
       recover={sample ? undefined : recoverOrder}
       items={<OrderItems lines={lines} priced={quote.lines} />}
@@ -66,13 +67,14 @@ export default async function Checkout({
       subtotal={quote.subtotal}
       reward={quote.reward}
       revision={quote.revision}
+      draftCartId={cart.access ? undefined : cart.content.id}
       cartKey={digest([cart.source, cart.content.id])}
       firstItem={digest([
         quote.lines[0].item.id,
         quote.lines[0].item.files.items[0]?.s3Key,
       ])}
-      reminder={!!cart.access?.resume}
-      storageKey={cart.access?.resume ? "pixea.checkout.resume" : undefined}
+      reminder={!!cart.access}
+      storageKey={cart.access ? "pixea.checkout.resume" : undefined}
       email={user?.email ?? ""}
       phone={user?.phone ?? ""}
       saved={!country || country === "sk" ? user?.address : undefined}

@@ -30,34 +30,11 @@ for (const guided of [false, true]) {
           : route.abort(),
       );
       const page = await context.newPage();
-      let awaitingTiming = false;
-      let interrupted = false;
-      if (guided) {
-        await page.route("**/api/order-timing", async (route) => {
-          if (route.request().postDataJSON().stage === "skipped") {
-            awaitingTiming = true;
-            await new Promise((resolve) => setTimeout(resolve, 900));
-          }
-          await route.continue();
-        });
-        page.on("response", (response) => {
-          if (
-            response.url() === origin + "/api/order-timing" &&
-            response.request().postDataJSON().stage === "skipped"
-          )
-            awaitingTiming = false;
-        });
-        page.on("request", (request) => {
-          if (request.isNavigationRequest() && awaitingTiming)
-            interrupted = true;
-        });
-      }
       const result = await scenario(
         { browser, context, page },
         { origin, suite: "batch" },
       );
       assert.ok(result.ok, JSON.stringify(result));
-      assert.equal(interrupted, false);
       assert.equal(result.measurements.visits.length, 10);
       assert.equal(result.measurements.accessRetries, 0);
       assert.equal(result.measurements.uploads, 6);

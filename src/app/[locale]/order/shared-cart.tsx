@@ -5,25 +5,23 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import {
-  endSharingAction,
-  leaveSharedCartAction,
-} from "@/shop/cart/sharing";
+import { leaveSharedCartAction } from "@/shop/cart/sharing";
 import type { EditorView } from "@/shop/cart/editor";
 
 export function LiveCart({
   saved,
   item,
+  fresh,
   sync,
-  shared,
-  expires,
+  resumed,
   authenticated,
 }: {
   saved: string;
   item?: string;
+  /** Nothing is in this item yet, so photos added elsewhere open instead. */
+  fresh?: boolean;
   sync?: (next: EditorView) => void;
-  shared: boolean;
-  expires?: number;
+  resumed: boolean;
   authenticated: boolean;
 }) {
   const router = useRouter();
@@ -31,7 +29,7 @@ export function LiveCart({
   const t = useTranslations("Phone");
   const [offline, setOffline] = useState(false);
   useEffect(() => {
-    if (!expires && !shared && !authenticated) return;
+    if (!resumed && !authenticated) return;
     let active = true;
     let pending = false;
     const controller = new AbortController();
@@ -41,7 +39,6 @@ export function LiveCart({
       try {
         const query = new URLSearchParams({ saved });
         if (item) query.set("item", item);
-        if (expires) query.set("expires", String(expires));
         const response = await fetch("/api/phone?" + query, {
           cache: "no-store",
           signal: controller.signal,
@@ -57,7 +54,9 @@ export function LiveCart({
             return window.location.replace(
               getPathname({
                 locale,
-                href: { pathname: "/order", query: { bag: 1 } },
+                href: fresh
+                  ? "/order"
+                  : { pathname: "/order", query: { bag: 1 } },
               }),
             );
           return router.refresh();
@@ -83,7 +82,7 @@ export function LiveCart({
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("online", check);
     };
-  }, [saved, item, sync, shared, expires, authenticated, router, locale]);
+  }, [saved, item, fresh, sync, resumed, authenticated, router, locale]);
   return offline ? (
     <p role="status" className="text-sm text-[var(--danger)]">
       {t("offline")}
@@ -106,46 +105,23 @@ export function PreviousCart() {
   );
 }
 
-export function AccessControl({
-  share,
-  shared,
-}: {
-  share?: EditorView["share"];
-  shared: boolean;
-}) {
+/** The reminder link ran out, so only the customer's own bag is left. */
+export function EndedCart() {
   const t = useTranslations("Phone");
   const locale = useLocale() as Locales;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  async function stop() {
-    setBusy(true);
-    try {
-      if (shared) {
-        await leaveSharedCartAction();
-        window.location.replace(getPathname({ locale, href: "/order" }));
-      } else if (share) {
-        await endSharingAction(share.id);
-        location.reload();
-      }
-    } catch {
-      setError(true);
-      setBusy(false);
-    }
-  }
   return (
-    <div className="flex flex-wrap items-center gap-x-3 text-sm">
-      <strong>
-        {t(share?.joined ? "shared" : share ? "waiting" : "ended")}
-      </strong>
+    <div className="mx-auto flex max-w-lg flex-wrap items-center gap-x-3 p-6 text-sm">
+      <strong>{t("ended")}</strong>
       <button
-        className="text-link"
         type="button"
-        disabled={busy}
-        onClick={stop}
+        className="text-link"
+        onClick={async () => {
+          await leaveSharedCartAction();
+          location.replace(getPathname({ locale, href: "/order" }));
+        }}
       >
-        {t(shared ? (share ? "leave" : "own") : "stop")}
+        {t("own")}
       </button>
-      {error && <span role="alert">{t("failed")}</span>}
     </div>
   );
 }

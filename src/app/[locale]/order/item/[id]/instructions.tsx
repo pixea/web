@@ -1,8 +1,8 @@
 "use client";
 
 import { FieldLabel } from "@/components/field-label";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
   PencilSquareIcon,
@@ -12,28 +12,25 @@ import {
   CheckIcon,
 } from "@heroicons/react/24/outline";
 import { AiOrb } from "@/components/shop/ai-orb";
+import { FileNumber } from "@/components/shop/file-number";
 import { Photo } from "@/components/shop/photo";
 import { sizeLabel, toSize } from "@/components/shop/print";
+import { PrintPreview } from "@/components/shop/print-preview";
+import type { EditorPhoto } from "@/components/shop/print-editor";
 import type { EditorView, PrintOptions } from "@/shop/cart/editor";
-import { suggest, saveNote } from "@/shop/cart/instructions";
+import { suggest, saveNote, type Suggestion } from "@/shop/cart/instructions";
+import { ask } from "@/shop/instructions/ask";
+import { isPrivate } from "@/shop/instructions/check";
 import { afterPaint, type orderTiming } from "@/shop/instructions/timing";
-import type { Plan, Interpretation } from "@/shop/instructions/plan";
+import type { OrderPlan, Interpretation } from "@/shop/instructions/plan";
+import { Ideas } from "../../ideas";
 
 type Props = { view: EditorView; sync: (next: EditorView) => void };
-type Suggestion = NonNullable<Awaited<ReturnType<typeof suggest>>>;
 type Answer = { decision: Interpretation; selection: string };
+export type Offer = PrintOptions & { price?: string };
 
-function requestKey(item: EditorView["item"]) {
-  return JSON.stringify([
-    item.productId,
-    item.size,
-    item.configuration,
-    item.uploadOrder ?? item.files.items.map((file) => file.id),
-    item.files.items
-      .filter((f) => f.crop || f.pieces !== 1)
-      .map((f) => [f.id, f.pieces, f.crop]),
-  ]);
-}
+/** The rest wait behind "+3", which opens them all. */
+const SHOWN = 8;
 
 export function Instructions({
   view,
@@ -42,32 +39,33 @@ export function Instructions({
   onApplied,
   timing,
   photos,
-  add,
-  onEdit,
-  product,
+  onFiles,
+  products,
+  settling,
   errors,
+  message,
+  setMessage,
 }: Props & {
   timing: ReturnType<typeof orderTiming>;
+  /** Only after a request that couldn't be read. */
   manual: (fallback?: boolean) => void;
   onApplied: () => void;
-  photos: { id: string; src?: string; thumb?: string; name: string }[];
-  /** The button for adding more photos. */
-  add: ReactNode;
-  /** Opens the photos with their copies. */
-  onEdit: () => void;
-  product: PrintOptions;
+  photos: EditorPhoto[];
+  onFiles: () => void;
+  products: Offer[];
+  /** Uploads or changes are still being saved. */
+  settling: boolean;
   errors: boolean;
+  /** Kept by the page, so a look at the files loses nothing. */
+  message: string;
+  setMessage: (text: string) => void;
 }) {
   const t = useTranslations("Instructions");
-  const order = useTranslations("OrderItem");
-  const print = useTranslations("Print");
-  const format = useFormatter();
   const locale = useLocale() as "en" | "sk";
   const { item } = view;
   const { files, pendingUploads } = item;
   const ids = item.uploadOrder ?? files.items.map((f) => f.id);
-  const key = requestKey(item);
-  const [message, setMessage] = useState("");
+  const key = ids.join();
   const [example, setExample] = useState<{ draft: string; text: string }>();
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<Answer>();
@@ -80,24 +78,19 @@ export function Instructions({
     | "inputChanged"
     | "changed"
   >();
-  const [offers, setOffers] = useState<{ plan: Plan; price: Suggestion }[]>();
-  const [index, setIndex] = useState(0);
+  const [offers, setOffers] =
+    useState<{ plan: OrderPlan; price: Suggestion }[]>();
   const [applying, setApplying] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const current = offers?.[index] ?? offers?.[0];
-  const planned = answer?.decision.choices[0];
-  const stale = answer && answer.selection !== key;
-  const ready = !!answer && !stale && !pendingUploads.length;
-  const revision = view.saved;
+  const stale = !!answer && answer.selection !== key;
+  const ready = !!answer && !stale && !settling;
   const result =
     stale || reason === "inputChanged" || reason === "changed"
       ? "stale"
-      : current
-        ? answer?.decision.kind === "idea"
-          ? "idea"
-          : "offer"
+      : offers
+        ? "idea"
         : reason === "quantity" || reason === "clarify"
           ? "clarification"
           : reason === "unsupported"
@@ -108,87 +101,77 @@ export function Instructions({
   useEffect(() => {
     if (result) return afterPaint(() => timing.visible(result));
   }, [result, timing]);
-  useEffect(() => {
-    if (!ready || !answer) return;
-    let active = true;
-    async function review(choices: Plan[]) {
-      const start = performance.now();
-      const valid = [];
-      for (const plan of choices) {
-        if (!active) return;
-        const price = await suggest(item.id, revision, plan);
-        if (price) valid.push({ plan, price });
-      }
-      if (!active) return;
-      if (!valid.length) {
-        setAnswer(undefined);
-        setReason("unsupported");
-        return;
-      }
-      timing.quote(start);
-      setOffers(valid);
-    }
-    review(answer.decision.choices).catch(() => {
-      if (active) {
-        setAnswer(undefined);
-        setReason("changed");
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [ready, answer, item.id, revision, timing]);
 
-  function edit() {
-    setIndex(0);
+  function edit(why?: typeof reason) {
     setAnswer(undefined);
     setOffers(undefined);
-    setReason(undefined);
+    setApplying(false);
+    setReason(why);
     requestAnimationFrame(() => field.current?.focus());
   }
-  function leave() {
-    controller.current?.abort();
-    timing.manual();
-    manual();
-  }
+  const about = (order: OrderPlan) => ({
+    draft: item.id,
+    saved: view.saved,
+    text: message,
+    order,
+  });
+  // Runs once everything is uploaded. A clear request goes straight to the
+  // items, where the customer checks it. Ideas are shown to choose from.
+  const settle = useEffectEvent(async (signal: AbortSignal) => {
+    if (!answer) return;
+    const { kind, choices } = answer.decision;
+    const start = performance.now();
+    try {
+      if (kind === "direct") {
+        const done = await suggest(about(choices[0]), true);
+        if (signal.aborted) return;
+        if ("error" in done) return edit(done.error);
+        timing.quote(start);
+        timing.visible("offer");
+        timing.apply();
+        return onApplied();
+      }
+      const valid = [];
+      for (const plan of choices) {
+        const price = await suggest(about(plan));
+        if (signal.aborted) return;
+        if ("error" in price) {
+          if (price.error === "changed") return edit("changed");
+        } else valid.push({ plan, price });
+      }
+      if (!valid.length) return edit("unsupported");
+      timing.quote(start);
+      setOffers(valid);
+    } catch {
+      if (!signal.aborted) edit("changed");
+    }
+  });
+  useEffect(() => {
+    if (!ready) return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => void settle(stop.signal));
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [ready]);
+
   async function submit() {
     if (!message.trim() || pending) return;
-    if (/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?\d[ -]?){9,}/.test(message)) {
-      setReason("private");
-      return;
-    }
-    const signal = (controller.current = new AbortController()).signal;
+    if (isPrivate(message)) return setReason("private");
+    const { signal } = (controller.current = new AbortController());
     timing.submit();
     setPending(true);
     setReason(undefined);
-    let decision: Interpretation | undefined;
-    try {
-      const response = await fetch("/api/order-intent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cart: view.cartId,
-          item: item.id,
-          ids,
-          text: message,
-          locale,
-        }),
-        signal,
-      });
-      if (response.status === 409) {
-        setPending(false);
-        setReason("inputChanged");
-        return;
-      }
-      if (response.ok) decision = await response.json();
-    } catch {
-      if (signal.aborted) return;
-    } finally {
-      if (!signal.aborted) timing.endpoint();
-    }
-
+    const decision = await ask(
+      { cart: view.cartId, item: item.id, ids, text: message, locale },
+      signal,
+    );
     if (signal.aborted) return;
-    if (!decision) {
+    timing.endpoint();
+    if (decision === "changed") {
+      setReason("inputChanged");
+    } else if (!decision) {
       const previous = item.comment ?? "";
       const text =
         previous && previous !== message ? previous + "\n" + message : message;
@@ -211,26 +194,20 @@ export function Instructions({
     }
     setPending(false);
   }
-  async function apply() {
-    if (!current || stale || applying) return;
+  async function pick({ plan, price }: { plan: OrderPlan; price: Suggestion }) {
+    if (stale || applying) return;
     setApplying(true);
     try {
-      const result = await suggest(
-        item.id,
-        revision,
-        current.plan,
-        current.price.token,
-      );
-      if (!result?.applied) throw Error();
+      const done = await suggest(about(plan), { token: price.token });
+      if ("error" in done) return edit("changed");
       timing.apply();
       onApplied();
     } catch {
-      setApplying(false);
-      edit();
-      setReason("changed");
+      edit("changed");
     }
   }
   const original = files.items[0]?.metadata;
+  const product = products.find((p) => p.id === item.productId) ?? products[0];
   const sizes = product.size.options;
   const size = sizeLabel(
     toSize((sizes.find((s) => s.common) ?? sizes[0]).dimensions),
@@ -269,7 +246,6 @@ export function Instructions({
     setReason(undefined);
     field.current?.focus();
   }
-  const idea = answer?.decision.kind === "idea";
   // What is really happening, in order. Uploads only count when they hold
   // the answer up.
   const phases = (["read", "photos", "price"] as const).filter(
@@ -303,46 +279,51 @@ export function Instructions({
       </ol>
     </div>
   );
-  return (
-    <section className="grid w-full items-start gap-5 md:grid-cols-[4fr_5fr] md:gap-x-12">
-      <div className="flex items-start justify-between gap-4 md:col-span-2">
-        <h2>{t(answer ? (idea ? "idea" : "details") : "title")}</h2>
-        {answer && current && !stale && (
-          <AiOrb state="done" className="mr-1 mt-1" />
-        )}
-      </div>
-      <div className="grid gap-3">
-        <div className="flex gap-2 md:grid md:grid-cols-2 md:gap-3">
-          {photos.slice(0, 4).map((photo, i) => (
-            <div
-              key={photo.id}
-              className={`relative min-w-0 overflow-hidden rounded-xl bg-[var(--surface)] ${photos.length === 1 ? "aspect-[5/2] w-full md:col-span-2 md:aspect-[4/5]" : "aspect-square flex-1 max-md:max-w-[6.5rem]"}`}
-            >
-              {photo.thumb || photo.src ? (
-                <Photo
-                  src={(photo.thumb || photo.src)!}
-                  alt={photo.name}
-                  sizes="240px"
-                  className="size-full"
-                />
-              ) : null}
-              {i === 3 && ids.length > 4 && (
-                <span className="absolute inset-0 grid place-items-center bg-black/50 text-xl font-bold text-white">
-                  +{ids.length - 3}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <strong>{print("photoCount", { count: ids.length })}</strong>
-          {pendingUploads.length > 0 && (
-            <span>
-              {t("upload", { done: files.items.length, total: ids.length })}
-            </span>
-          )}
-        </div>
-        {pendingUploads.length > 0 && (
+  const rest = photos.length - SHOWN;
+  const numbered = (
+    <div className="grid gap-3">
+      <ul className="grid grid-cols-4 gap-2 md:grid-cols-2 md:gap-3">
+        {photos.slice(0, SHOWN).map((photo, i) => (
+          <li
+            key={photo.id}
+            className="relative aspect-square min-w-0 overflow-hidden rounded-xl bg-[var(--surface)] md:aspect-[4/3]"
+          >
+            {photo.thumb || photo.src ? (
+              <Photo
+                src={(photo.thumb || photo.src)!}
+                alt={photo.name}
+                sizes="240px"
+                className="size-full"
+              />
+            ) : (
+              <span className="grid size-full place-items-center p-1 pt-8 text-center text-xs font-semibold">
+                {photo.type}
+              </span>
+            )}
+            {rest > 0 && i === SHOWN - 1 ? (
+              <button
+                type="button"
+                aria-label={t("allFiles")}
+                onClick={onFiles}
+                className="absolute inset-0 grid place-items-center bg-black/50 text-xl font-bold text-white"
+              >
+                +{rest + 1}
+              </button>
+            ) : (
+              photo.number && (
+                <FileNumber className="absolute left-1.5 top-1.5">
+                  {photo.number}
+                </FileNumber>
+              )
+            )}
+          </li>
+        ))}
+      </ul>
+      {pendingUploads.length > 0 && (
+        <>
+          <p className="text-sm">
+            {t("upload", { done: files.items.length, total: ids.length })}
+          </p>
           <progress
             aria-label={t("upload", {
               done: files.items.length,
@@ -352,28 +333,27 @@ export function Instructions({
             value={files.items.length}
             max={ids.length}
           />
-        )}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          {add}
-          <button
-            type="button"
-            className="text-link"
-            disabled={applying}
-            onClick={onEdit}
-          >
-            {t("photos")}
-          </button>
-        </div>
-        {errors && (
-          <button
-            type="button"
-            className="text-link justify-self-start"
-            onClick={leave}
-          >
-            {t("failedUploads")}
-          </button>
-        )}
+        </>
+      )}
+      {errors && (
+        <button
+          type="button"
+          className="text-link justify-self-start"
+          onClick={onFiles}
+        >
+          {t("failedUploads")}
+        </button>
+      )}
+    </div>
+  );
+  const idea = answer?.decision.kind === "idea";
+  return (
+    <section className="grid w-full items-start gap-5 md:grid-cols-[5fr_4fr] md:gap-x-12">
+      <div className="md:col-span-2">
+        <h2>{t(answer ? (idea ? "idea" : "details") : "title")}</h2>
+        {!answer && <p className="mt-1 text-[var(--muted)]">{t("numbers")}</p>}
       </div>
+      <div className="md:order-2">{numbered}</div>
       <div className="grid min-w-0 gap-2">
         {!answer ? (
           <form
@@ -415,7 +395,7 @@ export function Instructions({
                 maxLength={1000}
                 value={message}
                 readOnly={pending}
-                placeholder={t("example")}
+                placeholder={t(ids.length > 1 ? "exampleMany" : "example")}
                 onChange={(event) => {
                   setMessage(event.target.value);
                   setExample(undefined);
@@ -453,10 +433,45 @@ export function Instructions({
               </div>
             </div>
             {reason && (
-              <p role="alert" className="font-medium">
-                {t(reason)}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-4">
+                <p role="alert" className="font-medium">
+                  {t(reason)}
+                </p>
+                {reason !== "private" && (
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => {
+                      timing.manual();
+                      manual();
+                    }}
+                  >
+                    {t("manual")}
+                  </button>
+                )}
+              </div>
             )}
+            <button
+              className="btn btn-main w-full !transition-transform md:w-auto md:justify-self-start md:px-8"
+              disabled={pending || !message.trim()}
+            >
+              {t(pending ? "wait" : "send")}
+              <ArrowRightIcon aria-hidden className="size-5" />
+            </button>
+            <Catalog
+              products={products}
+              photos={photos}
+              onPick={(name) => {
+                const value = message.trim()
+                  ? message.trimEnd() + " " + name
+                  : name;
+                if (value.length > 1000) return;
+                setMessage(value);
+                setExample(undefined);
+                setReason(undefined);
+                field.current?.focus();
+              }}
+            />
             <details className="-my-2 text-sm text-[var(--muted)] open:mb-0">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[0.875rem] leading-snug">
                 <InformationCircleIcon
@@ -469,109 +484,31 @@ export function Instructions({
               </summary>
               <p className="pl-6">{t("processing")}</p>
             </details>
-            <button
-              className="btn btn-main w-full !transition-transform"
-              disabled={pending || !message.trim()}
-            >
-              {t(pending ? "wait" : "send")}
-              <ArrowRightIcon aria-hidden className="size-5" />
-            </button>
           </form>
         ) : (
           <>
             <p className="break-words text-[var(--muted)]">{message}</p>
             {stale ? (
               <p role="alert">{t("inputChanged")}</p>
-            ) : current ? (
-              <>
-                <div className="grid gap-1">
-                  <h2>{current.price.name}</h2>
-                  <p>
-                    {[
-                      sizeLabel(toSize(current.price.size), locale) + " cm",
-                      ...current.price.options,
-                    ].join(" · ")}
-                  </p>
-                  <strong>
-                    {order(current.price.perPhoto ? "printCount" : "setCount", {
-                      count: current.price.quantity,
-                    })}
-                  </strong>
-                  {(current.plan.landscape || current.plan.portrait) && (
-                    <p>
-                      {t("each")} × {current.plan.each} ·{" "}
-                      {current.plan.landscape
-                        ? t("landscape") + " × " + current.plan.landscape
-                        : t("portrait") + " × " + current.plan.portrait}
-                    </p>
-                  )}
-                  {idea && (
-                    <p className="text-[var(--muted)]">
-                      {current.plan.budget !== null
-                        ? t("within", {
-                            amount: format.number(current.plan.budget / 100, {
-                              style: "currency",
-                              currency: "EUR",
-                            }),
-                          })
-                        : t(current.price.perPhoto ? "separate" : "together", {
-                            count: ids.length,
-                          })}
-                    </p>
-                  )}
-                  {current.price.soft > 0 && (
-                    <p className="text-[var(--danger)]">
-                      {t("soft", { count: current.price.soft })}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-baseline justify-between border-t border-[var(--line)] pt-3">
-                  <strong className="text-2xl">
-                    {format.number(current.price.cents / 100, {
-                      style: "currency",
-                      currency: "EUR",
-                    })}
-                  </strong>
-                  <span className="text-sm text-[var(--muted)]">
-                    {t("delivery")}
-                  </span>
-                </div>
-                <p className="text-sm text-[var(--muted)]">{t("suggested")}</p>
-                <button
-                  className="btn btn-main"
-                  disabled={applying}
-                  aria-busy={applying}
-                  onClick={apply}
-                >
-                  {t(idea ? "pick" : "apply")}
-                  <ArrowRightIcon aria-hidden className="size-5" />
-                </button>
-                {offers && offers.length > 1 && (
-                  <button
-                    className="text-link justify-self-center"
-                    disabled={applying}
-                    onClick={() => setIndex((index + 1) % offers.length)}
-                  >
-                    {t("another")}
-                  </button>
-                )}
-              </>
+            ) : offers ? (
+              <Ideas
+                offers={offers}
+                photos={photos}
+                busy={applying}
+                onPick={(offer) => void pick(offer)}
+              />
             ) : (
               <div className="my-2 grid gap-4 rounded-[1.25rem] bg-[var(--surface)] px-6 py-6">
                 <div className="flex items-center gap-6">
                   <AiOrb state="working" />
                   {progress}
                 </div>
-                {planned && !planned.landscape && !planned.portrait && (
-                  <strong>
-                    {t("planned", { count: planned.each * ids.length })}
-                  </strong>
-                )}
                 {pendingUploads.length > 0 && <p>{t("checking")}</p>}
               </div>
             )}
             <button
-              className="text-link justify-self-center"
+              type="button"
+              className="text-link justify-self-start"
               disabled={applying}
               onClick={() => {
                 timing.edit();
@@ -582,16 +519,60 @@ export function Instructions({
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="text-link min-h-11 justify-self-center"
-          disabled={applying}
-          onClick={leave}
-        >
-          {t("manual")}
-        </button>
       </div>
     </section>
+  );
+}
+
+/** What we make, shown on the customer's own file. */
+function Catalog({
+  products,
+  photos,
+  onPick,
+}: {
+  products: Offer[];
+  photos: EditorPhoto[];
+  onPick: (name: string) => void;
+}) {
+  const t = useTranslations("Instructions");
+  const locale = useLocale() as "en" | "sk";
+  const preview = photos.find((photo) => photo.thumb || photo.src) ?? photos[0];
+  return (
+    <details className="min-w-0">
+      <summary className="text-link !list-item cursor-pointer py-2.5">
+        {t("catalog")}
+      </summary>
+      <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
+        {products.map(({ id, name, size, price }) => (
+          <li key={id} className="min-w-0">
+            <button
+              type="button"
+              className="grid w-full gap-1.5 text-left"
+              onClick={() => onPick(name[locale])}
+            >
+              <PrintPreview
+                photos={
+                  preview
+                    ? [{ ...preview, src: preview.thumb ?? preview.src }]
+                    : []
+                }
+                size={
+                  (size.options.find((s) => s.common) ?? size.options[0])
+                    .dimensions
+                }
+                className="w-full"
+              />
+              <span className="min-w-0 break-words text-sm">
+                <strong className="block text-[var(--link)]">
+                  {name[locale]}
+                </strong>
+                {price && <span className="text-[var(--muted)]">{price}</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

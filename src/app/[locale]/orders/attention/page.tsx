@@ -7,8 +7,6 @@ import {
 import { Button, Container, Heading } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { revalidatePath } from "next/cache";
-import getDb from "@/db";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
@@ -20,17 +18,12 @@ import { LiveRefresh } from "@/components/live-refresh";
 import WorkingHours from "../hours";
 import { checks } from "@/shop/attention-checks";
 
+import { resolveInbound as resolve } from "@/shop/messages";
+
 const pageSize = 40;
 async function resolveInbound(reference: string) {
   "use server";
-  if ((await auth())?.user.role !== "admin") return;
-  await getDb()
-    .$client.prepare(
-      "UPDATE orderReply SET reviewed=? WHERE id=? AND body IS NULL AND reviewed IS NULL",
-    )
-    .bind(new Date().toISOString(), "resend-" + reference)
-    .run();
-  revalidatePath("/[locale]/orders/attention", "page");
+  await resolve(reference);
 }
 const periods = [0, 1, 6, 8, 24, 40];
 
