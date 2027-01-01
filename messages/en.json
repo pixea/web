@@ -802,11 +802,16 @@
     },
     "try": "See the real size before you buy",
     "tryText": "Pick a size and see how big the print will be. You can compare it with an A4 sheet and try your own photo.",
-    "how": "Three steps and you’re done",
+    "how": "How it works",
+    "stepTitle": {
+      "files": "Files and printing",
+      "delivery": "Delivery",
+      "check": "Review and printing"
+    },
     "stepText": {
-      "files": "Upload photos and choose a product, size and finish. See the preview and price right away.",
-      "delivery": "Local pickup, Packeta or DPD home delivery in Slovakia.",
-      "check": "Check the total and place your order. Track it online and get updates by email."
+      "files": "Upload your files and describe what you’d like to print. It only takes a minute.",
+      "delivery": "Choose a delivery method and place your order.",
+      "check": "We’ll check and print your order. We’ll keep you updated on its progress."
     },
     "delivery": {
       "title": "From our printer to your hands",
@@ -862,8 +867,7 @@
       "title": "Your best photo is still in your phone",
       "text": "Give it a place where you’ll see it every day."
     },
-    "carriers": "Delivery companies we work with",
-    "filesAndPrint": "Files and printing"
+    "carriers": "Delivery companies we work with"
   },
   "Footer": {
     "home": "Home",
