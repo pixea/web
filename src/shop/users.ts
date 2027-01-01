@@ -1,4 +1,4 @@
-import { can } from "@/lib/acl";
+import { assignedRoles, can } from "@/lib/acl";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
@@ -22,6 +22,9 @@ export const saveUserAction = async (
   const updated = formData.get("updated");
   if (typeof id !== "string" || typeof updated !== "string")
     return error("invalid");
+  const beta = formData.get("mcpBeta");
+  if (beta !== null && beta !== "true" && beta !== "false")
+    return error("invalid");
   const read = (key: string) => String(formData.get(key) ?? "").trim() || null;
   const address = Object.fromEntries(
     ["street", "additional", "city", "zip", "country"]
@@ -43,13 +46,14 @@ export const saveUserAction = async (
   if (!parsed.success) return error("invalid");
   try {
     const db = getDb();
-    const studio = parsed.data.roles.includes("photographer");
+    const roles = assignedRoles(parsed.data.roles);
+    const marker = crypto.randomUUID();
     const save = db
       .update(users)
       .set({
         ...parsed.data,
-        // Keep old workers and operator queries compatible during rollout.
-        role: parsed.data.roles.includes("admin") ? "admin" : "customer",
+        roles,
+        updated: marker,
         address: Object.keys(address).length ? parsed.data.address : null,
         emailVerified: sql`case when ${users.email}=${parsed.data.email} then ${users.emailVerified} end`,
       })
@@ -57,41 +61,78 @@ export const saveUserAction = async (
         and(
           eq(users.id, id),
           eq(users.updated, updated),
-          studio
+          roles.length > 1 || beta === "true"
             ? sql`${users.emailVerified} is not null and ${users.email}=${parsed.data.email}`
             : undefined,
         ),
       )
       .returning({ emailVerified: users.emailVerified })
       .toSQL();
-    // The optimistic update, studio provisioning and share revocation must
-    // all succeed together. A stale form must not alter any studio data.
+    // A unique marker is visible only within this atomic batch. Every
+    // side effect is conditional on the optimistic account update succeeding.
     const d1 = db.$client;
-    const [saved] = await d1.batch<{ emailVerified: number | null }>([
-      d1.prepare(save.sql).bind(...save.params),
-      studio
-        ? d1
+    const target = "SELECT id FROM user WHERE id=? AND updated=?";
+    const statements = [d1.prepare(save.sql).bind(...save.params)];
+    statements.push(
+      d1
+        .prepare(
+          roles.includes("photographer")
+            ? `INSERT INTO photographer(userId) ${target} ON CONFLICT DO NOTHING`
+            : `UPDATE gallery SET share=NULL,host=NULL,revision=revision+1
+           WHERE photographerId IN (${target}) AND (share IS NOT NULL OR host IS NOT NULL)`,
+        )
+        .bind(id, marker),
+    );
+    // Keep an unchanged invitation (and its live grants). Changing the
+    // login or explicitly opting out cascades to its grants and reviews.
+    statements.push(
+      d1
+        .prepare(
+          `DELETE FROM mcpBeta WHERE userId IN (
+        ${target} AND (? OR emailVerified IS NULL OR email IS NOT mcpBeta.email)
+      )`,
+        )
+        .bind(id, marker, beta === "false" ? 1 : 0),
+    );
+    if (beta === "true") {
+      statements.push(
+        d1
+          .prepare(
+            `INSERT INTO mcpBeta(userId,email)
+          SELECT id,email FROM user WHERE id=? AND updated=? AND emailVerified IS NOT NULL
+          ON CONFLICT(userId) DO NOTHING`,
+          )
+          .bind(id, marker),
+      );
+    }
+    // Reassigning a role must not revive an old connection or invitation.
+    for (const [role, server] of [
+      ["admin", "admin"],
+      ["photographer", "studio"],
+    ] as const) {
+      if (!roles.includes(role)) {
+        statements.push(
+          d1
             .prepare(
-              `INSERT INTO photographer (userId, enabled)
-            SELECT ?,1 WHERE changes()=1
-            ON CONFLICT(userId) DO UPDATE SET enabled=1`,
+              `DELETE FROM mcpGrant WHERE principal IN (
+             SELECT 'u:'||id FROM user WHERE id=? AND updated=?
+           ) AND server=?`,
             )
-            .bind(id)
-        : d1
-            .prepare(
-              "UPDATE photographer SET enabled=0 WHERE userId=? AND changes()=1",
-            )
-            .bind(id),
-      ...(studio
-        ? []
-        : [
-            d1
-              .prepare(
-                "UPDATE gallery SET share=NULL,host=NULL,revision=revision+1 WHERE photographerId=? AND share IS NOT NULL AND changes()=1",
-              )
-              .bind(id),
-          ]),
-    ]);
+            .bind(id, marker, server),
+        );
+      }
+    }
+    statements.push(
+      d1
+        .prepare(
+          `UPDATE user SET updated=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+       WHERE id=? AND updated=?`,
+        )
+        .bind(id, marker),
+    );
+    const [saved] = await d1.batch<{ emailVerified: number | null }>(
+      statements,
+    );
     if (!saved.results.length) return error("stale");
     // Consent belongs to the address it was given for.
     if (!saved.results[0].emailVerified) await withdraw(getDb().$client, id);
@@ -100,6 +141,7 @@ export const saveUserAction = async (
   }
 
   revalidatePath("/[locale]/users", "layout");
+  revalidatePath("/[locale]/auth", "page");
   return success();
 };
 

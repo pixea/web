@@ -43,7 +43,7 @@ function printLayout(
     quality: fit.soft ? "soft" : "ok",
   };
 }
-export const staffPreview = tool(
+export const adminPreview = tool(
   "print_preview",
   "Show a cropped thumbnail to the operator. Line and photo indexes start at zero.",
   { orderId: id, line: revision, photo: revision },

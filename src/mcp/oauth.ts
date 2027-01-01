@@ -1,18 +1,14 @@
-import { can } from "@/lib/acl";
+import { can, assignedRoles } from "@/lib/acl";
 import { liveMcp } from "../../mcp/paths.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Session } from "next-auth";
 import getDb from "@/db";
+import { mcpMember } from "@/db/permissions";
 import { users } from "@/db/schema";
-import { readRoles } from "@/db/roles";
-import { approvedPhotographer } from "@/studios/gallery-list";
+import { photographerProfile } from "@/studios/gallery-list";
+import { servers } from "./identity";
 
-export const servers = {
-  customer: "Pixea Customer",
-  professionals: "Pixea Professionals",
-  staff: "Pixea Back Office",
-} as const;
 export type Audience = keyof typeof servers;
 export const valid = (s: string): s is Audience => Object.hasOwn(servers, s);
 export type Grant = {
@@ -64,7 +60,7 @@ export function discovery(
     protectedResource
       ? {
           resource: issuer,
-          resource_name: servers[server],
+          resource_name: servers[server].title,
           authorization_servers: [issuer],
           scopes_supported,
           bearer_methods_supported: ["header"],
@@ -166,10 +162,12 @@ export function authorization(url: URL, server: Audience) {
 }
 // Storefront Access controls who can open the browser. The independent beta
 // list is keyed to the verified Pixea login, even if the two emails differ.
-export async function betaMember(user?: Session["user"]) {
+export async function betaMember(
+  user?: Pick<Session["user"], "id" | "email" | "verified">,
+) {
   if (!user?.verified || !user.id || !user.email) return false;
   return !!(await db()
-    .prepare("SELECT 1 FROM mcpBeta WHERE userId=? AND email=?")
+    .prepare(`SELECT 1 FROM user WHERE id=? AND email=? AND ${mcpMember}`)
     .bind(user.id, user.email)
     .first());
 }
@@ -195,12 +193,13 @@ export function principal(user?: Session["user"], guest?: string) {
 export async function allowed(server: Audience, user?: Session["user"]) {
   if (server === "customer") return !user || user.verified;
   if (!user?.verified || !user.id) return false;
-  return server === "staff"
+  return server === "admin"
     ? can(user, "backOffice")
-    : !!(await approvedPhotographer(getDb(), user));
+    : !!(await photographerProfile(getDb(), user));
 }
 export async function identity(grant: Grant) {
-  if (grant.expires <= Date.now()) return;
+  // Stored grants for retired audiences must never authorize a browser action.
+  if (!valid(grant.server) || grant.expires <= Date.now()) return;
   const id = grant.principal.slice(2);
   if (grant.principal.startsWith("g:")) {
     if (grant.server === "customer" && grant.identity === sign(id))
@@ -210,7 +209,6 @@ export async function identity(grant: Grant) {
   const user = await getDb().query.users.findFirst({
     columns: {
       id: true,
-      role: true,
       roles: true,
       email: true,
       emailVerified: true,
@@ -231,7 +229,7 @@ export async function identity(grant: Grant) {
     sign(user.email) !== grant.identity
   )
     return;
-  const roles = await readRoles(getDb(), user);
+  const roles = assignedRoles(user.roles);
   const session: Session = {
     expires: new Date(grant.expires).toISOString(),
     user: {
@@ -240,8 +238,8 @@ export async function identity(grant: Grant) {
       roles: roles.filter(
         (role) =>
           role === "customer" ||
-          (grant.server === "staff" && role === "admin") ||
-          (grant.server === "professionals" && role === "photographer"),
+          (grant.server === "admin" && role === "admin") ||
+          (grant.server === "studio" && role === "photographer"),
       ),
       company: user.company ?? undefined,
       companyId: user.companyId ?? undefined,
@@ -268,8 +266,7 @@ export async function issue(
       now = Date.now();
     const d = db();
     const live = liveMcp(url.origin, process.env);
-    if (live && !who.principal.startsWith("u:"))
-      return json({ error: "access_denied" }, 403);
+    if (live && !who.principal.startsWith("u:")) return;
     const results = await d.batch([
       d.prepare("DELETE FROM mcpReview WHERE expires<=?").bind(now),
       d.prepare("DELETE FROM mcpGrant WHERE expires<=?").bind(now),
@@ -295,13 +292,10 @@ export async function issue(
           ...(live ? [who.principal.slice(2)] : []),
         ),
     ]);
-    if (!results[2].meta.changes) return json({ error: "access_denied" }, 403);
+    if (!results[2].meta.changes) return;
     redirect.searchParams.set("code", code);
   } else redirect.searchParams.set("error", "access_denied");
-  return new Response(null, {
-    status: 303,
-    headers: { ...headers, Location: redirect.href },
-  });
+  return redirect;
 }
 export async function exchange(
   origin: string,

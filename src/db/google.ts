@@ -1,5 +1,5 @@
 import { assignedRoles } from "../lib/acl";
-import { adminAccess } from "./permissions.ts";
+import { adminAssigned } from "./permissions.ts";
 import { and, eq, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { decode, encode } from "next-auth/jwt";
@@ -59,7 +59,6 @@ export async function googleUser(
   const existing = await db
     .select({
       id: users.id,
-      role: users.role,
       roles: users.roles,
       verified: users.emailVerified,
       subject: accounts.providerAccountId,
@@ -74,10 +73,7 @@ export async function googleUser(
   if (existing) {
     if (existing.subject) return null;
     // Staff must already have verified their Pixea address before linking.
-    if (
-      assignedRoles(existing.roles, existing.role).includes("admin") &&
-      !existing.verified
-    )
+    if (assignedRoles(existing.roles).includes("admin") && !existing.verified)
       return null;
     return { confirm: existing.id };
   }
@@ -140,7 +136,7 @@ export async function linkAfterCode(id: string, email: string) {
     .$client.prepare(
       `INSERT INTO account (userId, type, provider, providerAccountId)
      SELECT id, 'oidc', 'google', ? FROM user
-     WHERE id=? AND email=? AND (NOT ${adminAccess} OR emailVerified>0)
+     WHERE id=? AND email=? AND (NOT ${adminAssigned} OR emailVerified>0)
      AND NOT EXISTS (SELECT 1 FROM account WHERE provider='google' AND userId=?)
      ON CONFLICT DO NOTHING`,
     )

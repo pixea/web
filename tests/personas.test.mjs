@@ -40,8 +40,8 @@ test("persistent dev requires a live verified admin, isolates accounts and uses 
  import {withPersonas} from "./retention/personas.mjs";
  export default {fetch(req,env){return withPersonas(req,env,async r=>{
  const value=r.headers.get("cookie")?.match(/__Secure-authjs.session-token=([^;]+)/)?.[1];
- const user=value && await env.DB.prepare("SELECT user.id,role FROM user JOIN session ON user.id=session.userId WHERE sessionToken=?").bind(value).first();
- return new Response("<html><head></head><body>"+JSON.stringify(user??null)+"</body></html>",{headers:{"Content-Type":"text/html"}})
+ const user=value && await env.DB.prepare("SELECT user.id,json(roles) roles FROM user JOIN session ON user.id=session.userId WHERE sessionToken=?").bind(value).first();
+ return new Response("<html><head></head><body>"+JSON.stringify(user ? {...user,roles: JSON.parse(user.roles)} : null)+"</body></html>",{headers:{"Content-Type":"text/html"}})
  })}}
  `,
     },
@@ -73,7 +73,7 @@ test("persistent dev requires a live verified admin, isolates accounts and uses 
       if (s.trim()) await db.prepare(s).run();
   const sql = (s) => db.prepare(s).run();
   await sql(
-    "INSERT INTO user(id,email,role) VALUES('tester','tester@example.org','customer')",
+    "INSERT INTO user(id,email,roles) VALUES('tester','tester@example.org',json_array('customer'))",
   );
   await sql(
     "INSERT INTO session(sessionToken,userId,expires) VALUES('operator','tester',9999999999999)",
@@ -98,7 +98,7 @@ test("persistent dev requires a live verified admin, isolates accounts and uses 
       })
     ).text();
   assert.equal((await post("admin")).status, 404);
-  await sql("UPDATE user SET role='admin'");
+  await sql("UPDATE user SET roles=json_array('customer','admin')");
   assert.equal((await post("admin")).status, 404);
   await sql("UPDATE user SET emailVerified=1");
   assert.match(await page(), /script defer/);
@@ -112,7 +112,7 @@ test("persistent dev requires a live verified admin, isolates accounts and uses 
     return response.headers.get("location");
   };
   await choose("admin");
-  assert.match(await page(), /"role":"admin"/);
+  assert.match(await page(), /"roles":\["customer","admin"\]/);
   assert.doesNotMatch(await page(), /tester/);
   await choose("customer");
   const customer = await page();
@@ -126,11 +126,17 @@ test("persistent dev requires a live verified admin, isolates accounts and uses 
   });
   assert.equal(script.status, 200);
   assert.match(await script.text(), /Gallery client/);
-  assert.match(customer, /"role":"customer"/);
+  assert.match(customer, /"roles":\["customer"\]/);
   await choose("photographer");
   assert.notEqual(await page(), customer);
   assert.equal(
-    (await db.prepare("SELECT enabled FROM photographer").first()).enabled,
+    (
+      await db
+        .prepare(
+          "SELECT count(*) n FROM photographer JOIN user ON user.id=userId, json_each(user.roles) r WHERE r.value='photographer'",
+        )
+        .first()
+    ).n,
     1,
   );
   assert.match(await choose("client"), /gallery#.{36}\.[\w-]{43}$/);

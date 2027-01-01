@@ -58,12 +58,14 @@ test("the public shop carries only the current studio identity through ordering"
     const secret = crypto.randomUUID();
     const host = new URL(base).host;
     await db
-      .prepare("INSERT INTO user(id,emailVerified) VALUES (?,1)")
+      .prepare(
+        "INSERT INTO user(id,emailVerified,roles) VALUES (?,1,json_array('customer','photographer'))",
+      )
       .bind(id)
       .run();
     await db
       .prepare(
-        "INSERT INTO photographer(userId,enabled,name,slug,logo,accent) VALUES (?,1,?,?,?,'#ad3a19')",
+        "INSERT INTO photographer(userId,name,slug,logo,accent) VALUES (?,?,?,?,'#ad3a19')",
       )
       .bind(id, name, slug, logoKey)
       .run();
@@ -183,7 +185,7 @@ test("the public shop carries only the current studio identity through ordering"
     assert.equal(attached.metadata.studio, name);
     assert.ok(!JSON.stringify(cart).includes(invitation));
     await db
-      .prepare("UPDATE photographer SET enabled=0 WHERE userId=?")
+      .prepare("UPDATE user SET roles=json_array('customer') WHERE id=?")
       .bind(id)
       .run();
     await page.goto(shop);

@@ -26,16 +26,16 @@ export function sampleGrant(audience, id = audience) {
       id,
       verified: true,
       roles:
-        audience === "staff"
+        audience === "admin"
           ? ["customer", "admin"]
-          : audience === "professionals"
+          : audience === "studio"
             ? ["customer", "photographer"]
             : ["customer"],
     },
     scopes: {
       customer: [],
-      professionals: ["galleries:read"],
-      staff: ["orders:read"],
+      studio: ["galleries:read"],
+      admin: ["orders:read"],
     }[audience],
     expiresAt: Date.now() + 3600000,
   };
@@ -69,20 +69,20 @@ export async function sampleShop() {
       .insert(schema.products)
       .values([print, { ...print, id: "b", status: "draft" }]);
     await db.insert(schema.users).values(
-      ["professionals", "other", "staff"].map((id) => ({
+      ["studio", "other", "admin"].map((id) => ({
         id,
-        role: id === "staff" ? "admin" : "customer",
+        roles:
+          id === "admin" ? ["customer", "admin"] : ["customer", "photographer"],
         emailVerified: new Date(),
       })),
     );
     await db.insert(schema.photographers).values(
-      ["professionals", "other"].map((userId) => ({
+      ["studio", "other"].map((userId) => ({
         userId,
-        enabled: true,
         logo: "private-logo",
       })),
     );
-    const photographerId = "professionals";
+    const photographerId = "studio";
     await db.insert(schema.galleries).values([
       { id: "g1", photographerId, title: "Winter", created: "2026-03-01" },
       {

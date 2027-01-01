@@ -3,11 +3,7 @@ import { readdirSync } from "node:fs";
 import test, { after } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import {
-  customerServer,
-  professionalsServer,
-  staffServer,
-} from "./servers.mjs";
+import { customerServer, studioServer, adminServer } from "./servers.mjs";
 import { shippingQuote } from "../src/shop/delivery.ts";
 import { quoteItem } from "../src/utils/pricing.ts";
 import { coverage, verifyCoverage } from "./coverage.mjs";
@@ -107,10 +103,10 @@ test("a customer can discover a print and get the same seven-print quote as the 
   );
 });
 test("the private queue and history match the web pages and stop on revocation", async (t) => {
-  let grant = sampleGrant("staff");
+  let grant = sampleGrant("admin");
   const client = await connect(
     t,
-    staffServer({ db, connection: async () => grant }),
+    adminServer({ db, connection: async () => grant }),
   );
   for (const history of [false, true]) {
     const name = history ? "order_history" : "pending_orders";
@@ -157,16 +153,16 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     );
   const clients = {
     customer: await connect(t, customerServer({ db })),
-    professionals: await connect(
+    studio: await connect(
       t,
-      professionalsServer({
+      studioServer({
         db,
-        connection: async () => sampleGrant("professionals"),
+        connection: async () => sampleGrant("studio"),
       }),
     ),
-    staff: await connect(
+    admin: await connect(
       t,
-      staffServer({ db, connection: async () => sampleGrant("staff") }),
+      adminServer({ db, connection: async () => sampleGrant("admin") }),
     ),
   };
   const tools = {};
@@ -175,8 +171,8 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     tools[audience] = found.map((tool) => tool.name).sort();
     assert.ok(found.every((tool) => tool.annotations.readOnlyHint));
   }
-  assert.deepEqual(tools.professionals, ["list_galleries"]);
-  assert.deepEqual(tools.staff, ["order_history", "pending_orders"]);
+  assert.deepEqual(tools.studio, ["list_galleries"]);
+  assert.deepEqual(tools.admin, ["order_history", "pending_orders"]);
   for (const [audience, client] of Object.entries(clients)) {
     for (const [other, names] of Object.entries(tools)) {
       if (other === audience) continue;
@@ -196,12 +192,12 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     /Unmapped/,
   );
   assert.throws(
-    () => verifyCoverage(routes, { ...tools, staff: [] }),
-    /Missing staff/,
+    () => verifyCoverage(routes, { ...tools, admin: [] }),
+    /Missing admin/,
   );
   assert.throws(
-    () => verifyCoverage(routes, { ...tools, professionals: [] }),
-    /Missing professionals/,
+    () => verifyCoverage(routes, { ...tools, studio: [] }),
+    /Missing studio/,
   );
   assert.throws(
     () =>
@@ -373,11 +369,11 @@ test("sets count once and remain quotable when orders are paused", async (t) => 
 });
 
 test("approved photographers see only their own gallery list and the same deadlines as the UI", async (t) => {
-  for (const id of ["professionals", "other"]) {
-    const grant = sampleGrant("professionals", id);
+  for (const id of ["studio", "other"]) {
+    const grant = sampleGrant("studio", id);
     const client = await connect(
       t,
-      professionalsServer({ db, connection: async () => grant }),
+      studioServer({ db, connection: async () => grant }),
     );
     const web = await listGalleries(db, grant.user);
     for (const locale of ["sk", "en"]) {
@@ -392,15 +388,13 @@ test("approved photographers see only their own gallery list and the same deadli
       const list = response.structuredContent.galleries;
       assert.deepEqual(
         list.map((row) => row.title),
-        id === "professionals"
-          ? ["Winter", "Spring", "Summer"]
-          : ["Other studio"],
+        id === "studio" ? ["Winter", "Spring", "Summer"] : ["Other studio"],
       );
       assert.deepEqual(
         list.map((row) => row.status),
         web.galleries.map((row) => row.status),
       );
-      if (id === "professionals") {
+      if (id === "studio") {
         assert.deepEqual(
           list.map((row) => row.status),
           ["private", "shared", "expired"],
@@ -426,8 +420,8 @@ test("approved photographers see only their own gallery list and the same deadli
 
 test("an invalid grant or a change during the read withholds private data", async (t) => {
   for (const [audience, create, name, args] of [
-    ["professionals", professionalsServer, "list_galleries", { locale: "en" }],
-    ["staff", staffServer, "pending_orders", {}],
+    ["studio", studioServer, "list_galleries", { locale: "en" }],
+    ["admin", adminServer, "pending_orders", {}],
   ]) {
     const valid = sampleGrant(audience);
     let resolve;
@@ -454,7 +448,7 @@ test("an invalid grant or a change during the read withholds private data", asyn
       },
       {
         ...valid,
-        user: { id: "professionals", roles: ["customer"], verified: false },
+        user: { id: "studio", roles: ["customer"], verified: false },
       },
     ]) {
       resolve = () => grant;
@@ -464,7 +458,10 @@ test("an invalid grant or a change during the read withholds private data", asyn
       null,
       { ...valid, connectionId: "changed" },
       { ...valid, user: { ...valid.user, id: "other" } },
-      { ...valid, user: { ...valid.user, roles: ["customer"], verified: false } },
+      {
+        ...valid,
+        user: { ...valid.user, roles: ["customer"], verified: false },
+      },
     ]) {
       let checks = 0;
       resolve = () => (++checks === 1 ? valid : replacement);
@@ -488,18 +485,20 @@ test("gallery pages are bounded and access ends when approval is withdrawn mid-r
   `,
     )
     .run();
-  const grant = sampleGrant("professionals", "other");
+  const grant = sampleGrant("studio", "other");
   let revoke = false;
   let checks = 0;
   const connection = async () => {
     if (revoke && ++checks === 2) {
       await db.$client
-        .prepare("UPDATE photographer SET enabled=0 WHERE userId='other'")
+        .prepare(
+          "UPDATE user SET roles=json_array('customer') WHERE id='other'",
+        )
         .run();
     }
     return grant;
   };
-  const client = await connect(t, professionalsServer({ db, connection }));
+  const client = await connect(t, studioServer({ db, connection }));
   const read = (page) =>
     client.callTool({
       name: "list_galleries",
@@ -554,7 +553,7 @@ test("staff pagination includes every matching job once and excludes closed orde
     .run();
   const client = await connect(
     t,
-    staffServer({ db, connection: async () => sampleGrant("staff") }),
+    adminServer({ db, connection: async () => sampleGrant("admin") }),
   );
   const list = async (page) =>
     (

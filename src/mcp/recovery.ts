@@ -56,7 +56,7 @@ export async function confirmed(
       if (row) return done({ sent: true });
     }
   }
-  if (grant.server !== "staff") return;
+  if (grant.server !== "admin") return;
   if (tool === "export_month" && period && typeof revision === "string") {
     const edition = await saved(db(), period, revision);
     if (edition) return done(exportResult(grant.origin, period, edition));

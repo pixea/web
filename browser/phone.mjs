@@ -19,7 +19,7 @@ const hidePhotos = (page) =>
 async function customer(db) {
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,role) VALUES('customer','test@example.invalid',?,'customer')",
+      "INSERT INTO user(id,email,emailVerified,roles) VALUES('customer','test@example.invalid',?,json_array('customer'))",
     )
     .bind(Date.now())
     .run();

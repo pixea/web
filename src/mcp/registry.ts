@@ -1,7 +1,7 @@
-import { cartPreview, staffPreview, galleryPreview } from "./previews";
+import { cartPreview, adminPreview, galleryPreview } from "./previews";
 import { customerTools } from "./customer";
-import { staffTools } from "./staff";
-import { professionalTools } from "./professionals";
+import { adminTools } from "./admin";
+import { studioTools } from "./studio";
 import { reviewStatus } from "./reviews";
 import { id, tool, type Tool } from "./tools";
 import type { Audience } from "./oauth";
@@ -15,6 +15,6 @@ const status = tool(
 );
 export const registry: Record<Audience, Tool[]> = {
   customer: [...customerTools, cartPreview, galleryPreview(false), status],
-  staff: [...staffTools, staffPreview, status],
-  professionals: [...professionalTools, galleryPreview(true), status],
+  admin: [...adminTools, adminPreview, status],
+  studio: [...studioTools, galleryPreview(true), status],
 };

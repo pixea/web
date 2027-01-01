@@ -21,7 +21,7 @@ test("release checks use local counts and report missing settings by name only",
   assert.doesNotMatch(problems.join(" "), /example.invalid/);
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,role) VALUES('a','shop@example.invalid',1,'admin')",
+      "INSERT INTO user(id,email,emailVerified,roles) VALUES('a','shop@example.invalid',1,json_array('customer','admin'))",
     )
     .run();
   const page = { approved: true, markdown: "Test" };

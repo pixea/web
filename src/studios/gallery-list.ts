@@ -8,9 +8,10 @@ type Viewer =
   { id?: string; verified: boolean; roles?: AccountRole[] } | undefined;
 type Database = ReturnType<typeof getDb>;
 
-export async function approvedPhotographer(db: Database, user: Viewer) {
+export async function photographerProfile(db: Database, user: Viewer) {
   if (!user?.id || !can(user, "manageGalleries")) return;
   return db.query.photographers.findFirst({
+    columns: { enabled: false },
     where: and(eq(photographers.userId, user.id), activeStudio),
   });
 }
@@ -18,7 +19,7 @@ export async function approvedPhotographer(db: Database, user: Viewer) {
 const pageSize = 40;
 
 export async function listGalleries(db: Database, user: Viewer, page?: number) {
-  const owner = await approvedPhotographer(db, user);
+  const owner = await photographerProfile(db, user);
   if (!owner) return;
 
   // Return sharing state only. The invitation secret never leaves D1.

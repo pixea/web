@@ -72,7 +72,7 @@ Uppy uploads to the Worker on the same origin. The `/api/s3` routes validate the
 
 ## MCP servers
 
-[Connect a dev MCP client or run the local demos](mcp/README.md) for customers, Professionals and Back Office. Production MCP access is disabled.
+[Connect a dev MCP client or run the local demos](mcp/README.md) for Pixea Customer, Pixea Studio and Pixea Admin. Production connections require private access.
 
 ## Verify a change
 
@@ -93,6 +93,8 @@ Keep GitHub vulnerability alerts enabled. Automatic Dependabot pull requests are
 Run `npm ci`, `npm audit`, `npm run infra:check`, `npm run lint`, `npm run cf:check` and `npm run test:cloudflare`. Review install scripts and the lockfile before pushing a trusted branch. Check the protected preview and the subsequent main deployment.
 
 ## Remote branch previews
+
+The Preview link workflow adds the branch URL to same-repository pull requests on open, reopen, edits, new commits and marking ready for review. The URL stays the same across pushes. Check Workers Builds for deployment status before testing. Forks and excluded branches receive no link.
 
 Only publish reviewed branches. Use test data and [configure preview secrets](infra/README.md#runtime-secrets-and-delivery) on the **Previews Base** tab of `pixea-production`. New previews inherit the preview authentication secret and a separate Resend key. Sign-in emails have a `[Preview]` subject prefix. Missing preview credentials never fall back to production mail.
 

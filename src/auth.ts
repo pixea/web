@@ -1,5 +1,4 @@
-import { readRoles } from "@/db/roles";
-import type { AccountRole } from "@/lib/acl";
+import { assignedRoles, type AccountRole } from "@/lib/acl";
 import { caller } from "@/lib/request-actor";
 import NextAuth, { DefaultSession } from "next-auth";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
@@ -39,7 +38,6 @@ declare module "next-auth" {
   }
 
   interface User {
-    role?: "customer" | "admin";
     roles?: AccountRole[] | null;
     company?: string;
     companyId?: string;
@@ -106,7 +104,7 @@ export const {
           name: user.name,
           image: user.image,
           verified: !!user.emailVerified,
-          roles: await readRoles(getDb(), user),
+          roles: assignedRoles(user.roles),
           company: user.company,
           companyId: user.companyId,
           taxId: user.taxId,

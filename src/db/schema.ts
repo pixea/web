@@ -52,6 +52,7 @@ export const users = sqliteTable(
     id: id(),
     name: text(),
     roles: json().$type<AccountRole[]>(),
+    // Pre-0025 storage only. Authorization uses roles exclusively.
     role: text({ enum: legacyRoles }).notNull().default("customer"),
     company: text(),
     companyId: text(),
@@ -455,6 +456,7 @@ export const photographers = sqliteTable("photographer", {
   userId: text()
     .primaryKey()
     .references(() => users.id),
+  // Retained for the one-time backfill. This profile confers no permissions.
   enabled: integer({ mode: "boolean" }).notNull().default(false),
   slug: text().unique(),
   name: text(),

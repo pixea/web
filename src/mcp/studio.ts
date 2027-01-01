@@ -28,7 +28,7 @@ async function describe(id: string) {
     shared: !!share,
   };
 }
-export const professionalTools = [
+export const studioTools = [
   tool(
     "list_galleries",
     reads.list_galleries.description,
@@ -51,7 +51,7 @@ export const professionalTools = [
   ),
   tool(
     "studio",
-    "Read approved studio branding, URL and capacity.",
+    "Read your studio branding, URL and capacity.",
     {},
     "read",
     async (_, c) => {

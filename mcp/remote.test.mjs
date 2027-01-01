@@ -20,7 +20,7 @@ test("dev ingress drops browser credentials, persona and Next headers", async ()
   assert(
     !machinePaths.some((p) => p.includes("*") || p.includes("connections")),
   );
-  const r = new Request("https://dev.pixea.sk/mcp/staff", {
+  const r = new Request("https://dev.pixea.sk/mcp/admin", {
     headers: {
       cookie: "cartId=guest",
       "Next-Action": "bad",
@@ -44,6 +44,73 @@ test("dev ingress drops browser credentials, persona and Next headers", async ()
   );
 });
 
+// Exercise the script-free fallback as well as the automatic navigation.
+async function clientReturn(response) {
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("location"), null);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.match(
+    response.headers.get("content-security-policy"),
+    /form-action 'none'/,
+  );
+  const html = await response.text();
+  const link = html.match(/<a href="([^"]+)" rel="noreferrer">/);
+  assert(link);
+  assert(html.includes('http-equiv="refresh" content="0;url=' + link[1] + '"'));
+  return new URL(link[1].replaceAll("&amp;", "&"));
+}
+
+// Intercept every external hop, including redirects. A successful response
+// from Pixea alone does not prove that the browser reached the client.
+async function browserConsent(page, challenge, callback, decision) {
+  const origin = new URL(challenge).origin;
+  const finish = "https://client.example.invalid/complete";
+  const cdp = await page.context().newCDPSession(page);
+  const callbacks = [];
+  cdp.on("Fetch.requestPaused", async ({ requestId, request }) => {
+    const url = new URL(request.url);
+    if (url.origin === origin)
+      return cdp.send("Fetch.continueRequest", { requestId });
+    if (url.origin + url.pathname === callback) {
+      callbacks.push(request);
+      return cdp.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 302,
+        responseHeaders: [{ name: "Location", value: finish }],
+      });
+    }
+    if (request.url === finish)
+      return cdp.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "text/html" }],
+        body: Buffer.from("<h1>Connected app</h1>").toString("base64"),
+      });
+    return cdp.send("Fetch.failRequest", {
+      requestId,
+      errorReason: "BlockedByClient",
+    });
+  });
+  await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+  await page.unroute("**/*");
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url() === challenge,
+    ),
+    page.waitForURL(finish),
+    page.getByRole("button", { name: decision }).click(),
+  ]);
+  assert.equal(response.status(), 200);
+  assert.equal(response.request().headers().origin, origin);
+  assert(!response.request().headers().referer?.includes("?"));
+  assert.equal(callbacks.length, 1);
+  assert.equal(callbacks[0].method, "GET");
+  assert.equal(callbacks[0].headers.Referer, undefined);
+  await page.close();
+  return new URL(callbacks[0].url);
+}
+
 const built = existsSync(".open-next/test-bundle/worker.js");
 
 if (process.env.PIXEA_MCP_BROWSER === "1")
@@ -65,9 +132,9 @@ test(
       assert.equal(response.status, 404, path);
     }
     for (const path of [
-      "/mcp/staff",
+      "/mcp/admin",
       "/mcp/customer",
-      "/mcp/professionals",
+      "/mcp/studio",
       "/api/connections",
     ]) {
       assert.equal(
@@ -118,13 +185,19 @@ test(
       const token = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,roles) VALUES(?,?,?,?)",
         )
         .bind(
           id,
           id + "@example.invalid",
           Date.now(),
-          id === "staff" ? "admin" : "customer",
+          JSON.stringify(
+            id === "staff"
+              ? ["customer", "admin"]
+              : id === "editor"
+                ? ["customer", "photographer"]
+                : ["customer"],
+          ),
         )
         .run();
       await db
@@ -135,9 +208,7 @@ test(
         .run();
       tokens[id] = "authjs.session-token=" + token;
     }
-    await db
-      .prepare("INSERT INTO photographer(userId,enabled) VALUES('editor',1)")
-      .run();
+    await db.prepare("INSERT INTO photographer(userId) VALUES('editor')").run();
     let pageFor;
     if (process.env.PIXEA_MCP_BROWSER === "1") {
       const { chromium } = createRequire(
@@ -174,6 +245,11 @@ test(
         redirect: "manual",
       });
     async function connect(server, id) {
+      const [expectedName, expectedTitle] = {
+        customer: ["pixea-customer", "Pixea Customer"],
+        studio: ["pixea-studio", "Pixea Studio"],
+        admin: ["pixea-admin", "Pixea Admin"],
+      }[server];
       const base = origin + "/mcp/" + server;
       const denied = await fetch(base, { headers: { cookie: tokens.staff } });
       assert.equal(denied.status, 401, base);
@@ -181,12 +257,27 @@ test(
         origin + "/.well-known/oauth-protected-resource/mcp/" + server,
       );
       assert.equal(meta.status, 200);
-      assert.equal((await meta.json()).resource, base);
+      const resource = await meta.json();
+      assert.equal(resource.resource, base);
+      assert.equal(resource.resource_name, expectedTitle);
+      assert.deepEqual(resource.scopes_supported, ["pixea." + server]);
       const authData = await fetch(
         origin + "/.well-known/oauth-authorization-server/mcp/" + server,
       );
       assert.equal(authData.status, 200);
       const config = await authData.json();
+      assert.equal(config.issuer, base);
+      assert.equal(
+        config.authorization_endpoint,
+        origin + "/api/connections?server=" + server,
+      );
+      for (const [key, suffix] of [
+        ["registration_endpoint", "register"],
+        ["token_endpoint", "token"],
+        ["revocation_endpoint", "revoke"],
+      ]) {
+        assert.equal(config[key], base + "/" + suffix);
+      }
       const register = async (...redirect_uris) =>
         fetch(config.registration_endpoint, {
           method: "POST",
@@ -206,8 +297,9 @@ test(
         (await register(...google.slice(1), "https://wrong.invalid")).status,
         400,
       );
-      const callbacks = server === "staff" ? google : [chat];
+      const callbacks = server === "admin" ? google : [chat];
       const redirect_uri = callbacks[0];
+      const state = "test-state&next=one+two#end";
       const registered = await register(...callbacks);
       assert.equal(registered.status, 201);
       const { client_id } = await registered.json();
@@ -224,7 +316,8 @@ test(
           response_type: "code",
           code_challenge,
           code_challenge_method: "S256",
-          state: "abc",
+          scope: "pixea." + server,
+          state,
           client_id,
           redirect_uri,
         });
@@ -235,34 +328,58 @@ test(
           403,
         );
       const form = await fetch(challenge, { headers: { cookie: tokens[id] } });
-      assert.equal(form.status, 200, (await form.text()).slice(-400));
-      let back;
-      if (pageFor && id !== "guest") {
-        // Use the browser's real Origin and form policy. The callback never
-        // leaves the test browser. External navigation is blocked in pageFor.
-        const page = await pageFor(id, challenge);
-        const [response] = await Promise.all([
-          page.waitForResponse(
-            (r) => r.request().method() === "POST" && r.url() === challenge,
-          ),
-          page.getByRole("button", { name: "Allow connection" }).click(),
-        ]);
-        assert.equal(response.status(), 303);
-        assert.equal(response.request().headers().origin, origin);
-        assert(!response.request().headers().referer?.includes("?"));
-        back = new URL(response.headers().location);
-        await page.close();
-      } else {
-        const consent = await post(
-          challenge,
-          new URLSearchParams({ decision: "approve" }),
-          tokens[id],
-        );
-        assert.equal(consent.status, 303, (await consent.text()).slice(-400));
-        back = new URL(consent.headers.get("location"));
+      const consentHtml = await form.text();
+      assert.equal(form.status, 200, consentHtml.slice(-400));
+      assert.ok(consentHtml.includes("Connect " + expectedTitle + "?"));
+      assert.match(consentHtml, /aria-label="Pixea"><span class="light"><svg/);
+      assert.match(consentHtml, /DEV · TEST DATA/);
+      assert.ok(
+        consentHtml.includes(
+          server === "admin" ? "Gemini (Google)" : "ChatGPT",
+        ),
+      );
+      assert.ok(consentHtml.includes(redirect_uri));
+      assert.doesNotMatch(consentHtml, /<script/i);
+      const slovak = await fetch(challenge, {
+        headers: { cookie: tokens[id], "accept-language": "sk-SK,sk" },
+      });
+      assert.match(await slovak.text(), /Povoliť prepojenie/);
+      assert.match(
+        form.headers.get("content-security-policy"),
+        /form-action 'self'(?:;|$)/,
+      );
+      const decide = async (approve) => {
+        const back =
+          pageFor && id !== "guest"
+            ? await browserConsent(
+                await pageFor(id, challenge),
+                challenge,
+                redirect_uri,
+                approve ? "Allow connection" : "Decline",
+              )
+            : await clientReturn(
+                await post(
+                  challenge,
+                  new URLSearchParams({
+                    decision: approve ? "approve" : "deny",
+                  }),
+                  tokens[id],
+                ),
+              );
+        assert.equal(back.origin + back.pathname, redirect_uri);
+        assert.equal(back.searchParams.get("state"), state);
+        assert.equal(back.searchParams.get("iss"), base);
+        return back.searchParams;
+      };
+      if (server === "admin") {
+        const declined = await decide(false);
+        assert.equal(declined.get("error"), "access_denied");
+        assert(!declined.has("code"));
       }
-      assert.equal(back.searchParams.get("iss"), base);
-      const code = back.searchParams.get("code");
+      const back = await decide(true);
+      assert(!back.has("error"));
+      const code = back.get("code");
+      assert(code);
       const grant = {
         client_id,
         code,
@@ -284,6 +401,7 @@ test(
       );
       const auth = await (await exchange(grant)).json();
       assert(auth.access_token, JSON.stringify(auth));
+      assert.equal(auth.scope, "pixea." + server);
       assert.equal((await exchange(grant)).status, 400);
       const refresh = {
         grant_type: "refresh_token",
@@ -299,10 +417,34 @@ test(
         requestInit: { headers: connectHeaders },
       });
       await client.connect(transport);
+      const info = client.getServerVersion();
+      assert.equal(info.name, expectedName);
+      assert.equal(info.title, expectedTitle);
+      if (id !== "guest") {
+        const apps = await fetch(origin + "/api/connections", {
+          headers: { cookie: tokens[id] },
+        });
+        assert.equal(apps.status, 200);
+        assert.ok((await apps.text()).includes(expectedTitle + " · "));
+      }
+      const discovery = await fetch(base, {
+        method: "POST",
+        headers: { ...connectHeaders, "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "server/discover",
+        }),
+      });
+      assert.deepEqual((await discovery.json()).result.serverInfo, info);
       t.after(() => client.close());
       const tools = (await client.listTools()).tools;
+      for (const tool of tools)
+        assert.deepEqual(tool._meta.securitySchemes, [
+          { type: "oauth2", scopes: ["pixea." + server] },
+        ]);
       const names = tools.map((t) => t.name);
-      t.diagnostic(server + " " + names.length + " tools");
+      t.diagnostic(expectedTitle + " " + names.length + " tools");
       assert.equal(new Set(names).size, names.length);
       const call = async (name, args = {}) => {
         const r = await client.callTool({ name, arguments: args });
@@ -322,12 +464,12 @@ test(
           ),
       };
     }
-    const staff = await connect("staff", "staff"),
+    const staff = await connect("admin", "staff"),
       customer = await connect("customer", "buyer"),
-      studio = await connect("professionals", "editor");
+      studio = await connect("studio", "editor");
     assert.equal(
       (
-        await fetch(origin + "/mcp/staff", {
+        await fetch(origin + "/mcp/admin", {
           method: "POST",
           headers: {
             ...customer.headers,
@@ -342,16 +484,16 @@ test(
     verifyCoverage(
       [],
       {
-        staff: staff.names,
+        admin: staff.names,
         customer: customer.names,
-        professionals: studio.names,
+        studio: studio.names,
       },
       remoteCoverage,
     );
     verifyOperations({
-      staff: staff.tools,
+      admin: staff.tools,
       customer: customer.tools,
-      professionals: studio.tools,
+      studio: studio.tools,
     });
     for (const [name, definition] of Object.entries(reads)) {
       const published = [
@@ -684,6 +826,98 @@ test(
       );
       return state.result;
     };
+    const editRoles = async (roles, mcpBeta) => {
+      const { profile } = await staff.call("users", { userId: "editor" });
+      const change = await staff.call("save_user", {
+        userId: profile.id,
+        email: profile.email,
+        updated: profile.updated,
+        roles,
+        mcpBeta,
+      });
+      await approve(staff, "staff", change);
+      const updated = await staff.call("users", { userId: "editor" });
+      assert.deepEqual(updated.profile.roles, roles);
+      assert.equal(updated.profile.mcpBeta, mcpBeta ?? profile.mcpBeta);
+    };
+    assert(!staff.names.includes("approve_professional"));
+    await editRoles(["customer", "photographer", "admin"], true);
+    const dualStaff = await connect("admin", "editor");
+    assert(dualStaff.names.includes("users"));
+    assert(!studio.names.includes("users"));
+    assert(!dualStaff.names.includes("save_studio"));
+    const accounts = await staff.call("users", { search: "editor" });
+    assert(JSON.stringify(accounts).includes("photographer"));
+    assert(JSON.stringify(accounts).includes('"mcpBeta":true'));
+    if (pageFor) {
+      const account = await pageFor("staff", origin + "/en/users/editor");
+      for (const role of ["Admin", "Photographer"])
+        assert(
+          await account
+            .getByRole("checkbox", { name: role, exact: true })
+            .isChecked(),
+        );
+      const checkbox = account.getByRole("checkbox", {
+        name: /Allow connections/,
+      });
+      assert(await checkbox.isChecked());
+      const setup = await pageFor("editor", origin + "/sk/auth?tab=mcp");
+      for (const [label, server] of [
+        ["Customer", "customer"],
+        ["Studio", "studio"],
+        ["Admin", "admin"],
+      ]) {
+        await setup
+          .getByRole("button", { name: "Pixea " + label, exact: true })
+          .click();
+        assert.equal(
+          await setup.getByLabel("MCP URL").inputValue(),
+          origin + "/mcp/" + server,
+        );
+      }
+      await setup.getByText("Gemini", { exact: true }).click();
+      await setup.getByText(/Connected Apps/).waitFor();
+      await setup.close();
+      const others = await pageFor("buyer", origin + "/en/auth?tab=mcp");
+      assert.equal(await others.getByRole("tab", { name: "MCP" }).count(), 0);
+      await others.close();
+      // Change membership in the UI and read it back through Pixea Admin.
+      account.on("dialog", (dialog) => dialog.accept());
+      for (const value of [false, true]) {
+        await checkbox.setChecked(value);
+        await account
+          .getByRole("button", { name: "Save", exact: true })
+          .click();
+        await account
+          .getByRole("button", { name: "Saved", exact: true })
+          .waitFor();
+        const { profile } = await staff.call("users", { userId: "editor" });
+        assert.equal(profile.mcpBeta, value);
+        await account.reload();
+      }
+      await account.close();
+    }
+    await editRoles(["customer", "photographer"]);
+    if (pageFor) {
+      const setup = await pageFor("editor", origin + "/en/auth?tab=mcp");
+      await setup.getByRole("button", { name: "Pixea Studio" }).waitFor();
+      assert.equal(
+        await setup.getByRole("button", { name: "Pixea Admin" }).count(),
+        0,
+      );
+      await setup.close();
+    }
+    await editRoles(["customer", "photographer"], false);
+    assert.equal(
+      (
+        await fetch(origin + "/mcp/admin", {
+          method: "POST",
+          headers: { ...dualStaff.headers, "content-type": "application/json" },
+          body: "{}",
+        })
+      ).status,
+      401,
+    );
     const logo = await studio.call("save_studio", {
       name: "Test Studio",
       accent: "#223344",
@@ -1269,7 +1503,9 @@ test(
     assert.equal(newKeys.length, 1);
     const stored = await bucket.get(newKeys[0]);
     assert.deepEqual(Buffer.from(await stored.arrayBuffer()), original);
-    await db.prepare("UPDATE user SET role='customer' WHERE id='staff'").run();
+    await db
+      .prepare("UPDATE user SET roles=json_array('customer') WHERE id='staff'")
+      .run();
     const denied = async (server, c) =>
       assert.equal(
         (
@@ -1281,9 +1517,11 @@ test(
         ).status,
         401,
       );
-    await denied("staff", staff);
-    await db.prepare("UPDATE photographer SET enabled=0").run();
-    await denied("professionals", studio);
+    await denied("admin", staff);
+    await db
+      .prepare("UPDATE user SET roles=json_array('customer') WHERE id='editor'")
+      .run();
+    await denied("studio", studio);
     await customer.revoke();
     await denied("customer", customer);
   },
@@ -1304,13 +1542,29 @@ test(
     const root = "https://pixea.sk";
     const send = (path, init = {}) =>
       mf.dispatchFetch(root + path, { redirect: "manual", ...init });
+    for (const retired of ["professionals", "staff"]) {
+      for (const path of [
+        "/mcp/" + retired,
+        "/mcp/" + retired + "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource/mcp/" + retired,
+        "/.well-known/oauth-authorization-server/mcp/" + retired,
+      ]) {
+        assert(!machinePaths.includes(path));
+        assert.equal((await send(path)).status, 404, path);
+      }
+      for (const suffix of ["", "/register", "/token", "/revoke"]) {
+        const path = "/mcp/" + retired + suffix;
+        assert(!machinePaths.includes(path));
+        assert.equal((await send(path, { method: "POST" })).status, 404, path);
+      }
+    }
     const resource = root + "/mcp/customer";
     const metadata = await send(
       "/.well-known/oauth-authorization-server/mcp/customer",
     );
     assert.equal(metadata.status, 200);
     assert.equal((await metadata.json()).issuer, resource);
-    for (const server of ["customer", "professionals", "staff"]) {
+    for (const server of ["customer", "studio", "admin"]) {
       const protectedResource = await send(
         "/.well-known/oauth-protected-resource/mcp/" + server,
       );
@@ -1346,9 +1600,18 @@ test(
       const session = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,roles) VALUES(?,?,?,?)",
         )
-        .bind(id, id + "@example.invalid", verified ? Date.now() : null, role)
+        .bind(
+          id,
+          id + "@example.invalid",
+          verified ? Date.now() : null,
+          JSON.stringify(
+            role === "admin"
+              ? ["customer", "photographer", "admin"]
+              : ["customer"],
+          ),
+        )
         .run();
       await db
         .prepare(
@@ -1376,9 +1639,7 @@ test(
       cookie: await addLogin("pending", "admin", false),
     };
     await enroll("pending");
-    await db
-      .prepare("INSERT INTO photographer(userId,enabled) VALUES('admin',1)")
-      .run();
+    await db.prepare("INSERT INTO photographer(userId) VALUES('admin')").run();
     const json = (data, headers = {}) => ({
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
@@ -1446,7 +1707,7 @@ test(
     assert.doesNotMatch(html, /TEST DATA/);
     assert.equal(
       (
-        await send("/api/connections?server=staff&" + query, {
+        await send("/api/connections?server=admin&" + query, {
           headers: browser,
         })
       ).status,
@@ -1476,7 +1737,7 @@ test(
       send(path, form({ decision: "approve" }, headers));
     assert.equal((await approve(consent, admin)).status, 403);
     await enroll("admin");
-    for (const role of ["professionals", "staff"]) {
+    for (const role of ["studio", "admin"]) {
       const base = root + "/mcp/" + role;
       const registration = await send(
         "/mcp/" + role + "/register",
@@ -1488,14 +1749,12 @@ test(
       const path = "/api/connections?server=" + role + "&" + params;
       assert.equal((await approve(path, browser)).status, 403);
       const permission = await approve(path, admin);
-      assert.equal(permission.status, 303);
+      const callback = await clientReturn(permission);
       const token = await send(
         "/mcp/" + role + "/token",
         form({
           grant_type: "authorization_code",
-          code: new URL(permission.headers.get("location")).searchParams.get(
-            "code",
-          ),
+          code: callback.searchParams.get("code"),
           client_id: params.get("client_id"),
           redirect_uri,
           code_verifier,
@@ -1510,18 +1769,19 @@ test(
       assert.equal((await send("/mcp/" + role, list)).status, 200);
       await db
         .prepare(
-          role === "staff"
-            ? "UPDATE user SET role='customer' WHERE id='admin'"
-            : "UPDATE photographer SET enabled=0 WHERE userId='admin'",
+          role === "admin"
+            ? "UPDATE user SET roles=json_array('customer') WHERE id='admin'"
+            : "UPDATE user SET roles=json_array('customer','admin') WHERE id='admin'",
         )
         .run();
       assert.equal((await send("/mcp/" + role, list)).status, 401);
     }
     const approved = await approve(consent, browser);
-    assert.equal(approved.status, 303);
-    const code = new URL(approved.headers.get("location")).searchParams.get(
-      "code",
-    );
+    const returned = await clientReturn(approved);
+    assert.equal(returned.origin + returned.pathname, redirect_uri);
+    assert.equal(returned.searchParams.get("state"), "test");
+    const code = returned.searchParams.get("code");
+    assert(code);
     const exchange = await send(
       "/mcp/customer/token",
       form({
@@ -1544,7 +1804,7 @@ test(
     assert.equal(lifetime, 86400000);
     const auth = { authorization: "Bearer " + access_token };
     const tools = { jsonrpc: "2.0", id: 2, method: "tools/list" };
-    assert.equal((await send("/mcp/staff", json(tools, auth))).status, 401);
+    assert.equal((await send("/mcp/admin", json(tools, auth))).status, 401);
     const startup = await send(
       "/mcp/customer",
       json({ jsonrpc: "2.0", id: 1, method: "initialize" }, auth),
@@ -1612,7 +1872,7 @@ test(
     const next = await rotated.json();
     assert.equal(await requestTools(next.access_token), 200);
     const pending = await approve(consent, browser);
-    assert.equal(pending.status, 303);
+    const pendingCallback = await clientReturn(pending);
     await db.prepare("DELETE FROM mcpBeta WHERE userId='buyer'").run();
     assert.equal((await approve(consent, browser)).status, 403);
     assert.equal(await requestTools(next.access_token), 401);
@@ -1625,9 +1885,7 @@ test(
           "/mcp/customer/token",
           form({
             grant_type: "authorization_code",
-            code: new URL(pending.headers.get("location")).searchParams.get(
-              "code",
-            ),
+            code: pendingCallback.searchParams.get("code"),
             client_id,
             redirect_uri,
             code_verifier,
@@ -1648,7 +1906,7 @@ test(
       "/mcp/customer/token",
       form({
         grant_type: "authorization_code",
-        code: new URL(again.headers.get("location")).searchParams.get("code"),
+        code: (await clientReturn(again)).searchParams.get("code"),
         client_id,
         redirect_uri,
         code_verifier,

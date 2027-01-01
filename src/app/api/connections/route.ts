@@ -4,7 +4,15 @@ import { rememberRecipient } from "@/studios/recipient";
 import { getPathname } from "@/i18n/routing";
 import { exchangeDraft, target } from "@/mcp/drafts";
 import { word } from "@/shop/settings/fields";
-import { buttons, page, escape, show } from "@/mcp/connection-view";
+import {
+  buttons,
+  consentPage,
+  connectionsPage,
+  page,
+  escape,
+  show,
+  returnToClient,
+} from "@/mcp/connection-view";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { guestCartId } from "@/db/cart";
@@ -19,27 +27,40 @@ import {
   issue,
   json,
   principal,
-  servers,
   valid,
   type Grant,
 } from "@/mcp/oauth";
 import { caller } from "@/lib/request-actor";
 import { resolveReview, verifyReview } from "@/mcp/reviews";
+import { servers } from "@/mcp/identity";
 import { registry } from "@/mcp/registry";
 import { destination, putPhoto } from "@/mcp/upload";
 import { Problem } from "@/mcp/tools";
 
-const denied = () =>
-  page(
-    "Access unavailable",
-    'Production connections require an invited account. Sign in to the correct verified account in <a target="_blank" rel="noopener" href="/en/auth">Pixea</a>, then return here and reload. An approved studio or administrator account is required for those connections.',
-    403,
-  );
 async function handler(req: Request) {
   const url = new URL(req.url),
     q = url.searchParams;
   if (!enabled(url)) return new Response(null, { status: 404 });
   const live = process.env.PIXEA_ENVIRONMENT === "production";
+  const language =
+    (await cookies()).get("NEXT_LOCALE")?.value ??
+    req.headers.get("accept-language") ??
+    "en";
+  const sk = /^sk(?:-|,|;|$)/i.test(language);
+  const denied = () =>
+    page(
+      sk ? "Prístup nie je k dispozícii" : "Access unavailable",
+      (live
+        ? sk
+          ? "Na prepojenie potrebujete pozvánku do súkromnej bety. "
+          : "Production connections require an invitation. "
+        : "") +
+        (sk
+          ? 'Prihláste sa do svojho overeného <a target="_blank" rel="noopener" href="/sk/auth">účtu Pixea</a>, vráťte sa sem a obnovte stránku. Pixea Studio vyžaduje rolu Fotograf a Pixea Admin rolu Admin.'
+          : 'Sign in to your verified <a target="_blank" rel="noopener" href="/en/auth">Pixea account</a>, then return here and reload. Pixea Studio requires the Photographer role. Pixea Admin requires the Admin role.'),
+      403,
+      sk,
+    );
   if (live && !(await approvedBrowser(req))) return denied();
   const post = req.method === "POST";
   if (post && req.headers.get("origin") !== url.origin) return denied();
@@ -93,26 +114,11 @@ async function handler(req: Request) {
         "Check the callback URL and PKCE challenge.",
         400,
       );
-    if (post) return issue(url, server, who, decision === "approve");
-    const scope =
-      server === "staff"
-        ? "View customer information and original print details, manage orders, payments, users, messages and settings."
-        : server === "professionals"
-          ? "View and edit your studio, photos, galleries and sharing."
-          : "View your account, orders and invited galleries, upload photos, edit your cart and prepare checkout. You can also send a draft or favourites to this app.";
-    return page(
-      "Connect " + servers[server] + "?",
-      "<p>" +
-        account +
-        "</p><p>" +
-        scope +
-        "</p><p>Only approve if you started this connection. The app can read private data for up to " +
-        (live ? "24 hours" : "seven days") +
-        ". Consequential actions require separate review.</p><p>Return to <strong>" +
-        escape(a.callbackUri) +
-        "</strong></p>" +
-        buttons("Allow connection"),
-    );
+    if (post) {
+      const redirect = await issue(url, server, who, decision === "approve");
+      return redirect ? returnToClient(redirect, sk) : denied();
+    }
+    return consentPage(server, user?.email, a.callbackUri, sk);
   }
   const id = q.get("review"),
     upload = q.get("upload"),
@@ -160,8 +166,12 @@ async function handler(req: Request) {
         return denied();
       await d.prepare("DELETE FROM mcpGrant WHERE id=?").bind(remove).run();
       return page(
-        "Connection revoked",
-        "Reconnect in the client to use it again.",
+        sk ? "Prepojenie bolo zrušené" : "Connection revoked",
+        sk
+          ? "Ak chcete aplikáciu znova používať, prepojte ju ešte raz."
+          : "Reconnect in the client to use it again.",
+        200,
+        sk,
       );
     }
     const actor = await identity(grant);
@@ -262,7 +272,7 @@ async function handler(req: Request) {
         "<p>" +
           account +
           " · " +
-          servers[grant.server] +
+          servers[grant.server].title +
           "</p>" +
           show(result) +
           ("name" in result
@@ -291,7 +301,7 @@ async function handler(req: Request) {
         "<p>" +
           account +
           " · " +
-          servers[grant.server] +
+          servers[grant.server].title +
           "</p>" +
           show(result) +
           (post
@@ -323,9 +333,7 @@ async function handler(req: Request) {
       );
     }
     const dest = destination.parse(Object.fromEntries(q));
-    if (
-      grant.server !== (dest.kind === "gallery" ? "professionals" : "customer")
-    )
+    if (grant.server !== (dest.kind === "gallery" ? "studio" : "customer"))
       return denied();
     if (!post)
       return page(
@@ -375,23 +383,10 @@ async function handler(req: Request) {
     )
     .bind(url.origin, who.principal, who.identity, Date.now())
     .all<Grant>();
-  return page(
-    "Connected apps",
-    account +
-      (results
-        .map(
-          (g) =>
-            "<p>" +
-            servers[g.server] +
-            " · " +
-            escape(g.callback) +
-            " · expires " +
-            new Date(g.expires).toISOString() +
-            '</p><form method="post" action="?remove=' +
-            g.id +
-            '"><button name="decision" value="approve">Revoke</button></form>',
-        )
-        .join("") || "<p>No active connections.</p>"),
+  return connectionsPage(
+    account,
+    results.filter((g) => valid(g.server)),
+    sk,
   );
 }
 async function handle(req: Request) {

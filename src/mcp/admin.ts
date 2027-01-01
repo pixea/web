@@ -35,7 +35,6 @@ import { markHandled, inboxEnabled } from "@/shop/support-mail";
 import { settleOrder } from "@/shop/settlement";
 import { recordMaterials } from "@/shop/record-materials";
 import { printJob, missingPhotos } from "@/shop/print-job";
-import { readRoles } from "@/db/roles";
 import { accountRoles, assignedRoles } from "@/lib/acl";
 import { saveCustomerPrice } from "@/shop/save-price";
 import { saveUserAction, deleteUserAction } from "@/shop/users";
@@ -70,7 +69,8 @@ import { enabled, requests } from "@/shop/corrections/records";
 import { changeRefund } from "@/shop/refunds/actions";
 import * as production from "@/shop/production";
 import { auth } from "@/auth";
-import { db } from "./oauth";
+import { betaMember, db } from "./oauth";
+import { mcpMember } from "@/db/permissions";
 import {
   form,
   id,
@@ -108,12 +108,15 @@ const confirm = { review: changeReview };
 const getUser = async (userId: string) => {
   const user = required(
     await getDb().query.users.findFirst({
-      columns: { cart: false },
+      columns: { cart: false, role: false },
       where: eq(users.id, userId),
     }),
   );
-  const { role, ...profile } = user;
-  return { ...profile, roles: await readRoles(getDb(), { ...user, role }) };
+  return {
+    ...user,
+    roles: assignedRoles(user.roles),
+    mcpBeta: await betaMember({ ...user, verified: !!user.emailVerified }),
+  };
 };
 const getProduct = async (productId: string) =>
   required(
@@ -156,7 +159,7 @@ async function validateSettings(input: Values, revision: number) {
     lockedFields: blocked.map((row) => row.name),
   };
 }
-export const staffTools = [
+export const adminTools = [
   tool(
     "shop_details",
     "Read current shop, legal and tax details, invoice locks and paginated change history.",
@@ -714,7 +717,7 @@ export const staffTools = [
   ),
   tool(
     "users",
-    "List accounts or inspect a specific user with roles, studio and agreed prices.",
+    "List accounts or inspect a specific user with roles, MCP beta membership, studio and agreed prices.",
     { userId: id.optional(), page, search: optional },
     "read",
     async (a) => {
@@ -733,23 +736,25 @@ export const staffTools = [
       return (
         await db()
           .prepare(
-            "SELECT id,name,email,role,roles,updated,(SELECT enabled FROM photographer WHERE userId=user.id) legacy FROM user WHERE instr(lower(coalesce(name,'')||' '||coalesce(email,'')),lower(?))>0 ORDER BY created DESC,id LIMIT 40 OFFSET ?",
+            `SELECT id,name,email,roles,updated,${mcpMember} AS mcpBeta FROM user WHERE instr(lower(coalesce(name,'')||' '||coalesce(email,'')),lower(?))>0 ORDER BY created DESC,id LIMIT 40 OFFSET ?`,
           )
           .bind(q, (a.page - 1) * 40)
-          .all<{ role: string; roles: string | null; legacy: number }>()
-      ).results.map(({ role, roles, legacy, ...account }) => ({
+          .all<{ roles: string | null; mcpBeta: number }>()
+      ).results.map(({ roles, mcpBeta, ...account }) => ({
+        mcpBeta: Boolean(mcpBeta),
         ...account,
-        roles: assignedRoles(roles ? JSON.parse(roles) : null, role, !!legacy),
+        roles: assignedRoles(roles ? JSON.parse(roles) : null),
       }));
     },
   ),
   tool(
     "save_user",
-    "Edit an account. Pass updated and the complete roles list including customer. Photographer requires a verified email. Removing photographer permanently revokes shared gallery links.",
+    "Edit an account. Pass updated and the complete roles list including customer. Admin, photographer and mcpBeta require a verified email. Set mcpBeta to invite or remove an account. Removal revokes production connections. Omit to keep membership. Removing photographer permanently revokes shared gallery links.",
     {
       userId: id,
       updated: id,
       roles: z.array(z.enum(accountRoles)).min(1).max(accountRoles.length),
+      mcpBeta: z.boolean().optional(),
       email: z.email(),
       name: optional,
       phone: optional,
@@ -768,6 +773,7 @@ export const staffTools = [
     async (a) => {
       const u = await getUser(a.userId);
       const data = form({ ...u, ...u.address, ...a, id: u.id });
+      if (a.mcpBeta === undefined) data.delete("mcpBeta");
       data.delete("roles");
       a.roles.forEach((role) => data.append("roles", role));
       return saveUserAction(null, data);

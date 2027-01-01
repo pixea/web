@@ -13,7 +13,10 @@ import { useTranslations } from "next-intl";
 import type { User } from "@/db/schema";
 import { saveUserAction } from "../actions";
 
-type Profile = Omit<User, "cart" | "created" | "emailVerified" | "roles"> & {
+type Profile = Omit<
+  User,
+  "cart" | "created" | "emailVerified" | "role" | "roles"
+> & {
   roles: AccountRole[];
 };
 const icons = {
@@ -25,13 +28,16 @@ const icons = {
 export default function UserForm({
   user,
   verified,
+  mcpBeta,
 }: {
   user: Profile;
   verified: boolean;
+  mcpBeta: boolean;
 }) {
   const t = useTranslations("Users");
   const role = useTranslations("Header.role");
   const [selected, setSelected] = useState(user.roles);
+  const [invited, setInvited] = useState(mcpBeta);
   const [email, setEmail] = useState(user.email);
   const removing =
     user.roles.includes("photographer") && !selected.includes("photographer");
@@ -79,6 +85,12 @@ export default function UserForm({
         )
           return;
         if (removing && !window.confirm(t("revoke"))) return;
+        if (
+          mcpBeta &&
+          !(available && invited) &&
+          !window.confirm(t("removeBeta"))
+        )
+          return;
         setChanged(false);
         startTransition(() => action(data));
       }}
@@ -92,9 +104,7 @@ export default function UserForm({
           {accountRoles.map((key) => {
             const Icon = icons[key];
             const active = selected.includes(key);
-            const locked =
-              key === "customer" ||
-              (key === "photographer" && !available && !active);
+            const locked = key === "customer" || (!available && !active);
             return (
               <label
                 key={key}
@@ -123,7 +133,7 @@ export default function UserForm({
                 <span className="mt-2 block font-normal text-gray-11">
                   {t("permissions." + key)}
                 </span>
-                {key === "photographer" && !available && (
+                {key !== "customer" && !available && (
                   <span className="mt-1 block text-red-11">
                     {t("verifiedRequired")}
                   </span>
@@ -135,6 +145,35 @@ export default function UserForm({
         {removing && (
           <p role="alert" className="mt-3 text-red-11">
             {t("revoke")}
+          </p>
+        )}
+      </fieldset>
+      <fieldset
+        disabled={pending}
+        className="rounded-2xl border border-gray-6 p-4"
+      >
+        <legend className="px-1 text-lg font-semibold">{t("beta")}</legend>
+        <input
+          type="hidden"
+          name="mcpBeta"
+          value={String(available && invited)}
+        />
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-5 shrink-0 accent-[var(--action)]"
+            disabled={!available}
+            checked={available && invited}
+            onChange={(e) => setInvited(e.target.checked)}
+          />
+          {t("inviteBeta")}
+        </label>
+        <p className="ml-8 mt-1 font-normal text-gray-11">
+          {available ? t("betaHint") : t("betaVerified")}
+        </p>
+        {mcpBeta && !(available && invited) && (
+          <p className="ml-8 mt-2 text-red-11" role="alert">
+            {t("removeBeta")}
           </p>
         )}
       </fieldset>
@@ -205,7 +244,7 @@ export default function UserForm({
         <Button
           type="submit"
           size="3"
-          disabled={saved || (!available && selected.includes("photographer"))}
+          disabled={saved || (!available && selected.length > 1)}
           loading={pending}
         >
           {t(saved ? "saved" : "save")}

@@ -1,4 +1,6 @@
-import { cookies } from "next/headers";
+import { allowed, betaMember, enabled, type Audience } from "@/mcp/oauth";
+import { servers } from "@/mcp/identity";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Container } from "@radix-ui/themes";
 
@@ -67,6 +69,23 @@ const AuthPage = async ({
     .first());
   const studio = !!(await photographer());
 
+  // Only advertise an enabled issuer on its own host. Never build a
+  // production connection URL from a studio domain or forwarded host.
+  const host = (await headers()).get("host");
+  const issuer =
+    host === "pixea.sk" || host === "dev.pixea.sk"
+      ? new URL("https://" + host)
+      : host && /^(localhost|127\.0\.0\.1):[0-9]{1,5}$/.test(host)
+        ? new URL("http://" + host)
+        : undefined;
+  const connections: { server: Audience; url: string }[] = [];
+  if (issuer && enabled(issuer) && (await betaMember(session.user))) {
+    for (const server of Object.keys(servers) as Audience[]) {
+      if (await allowed(server, session.user))
+        connections.push({ server, url: issuer.origin + "/mcp/" + server });
+    }
+  }
+
   return (
     <Container className="w-full">
       <section className="my-5 sm:my-10">
@@ -74,10 +93,7 @@ const AuthPage = async ({
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <h1>
               {name || t("my") + " Pixea"}
-              <RoleBadges
-                roles={roles ?? []}
-                className="ml-3 align-middle"
-              />
+              <RoleBadges roles={roles ?? []} className="ml-3 align-middle" />
             </h1>
             <p className="mt-1 text-[var(--muted)]">{email}</p>
           </div>
@@ -87,7 +103,11 @@ const AuthPage = async ({
             </Link>
           )}
         </header>
-        <Profile session={session} reminders={reminders}>
+        <Profile
+          session={session}
+          reminders={reminders}
+          connections={connections}
+        >
           {tab === "orders" && <History user={session.user} />}
         </Profile>
       </section>
