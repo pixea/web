@@ -385,6 +385,14 @@ test(
       ).contents[0].text,
       /tools\/call/,
     );
+    assert(!customer.names.includes("changelog"));
+    const staffLog = await staff.call("changelog");
+    const studioLog = await studio.call("changelog");
+    assert.equal(staffLog.version, studioLog.version);
+    const sections = (log) =>
+      new Set(log.releases.flatMap((r) => r.changes.map((c) => c.area)));
+    assert(sections(staffLog).has("finance"));
+    assert.deepEqual([...sections(studioLog)].sort(), ["galleries", "shop"]);
     await staff.call("pending_orders");
     await staff.call("users");
     await staff.call("attention");

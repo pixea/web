@@ -55,7 +55,7 @@ export const coverage = [
     [],
     "Production including correction and delivery checks, communications, downloads and payments",
   ],
-  ["staff", ["changelog"], [], "Versions and what changed"],
+  ["staff", ["changelog"], [], "App version and what changed"],
   ["staff", ["orders/feedback"], [], "Anonymous feedback moderation"],
   [
     "staff",
@@ -131,6 +131,7 @@ const remote = {
       "shared_photos save_favourites print_selection download_selection gallery_preview",
   },
   professionals: {
+    changelog: "changelog",
     "gallery/manage":
       "studio save_studio list_galleries create_gallery review_status",
     "gallery/manage/[id]":
@@ -147,6 +148,7 @@ const remote = {
     "orders/messages":
       "message_history support_inbox resolve_support send_message outbox",
     "orders/transfers": "bank_transfer review_transfer link_transfer",
+    changelog: "changelog",
     "orders/feedback": "feedback_queue moderate_feedback",
     margin: "margin_report",
     rewards: "reward_policy save_reward_policy",
@@ -168,9 +170,7 @@ export const remoteCoverage = [
       names.split(" "),
     ]),
   ),
-  ...coverage.filter(
-    ([role, [page]]) => role === "reviewer" || page === "changelog",
-  ),
+  ...coverage.filter(([role]) => role === "reviewer"),
 ];
 
 // Include multiplexed operations in the SDK check. A tool can still exist

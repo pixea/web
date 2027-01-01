@@ -214,7 +214,7 @@ function Menu({
           </div>
         ))}
       </nav>
-      <div className="grid gap-1 border-t border-[var(--line)] pt-3">
+      <div className="grid gap-1 border-t border-[var(--line)] pt-3 lg:sticky lg:bottom-0 lg:bg-inherit lg:pb-3">
         <ul>
           {access[other] && (
             <li>
@@ -369,7 +369,7 @@ export function Workspace({
     <div className="page-shift" data-workspace={area}>
       {menu ? (
         <>
-          <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_45%,var(--page))] px-3 py-4 lg:flex print:!hidden">
+          <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_45%,var(--page))] px-3 pt-4 lg:flex print:!hidden">
             <div className="mb-3 px-3">
               <Brand area={menu.area} />
             </div>

@@ -2,6 +2,7 @@ import { reads } from "./reads";
 import { getPathname } from "@/i18n/routing";
 import { z } from "zod";
 import getDb from "@/db";
+import { version, visibleReleases } from "@/changelog";
 import { auth } from "@/auth";
 import { managedGallery, managedPhotos, photographer } from "@/studios/server";
 import { listGalleries } from "@/studios/gallery-list";
@@ -64,6 +65,16 @@ export const professionalTools = [
         manageAt:
           c.origin + getPathname({ locale: c.locale, href: "/gallery/manage" }),
       };
+    },
+  ),
+  tool(
+    "changelog",
+    "Read the current Pixea version and what changed for studios.",
+    {},
+    "read",
+    async () => {
+      required(await photographer());
+      return { version, releases: visibleReleases(false) };
     },
   ),
   tool(

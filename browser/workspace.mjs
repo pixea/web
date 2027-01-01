@@ -103,6 +103,15 @@ test("staff and professionals work outside the shop's navigation", async (t) => 
     await nav.locator("[aria-current=true]", { hasText: "Galérie" }).waitFor();
   }
 
+  // The version stays in view when the menu is taller than the screen.
+  const short = await visit("admin", 1280);
+  await short.setViewportSize({ width: 1280, height: 600 });
+  await short.goto("/sk/prehlad");
+  const bottom = await short
+    .getByRole("link", { name: /^Verzia \d/ })
+    .evaluate((link) => link.getBoundingClientRect().bottom);
+  assert.ok(bottom <= 600);
+
   const buyer = await visit("buyer", 1280);
   const refused = await buyer.goto("/sk/co-je-nove");
   assert.equal(refused.status(), 404);

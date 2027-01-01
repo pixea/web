@@ -68,6 +68,7 @@ import { requestCorrection } from "@/shop/corrections/actions";
 import { enabled, requests } from "@/shop/corrections/records";
 import { changeRefund } from "@/shop/refunds/actions";
 import * as production from "@/shop/production";
+import { version, visibleReleases } from "@/changelog";
 import { auth } from "@/auth";
 import { db } from "./oauth";
 import {
@@ -222,6 +223,13 @@ export const staffTools = [
         return { revision: a.revision, changes: result.changes };
       },
     },
+  ),
+  tool(
+    "changelog",
+    "Read the current Pixea version and what changed in each section.",
+    {},
+    "read",
+    async () => ({ version, releases: visibleReleases(true) }),
   ),
   tool(
     "shop_capabilities",
