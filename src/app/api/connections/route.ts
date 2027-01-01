@@ -4,7 +4,13 @@ import { rememberRecipient } from "@/studios/recipient";
 import { getPathname } from "@/i18n/routing";
 import { exchangeDraft, target } from "@/mcp/drafts";
 import { word } from "@/shop/settings/fields";
-import { buttons, page, escape, show } from "@/mcp/connection-view";
+import {
+  buttons,
+  page,
+  escape,
+  show,
+  returnToClient,
+} from "@/mcp/connection-view";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { guestCartId } from "@/db/cart";
@@ -90,7 +96,10 @@ async function handler(req: Request) {
         "Check the callback URL and PKCE challenge.",
         400,
       );
-    if (post) return issue(url, server, who, decision === "approve");
+    if (post)
+      return returnToClient(
+        await issue(url, server, who, decision === "approve"),
+      );
     const scope =
       server === "admin"
         ? "View customer information and original print details, manage orders, payments, users, messages and settings."

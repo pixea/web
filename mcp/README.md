@@ -68,6 +68,8 @@ For other actions or missing evidence, keep checking while the state is `process
 
 After installing both npm projects, run `npm run cf:check` then `node --test mcp/remote.test.mjs` to exercise HTTP discovery, OAuth, rejection, refresh, SDK calls, photo transfer, gallery management, checkout, production and revocation against the built Worker in disposable storage. Worker tests skip when the bundle is absent. Production-mode tests cover the disabled default, explicit private rollout, signed browser consent, expiry, revocation and host isolation. They use local signing fixtures and a disposable Worker.
 
+After Allow or Decline, the Pixea page opens the registered OAuth callback automatically. If automatic navigation is disabled, use **Continue** on that page. Start a fresh connection if the two-minute code has expired.
+
 ## Shared architecture
 
 ```mermaid
