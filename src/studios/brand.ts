@@ -60,8 +60,16 @@ async function normalizedLogo(file: File) {
 // user id, image URL or arbitrary prompt from the client.
 export async function suggestStyles(form: FormData): Promise<StyleResult> {
   const owner = await photographer();
-  const unavailable = { error: "unavailable" } as const;
-  if (!owner || !(form instanceof FormData)) return unavailable;
+  // Keep the failure stage visible in protected preview network checks.
+  // Never send provider payloads, errors or account identifiers to the client.
+  const unavailable = (
+    stage: "access" | "configuration" | "request" | "result" | "provider",
+    status?: number,
+  ) => ({
+    error: "unavailable" as const,
+    ...(process.env.PIXEA_ENVIRONMENT === "preview" && { stage, status }),
+  });
+  if (!owner || !(form instanceof FormData)) return unavailable("access");
   const raw = String(form.get("website") ?? "").trim();
   const origin = raw ? homepage(raw) : undefined;
   const name = String(form.get("name") ?? "").trim();
@@ -72,10 +80,10 @@ export async function suggestStyles(form: FormData): Promise<StyleResult> {
     return { error: "source" };
   if (file && !(file instanceof File)) return { error: "logo" };
   const key = process.env.OPENAI_API_KEY;
-  if (!key) return unavailable;
+  if (!key) return unavailable("configuration");
   try {
     const { ORDER_LIMIT } = getCloudflareContext().env;
-    if (!ORDER_LIMIT) return unavailable;
+    if (!ORDER_LIMIT) return unavailable("configuration");
     if (
       !(await ORDER_LIMIT.limit({ key: "studio-ai:" + owner.userId })).success
     )
@@ -125,16 +133,16 @@ export async function suggestStyles(form: FormData): Promise<StyleResult> {
       ),
     });
     if (response.status === 429) return { error: "limited" };
-    if (!response.ok) return unavailable;
+    if (!response.ok) return unavailable("provider", response.status);
     const options = readStyles(await response.json(), name, site?.typography);
-    if (!options) return unavailable;
+    if (!options) return unavailable("result");
     return {
       options,
       logo: !!bytes,
       website: site && origin ? new URL(origin).hostname : null,
     };
   } catch {
-    return unavailable;
+    return unavailable("request");
   }
 }
 
