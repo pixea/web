@@ -366,6 +366,11 @@
       "photographer": "Brand a studio and share private galleries with clients.",
       "admin": "Manage the shop, orders, users and their roles."
     },
+    "beta": "MCP private beta",
+    "inviteBeta": "Allow connections to ChatGPT and Gemini",
+    "betaHint": "The user will see setup instructions in their profile. Their roles still determine which servers they can use.",
+    "betaVerified": "A verified, unchanged email address is required.",
+    "removeBeta": "Remove beta access and disconnect all production MCP apps for this account?",
     "verifiedRequired": "This role requires a verified email. Remove it before changing the address.",
     "revoke": "Remove Photographer and permanently disable all shared gallery links?",
     "unverified": "Email unverified",
@@ -377,6 +382,26 @@
     "stale": "This account changed since you opened it. Reload before saving."
   },
   "Auth": {
+    "mcp": {
+      "title": "Connect Pixea to an AI app",
+      "beta": "Private beta",
+      "choose": "Choose a server",
+      "customer": "Work with your photos, cart and orders.",
+      "studio": "Manage your studio, galleries and shared photos.",
+      "admin": "Manage orders, payments, customer accounts and shop settings.",
+      "copy": "Copy URL",
+      "copied": "Copied",
+      "manual": "Select and copy the URL above.",
+      "add": "Add the server to your app",
+      "chat": "In ChatGPT on the web, create a custom app in Apps. Enable developer mode if required. Enter the server name and URL, then choose OAuth.",
+      "gemini": "In Gemini on the web, open Connected Apps and add a custom app. Paste the server URL and connect.",
+      "help": "Setup and availability",
+      "allow": "Check the request in Pixea",
+      "check": "Check that the app, account and server match your choices before allowing access. Add each server separately.",
+      "live": "This is the live shop. Access lasts up to 24 hours.",
+      "dev": "This is the test shop. Access lasts up to seven days.",
+      "manage": "Manage connected apps"
+    },
     "emails": "Emails from us",
     "title": "Sign in without a password",
     "description": "Enter your email and we’ll send you a one-time code. New here? We’ll create your account.",

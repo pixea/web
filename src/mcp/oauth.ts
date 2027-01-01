@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Session } from "next-auth";
 import getDb from "@/db";
+import { mcpMember } from "@/db/permissions";
 import { users } from "@/db/schema";
 import { photographerProfile } from "@/studios/gallery-list";
 import { servers } from "./identity";
@@ -159,6 +160,31 @@ export function authorization(url: URL, server: Audience) {
   }
   return { callbackUri, client, challenge, state: q.get("state")!, issuer };
 }
+// Storefront Access controls who can open the browser. The independent beta
+// list is keyed to the verified Pixea login, even if the two emails differ.
+export async function betaMember(
+  user?: Pick<Session["user"], "id" | "email" | "verified">,
+) {
+  if (!user?.verified || !user.id || !user.email) return false;
+  return !!(await db()
+    .prepare(`SELECT 1 FROM user WHERE id=? AND email=? AND ${mcpMember}`)
+    .bind(user.id, user.email)
+    .first());
+}
+
+// Apply this in the same statement that reads or rotates a production grant.
+// Legacy and guest grants have no membership. Removing a member cascades to
+// their grants, reviews and drafts, including outstanding authorization codes.
+export function betaGrantFilter(origin: string) {
+  return liveMcp(origin, process.env)
+    ? ` AND EXISTS (
+        SELECT 1 FROM mcpBeta b JOIN user u ON u.id=b.userId
+        WHERE b.userId=mcpGrant.betaUserId AND mcpGrant.principal='u:'||b.userId
+          AND u.emailVerified IS NOT NULL AND u.email=b.email
+      )`
+    : "";
+}
+
 export function principal(user?: Session["user"], guest?: string) {
   if (user?.verified && user.id && user.email)
     return { principal: "u:" + user.id, identity: sign(user.email) };
@@ -239,12 +265,17 @@ export async function issue(
     const code = random(),
       now = Date.now();
     const d = db();
-    await d.batch([
+    const live = liveMcp(url.origin, process.env);
+    if (live && !who.principal.startsWith("u:")) return;
+    const results = await d.batch([
       d.prepare("DELETE FROM mcpReview WHERE expires<=?").bind(now),
       d.prepare("DELETE FROM mcpGrant WHERE expires<=?").bind(now),
       d
         .prepare(
-          "INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,created,expires,code) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,created,expires,code" +
+            (live
+              ? ",betaUserId) SELECT ?,?,?,?,?,?,?,?,?,?,?,b.userId FROM mcpBeta b JOIN user u ON u.id=b.userId WHERE b.userId=? AND u.email=b.email AND u.emailVerified IS NOT NULL"
+              : ") VALUES(?,?,?,?,?,?,?,?,?,?,?)"),
         )
         .bind(
           random(),
@@ -258,8 +289,10 @@ export async function issue(
           now,
           now + 120000,
           hash(code),
+          ...(live ? [who.principal.slice(2)] : []),
         ),
     ]);
+    if (!results[2].meta.changes) return;
     redirect.searchParams.set("code", code);
   } else redirect.searchParams.set("error", "access_denied");
   return redirect;
@@ -299,6 +332,7 @@ export async function exchange(
     .prepare(
       "UPDATE mcpGrant SET code=NULL, access=?, refresh=?, until=?, expires=created+? WHERE server=? AND origin=? AND client=? AND expires>? AND " +
         match +
+        betaGrantFilter(origin) +
         " RETURNING id",
     )
     .bind(
@@ -332,7 +366,8 @@ export async function authenticate(
   if (!token) return;
   const grant = await db()
     .prepare(
-      "SELECT * FROM mcpGrant WHERE access=? AND server=? AND origin=? AND until>?",
+      "SELECT * FROM mcpGrant WHERE access=? AND server=? AND origin=? AND until>?" +
+        betaGrantFilter(origin),
     )
     .bind(hash(token), server, origin, Date.now())
     .first<Grant>();

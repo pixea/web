@@ -7,7 +7,8 @@ import getDb from "@/db";
 import { users as usersSchema } from "@/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { desc } from "drizzle-orm";
+import { mcpMember } from "@/db/permissions";
+import { desc, sql } from "drizzle-orm";
 
 const UsersPage = async () => {
   const locale = await getLocale();
@@ -28,6 +29,7 @@ const UsersPage = async () => {
       created: usersSchema.created,
       updated: usersSchema.updated,
       verified: usersSchema.emailVerified,
+      mcpBeta: sql.raw(mcpMember).mapWith(Boolean),
     })
     .from(usersSchema)
     .orderBy(desc(usersSchema.created));

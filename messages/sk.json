@@ -366,6 +366,11 @@
       "photographer": "Môže nastaviť svoje štúdio a zdieľať súkromné galérie s klientmi.",
       "admin": "Spravuje obchod, objednávky, používateľov a ich roly."
     },
+    "beta": "Súkromná beta MCP",
+    "inviteBeta": "Povoliť prepojenie s ChatGPT a Gemini",
+    "betaHint": "V profile sa zobrazí návod na prepojenie. Dostupné servery závisia od rolí používateľa.",
+    "betaVerified": "Účet musí mať overený e-mail, ktorý sa pri úprave nezmení.",
+    "removeBeta": "Odobrať prístup do bety a zrušiť všetky produkčné MCP prepojenia tohto účtu?",
     "verifiedRequired": "Táto rola vyžaduje overený e-mail. Pri zmene adresy ju najprv odoberte.",
     "revoke": "Odobrať rolu fotografa a natrvalo zrušiť všetky odkazy na galérie?",
     "unverified": "Neoverený e-mail",
@@ -377,6 +382,26 @@
     "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku."
   },
   "Auth": {
+    "mcp": {
+      "title": "Prepojenie Pixea s AI aplikáciou",
+      "beta": "Súkromná beta",
+      "choose": "Vyberte server",
+      "customer": "Pracujte so svojimi fotkami, košíkom a objednávkami.",
+      "studio": "Spravujte svoje štúdio, galérie a zdieľané fotky.",
+      "admin": "Spravujte objednávky, platby, zákaznícke účty a nastavenia obchodu.",
+      "copy": "Kopírovať URL",
+      "copied": "Skopírované",
+      "manual": "Označte a skopírujte adresu vyššie.",
+      "add": "Pridajte server do aplikácie",
+      "chat": "Vo webovej verzii ChatGPT vytvorte v časti Apps vlastnú aplikáciu. Ak je to potrebné, zapnite režim pre vývojárov. Zadajte názov servera a jeho URL. Vyberte OAuth.",
+      "gemini": "Vo webovej verzii Gemini otvorte Connected Apps a pridajte vlastnú aplikáciu. Vložte URL servera a spustite prepojenie.",
+      "help": "Návod a dostupnosť",
+      "allow": "Skontrolujte žiadosť v Pixea",
+      "check": "Pred povolením prístupu skontrolujte aplikáciu, účet a vybraný server. Každý server pridajte samostatne.",
+      "live": "Pripájate sa k reálnemu obchodu. Prístup platí najviac 24 hodín.",
+      "dev": "Pripájate sa k testovaciemu obchodu. Prístup platí najviac sedem dní.",
+      "manage": "Spravovať prepojené aplikácie"
+    },
     "emails": "E-maily od nás",
     "title": "Prihláste sa bez hesla",
     "description": "Zadajte e-mail a pošleme vám jednorazový kód. Ak účet ešte nemáte, vytvoríme vám ho.",
