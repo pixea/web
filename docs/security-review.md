@@ -50,6 +50,12 @@ The files below are relative to the repository root. Each suite creates its own 
 | Staff and customer · `browser/staff.mjs`, `tests/accept.test.mjs`, `tests/refunds.test.mjs`, `tests/invoices.test.mjs` | Review print copies, accept the current revision, reconcile payments and issue a numbered document. | Preserve the accepted snapshot, refund limit and document number across conflicts and retries. |
 | Cleanup and provider jobs · `tests/retention.test.mjs`, `tests/staff-messages.test.mjs`, `tests/verteco.test.mjs` | Process eligible items once and reconcile uncertain results. | Keep holds and later references. Do not send live events from preview or duplicate an uncertain submission. |
 
+## Recover a local bag
+
+Run `node --test browser/journey.mjs` after the build. A fresh shop receives the synthetic guest row first. The original must remain unavailable until the private bucket is restored. The owner must then receive byte-identical originals and thumbnails with private, no-store caching. An independent browser must still receive a 404 for both. The test also checks that the mail sinks stay empty.
+
+This small, idle fixture tests application behavior after a logical restore. For operational sign-off, the release owner must separately restore an approved snapshot in an isolated environment, reconcile D1 references with R2 versions and reapply later consent withdrawals, expired shares and role changes. Keep scheduled jobs and provider delivery paused during that exercise. Record the recovery point, elapsed time, last confirmed writes and compatible Worker revision. Follow [recovery](release-checks.md#recovery) before resuming.
+
 ## Release record
 
 Use [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release) requirement IDs. In restricted tracking, record the reviewer, UTC time, revision and tree, environment, applicable requirement, observed result and evidence. Use **pass**, **fail**, **deferred** or **not applicable** with a reason. Do not infer a full ASVS level from the local checks.
