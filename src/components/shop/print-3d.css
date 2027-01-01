@@ -102,9 +102,9 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: url("/textures/canvas.webp") 0 0 / 210px;
+  background: url("/textures/canvas.webp") 0 0 / 240px;
   mix-blend-mode: hard-light;
-  opacity: 0.42;
+  opacity: 0.44;
   pointer-events: none;
 }
 /* The weave fades out where the fabric bends over the edge. */
