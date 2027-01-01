@@ -18,6 +18,7 @@ export default async function OrderEditor({
   item,
   bag,
   files,
+  prefill,
 }: {
   cart: ActiveCart;
   products: Product[];
@@ -26,6 +27,7 @@ export default async function OrderEditor({
   bag?: boolean;
   /** Starts with the files rather than with what to print. */
   files?: boolean;
+  prefill?: boolean;
 }) {
   const product = products.find((entry) => entry.id === item.productId);
   if (!product) {
@@ -78,6 +80,7 @@ export default async function OrderEditor({
           ...editorPhoto(file),
           number: file.number,
         }))}
+        prefill={prefill}
         start={files}
         others={
           !!bag || !!cart.content.items?.some((line) => line.id !== item.id)

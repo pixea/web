@@ -24,6 +24,7 @@ export default async function OrderItemPage({
       cart={cart}
       products={await activeProducts(locale)}
       item={item ?? { id, productId }}
+      prefill={!item && !!productId}
       bag={bag === "1"}
     />
   );

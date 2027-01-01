@@ -143,13 +143,15 @@
   },
   "Phone": {
     "title": "Máte fotky na inom zariadení?",
-    "benefit": "Prihláste sa na oboch rovnakým e-mailom. Heslo netreba a košík nájdete aj tam.",
+    "benefit": "Prihláste sa v mobile aj v počítači rovnakým e-mailom. Fotky aj košík nájdete na oboch zariadeniach. Heslo nepotrebujete.",
     "account": "Prihláste sa na ňom rovnakým e-mailom. Nájdete tam tento košík so všetkými fotkami.",
     "signIn": "Prihlásiť sa",
     "ended": "Tento odkaz už neplatí.",
     "offline": "Zmeny sa teraz nesynchronizujú. Skúšame to znova.",
     "own": "Môj košík",
-    "uploading": "Nahráva sa na druhom zariadení"
+    "uploading": "Nahráva sa na druhom zariadení",
+    "larger": "Bez prihlásenia môžete nahrať súbor do {guest}. Po prihlásení až do {account}.",
+    "wait": "Najprv počkajte na dokončenie nahrávania."
   },
   "Correction": {
     "request": "Požiadať o úpravy",
@@ -803,34 +805,34 @@
     "tryText": "Vyberte rozmer a pozrite sa, aký veľký bude výtlačok. Môžete ho porovnať s hárkom A4 a vyskúšať aj vlastnú fotku.",
     "how": "Tri kroky a hotovo",
     "stepText": {
-      "files": "Vyberiete fotky, rozmer aj povrch. Cenu a veľkosť vidíte hneď.",
+      "files": "Nahrajte fotky a vyberte si produkt, rozmer a povrch. Náhľad aj cenu uvidíte hneď.",
       "delivery": "Osobný odber, Packeta alebo kuriér DPD v rámci Slovenska.",
-      "check": "Skontrolujete si objednávku aj konečnú cenu a odošlete ju."
+      "check": "Skontrolujte cenu a odošlite objednávku. Jej stav môžete sledovať online. O zmenách vám napíšeme e-mail."
     },
     "delivery": {
       "title": "Od našej tlačiarne až k vám",
       "text": "Objednávku si môžete vyzdvihnúť osobne, na odbernom mieste Packety alebo v Z-BOXe. Kuriér DPD vám ju doručí na adresu na Slovensku."
     },
     "visit": {
-      "title": "Radi vám poradíme osobne",
-      "text": "Sme tlačiareň, kam môžete prísť alebo zavolať. Nájdete tu aj DPD Pickup a Balíkovo."
+      "title": "Radi vám poradíme",
+      "text": "Potrebujete pomôcť s výberom produktu, rozmeru alebo materiálu? Napíšte nám alebo zavolajte."
     },
     "promises": {
       "title": "Na čo sa môžete spoľahnúť",
-      "private": {
-        "big": "60 dní",
-        "title": "Potom vaše fotky vymažeme",
-        "text": "Lehota plynie od doručenia, aby ste mohli požiadať o dotlač. Údaje spracúvame v súlade s GDPR."
-      },
       "experience": {
-        "big": "10+ rokov",
+        "big": "15+ rokov",
         "title": "Skúseností s tlačou",
         "text": "O každú objednávku sa stará náš tím v tlačiarni."
       },
       "sharp": {
         "big": "0 prekvapení",
-        "title": "Na nižšiu ostrosť vás vopred upozorníme",
-        "text": "Rozmer, orez aj cenu vidíte ešte pred objednaním."
+        "title": "Každú objednávku skontrolujeme",
+        "text": "Rozmer, orez aj cenu uvidíte vopred. Upozorníme vás na možné problémy a po odoslaní objednávku skontrolujeme."
+      },
+      "prints": {
+        "big": "100 000+",
+        "title": "Hotových výtlačkov",
+        "text": "Od malých fotografií do albumu až po veľké obrazy na stenu."
       }
     },
     "questions": {
@@ -861,7 +863,8 @@
       "title": "Vaša najkrajšia fotka je stále v mobile",
       "text": "Dajte jej miesto, kde ju uvidíte každý deň."
     },
-    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme"
+    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme",
+    "filesAndPrint": "Súbory a tlač"
   },
   "Footer": {
     "home": "Domov",
@@ -960,7 +963,7 @@
         "glossy": "Lesklá",
         "matte": "Matná",
         "glossyText": "Odráža svetlo. Farby sú sýte a živé.",
-        "matteText": "Svetlo rozptýli. Pôsobí pokojne, takmer bez odleskov."
+        "matteText": "Jemná štruktúra rozptýli svetlo. Farby zostanú sýte aj bez výrazných odleskov."
       },
       "canvas": {
         "title": "Poďte bližšie",
@@ -972,13 +975,13 @@
         "corner": "Roh",
         "side": "Bok",
         "wholeText": "Tri hotové fotoplátna. Vyberte, čo chcete vidieť zblízka.",
-        "weaveText": "Fotka je vytlačená priamo na tkanine. Zblízka vidno jej vlákna.",
+        "weaveText": "Na bavlnenom plátne zblízka vidno jemnú väzbu vlákien. Matný povrch tlmí odlesky.",
         "cornerText": "Plátno je preložené cez rám, preto roh zostáva mäkký.",
         "sideText": "Obraz sa nekončí vpredu. Pokračuje aj na boku."
       },
       "panel": {
         "title": "Hrúbka, ktorá vynikne",
-        "text": "Vaša fotka je na pevnej doske. Pri pohľade zboku uvidíte jej čistú a rovnú hranu.",
+        "text": "Fotku na pevnej doske môžete vystaviť bez rámu. Zboku vynikne hrúbka fotopanela a jeho rovná hrana.",
         "alt": "Rohy štyroch hotových panelov, na ktorých vidno hrúbku dosky"
       },
       "other": {
@@ -993,20 +996,25 @@
     "optionsText": "Tieto možnosti si vyberiete pri objednávaní."
   },
   "Range": {
-    "title": "Všetky rozmery aj povrchy",
-    "text": "Všetko v rovnakej mierke. Vyberte povrch a pozrite si rozdiel.",
+    "title": "Rôzne produkty a rozmery",
+    "text": "Porovnajte rozmery pri každom produkte a pozrite si povrch zblízka.",
     "looks": "Povrch",
     "glossy": "Lesklá fotka",
     "matte": "Matná fotka",
     "canvas": "Fotoplátno",
-    "panel": "Panel",
+    "panel": "Fotopanel",
     "sizes": "Rozmery v centimetroch",
     "notes": {
       "glossy": "Živé farby a zrkadlový lesk.",
       "matte": "Jemná a pokojná, takmer bez odleskov.",
       "canvas": "Tkané plátno s mäkkými hranami.",
       "panel": "Pevná doska s čistou a rovnou hranou."
-    }
+    },
+    "detail": "Detail",
+    "dimensions": "Rozmery",
+    "ask": "Opýtať sa na magnetky",
+    "magnets": "Magnetky",
+    "magnetText": "Obľúbené zábery aj na chladničke."
   },
   "Guarantee": {
     "open": "Vaše práva zo zákonnej záruky",

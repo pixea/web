@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 import { Photo } from "./photo";
 
 /** Centimetres of wall to show, so the print always fits, and an A4 sheet
- *  beside it when asked for. */
+ *  beside it when enabled. */
 const wallSpan = (width: number, height: number, sheet: boolean) =>
   Math.max(sheet ? 62 : 48, width * 1.2 + (sheet ? 36 : 14), height * 1.7);
 
-/** A photo at its real printed size, with an A4 sheet to compare on request. */
+/** A photo at its real printed size, with A4 visible by default in size comparisons. */
 export function PrintRoom({
   src,
   alt,
@@ -38,7 +38,7 @@ export function PrintRoom({
   className?: string;
 }) {
   const t = useTranslations("Print");
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(!!product);
   const Icon = sheet ? CheckIcon : DocumentIcon;
   const view = {
     "--w": width,

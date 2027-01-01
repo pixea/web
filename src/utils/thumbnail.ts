@@ -47,7 +47,7 @@ export async function uploadDetails(photo: R2Object, isAuthenticated: boolean) {
       imageStream &&
         images
           .input(imageStream)
-          .transform({ width: 256, height: 256, fit: "cover", gravity: "auto" })
+          .transform({ width: 256, height: 256, fit: "scale-down" })
           .output({ format: "image/jpeg", anim: false })
           .catch(() => undefined),
     ]);

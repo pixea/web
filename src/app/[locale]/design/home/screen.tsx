@@ -11,10 +11,10 @@ export default function HomeScreen({ details }: { details: ShopDetails }) {
   return (
     <HomeView
       details={details}
-      sizes={sizes}
       start="/design/photos"
       products={products.map(({ id, image, prices }) => ({
         id,
+        sizes,
         image,
         name: t.products[id][0],
         description: t.products[id][1],

@@ -12,10 +12,10 @@ export default function OtherDevice({
 }) {
   const t = useTranslations("Phone");
   return (
-    <div className="flex max-w-prose gap-2.5 text-sm">
+    <div className="panel flex w-full max-w-2xl items-start gap-4 text-sm">
       <DevicePhoneMobileIcon
         aria-hidden
-        className="mt-0.5 size-5 shrink-0 text-[var(--muted)]"
+        className="mt-0.5 size-7 shrink-0 text-[var(--link)]"
       />
       <div>
         <p className="font-semibold">{t("title")}</p>
@@ -24,7 +24,7 @@ export default function OtherDevice({
         </p>
         {!authenticated && (
           <Link
-            className="text-link"
+            className="btn btn-quiet mt-3"
             href={{ pathname: "/auth", query: { redirect } }}
           >
             {t("signIn")}

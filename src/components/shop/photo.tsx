@@ -39,6 +39,7 @@ export function Photo({
         src={src}
         alt={alt}
         fill
+        draggable={false}
         // Private photos and local files can't go through the image optimizer.
         unoptimized={src.startsWith("blob:") || src.startsWith("/api/")}
         onLoad={({ currentTarget }) => {
