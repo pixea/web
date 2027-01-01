@@ -133,6 +133,10 @@ test("operator check validates fresh feeds and credentials without registering a
     if (!options.body) return Response.json([point]);
     methods.push(options.body.split(">")[0]);
     assert.ok(!options.body.includes("<cod>"));
+    if (methods.length === 6 || methods.length === 7)
+      return new Response(
+        "<response><fault>PacketAttributesFault</fault><detail><name><![CDATA[user_id]]></name></detail></response>",
+      );
     if (methods.length === 3)
       return new Response(
         "<response><fault>PacketAttributesFault</fault><detail><name>email</name><fault>private</fault></detail></response>",
@@ -162,7 +166,14 @@ test("operator check validates fresh feeds and credentials without registering a
   await runPacketa(env);
   assert.equal(
     await db.prepare("SELECT state FROM packetaCheck").first("state"),
-    "branch:email,box:valid",
+    "branch:email,box:valid,sender:valid",
+  );
+  assert.equal(methods.at(-1), "<senderGetReturnRouting");
+  await db.prepare("UPDATE packetaCheck SET state='requested'").run();
+  await runPacketa(env);
+  assert.equal(
+    await db.prepare("SELECT state FROM packetaCheck").first("state"),
+    "branch:user_id,box:user_id,sender:valid",
   );
 });
 
