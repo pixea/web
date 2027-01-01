@@ -197,7 +197,7 @@ fieldset.card > legend:not(.sr-only) {
   overflow-x: auto;
   border-bottom: 1px solid var(--line);
 }
-.tabs > a {
+.tabs > :is(a, button) {
   display: flex;
   min-height: 3rem;
   flex-shrink: 0;
@@ -209,10 +209,10 @@ fieldset.card > legend:not(.sr-only) {
   font-weight: 500;
   white-space: nowrap;
 }
-.tabs > a:hover {
+.tabs > :is(a, button):hover {
   color: var(--ink);
 }
-.tabs > a[aria-current="page"] {
+.tabs > :is(a, button)[aria-current] {
   border-color: var(--link);
   color: var(--link);
 }

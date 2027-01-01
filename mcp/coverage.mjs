@@ -164,7 +164,7 @@ const remote = {
     rewards: "reward_policy save_reward_policy",
     products: "manage_products",
     "products/[id]":
-      "manage_products save_product product_draft_schema draft_product delete_product",
+      "manage_products save_product product_draft_schema draft_product arrange_products show_product delete_product",
     users: "users",
     "users/[id]": "users save_user delete_user customer_price",
     materials: "stock_report change_stock",

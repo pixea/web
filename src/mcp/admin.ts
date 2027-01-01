@@ -54,7 +54,9 @@ import { saveCustomerPrice } from "@/shop/save-price";
 import { saveUserAction, deleteUserAction } from "@/shop/users";
 import {
   saveProduct,
+  arrangeProducts,
   deleteProductAction,
+  showProduct,
   generateProductDraftAction,
 } from "@/shop/products/actions";
 import { saveFeedbackPolicy } from "@/shop/reward-policy";
@@ -1195,6 +1197,23 @@ export const adminTools = [
         {},
         form({ ...a, currentValues: JSON.stringify(a.currentValues) }),
       ),
+  ),
+  tool(
+    "arrange_products",
+    "Set the order customers see products in. Pass every product id in the new order.",
+    { productIds: z.array(id).min(1).max(500) },
+    "edit",
+    async (a) => ({ saved: await arrangeProducts(a.productIds) }),
+  ),
+  tool(
+    "show_product",
+    "Show a product to customers or hide it. Pass updated from the product. Returns saved, stale, or what is missing before it can be shown.",
+    { productId: id, updated: id, visible: z.boolean() },
+    "review",
+    async (a) => ({
+      result: await showProduct(a.productId, a.updated, a.visible),
+    }),
+    { review: async (a) => getProduct(a.productId) },
   ),
   tool(
     "delete_product",

@@ -35,6 +35,7 @@ export function materialPreview(value: string, drafts: Draft[]) {
     id: "sample",
     status: "active",
     image: null,
+    position: null,
     created: "",
     updated: "",
     materialRules: valid ? rules.data : null,

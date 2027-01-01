@@ -1,10 +1,14 @@
 "use server";
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
+import type { Locales } from "@/i18n/locales";
+import { getPathname } from "@/i18n/routing";
 import {
   saveProduct,
   generateProductDraftAction as generate,
   deleteProductAction as remove,
+  arrangeProducts as arrange,
+  showProduct as turn,
   type GenerateProductDraftState,
 } from "@/shop/products/actions";
 
@@ -29,5 +33,24 @@ export async function generateProductDraftAction(
   return requireAccess(await generate(prev, form));
 }
 export async function deleteProductAction(prev: unknown, form: FormData) {
-  return requireAccess(await remove(prev, form));
+  const result = await requireAccess(await remove(prev, form));
+  // The page of a deleted product is gone, so leave it right away.
+  if (result.result === "success")
+    redirect(
+      getPathname({
+        locale: (await getLocale()) as Locales,
+        href: "/products",
+      }),
+    );
+  return result;
+}
+export async function arrangeProducts(ids: string[]) {
+  return arrange(ids);
+}
+export async function showProduct(
+  id: string,
+  updated: string,
+  visible: boolean,
+) {
+  return turn(id, updated, visible);
 }

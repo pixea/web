@@ -84,7 +84,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
     )
     .run();
   await admin.goto("/en/products/sample");
-  await main.getByRole("radio", { name: "Materials" }).click();
+  await main.getByRole("button", { name: "Materials", exact: true }).click();
   await click("Add material");
   await label("Material").fill("Cotton 025");
   await label("Unit").fill("sheets");
@@ -107,7 +107,9 @@ test("private material prices, quote coverage, actual costs and margin", async (
   assert.equal(await rows.count(), 0);
   await main.getByRole("alert").filter({ hasText: "whole number" }).waitFor();
   await label("Prints").fill("5");
-  await main.getByRole("radio", { name: "Settings" }).click();
+  await main
+    .getByRole("button", { name: "Sizes and prices", exact: true })
+    .click();
   await capture("gaps", 390);
   await main.getByRole("button", { name: /Review costs/ }).click();
   const gaps = main.getByRole("checkbox", { name: /Only missing rules/ });
@@ -155,7 +157,9 @@ test("private material prices, quote coverage, actual costs and margin", async (
   assert.deepEqual(free.choices, [{ id: "finish", value: "gloss" }]);
   assert.deepEqual(free.dimensions, [100, 150]);
   assert.equal(free.unitCost, 0);
-  await main.getByRole("radio", { name: "Settings" }).click();
+  await main
+    .getByRole("button", { name: "Sizes and prices", exact: true })
+    .click();
   await label("Width (mm)").first().fill("105");
   await main
     .getByRole("button", { name: /missing or outdated settings/ })
@@ -180,7 +184,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await admin.goto("/sk/produkty/sample");
   await capture("gaps-sk", 390);
   await capture("settings-sk", 320);
-  await main.getByRole("radio", { name: "Materiály" }).click();
+  await main.getByRole("button", { name: "Materiály", exact: true }).click();
   await label("Výtlačky").fill("5");
   await capture("coverage-sk", 390);
   await admin.emulateMedia({ colorScheme: "dark" });
@@ -200,7 +204,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
     await main.getByRole("button", { name: /Review costs/ }).count(),
     0,
   );
-  await main.getByRole("radio", { name: "Materials" }).click();
+  await main.getByRole("button", { name: "Materials", exact: true }).click();
   await label("Sets").fill("2");
   assert.match(await rows.first().innerText(), /Missing.*6\.00/);
   await admin.setViewportSize({ width: 1280, height: 940 });

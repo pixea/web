@@ -171,6 +171,8 @@ export const products = sqliteTable(
       .$type<ProductPayload["configuration"]>(),
 
     materialRules: json().$type<MaterialRule[]>(),
+    /** Order in the shop. Products without one come first. */
+    position: integer(),
     pricing: json().notNull().default({}).$type<ProductPayload["pricing"]>(),
 
     ...timestamps(),

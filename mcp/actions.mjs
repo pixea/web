@@ -118,6 +118,8 @@ export const actions = {
       saveProductAction: "save_product",
       generateProductDraftAction: "draft_product",
       deleteProductAction: "delete_product",
+      arrangeProducts: "arrange_products",
+      showProduct: "show_product",
     },
     "app/[locale]/users/actions": {
       saveUserAction: "save_user",

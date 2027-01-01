@@ -77,7 +77,8 @@ test("staff settings persist for one print and feed the customer editor", async 
   await field("Width (mm)").last().fill("130");
   await field("Height (mm)").last().fill("180");
   await field("Default").last().check();
-  await button("Move up").last().click();
+  await button(/^Move/).last().press("ArrowUp");
+  await click("Options");
   await click("Add text field");
   await field("Question (SK)").fill("Poznámka");
   await field("Question (EN)").fill("Note");
@@ -91,12 +92,12 @@ test("staff settings persist for one print and feed the customer editor", async 
   await field("Choice (SK)").last().fill("Lesklý");
   await field("Choice (EN)").last().fill("Gloss");
   await field("Default").last().check();
-  await button("Move up").last().click();
+  await button(/^Move/).last().press("ArrowUp");
   await main
     .getByRole("group", { name: "Question 2" })
-    .getByRole("button", { name: "Move up" })
+    .getByRole("button", { name: /^Move/ })
     .first()
-    .click();
+    .press("ArrowUp");
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -104,7 +105,6 @@ test("staff settings persist for one print and feed the customer editor", async 
   );
   await save();
   assert.ok(await field("Default").first().isChecked());
-  assert.ok(await field("Default").nth(2).isChecked());
   assert.ok(await field("Required").first().isChecked());
   if (process.env.SETTINGS_SHOTS) {
     for (const width of [390, 1320]) {
@@ -139,13 +139,14 @@ test("staff settings persist for one print and feed the customer editor", async 
   ]) {
     assert.equal(saved[key], original[key]);
   }
-  await field("Default").nth(2).uncheck();
+  await field("Default").first().uncheck();
   await save();
   assert.equal(
     JSON.parse((await read("sample")).configuration)[0].default,
     undefined,
   );
   await page.reload();
+  await click("Options");
   assert.equal(await field("Choice (EN)").first().inputValue(), "Gloss");
   await field("Choice (EN)").first().fill("Glossy");
   await save();
@@ -275,8 +276,7 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
     .run();
   await admin.goto("/en/products");
   await capture("products");
-  await search.fill("panel");
-  assert.equal(await main.locator("tbody tr").count(), 1);
+  await main.getByRole("link", { name: "Edit Photo panel" }).click();
   const remove = main.getByRole("button", { name: "Delete", exact: true });
   await remove.click();
   await modal.getByRole("button", { name: "Cancel" }).click();
@@ -285,13 +285,12 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
   await remove.press("Enter");
   await shot(admin, "confirm", 390);
   await modal.getByRole("button", { name: "Delete" }).click();
-  await modal.waitFor({ state: "hidden" });
-  await main.getByText("No matches.").waitFor();
+  await admin.waitForURL("**/en/products");
   assert.equal(
     await db.prepare("SELECT count(*) FROM product").first("count(*)"),
     1,
   );
-  await main.getByRole("link", { name: "Add", exact: true }).click();
+  await main.getByRole("link", { name: "New product" }).click();
   await main.getByLabel("Name (EN)").fill("Print on canvas");
   await main.getByLabel("Name (SK)").fill("Fotoplátno");
   await main.getByLabel("Width (mm)").fill("200");
@@ -301,7 +300,7 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
     "fotoplatno",
   );
   await capture("create");
-  await main.getByRole("radio", { name: /JSON/ }).click();
+  await main.getByRole("button", { name: /JSON/ }).click();
   const json = main.getByLabel("Product JSON");
   const draft = JSON.parse(await json.inputValue());
   assert.equal(draft.slug.en, "print-on-canvas");

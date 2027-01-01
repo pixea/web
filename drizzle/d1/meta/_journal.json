@@ -239,6 +239,13 @@
       "when": 1798833534543,
       "tag": "0033_staff_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798844798694,
+      "tag": "0034_product_position",
+      "breakpoints": true
     }
   ]
 }

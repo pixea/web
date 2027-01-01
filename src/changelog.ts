@@ -27,6 +27,24 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.16.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "products",
+        kind: "new",
+        sk: "Produkty sú karty s cenou, predajom a maržou. Poradie zmeníte ťahaním, prepínačom ich zákazníkom ukážete alebo skryjete a vidíte, čo ešte chýba.",
+        en: "Products are cards with price, sales and margin. Drag them into order, show or hide them with a switch, and see what’s missing.",
+      },
+      {
+        area: "products",
+        kind: "improved",
+        sk: "V editore nastavíte cenu každého rozmeru, hneď vidíte maržu a produkt tak, ako ho uvidí zákazník. Názov, popis a obrázok upravíte bez JSON.",
+        en: "Set a price for each size in the editor and see the margin and the customer’s view straight away. Edit the name, description and picture without JSON.",
+      },
+    ],
+  },
+  {
     version: "0.15.0",
     date: "2027-01-01",
     changes: [

@@ -1,4 +1,3 @@
-import { PageHeading, Status } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
 import { can } from "@/lib/acl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -8,13 +7,17 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { products } from "@/db/schema";
 import { productSchema } from "@/db/validation";
+import { productSales } from "@/shop/products/order";
+import { readPreferences } from "@/shop/settings/preferences";
 import ProductForm from "./form";
 import { Locales } from "@/i18n/locales";
 
 const ProductEditPage = async ({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) => {
   const locale = await getLocale();
   const session = await auth();
@@ -41,6 +44,7 @@ const ProductEditPage = async ({
           id: undefined,
           created: undefined,
           updated: undefined,
+          position: undefined,
         }
       : {
           status: "draft",
@@ -56,24 +60,23 @@ const ProductEditPage = async ({
     2,
   );
 
+  const db = getDb().$client;
+  const [sales, { margin }] = await Promise.all([
+    productSales(db),
+    readPreferences(db),
+  ]);
+
   return (
     <Container className="w-full" mt="5">
-      <PageHeading
-        title={product?.name?.[locale as Locales] || t("new")}
-        back={{ href: "/products", label: t("title") }}
-
-        status={
-          product && (
-            <Status tone={product.status === "active" ? "ok" : "quiet"}>
-              {t(product.status)}
-            </Status>
-          )
-        }
-      />
-
       <ProductForm
         enableDrafts={Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)}
         id={id}
+        title={product?.name?.[locale as Locales] || t("new")}
+        visible={product ? product.status === "active" : undefined}
+        slug={product?.slug?.[locale as Locales]}
+        start={(await searchParams).tab}
+        sales={sales[id]}
+        limits={margin}
         key={id}
         value={value}
         rules={product?.materialRules ?? []}
