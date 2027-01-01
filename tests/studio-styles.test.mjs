@@ -28,6 +28,8 @@ function reply(options) {
 }
 test("a studio request includes only the selected evidence, no storage or browsing tools", () => {
   const logo = styleRequest({ locale: "sk", logo: "AA==", name: "Lipa" });
+  assert.equal(logo.model, "gpt-6-luna");
+  assert.equal(logo.reasoning.effort, "low");
   assert.equal(logo.store, false);
   assert.equal(logo.tools, undefined);
   assert.ok(logo.instructions.includes("Slovak"));
@@ -61,6 +63,20 @@ test("three distinct, editable styles keep the photographer's own name", () => {
   );
   assert.equal(result[0].accent, "#32604d");
   assert.equal(readStyles(reply(options), "")[0].name, "Lipa Studio");
+});
+test("Responses metadata is ignored and exactly one final message is required", () => {
+  const result = reply(options);
+  const [message] = result.output;
+  const reasoning = { type: "reasoning", summary: [] };
+  const read = (...output) => readStyles({ ...result, output }, "Lipa");
+  assert.deepEqual(read(reasoning, message), read(message));
+  assert.equal(read(reasoning), undefined);
+  assert.equal(read(reasoning, message, message), undefined);
+  assert.equal(read({ type: "function_call" }, message), undefined);
+  assert.equal(
+    read({ ...message, content: [...message.content, ...message.content] }),
+    undefined,
+  );
 });
 test("failed, partial, duplicated, overlong and unsafe model suggestions never become draft options", () => {
   for (const bad of [
