@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertDialog, Button } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
+import { AlertDialog } from "@radix-ui/themes";
 
 export default function Confirm({
   sk,
@@ -22,9 +23,9 @@ export default function Confirm({
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger>
-        <Button type="button" color="red" variant={remove ? "ghost" : "soft"}>
+        <Action kind="danger" type="button">
           {action}
-        </Button>
+        </Action>
       </AlertDialog.Trigger>
       <AlertDialog.Content maxWidth="26rem">
         <AlertDialog.Title>
@@ -45,21 +46,18 @@ export default function Confirm({
         </AlertDialog.Description>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <AlertDialog.Cancel>
-            <Button color="gray" variant="soft">
-              {sk ? "Zrušiť" : "Cancel"}
-            </Button>
+            <Action>{sk ? "Zrušiť" : "Cancel"}</Action>
           </AlertDialog.Cancel>
           <AlertDialog.Action>
-            <Button
+            <Action
+              kind="danger"
               type="submit"
               form={form}
               name="operation"
               value={remove ? "remove" : "stop"}
-              color="red"
-              highContrast
             >
               {action}
-            </Button>
+            </Action>
           </AlertDialog.Action>
         </div>
       </AlertDialog.Content>

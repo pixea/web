@@ -4,7 +4,7 @@ Pixea is a single Next.js 16 App Router project for photo printing. Use npm and 
 
 ## Project name and pronunciation
 
-Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” as in “pics”, short for “pictures”. Say the final **-ea** as two separate vowels, “eh-ah”, exactly as in the Slovak word *orchidea*. When a voice transcript uses “Pixar” for the photo printing service, write **Pixea**.
+Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” as in “pics”, short for “pictures”. Say the final **-ea** as two separate vowels, “eh-ah”, exactly as in the Slovak word _orchidea_. When a voice transcript uses “Pixar” for the photo printing service, write **Pixea**.
 
 ## Local workflow
 
@@ -26,6 +26,10 @@ Pronounce **Pixea** (P-I-X-E-A) **PIK-seh-ah**. The name starts with “pix” a
 The app version and its history live in `src/changelog.ts`. Admins and professionals open them from the bottom of the side panel. Customers can't.
 
 When a change is visible to staff, studios or customers, add a release on top in the same pull request: raise the minor version for something new and the patch version for a fix, and set the same version in `package.json` and `package-lock.json`. Write each change in Slovak and English, in plain words, under the section it belongs to. A section's version is the release that last changed it. Professionals only see the sections in `studioAreas`, so keep internal details out of those. Skip refactoring, tests and tooling.
+
+## Look of the admin and the studio
+
+Staff and studio pages use `PageHeading`, `Action`, `IconAction`, `Status` and `Card` from `src/components/workspace-ui.tsx`, never Radix buttons, badges or headings. See [the rules](docs/workspace-look.md).
 
 ## Brand
 

@@ -1,7 +1,8 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
-import { Button, TextArea } from "@radix-ui/themes";
+import { TextArea } from "@radix-ui/themes";
 import { review } from "@/shop/transfer-actions";
 import { useToastAfter } from "@/components/toast/toast";
 
@@ -30,7 +31,7 @@ export default function ReviewForm({
   );
   return (
     <form
-      className="mt-5 grid gap-3 peer-open:hidden"
+      className="card mt-5 peer-open:hidden"
       onSubmit={(event) => {
         event.preventDefault();
         const close = closing;
@@ -73,9 +74,9 @@ export default function ReviewForm({
             : "This transfer will leave Problems. The payment status stays unchanged."}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Button
-          size="3"
+      <div className="flex flex-row-reverse flex-wrap items-center gap-3">
+        <Action
+          kind="main"
           type="submit"
           loading={pending}
           disabled={!text.trim()}
@@ -87,10 +88,9 @@ export default function ReviewForm({
             : sk
               ? "Uložiť poznámku"
               : "Save note"}
-        </Button>
-        <button
+        </Action>
+        <Action
           type="button"
-          className="min-h-11 cursor-pointer text-sm font-medium text-blue-11 hover:underline"
           disabled={pending}
           onClick={() => {
             setClosing(!closing);
@@ -104,7 +104,7 @@ export default function ReviewForm({
             : sk
               ? "Uzavrieť kontrolu"
               : "Close review"}
-        </button>
+        </Action>
       </div>
     </form>
   );

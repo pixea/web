@@ -1,10 +1,6 @@
-import StaffHeading from "../heading";
-import {
-  ArrowRightIcon,
-  ClockIcon,
-  AdjustmentsHorizontalIcon,
-} from "@heroicons/react/24/outline";
-import { Button, Container, Heading } from "@radix-ui/themes";
+import { Action, PageHeading } from "@/components/workspace-ui";
+import { ArrowRightIcon, ClockIcon } from "@heroicons/react/24/outline";
+import { Container } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
@@ -85,7 +81,7 @@ export default async function AttentionPage({
   });
   return (
     <Container mt="5" className="w-full">
-      <StaffHeading title={sk ? "Problémy" : "Problems"} />
+      <PageHeading title={sk ? "Problémy" : "Problems"} />
       <div className="mt-2">
         <WorkingHours now={now} {...workingHours(now)} locale={locale} />
       </div>
@@ -97,7 +93,7 @@ export default async function AttentionPage({
           {sk ? "Dôvod" : "Reason"}
           <select
             name="reason"
-            className="h-10 min-w-0 rounded-3 bg-panel-solid border border-gray-7 px-2 text-base font-normal"
+            className="input font-normal"
             defaultValue={reason}
           >
             <option value="">{sk ? "Všetky dôvody" : "All reasons"}</option>
@@ -117,7 +113,7 @@ export default async function AttentionPage({
           <select
             name="hours"
             defaultValue={hours}
-            className="h-10 min-w-0 rounded-3 bg-panel-solid border border-gray-7 px-2 text-base font-normal"
+            className="input font-normal"
           >
             {periods.map((h) => (
               <option key={h} value={h}>
@@ -130,21 +126,15 @@ export default async function AttentionPage({
             ))}
           </select>
         </label>
-        <Button size="3" type="submit">
-          <AdjustmentsHorizontalIcon className="size-5" />{" "}
-          {sk ? "Filtrovať" : "Apply"}
-        </Button>
+        <Action type="submit">{sk ? "Filtrovať" : "Apply"}</Action>
         {!!(hours || reason) && (
-          <Link
-            className="text-blue-11 py-2 hover:underline"
-            href="/orders/attention"
-          >
+          <Link className="text-link" href="/orders/attention">
             {sk ? "Zrušiť filter" : "Clear"}
           </Link>
         )}
       </form>
       {groups.length ? (
-        <ul className="border-y border-gray-6 divide-y divide-gray-6">
+        <ul className="grid gap-3">
           {groups
             .slice((page - 1) * pageSize, page * pageSize)
             .map((items, i) => {
@@ -152,12 +142,12 @@ export default async function AttentionPage({
               return (
                 <li
                   key={first.orderId ?? i}
-                  className="grid items-start gap-x-3 gap-y-2 py-5 sm:grid-cols-[10rem_minmax(0,1fr)]"
+                  className="card items-start !gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]"
                 >
-                  <Heading as="h2" size="3" className="break-all tabular-nums">
+                  <h2 className="break-all !text-base tabular-nums">
                     {first.orderId ? "#" : ""}
                     {first.reference}
-                  </Heading>
+                  </h2>
                   <div className="grid min-w-0 gap-4">
                     {items.map((item, k) => (
                       <div
@@ -186,16 +176,11 @@ export default async function AttentionPage({
                           <form
                             action={resolveInbound.bind(null, item.reference)}
                           >
-                            <button
-                              type="submit"
-                              className="min-h-10 text-sm font-medium text-blue-11 hover:underline"
-                            >
-                              {labels.inbound[1]}
-                            </button>
+                            <Action type="submit">{labels.inbound[1]}</Action>
                           </form>
                         ) : (
                           <a
-                            className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-medium text-blue-11 hover:underline"
+                            className="text-link shrink-0 gap-1"
                             href={item.href}
                           >
                             {labels[item.reason][1]}
@@ -211,7 +196,7 @@ export default async function AttentionPage({
             })}
         </ul>
       ) : (
-        <p className="border-y border-gray-6 py-6">
+        <p className="card">
           {!Object.values(sources).some(Boolean)
             ? sk
               ? "Kontroly nie sú dostupné."

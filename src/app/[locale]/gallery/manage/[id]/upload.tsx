@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formats, maxBytes } from "@/studios/delivery";
@@ -10,11 +10,14 @@ type Task = { id: string; file: File };
 export default function Upload({
   id,
   remaining,
+  first,
   pending,
   sk,
 }: {
   id: string;
   remaining: number;
+  /** Nothing to share yet, so adding photos is the main step. */
+  first: boolean;
   pending: string[];
   sk: boolean;
 }) {
@@ -93,7 +96,11 @@ export default function Upload({
   return (
     <div className="min-w-0">
       {!failed.length && (
-        <label className="inline-flex cursor-pointer items-center rounded-3 bg-blue-9 px-4 py-2 text-white hover:bg-blue-10 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-11 has-[:disabled]:cursor-default has-[:disabled]:opacity-60">
+        <label
+          className={`btn cursor-pointer focus-within:ring-2 focus-within:ring-blue-11 focus-within:ring-offset-2 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 ${
+            first ? "btn-main" : "btn-quiet"
+          }`}
+        >
           {sk ? "Pridať fotografie" : "Add photos"}
           <input
             type="file"
@@ -131,9 +138,9 @@ export default function Upload({
             {sk ? "Nepodarilo sa nahrať" : "Upload failed"} ·{" "}
             {failed.map((task) => task.file.name).join(", ")}
           </p>
-          <Button variant="soft" onClick={() => send(failed)}>
+          <Action onClick={() => send(failed)}>
             {sk ? "Skúsiť znova" : "Retry"}
-          </Button>
+          </Action>
         </div>
       )}
     </div>

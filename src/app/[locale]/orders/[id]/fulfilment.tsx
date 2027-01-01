@@ -40,10 +40,7 @@ export default async function Fulfilment({
   return (
     <>
       {!order.cancelledAt && (
-        <section
-          id="status"
-          className="scroll-mt-24 border-t border-gray-6 pt-5"
-        >
+        <section id="status" className="card scroll-mt-24">
           <StatusSwitcher
             id={order.id}
             revision={order.revision}
@@ -64,13 +61,8 @@ export default async function Fulfilment({
           />
         </section>
       )}
-      <section
-        id="conversation"
-        className="scroll-mt-24 space-y-4 border-t border-gray-6 pt-5"
-      >
-        <h2 className="text-lg font-semibold">
-          {sk ? "Správy so zákazníkom" : "Customer messages"}
-        </h2>
+      <section id="conversation" className="card scroll-mt-24">
+        <h2>{sk ? "Správy so zákazníkom" : "Customer messages"}</h2>
         <OrderMessages order={order} locale={locale} recent={6} />
       </section>
     </>

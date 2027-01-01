@@ -3,11 +3,27 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { themes } from "@pixea/brand";
 import { assets, drawnFrom } from "../scripts/brand.mjs";
-import { contrast, pairs } from "../src/components/shop/contrast.ts";
+import {
+  contrast,
+  pairs,
+  workspacePairs,
+} from "../src/components/shop/contrast.ts";
 
-for (const [theme, colors] of Object.entries(themes))
+// The admin and the studio add a few colours of their own.
+const workspace = readFileSync("src/components/workspace.css", "utf8");
+const own = (selector) =>
+  Object.fromEntries(
+    [
+      ...workspace
+        .match(new RegExp(`^${selector} \\{([^}]*)\\}`, "m"))[1]
+        .matchAll(/--([\w-]+): (#\w+);/g),
+    ].map(([, name, value]) => [name, value]),
+  );
+
+for (const [theme, brand] of Object.entries(themes)) {
+  const colors = { ...brand, ...own(theme === "dark" ? "\\.dark" : ":root") };
   test(`shop colours stay readable in ${theme} mode`, () => {
-    for (const [text, ground] of pairs) {
+    for (const [text, ground] of [...pairs, ...workspacePairs]) {
       const ratio = contrast(colors[text], colors[ground]);
       assert.ok(ratio >= 7, `${text} on ${ground} is ${ratio.toFixed(2)}`);
     }
@@ -17,6 +33,7 @@ for (const [theme, colors] of Object.entries(themes))
         "edge on " + ground,
       );
   });
+}
 
 test("logos and icons match the shared brand package", () => {
   for (const [from, to] of Object.entries(assets))

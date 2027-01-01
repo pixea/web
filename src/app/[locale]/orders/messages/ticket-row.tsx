@@ -1,3 +1,4 @@
+import { Status } from "@/components/workspace-ui";
 import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import type { Ticket } from "@/shop/tickets";
@@ -76,7 +77,7 @@ export function TicketRow({
             {contact}
           </span>
         )}
-        <span className="flex min-w-0 items-baseline justify-between gap-3 text-[0.9375rem]">
+        <span className="flex min-w-0 items-center justify-between gap-3 text-[0.9375rem]">
           <span className="min-w-0 truncate">
             {body
               ? (customer ? "" : "Pixea: ") + body
@@ -86,7 +87,9 @@ export function TicketRow({
           </span>
           <span className="flex shrink-0 gap-3 text-sm text-[var(--muted)]">
             {kind === "order" && <DraftBadge id={id} locale={locale} />}
-            {state}
+            <Status tone={!ticket.waiting && open ? "info" : "quiet"}>
+              {state}
+            </Status>
           </span>
         </span>
       </Link>

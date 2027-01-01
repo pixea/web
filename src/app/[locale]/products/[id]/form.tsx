@@ -1,5 +1,6 @@
 "use client";
 
+import { Action, Card } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useToastAfter } from "@/components/toast/toast";
 import {
@@ -9,16 +10,8 @@ import {
   useState,
   useTransition,
 } from "react";
-import {
-  Button,
-  Callout,
-  Flex,
-  Text,
-  TextArea,
-  SegmentedControl,
-} from "@radix-ui/themes";
+import { Flex, Text, TextArea, SegmentedControl } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
-import { ExclamationCircleIcon } from "@heroicons/react/24/solid";
 import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 
 import { draftMaterial, readMaterial } from "@/components/material-fields";
@@ -125,10 +118,10 @@ const ProductForm = ({
               <span className="hidden sm:inline">{labels("advanced")}</span>
             </SegmentedControl.Item>
           </SegmentedControl.Root>
-          <Button
+          <Action
+            kind="main"
             type="submit"
             form="save-product"
-            size="3"
             className="ml-auto font-semibold"
             loading={actionPending}
             disabled={isGenerating || saved}
@@ -136,7 +129,7 @@ const ProductForm = ({
             <span aria-live="polite">
               {saved ? labels("saved") : t("save")}
             </span>
-          </Button>
+          </Action>
         </div>
       </div>
       {advanced && enableDrafts && (
@@ -182,35 +175,26 @@ const ProductForm = ({
                   {t("aiHelp")}
                 </Text>
 
-                <Button
+                <Action
                   type="submit"
-                  variant="soft"
                   loading={isGenerating}
                   disabled={!prompt.trim()}
                 >
                   {mode === "create" ? t("generateDraft") : t("applyAiUpdate")}
-                </Button>
+                </Action>
               </Flex>
             </Flex>
           </form>
 
           {aiState.result === "error" ? (
-            <Callout.Root
-              variant="surface"
-              color="red"
-              highContrast
-              role="alert"
-            >
-              <Callout.Icon>
-                <ExclamationCircleIcon className="size-4" />
-              </Callout.Icon>
-              <Callout.Text>
+            <Card tone="danger" role="alert">
+              <p>
                 {aiState.message}
                 {aiState.issues?.length
                   ? ` (${aiState.issues.join(", ")})`
                   : ""}
-              </Callout.Text>
-            </Callout.Root>
+              </p>
+            </Card>
           ) : null}
         </>
       )}
@@ -239,14 +223,9 @@ const ProductForm = ({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-semibold">{t("definition")}</h2>
-              <Button
-                type="button"
-                color="gray"
-                variant="soft"
-                onClick={() => setMonaco(!monaco)}
-              >
+              <Action type="button" onClick={() => setMonaco(!monaco)}>
                 {t(monaco ? "plain" : "monaco")}
-              </Button>
+              </Action>
             </div>
             {monaco ? (
               <MonacoInput
@@ -275,7 +254,7 @@ const ProductForm = ({
             {notice && (
               <button
                 type="button"
-                className="mb-5 flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-3 bg-yellow-3 px-3 py-2 text-left text-sm text-yellow-12"
+                className="mb-5 flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--note-line)] bg-[var(--note)] px-4 py-2 text-left"
                 onClick={() => {
                   setReview(!!(preview?.ok && preview.variants));
                   setTab("materials");

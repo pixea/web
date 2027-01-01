@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
 import { useTransition } from "react";
 import { useToast } from "@/components/toast/toast";
 import { retry } from "@/shop/production";
@@ -9,10 +9,8 @@ export default function Retry({ id, sk }: { id: string; sk: boolean }) {
   const { show } = useToast();
   const [pending, start] = useTransition();
   return (
-    <Button
+    <Action
       type="button"
-      size="3"
-      variant="soft"
       loading={pending}
       onClick={() =>
         start(async () => {
@@ -31,6 +29,6 @@ export default function Retry({ id, sk }: { id: string; sk: boolean }) {
       }
     >
       {sk ? "Skúsiť znova" : "Retry delivery"}
-    </Button>
+    </Action>
   );
 }

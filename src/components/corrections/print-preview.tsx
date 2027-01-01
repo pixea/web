@@ -1,5 +1,6 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import Image from "next/image";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import {
@@ -9,7 +10,7 @@ import {
   PhotoIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { Button, Dialog, IconButton } from "@radix-ui/themes";
+import { Dialog, IconButton } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import { Framing, type FramingProps } from "./preview";
 
@@ -43,7 +44,7 @@ export function PrintReview({
   }
   return (
     <OpenPrint value={setActive}>
-      <div className="min-w-0 border-t border-gray-6">{children}</div>
+      <div className="min-w-0">{children}</div>
       {active && print && (
         <Dialog.Root
           open
@@ -114,15 +115,10 @@ export function PrintReview({
                 </div>
               )}
               <Dialog.Close>
-                <Button
-                  className="ml-auto"
-                  size="3"
-                  variant="soft"
-                  aria-label={order("close")}
-                >
+                <Action className="ml-auto" aria-label={order("close")}>
                   <span className="hidden xs:inline">{order("close")}</span>
                   <XMarkIcon aria-hidden className="size-5 xs:hidden" />
-                </Button>
+                </Action>
               </Dialog.Close>
             </div>
             <div aria-live="polite" aria-atomic>

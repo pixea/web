@@ -1,3 +1,4 @@
+import { Card, PageHeading } from "@/components/workspace-ui";
 import {
   ArrowRightIcon,
   CheckCircleIcon,
@@ -20,7 +21,6 @@ import { copy, money } from "@/shop/copy";
 import { overview } from "@/shop/overview";
 import { inboxEnabled } from "@/shop/support-mail";
 import { tickets } from "@/shop/tickets";
-import StaffHeading from "../orders/heading";
 import WorkingHours from "../orders/hours";
 import { TicketRow } from "../orders/messages/ticket-row";
 
@@ -41,14 +41,15 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-[1.25rem] border border-[var(--line)] p-5">
-      <div className="mb-1 flex items-center justify-between gap-4">
-        <h2>{title}</h2>
+    <Card
+      title={title}
+      action={
         <Link href={href} prefetch={false} className="text-link gap-1 text-sm">
           {all}
           <ArrowRightIcon aria-hidden className="size-4" />
         </Link>
-      </div>
+      }
+    >
       {empty ? (
         <p className="flex items-center gap-2 py-3 text-[var(--muted)]">
           <CheckCircleIcon
@@ -60,7 +61,7 @@ function Section({
       ) : (
         children
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -91,9 +92,9 @@ export default async function DashboardPage() {
   return (
     <Container className="w-full" mt="5">
       <LiveRefresh />
-      <StaffHeading title={sk ? "Prehľad" : "Dashboard"}>
+      <PageHeading title={sk ? "Prehľad" : "Dashboard"}>
         <WorkingHours now={now} {...workingHours(now)} locale={locale} />
-      </StaffHeading>
+      </PageHeading>
 
       <ul className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stages.map((stage) => (

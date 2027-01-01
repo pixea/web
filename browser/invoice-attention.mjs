@@ -151,7 +151,7 @@ test("invoice review links, filters and resolution preserve other staff work", a
       });
     }
   }
-  const list = page.locator("main ul.border-y li");
+  const list = page.locator("main li.card");
   const sentCount = mock.calls.length;
   for (const [href, width, scheme] of [
     ["/en/orders/attention", 1280, "light"],

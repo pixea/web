@@ -1,3 +1,4 @@
+import { Card, PageHeading } from "@/components/workspace-ui";
 import DeliveryForm from "./delivery";
 import { defaults, savedDelivery } from "@/shop/current-shipping";
 import { Container } from "@radix-ui/themes";
@@ -8,7 +9,6 @@ import getDb from "@/db";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { readSettings } from "@/shop/settings/read";
-import StaffHeading from "../orders/heading";
 import { label } from "@/shop/settings/fields";
 import DetailsForm from "./form";
 
@@ -28,8 +28,7 @@ export default async function ShopDetailsPage() {
   });
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")} />
-      <p className="mt-2 text-[var(--muted)]">{t("lead")}</p>
+      <PageHeading title={t("title")} lead={t("lead")} />
       <DetailsForm
         key={revision}
         current={current}
@@ -42,9 +41,8 @@ export default async function ShopDetailsPage() {
         sk={locale === "sk"}
       />
       {!!past.length && (
-        <section className="mt-12">
-          <h2 className="text-xl font-bold">{t("history")}</h2>
-          <ol className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+        <Card tone="quiet" title={t("history")} className="mb-8">
+          <ol className="divide-y divide-[var(--line)]">
             {past.map(({ id, changedBy, date: at, changes }) => (
               <li key={id} className="py-4 [overflow-wrap:anywhere]">
                 <p className="text-sm text-[var(--muted)]">
@@ -64,7 +62,7 @@ export default async function ShopDetailsPage() {
               </li>
             ))}
           </ol>
-        </section>
+        </Card>
       )}
     </Container>
   );

@@ -1,3 +1,4 @@
+import { PageHeading } from "@/components/workspace-ui";
 import { Container, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
@@ -13,7 +14,6 @@ import type { Locales } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import { photographer } from "@/studios/server";
-import StaffHeading from "../orders/heading";
 
 const tone: Record<Kind, string> = {
   new: "text-[var(--link)]",
@@ -61,7 +61,7 @@ export default async function ChangelogPage({
 
   return (
     <Container className="mt-6 w-full">
-      <StaffHeading title={t("title")} />
+      <PageHeading title={t("title")} />
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav aria-label={t("sections")} className="lg:sticky lg:top-6">
           <Link

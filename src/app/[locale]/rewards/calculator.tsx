@@ -28,8 +28,8 @@ export default function Calculator() {
     Number(fields.gallery),
   );
   return (
-    <details className="group my-8 border-t border-gray-6">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 pt-5 text-lg font-semibold hover:text-blue-11">
+    <details data-tone="quiet" className="card group my-5 !block">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xl font-bold hover:text-[var(--link)]">
         {t("title")}{" "}
         <ChevronDownIcon className="size-5 group-open:rotate-180" />
       </summary>
@@ -58,7 +58,10 @@ export default function Calculator() {
           );
         })}
       </div>
-      <div className="mt-5 rounded-3 bg-blue-2 p-3 text-sm" aria-live="polite">
+      <div
+        className="mt-5 rounded-xl bg-[var(--page)] p-3 text-sm"
+        aria-live="polite"
+      >
         {result ? (
           <table className="w-full text-right tabular-nums">
             <thead className="text-gray-11">

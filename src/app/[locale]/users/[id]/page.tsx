@@ -1,4 +1,4 @@
-import StaffHeading from "../../orders/heading";
+import { PageHeading, Status } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
@@ -55,9 +55,20 @@ const UserEditPage = async ({
   );
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading
+      <PageHeading
         title={user.name || user.email || t("edit")}
         back={{ href: "/users", label: t("title") }}
+        status={
+          <Status>
+            {t(
+              user.role === "admin"
+                ? "admin"
+                : professional
+                  ? "professional"
+                  : "customer",
+            )}
+          </Status>
+        }
       />
       <UserForm
         key={id}

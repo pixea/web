@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import type { Locales } from "@/i18n/locales";
 import { sendsMail } from "@/shop/mail";
@@ -113,7 +113,8 @@ export default function PendingMail({
                   staff: mail.staff,
                   tried: mail.tried,
                 })}
-                className="grid max-w-lg gap-3 rounded-4 border border-gray-6 p-4 text-sm [overflow-wrap:anywhere]"
+                data-tone="note"
+                className="card max-w-lg text-sm [overflow-wrap:anywhere]"
               >
                 <div>{heading}</div>
                 <p className="font-semibold">
@@ -142,7 +143,7 @@ export default function PendingMail({
                     {sk ? "Výsledok overenia" : "Provider result"}
                   </FieldLabel>
                   <select
-                    className="w-full min-w-0 rounded-3 border border-gray-7 px-2 py-2 text-base font-normal bg-panel-solid"
+                    className="input font-normal"
                     name="provider"
                     required
                     defaultValue=""
@@ -162,14 +163,9 @@ export default function PendingMail({
                     </option>
                   </select>
                 </label>
-                <Button
-                  className="justify-self-start"
-                  size="3"
-                  variant="soft"
-                  type="submit"
-                >
+                <Action className="justify-self-end" type="submit">
                   {sk ? "Potvrdiť a pokračovať" : "Confirm and resume"}
-                </Button>
+                </Action>
               </form>
             </li>
           );

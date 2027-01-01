@@ -1,5 +1,6 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { AlertDialog } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition, type ComponentProps } from "react";
@@ -63,7 +64,7 @@ export default function DetailsForm({
       {...props}
     />
   );
-  const group = "panel grid content-start gap-4 sm:p-6";
+  const group = "card !gap-4 sm:!p-6";
 
   return (
     <>
@@ -104,7 +105,7 @@ export default function DetailsForm({
         )}
         <div className="grid gap-5 lg:grid-cols-2">
           <section className={group}>
-            <h2 className="text-xl font-bold">{t("contact")}</h2>
+            <h2>{t("contact")}</h2>
             {input("email", t("email"), {
               type: "email",
               maxLength: 254,
@@ -112,7 +113,7 @@ export default function DetailsForm({
             {input("phone", t("phone"), { type: "tel", maxLength: 24 })}
           </section>
           <section className={group}>
-            <h2 className="text-xl font-bold">{t("store")}</h2>
+            <h2>{t("store")}</h2>
             {input("shop.street", t("street"))}
             <div className="grid grid-cols-[7rem_1fr] gap-3">
               {input("shop.zip", t("zip"), { inputMode: "numeric" })}
@@ -121,7 +122,7 @@ export default function DetailsForm({
           </section>
         </div>
         <section className={group}>
-          <h2 className="text-xl font-bold">{t("company")}</h2>
+          <h2>{t("company")}</h2>
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-10">
             <div className="grid content-start gap-4">
               {input("seller.name", t("name"))}
@@ -149,14 +150,10 @@ export default function DetailsForm({
             </div>
           </div>
         </section>
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="submit"
-            className="btn btn-main"
-            disabled={pending || !available}
-          >
+        <div className="flex flex-row-reverse flex-wrap items-center gap-4">
+          <Action type="submit" kind="main" disabled={pending || !available}>
             {t("review")}
-          </button>
+          </Action>
           {message && (
             <p role="status" className="font-medium">
               {t(message as "unchanged" | "retry")}
@@ -221,17 +218,17 @@ export default function DetailsForm({
             )}
             <div className="flex flex-wrap justify-end gap-3">
               <AlertDialog.Cancel>
-                <button type="button" className="btn" disabled={pending}>
+                <Action type="button" disabled={pending}>
                   {t("cancel")}
-                </button>
+                </Action>
               </AlertDialog.Cancel>
-              <button
+              <Action
                 type="submit"
-                className="btn btn-main"
+                kind="main"
                 disabled={pending || typed.trim().toLowerCase() !== word}
               >
                 {t("save")}
-              </button>
+              </Action>
             </div>
           </form>
         </AlertDialog.Content>

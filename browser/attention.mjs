@@ -131,7 +131,7 @@ test("staff action list separates missing checks and removes only resolved items
       .first()
       .click();
     await admin.waitForURL(origin + href);
-    const jobs = admin.locator("main ul.border-y li");
+    const jobs = admin.locator("main li.card");
     assert.equal(await jobs.count(), 4);
     assert.equal(await jobs.first().locator("time").count(), 2);
     assert.deepEqual(
@@ -210,7 +210,7 @@ test("staff action list separates missing checks and removes only resolved items
     .bind(hoursAgo(24))
     .run();
   await admin.reload();
-  assert.equal(await admin.locator("main ul.border-y li").count(), 2);
+  assert.equal(await admin.locator("main li.card").count(), 2);
   await shot("elapsed-390");
   await db
     .prepare(`UPDATE "order" SET cancelledAt=? WHERE id='A'`)

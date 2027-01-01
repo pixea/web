@@ -1,5 +1,6 @@
-import { ArrowLeftIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
-import { Badge, Button, Container } from "@radix-ui/themes";
+import { Action, PageHeading, Status } from "@/components/workspace-ui";
+import { ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { Container } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
@@ -17,7 +18,6 @@ import { queuedMail, type Queued } from "@/shop/outbox";
 import { inboxEnabled } from "@/shop/support-mail";
 import { openTickets, ticketPage, tickets } from "@/shop/tickets";
 import PendingMail from "../[id]/pending-mail";
-import StaffHeading from "../heading";
 import OrderMessages from "../order-messages";
 import { DirectMail, Thread, Unmatched } from "./inbox";
 import Mailbox from "./mailbox";
@@ -50,17 +50,13 @@ async function OrderTicket({ id, locale }: { id: string; locale: Locales }) {
           <h2 className="text-xl font-semibold">
             {(sk ? "Objednávka #" : "Order #") + order.reference}
           </h2>
-          <Badge
-            size="2"
-            color={order.cancelledAt ? "red" : undefined}
-            highContrast
-          >
+          <Status tone={order.cancelledAt ? "danger" : "quiet"}>
             {order.cancelledAt
               ? sk
                 ? "Zrušená"
                 : "Cancelled"
               : copy[locale].status[order.status]}
-          </Badge>
+          </Status>
           <Link
             prefetch={false}
             href={{ pathname: "/orders/[id]", params: { id } }}
@@ -126,36 +122,31 @@ export default async function Messages({
   ];
   const frame = (children: ReactNode) => (
     <Container className="w-full" mt="5">
-      <StaffHeading title={sk ? "Správy" : "Messages"}>
+      <PageHeading title={sk ? "Správy" : "Messages"}>
         {!detail && view !== "sent" && (
-          <Button size="3" asChild>
+          <Action kind="main" asChild>
             <Link
               prefetch={false}
               href={{ pathname: path, query: { write: "1" } }}
             >
-              <PencilSquareIcon className="size-5" />
               {sk ? "Nová správa" : "New message"}
             </Link>
-          </Button>
+          </Action>
         )}
-      </StaffHeading>
+      </PageHeading>
       {detail ? (
         <Link prefetch={false} href={path} className="text-link mt-2 gap-1.5">
           <ArrowLeftIcon aria-hidden className="size-4" />
           {sk ? "Všetky správy" : "All messages"}
         </Link>
       ) : (
-        <nav
-          aria-label={sk ? "Správy" : "Messages"}
-          className="mt-4 flex overflow-x-auto sm:gap-2 border-b border-[var(--line)]"
-        >
+        <nav aria-label={sk ? "Správy" : "Messages"} className="tabs mt-4">
           {tabs.map(([key, label, target, count]) => (
             <Link
               key={key}
               prefetch={false}
               href={{ pathname: path, query: target }}
               aria-current={key === view ? "page" : undefined}
-              className="flex min-h-12 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-2 font-medium text-[var(--muted)] -outline-offset-2 hover:text-[var(--ink)] aria-[current=page]:border-[var(--link)] aria-[current=page]:text-[var(--link)]"
             >
               {label}
               {count ? " · " + count : ""}

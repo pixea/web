@@ -1,7 +1,7 @@
+import { PageHeading } from "@/components/workspace-ui";
 import { enabled } from "@/shop/corrections/records";
 import { LiveRefresh } from "@/components/live-refresh";
 import OrderSearch from "./search";
-import StaffHeading from "./heading";
 import { Container } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
@@ -47,12 +47,9 @@ export default async function OrdersPage({
   return (
     <Container className="w-full" mt="5">
       <LiveRefresh />
-      <StaffHeading title={t.title} />
+      <PageHeading title={t.title} />
       <OrderSearch locale={locale}>
-        <nav
-          aria-label={t.title}
-          className="mt-4 flex gap-7 border-b border-gray-6"
-        >
+        <nav aria-label={t.title} className="tabs mt-4">
           {[false, true].map((value) => (
             <Link
               key={String(value)}
@@ -62,7 +59,6 @@ export default async function OrdersPage({
               }}
               aria-current={value === history ? "page" : undefined}
               prefetch={false}
-              className="py-3 font-medium text-gray-11 hover:text-blue-11 aria-[current=page]:border-b-2 aria-[current=page]:border-blue-9 aria-[current=page]:text-blue-11"
             >
               {value ? t.history : t.pending}
             </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
 import { useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { review } from "@/shop/moderation";
@@ -23,7 +23,7 @@ export default function Form({
   const sk = useLocale() === "sk";
   const t = useTranslations("Feedback");
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} className="grid gap-3">
       {excerpt ? (
         <blockquote className="border-l-2 border-blue-8 pl-4 [overflow-wrap:anywhere]">
           {excerpt}
@@ -38,7 +38,7 @@ export default function Form({
             name="excerpt"
             defaultValue={response}
             rows={3}
-            className="rounded-3 border border-gray-7 px-3 py-2 text-base"
+            className="input"
           />
         </label>
       )}
@@ -47,29 +47,21 @@ export default function Form({
           {t(error)}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-row-reverse flex-wrap gap-3">
         {!excerpt && (
-          <Button
+          <Action
+            kind="main"
             disabled={pending}
-            size="3"
             type="submit"
             name="action"
             value="publish"
           >
             {t("publish")}
-          </Button>
+          </Action>
         )}
-        <Button
-          disabled={pending}
-          size="3"
-          type="submit"
-          variant="soft"
-          color="gray"
-          name="action"
-          value="hide"
-        >
+        <Action disabled={pending} type="submit" name="action" value="hide">
           {t(excerpt ? "hide" : "skip")}
-        </Button>
+        </Action>
       </div>
     </form>
   );

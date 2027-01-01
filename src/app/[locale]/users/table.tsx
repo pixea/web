@@ -5,7 +5,8 @@ import { Records, RecordActions, RecordDates } from "../orders/records";
 import { useTranslations } from "next-intl";
 
 import { User } from "@/db/schema";
-import { accountRoles, RoleBadges } from "@/components/account-role";
+import { accountRoles } from "@/components/account-role";
+import { Status } from "@/components/workspace-ui";
 import { useActionToast } from "@/components/toast/toast";
 
 import { deleteUserAction } from "./actions";
@@ -18,6 +19,7 @@ type Row = Pick<
 
 const UsersTable = ({ users }: { users: Row[] }) => {
   const t = useTranslations("Users");
+  const header = useTranslations("Header.role");
 
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteUserAction,
@@ -54,11 +56,11 @@ const UsersTable = ({ users }: { users: Row[] }) => {
               )}
             </td>
             <td className="text-right sm:text-left">
-              <span className="inline-flex flex-wrap justify-end gap-1.5 sm:justify-start">
-                <RoleBadges
-                  roles={accountRoles(user.role, !!user.photographer)}
-                />
-              </span>
+              <Status>
+                {accountRoles(user.role, !!user.photographer)
+                  .map((role) => header(role))
+                  .join(" · ")}
+              </Status>
               {!user.verified && (
                 <span className="mt-1 block text-gray-11">
                   {t("unverified")}

@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
 import { conversation, orderMail } from "@/shop/conversation";
@@ -59,9 +59,9 @@ export default async function OrderMessages({
       )}
       {latest && (
         <form action={markRead.bind(null, order.id, latest)}>
-          <Button type="submit" size="3" variant="soft">
+          <Action type="submit">
             {sk ? "Označiť ako vybavené" : "Mark resolved"}
-          </Button>
+          </Action>
         </form>
       )}
       {!order.cancelledAt && (

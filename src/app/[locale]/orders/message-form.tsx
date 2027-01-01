@@ -1,7 +1,7 @@
 "use client";
 
-import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
-import { Button, TextArea } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
+import { TextArea } from "@radix-ui/themes";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { FieldLabel } from "@/components/field-label";
 import { useToast } from "@/components/toast/toast";
@@ -139,15 +139,15 @@ export default function MessageForm({
         <p className="min-w-0 text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
           {sk ? "Komu" : "To"}: {email}
         </p>
-        <Button
+        <Action
+          kind="main"
           type="submit"
-          size="3"
+          className="ml-auto"
           loading={pending}
           disabled={!text.trim()}
         >
-          <PaperAirplaneIcon aria-hidden className="size-4" />
           {sk ? "Odoslať správu" : "Send message"}
-        </Button>
+        </Action>
       </div>
     </form>
   );

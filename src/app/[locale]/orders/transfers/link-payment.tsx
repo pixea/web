@@ -1,7 +1,8 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition, useEffect } from "react";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Link } from "@/i18n/navigation";
 import { money } from "@/shop/copy";
@@ -51,7 +52,7 @@ export default function LinkPayment({
   }, [ref, id, sk]);
   return (
     <details className="peer group mt-4 border-b border-gray-6 pb-3">
-      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 font-semibold text-blue-11 hover:underline">
+      <summary className="disclose btn btn-quiet">
         {sk ? "Priradiť k objednávke" : "Link to order"}
         <ChevronDownIcon className="size-4 group-open:rotate-180" aria-hidden />
       </summary>
@@ -118,10 +119,10 @@ export default function LinkPayment({
                 maxLength={500}
               />
             </label>
-            <Button
-              size="3"
+            <Action
+              kind="main"
               type="button"
-              className="justify-self-start"
+              className="justify-self-end"
               loading={pending}
               onClick={() =>
                 start(async () => {
@@ -142,7 +143,7 @@ export default function LinkPayment({
               }
             >
               {sk ? "Priradiť a označiť ako uhradenú" : "Link and mark as paid"}
-            </Button>
+            </Action>
           </>
         )}
       </div>

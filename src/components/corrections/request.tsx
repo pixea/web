@@ -1,8 +1,9 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useState } from "react";
-import { Button, TextArea } from "@radix-ui/themes";
+import { TextArea } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import { requestCorrection } from "@/shop/corrections/actions";
 import type { Snapshot } from "@/shop/model";
@@ -58,10 +59,8 @@ export default function Request({
     }
   }
   return (
-    <details>
-      <summary className="cursor-pointer font-medium text-blue-11 py-2">
-        {t("request")}
-      </summary>
+    <details className="card !block">
+      <summary className="disclose btn btn-quiet">{t("request")}</summary>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -114,33 +113,25 @@ export default function Request({
             );
           })}
           <div className="flex flex-wrap gap-3">
-            <Button
-              size="3"
-              type="button"
-              variant="soft"
-              onClick={() => setTargets([...targets, ""])}
-            >
+            <Action type="button" onClick={() => setTargets([...targets, ""])}>
               {t("another")}
-            </Button>
+            </Action>
             {targets.length > 1 && (
-              <Button
-                size="3"
+              <Action
                 type="button"
-                variant="soft"
-                color="gray"
                 onClick={() => setTargets(targets.slice(0, -1))}
               >
                 {t("undo")}
-              </Button>
+              </Action>
             )}
-            <Button
-              size="3"
+            <Action
+              kind="main"
               className="sm:ml-auto"
               loading={busy}
               type="submit"
             >
               {t("send")}
-            </Button>
+            </Action>
           </div>
           {failed && <p role="alert">{t("error")}</p>}
         </fieldset>

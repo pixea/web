@@ -1,11 +1,8 @@
 "use client";
 
-import { AlertDialog, Button, TextArea } from "@radix-ui/themes";
-import {
-  ArrowUturnLeftIcon,
-  CheckIcon,
-  PaperAirplaneIcon,
-} from "@heroicons/react/24/outline";
+import { Action } from "@/components/workspace-ui";
+import { AlertDialog, TextArea } from "@radix-ui/themes";
+import { CheckIcon } from "@heroicons/react/24/outline";
 import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { useToast } from "@/components/toast/toast";
 import type { Locales } from "@/i18n/locales";
@@ -84,9 +81,7 @@ export default function StatusSwitcher({
 
   return (
     <div className="grid gap-3">
-      <h2 className="text-lg font-semibold">
-        {sk ? "Stav objednávky" : "Order status"}
-      </h2>
+      <h2>{sk ? "Stav objednávky" : "Order status"}</h2>
       <ol className="grid gap-1">
         {sequence.map((step, i) => {
           const done = i < position || current === "delivered";
@@ -135,7 +130,8 @@ export default function StatusSwitcher({
       {held && (
         <div
           role="status"
-          className="grid gap-3 rounded-xl border border-[var(--edge)] bg-[var(--page)] p-3 text-[0.9375rem]"
+          data-tone="task"
+          className="card !rounded-xl !p-3 text-[0.9375rem]"
         >
           <p>
             {sends
@@ -146,11 +142,9 @@ export default function StatusSwitcher({
                 ? "Zmenu môžete vrátiť. Testovací web e-maily neposiela."
                 : "You can undo the change. This test site doesn’t send emails."}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
+          <div className="flex flex-wrap justify-end gap-2">
+            <Action
               type="button"
-              size="3"
-              variant="outline"
               disabled={pending}
               onClick={() =>
                 run(
@@ -163,14 +157,11 @@ export default function StatusSwitcher({
                 )
               }
             >
-              <ArrowUturnLeftIcon aria-hidden className="size-4" />
               {sk ? "Vrátiť späť" : "Undo"}
-            </Button>
+            </Action>
             {sends && (
-              <Button
+              <Action
                 type="button"
-                size="3"
-                variant="soft"
                 disabled={pending}
                 onClick={() =>
                   run(
@@ -182,9 +173,8 @@ export default function StatusSwitcher({
                   )
                 }
               >
-                <PaperAirplaneIcon aria-hidden className="size-4" />
                 {sk ? "Odoslať hneď" : "Send now"}
-              </Button>
+              </Action>
             )}
           </div>
         </div>
@@ -231,13 +221,11 @@ export default function StatusSwitcher({
             </label>
             <div className="flex flex-wrap justify-end gap-3">
               <AlertDialog.Cancel>
-                <Button type="button" size="3" variant="soft" color="gray">
-                  {sk ? "Zrušiť" : "Cancel"}
-                </Button>
+                <Action type="button">{sk ? "Zrušiť" : "Cancel"}</Action>
               </AlertDialog.Cancel>
-              <Button type="submit" size="3">
+              <Action kind="main" type="submit">
                 {sk ? "Zmeniť stav" : "Change status"}
-              </Button>
+              </Action>
             </div>
           </form>
         </AlertDialog.Content>

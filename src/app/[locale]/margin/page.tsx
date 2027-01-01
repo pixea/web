@@ -1,6 +1,6 @@
+import { Action, PageHeading } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
-import StaffHeading from "../orders/heading";
-import { Button, Container, Heading } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -12,8 +12,7 @@ import { money } from "@/shop/copy";
 import { margin, marginReport, pageSize, type MarginRow } from "@/shop/margin";
 import { staff } from "@/shop/staff-labels";
 
-const fieldClass =
-  "h-11 min-w-0 max-w-full rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal";
+const fieldClass = "input min-w-0 font-normal";
 
 export default async function MarginPage({
   searchParams,
@@ -173,7 +172,7 @@ export default async function MarginPage({
   );
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")} />
+      <PageHeading title={t("title")} />
       <p className="mt-2 text-sm text-gray-11">{t("scope")}</p>
       <form className="my-6 grid grid-cols-2 items-end gap-3 text-sm font-medium sm:grid-cols-[1fr_1fr_1.5fr_auto]">
         {view !== "all" && <input type="hidden" name={view} value="1" />}
@@ -209,9 +208,9 @@ export default async function MarginPage({
               )}
           </select>
         </label>
-        <Button className="max-[370px]:col-span-2" size="3" type="submit">
+        <Action className="max-[370px]:col-span-2" type="submit">
           {t("apply")}
-        </Button>
+        </Action>
       </form>
       {!report ? (
         <p role="alert">{t("invalid")}</p>
@@ -228,13 +227,15 @@ export default async function MarginPage({
                 </p>
               )}
               {report.total.unmatched > 0 && (
-                <p className="py-2 text-sm text-yellow-12">{t("mismatch")}</p>
+                <p className="py-2 text-sm text-[var(--warn)]">
+                  {t("mismatch")}
+                </p>
               )}
               {(report.total.revenue === null ||
                 (!filter?.product &&
                   report.products.some((p) => p.revenue === null))) &&
                 !report.total.unmatched && (
-                  <p className="py-2 text-sm text-yellow-12">
+                  <p className="py-2 text-sm text-[var(--warn)]">
                     {t("allocation")}
                   </p>
                 )}
@@ -243,7 +244,10 @@ export default async function MarginPage({
             <p>{t("emptySales")}</p>
           )}
           {report.waste.jobs > 0 && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-3 bg-gray-2 px-3 py-3">
+            <div
+              data-tone="waste"
+              className="card mt-5 !flex flex-wrap items-center justify-between"
+            >
               <div>
                 <strong>
                   {t("waste")} · {money(report.waste.actual, locale)}
@@ -254,7 +258,7 @@ export default async function MarginPage({
                 <Link
                   prefetch={false}
                   href={link(1, "waste")}
-                  className="inline-flex min-h-10 items-center text-sm font-medium text-blue-11 hover:underline"
+                  className="text-link"
                 >
                   {t("viewWaste", { count: report.waste.jobs })}
                 </Link>
@@ -264,23 +268,23 @@ export default async function MarginPage({
           {(report.total.items > 0 || view !== "all") && (
             <>
               <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-2">
-                <Heading as="h2" size="5">
+                <h2>
                   {report.showWaste
                     ? t("cancelled")
                     : report.missing
                       ? t("incompleteOrders")
                       : s.title}
-                </Heading>
+                </h2>
                 {(view !== "all" ||
                   report.total.items > report.total.recorded) && (
-                  <Button asChild size="3" variant="soft">
+                  <Action asChild>
                     <Link
                       prefetch={false}
                       href={link(1, view === "all" ? "missing" : "all")}
                     >
                       {t(view !== "all" ? "allOrders" : "incompleteOrders")}
                     </Link>
-                  </Button>
+                  </Action>
                 )}
               </div>
               {report.showWaste ? (

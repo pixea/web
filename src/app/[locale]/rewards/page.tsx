@@ -1,4 +1,4 @@
-import StaffHeading from "../orders/heading";
+import { PageHeading } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
@@ -21,7 +21,7 @@ export default async function RewardsPage() {
   const t = await getTranslations("Rewards");
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")} />
+      <PageHeading title={t("title")} />
       <PolicyForm
         revision={policy?.revision ?? 0}
         rates={policy?.rates ?? []}

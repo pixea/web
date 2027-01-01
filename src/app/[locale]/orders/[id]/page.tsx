@@ -1,3 +1,4 @@
+import { Action, Card, PageHeading, Status } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { credited } from "@/shop/invoices/ledger";
 import Documents from "@/components/invoices/documents";
@@ -5,17 +6,13 @@ import { cancelOrder, holdOrder } from "@/shop/production";
 import getDb from "@/db";
 import { printCrop } from "@/utils/photo-fit";
 import CorrectionPanel from "@/components/corrections/panel";
-import StaffHeading from "../heading";
 import {
   ArrowDownTrayIcon,
   CheckCircleIcon,
   EnvelopeIcon,
   PhoneIcon,
-  PhotoIcon,
-  CreditCardIcon,
-  TruckIcon,
 } from "@heroicons/react/24/outline";
-import { Badge, Button, Callout, Heading, TextArea } from "@radix-ui/themes";
+import { TextArea } from "@radix-ui/themes";
 import {
   PrintPreview,
   PrintReview,
@@ -136,51 +133,52 @@ export default async function OrderPage({
     : originals.filter((file) => missing.has(file.key));
   const canDownload = !expired && !missing.size && fitsZip(entries);
   const archive = canDownload && (
-    <Button size="3" asChild>
-      <a href={download + "?archive=1&locale=" + locale}>
-        <ArrowDownTrayIcon className="size-5" />
-        {t.download}
-      </a>
-    </Button>
+    <Action kind="main" asChild>
+      <a href={download + "?archive=1&locale=" + locale}>{t.download}</a>
+    </Action>
   );
   return (
     <div className="my-5 w-full max-w-[1136px]">
-      <StaffHeading
+      <PageHeading
         back={{ href: "/orders", label: t.title }}
         title={labels.order + " #" + order.reference}
+        status={
+          <Status
+            tone={
+              order.cancelledAt
+                ? "danger"
+                : order.status === "new"
+                  ? "info"
+                  : order.status === "delivered"
+                    ? "ok"
+                    : "quiet"
+            }
+          >
+            {order.cancelledAt
+              ? sk
+                ? "Zrušená"
+                : "Cancelled"
+              : labels.status[order.status]}
+          </Status>
+        }
       >
         {!corrections.length && archive}
-      </StaffHeading>
+      </PageHeading>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-11">
         <time dateTime={order.created}>
           {date.format(new Date(order.created))}
         </time>
-        <Badge
-          size="2"
-          color={order.cancelledAt ? "red" : undefined}
-          highContrast
-        >
-          {order.cancelledAt
-            ? sk
-              ? "Zrušená"
-              : "Cancelled"
-            : labels.status[order.status]}
-        </Badge>
         <Link
           prefetch={false}
           href={{
             pathname: "/orders/messages",
             query: { ticket: id },
           }}
-          className="inline-flex items-center gap-1 py-1 font-medium text-blue-11 hover:underline"
+          className="text-link"
         >
-          <EnvelopeIcon className="size-4" />
           {sk ? "Správy" : "Messages"}
         </Link>
-        <a
-          href="#delivery"
-          className="py-1 font-medium text-blue-11 hover:underline md:hidden"
-        >
+        <a href="#delivery" className="text-link md:hidden">
           {labels.delivery} · {labels.payment}
         </a>
       </div>
@@ -195,8 +193,8 @@ export default async function OrderPage({
         </p>
       ) : null}
       {!expired && !canDownload && (
-        <Callout.Root role="alert" color="red" highContrast mt="4">
-          <Callout.Text>
+        <Card role="alert" tone="danger" className="mt-4">
+          <div className="font-medium">
             {missing.size ? t.partial : t.large}
             {unavailable.length > 0 && (
               <span className="mt-1 grid max-h-40 overflow-auto">
@@ -212,28 +210,26 @@ export default async function OrderPage({
                 ))}
               </span>
             )}
-          </Callout.Text>
-        </Callout.Root>
+          </div>
+        </Card>
       )}
       {!order.cancelledAt && !expired && (
         <CorrectionPanel order={order} staff records={corrections} />
       )}
       {corrections.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-6 pt-5">
-          <Heading as="h2" size="6">
-            {sk ? "Pôvodná objednávka" : "Accepted order"}
-          </Heading>
+          <h2>{sk ? "Pôvodná objednávka" : "Accepted order"}</h2>
           {archive}
         </div>
       )}
-      <div className="my-6 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
+      <div className="my-5 grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_22rem]">
         <PrintReview prints={prints} missing={t.missing}>
           {lines.map((line, i) => (
-            <section key={line.item.id} className="border-b border-gray-6 py-6">
+            <section key={line.item.id} className="card mb-5 !block">
               <div className="flex items-start justify-between gap-2">
-                <Heading as="h2" size="5" className="min-w-0 break-words">
+                <h2 className="min-w-0 break-words">
                   {i + 1}. {line.name[locale]}
-                </Heading>
+                </h2>
                 <strong className="whitespace-nowrap">
                   {money(line.beforeReward ?? line.cents, locale)}
                 </strong>
@@ -354,14 +350,9 @@ export default async function OrderPage({
             </dd>
           </dl>
         </PrintReview>
-        <aside
-          id="delivery"
-          className="min-w-0 scroll-mt-24 space-y-5 rounded-4 bg-gray-2 p-5"
-        >
-          <section>
-            <Heading as="h2" size="4" className="flex items-center gap-2">
-              <TruckIcon className="size-5" /> {labels[checkout.delivery]}
-            </Heading>
+        <aside id="delivery" className="grid min-w-0 scroll-mt-24 gap-5">
+          <section className="card !block">
+            <h2>{labels[checkout.delivery]}</h2>
             {checkout.delivery !== "personal" && checkout.recipient && (
               <p>{checkout.recipient}</p>
             )}
@@ -394,9 +385,8 @@ export default async function OrderPage({
               <PhoneIcon className="size-4 shrink-0" /> {checkout.phone}
             </a>
           </section>
-          <section className="border-t border-gray-6 pt-5">
-            <Heading as="h2" size="4" className="flex items-center gap-2">
-              <CreditCardIcon className="size-5" />{" "}
+          <section className="card !block">
+            <h2 className="flex items-center gap-2">
               {checkout.delivery === "personal" &&
               checkout.payment === "collection"
                 ? labels.payAtPickup
@@ -404,7 +394,7 @@ export default async function OrderPage({
               <span className="ml-auto whitespace-nowrap">
                 {!adjusted && money(order.settledCents ?? order.total, locale)}
               </span>
-            </Heading>
+            </h2>
             {checkout.payment === "transfer" && (
               <p className="mt-2 text-sm text-gray-11">
                 {labels.reference} {order.reference}
@@ -439,20 +429,15 @@ export default async function OrderPage({
           </section>
           <Documents order={order} locale={locale} staff />
           <Fulfilment order={order} pendingCorrection={pendingCorrection} />
-          <form
-            action={toggleHold}
-            className="grid justify-items-start gap-3 border-t border-gray-6 pt-5"
-          >
-            <Heading as="h2" size="4" className="flex items-center gap-2">
-              <PhotoIcon className="size-5" /> {sk ? "Fotografie" : "Photos"}
-            </Heading>
+          <form action={toggleHold} className="card justify-items-start">
+            <h2>{sk ? "Fotografie" : "Photos"}</h2>
             {order.photoExpires &&
               !expired &&
               !order.photoHold &&
               order.photoExpires <= new Date().getTime() + 7 * 86400000 && (
-                <Badge size="2" color="orange" highContrast>
+                <Status tone="warn">
                   {sk ? "Čoskoro sa vymažú" : "Deleted soon"}
-                </Badge>
+                </Status>
               )}
             <p>
               {order.photoHold
@@ -475,7 +460,7 @@ export default async function OrderPage({
             </p>
             {(!expired ||
               order.photoExpires! > new Date().getTime() - 7 * 86400000) && (
-              <Button type="submit" size="3" variant="soft">
+              <Action type="submit">
                 {order.photoHold
                   ? sk
                     ? "Zapnúť automatické vymazanie"
@@ -483,7 +468,7 @@ export default async function OrderPage({
                   : sk
                     ? "Nevymazávať fotky"
                     : "Keep the photos"}
-              </Button>
+              </Action>
             )}
             {!order.photoHold && !expired && (
               <p className="text-sm text-gray-11">
@@ -497,13 +482,13 @@ export default async function OrderPage({
             order.status === "new" &&
             !order.paid &&
             !pendingCorrection && (
-              <details className="border-t border-gray-6 pt-3">
-                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center font-medium text-red-11 hover:underline">
+              <details className="card !block">
+                <summary className="disclose btn btn-quiet !text-[var(--danger)]">
                   {sk ? "Zaznamenať zrušenie" : "Record cancellation"}
                 </summary>
                 <form
                   action={recordCancellation}
-                  className="grid justify-items-start gap-3 pt-2"
+                  className="grid justify-items-start gap-3 pt-4"
                 >
                   <label className="flex min-h-11 items-center gap-3">
                     <input
@@ -532,11 +517,11 @@ export default async function OrderPage({
                       maxLength={2000}
                     />
                   </label>
-                  <Button type="submit" size="3" color="red" highContrast>
+                  <Action kind="danger" type="submit">
                     {sk
                       ? "Zrušiť a poslať e-mail"
                       : "Cancel and email customer"}
-                  </Button>
+                  </Action>
                 </form>
               </details>
             )}

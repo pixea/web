@@ -1,3 +1,4 @@
+import { PageHeading } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { reviewLimit, reviewQueue } from "@/shop/feedback";
-import StaffHeading from "../heading";
 import { staff } from "@/shop/staff-labels";
 import Form from "./form";
 
@@ -34,15 +34,12 @@ export default async function ReviewPage({
   });
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")} />
+      <PageHeading title={t("title")} />
       {results.some((r) => !r.excerpt) && (
         <p className="mt-3 text-sm text-gray-11">{t("instructions")}</p>
       )}
       {results.slice(0, reviewLimit).map((row) => (
-        <section
-          key={row.orderId + ":" + row.revision}
-          className="space-y-2 border-b border-gray-6 py-5"
-        >
+        <section key={row.orderId + ":" + row.revision} className="card mt-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-11">
             <Link
               className="inline-flex min-h-10 items-center text-base font-medium text-blue-11 hover:underline"

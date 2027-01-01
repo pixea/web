@@ -1,7 +1,8 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useActionState, useState } from "react";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { useToastAfter } from "@/components/toast/toast";
 import { saveStudio } from "@/studios/brand";
 
@@ -45,8 +46,8 @@ export default function Studio({
     };
   });
   return (
-    <details className="mt-8 border-t border-gray-6 pt-5">
-      <summary className="cursor-pointer text-blue-11">
+    <details className="card my-8 !block">
+      <summary className="cursor-pointer text-xl font-bold hover:text-[var(--link)]">
         {sk ? "Nastavenia štúdia" : "Studio settings"}
       </summary>
       <form action={submit} className="grid gap-4 mt-4">
@@ -117,9 +118,9 @@ export default function Studio({
             {sk ? "Odobrať logo" : "Remove logo"}
           </label>
         )}
-        <Button loading={pending} className="justify-self-start">
+        <Action kind="main" loading={pending} className="justify-self-end">
           {sk ? "Uložiť" : "Save"}
-        </Button>
+        </Action>
       </form>
     </details>
   );

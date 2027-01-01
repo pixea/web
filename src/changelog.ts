@@ -26,6 +26,36 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.6.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "app",
+        kind: "improved",
+        sk: "Tlačidlá, nadpisy a karty vyzerajú v celej administrácii rovnako. Modré tlačidlo je vždy hlavný krok.",
+        en: "Buttons, headings and cards look the same across the admin. The blue button is always the main step.",
+      },
+      {
+        area: "app",
+        kind: "improved",
+        sk: "Farebný štítok majú len veci, ktoré niekto musí riešiť. Ostatné stavy sú obyčajný text.",
+        en: "Only things somebody has to act on get a coloured label. Other states are plain text.",
+      },
+      {
+        area: "finance",
+        kind: "improved",
+        sk: "Odpad má v Marži vlastnú oranžovú kartu.",
+        en: "Waste has its own orange card in Margin.",
+      },
+      {
+        area: "galleries",
+        kind: "improved",
+        sk: "Stav galérie je hneď vedľa jej názvu a tlačidlá sú všade rovnaké.",
+        en: "A gallery's state is right beside its name and buttons look the same everywhere.",
+      },
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2027-01-01",
     changes: [

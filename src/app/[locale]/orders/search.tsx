@@ -1,10 +1,11 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { useState, useTransition, type ReactNode } from "react";
 import {
   MagnifyingGlassIcon,
   ChevronRightIcon,
 } from "@heroicons/react/24/outline";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { EMAIL, whole } from "@/shop/contact";
@@ -65,10 +66,10 @@ export function SearchBox({
           if (!e.target.value && value) run("");
         }}
       />
-      <Button size="3" variant="soft" type="submit" loading={busy}>
+      <Action type="submit" loading={busy}>
         <MagnifyingGlassIcon className="size-5" />
         <span className="max-sm:sr-only">{sk ? "Hľadať" : "Search"}</span>
-      </Button>
+      </Action>
     </form>
   );
 }
@@ -114,15 +115,14 @@ export default function OrderSearch({
       ) : (
         <div className="mt-4">
           {pick && address && !rows.length && (
-            <Button
+            <Action
               className="max-w-full"
-              variant="soft"
               type="button"
               onClick={() => pick({ email: query, locale })}
             >
               {sk ? "Napísať na" : "Write to"}{" "}
               <span className="truncate">{query}</span>
-            </Button>
+            </Action>
           )}
           <p className="mt-3 text-sm text-gray-11" role="status">
             {rows.length ? (
@@ -210,27 +210,19 @@ export default function OrderSearch({
           </ol>
           <div className="flex justify-between gap-3 pt-2">
             {page > 0 && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => search(query, page - 1)}
-              >
+              <Action type="button" onClick={() => search(query, page - 1)}>
                 {sk ? "Predchádzajúce" : "Previous"}
-              </Button>
+              </Action>
             )}
             {query && (
-              <Button variant="ghost" type="button" onClick={() => search("")}>
+              <Action type="button" onClick={() => search("")}>
                 {sk ? "Zrušiť hľadanie" : "Clear search"}
-              </Button>
+              </Action>
             )}
             {rows.length > 10 && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => search(query, page + 1)}
-              >
+              <Action type="button" onClick={() => search(query, page + 1)}>
                 {sk ? "Ďalšie" : "Next"}
-              </Button>
+              </Action>
             )}
           </div>
         </div>

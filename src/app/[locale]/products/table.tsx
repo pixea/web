@@ -1,8 +1,8 @@
 "use client";
 
+import { Status } from "@/components/workspace-ui";
 import { useActionState } from "react";
 import Image from "next/image";
-import { Badge } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import type { Product } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
@@ -60,13 +60,9 @@ export default function ProductsTable({ products }: { products: Row[] }) {
               </div>
             </td>
             <td className="text-right sm:text-left">
-              <Badge
-                highContrast
-                size="2"
-                color={p.status === "active" ? "green" : "gray"}
-              >
+              <Status tone={p.status === "active" ? "ok" : "quiet"}>
                 {t(p.status)}
-              </Badge>
+              </Status>
             </td>
             <RecordDates created={p.created} updated={p.updated} />
             <RecordActions

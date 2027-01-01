@@ -1,5 +1,6 @@
+import { Action, PageHeading } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
-import { Container, Heading, Button, TextField } from "@radix-ui/themes";
+import { Container, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import getDb from "@/db";
@@ -19,13 +20,8 @@ export default async function GalleriesPage() {
   const sk = locale === "sk";
   return (
     <Container className="w-full mt-6">
-      <Heading as="h1" size="7">
-        {sk ? "Moje galérie" : "My galleries"}
-      </Heading>
-      <form
-        className="mt-6 grid gap-5 rounded-xl border border-gray-6 p-5"
-        action={createGallery}
-      >
+      <PageHeading title={sk ? "Moje galérie" : "My galleries"} />
+      <form className="card mt-6 !gap-5" action={createGallery}>
         <label className="grid min-w-0 grow gap-2 font-medium">
           <FieldLabel required>
             {sk ? "Názov novej galérie" : "New gallery name"}
@@ -40,11 +36,11 @@ export default async function GalleriesPage() {
           />
         </label>
         <Expiration sk={sk} />
-        <Button className="justify-self-start" size="3" type="submit">
+        <Action kind="main" className="justify-self-end" type="submit">
           {sk ? "Vytvoriť" : "Create gallery"}
-        </Button>
+        </Action>
       </form>
-      <ul className="mt-6 divide-y divide-gray-6">
+      <ul className="mt-5 divide-y divide-gray-6">
         {list.map((gallery) =>
           gallery.status === "expired" ? (
             <li

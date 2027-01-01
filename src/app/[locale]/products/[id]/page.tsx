@@ -1,5 +1,5 @@
-import StaffHeading from "../../orders/heading";
-import { Badge, Container } from "@radix-ui/themes";
+import { PageHeading, Status } from "@/components/workspace-ui";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
@@ -57,20 +57,18 @@ const ProductEditPage = async ({
 
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading
+      <PageHeading
         title={product?.name?.[locale as Locales] || t("new")}
         back={{ href: "/products", label: t("title") }}
-      >
-        {product && (
-          <Badge
-            highContrast
-            size="2"
-            color={product.status === "active" ? "green" : "gray"}
-          >
-            {t(product.status)}
-          </Badge>
-        )}
-      </StaffHeading>
+
+        status={
+          product && (
+            <Status tone={product.status === "active" ? "ok" : "quiet"}>
+              {t(product.status)}
+            </Status>
+          )
+        }
+      />
 
       <ProductForm
         enableDrafts={Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)}

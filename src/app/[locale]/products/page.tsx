@@ -1,8 +1,7 @@
+import { Action, PageHeading } from "@/components/workspace-ui";
 import { Link } from "@/i18n/navigation";
-import { PlusIcon } from "@heroicons/react/24/solid";
-import StaffHeading from "../orders/heading";
 import { productImage } from "@/lib/catalog";
-import { Button, Container } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import ProductsTable from "./table";
 import getDb from "@/db";
@@ -35,17 +34,16 @@ const ProductsPage = async () => {
 
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")}>
-        <Button asChild color="blue" variant="solid" size="3">
+      <PageHeading title={t("title")}>
+        <Action kind="main" asChild>
           <Link
             href={{ pathname: "/products/[id]", params: { id: "new" } }}
             className="flex items-center gap-1.5"
           >
-            <PlusIcon className="size-4" />
             {t("add")}
           </Link>
-        </Button>
-      </StaffHeading>
+        </Action>
+      </PageHeading>
       <ProductsTable
         products={products.map((p) => ({ ...p, image: productImage(p.image) }))}
       />

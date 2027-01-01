@@ -1,8 +1,9 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { startTransition, useActionState, useState } from "react";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import type { User } from "@/db/schema";
 import { saveUserAction } from "../actions";
@@ -77,8 +78,8 @@ export default function UserForm({
     >
       <input type="hidden" name="id" value={user.id} />
       <input type="hidden" name="updated" value={user.updated} />
-      <fieldset disabled={pending} className="grid gap-4 xs:grid-cols-2">
-        <legend className="mb-3 text-lg font-semibold">{auth("basic")}</legend>
+      <fieldset disabled={pending} className="card !gap-4 xs:grid-cols-2">
+        <legend>{auth("basic")}</legend>
         {field("name", auth("name"), user.name)}
         <div className="grid content-start gap-1.5">
           <label className="contents" htmlFor="role">
@@ -88,7 +89,7 @@ export default function UserForm({
             id="role"
             value={role}
             onChange={(event) => setRole(event.target.value as typeof role)}
-            className="h-10 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal"
+            className="input font-normal"
           >
             <option value="customer">{t("customer")}</option>
             <option value="professional" disabled={!verified && !professional}>
@@ -118,10 +119,8 @@ export default function UserForm({
         {field("email", t("email"), user.email, "email")}
         {field("phone", auth("phone"), user.phone, "tel")}
       </fieldset>
-      <fieldset disabled={pending} className="grid gap-4 xs:grid-cols-2">
-        <legend className="mb-3 w-full border-t border-gray-6 pt-5 text-lg font-semibold">
-          {auth("address.title")}
-        </legend>
+      <fieldset disabled={pending} className="card !gap-4 xs:grid-cols-2">
+        <legend>{auth("address.title")}</legend>
         {field("street", auth("address.street"), user.address?.street)}
         {field(
           "additional",
@@ -137,7 +136,7 @@ export default function UserForm({
           <select
             name="country"
             defaultValue={user.address?.country ?? ""}
-            className="h-10 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal"
+            className="input font-normal"
           >
             <option value="">{auth("address.country.none")}</option>
             {user.address?.country &&
@@ -154,31 +153,29 @@ export default function UserForm({
           </select>
         </label>
       </fieldset>
-      <fieldset disabled={pending} className="grid gap-4 xs:grid-cols-2">
-        <legend className="mb-3 w-full border-t border-gray-6 pt-5 text-lg font-semibold">
-          {t("company")}
-        </legend>
+      <fieldset disabled={pending} className="card !gap-4 xs:grid-cols-2">
+        <legend>{t("company")}</legend>
         {field("company", auth("company.name"), user.company)}
         {field("companyId", auth("company.id"), user.companyId)}
         {field("taxId", auth("company.taxId"), user.taxId)}
         {field("vatId", auth("company.vatId"), user.vatId)}
       </fieldset>
-      <details className="border-t border-gray-6 pt-4">
+      <details className="px-5">
         <summary className="mb-3 cursor-pointer text-blue-11">
           {t("image")}
         </summary>
         {field("image", "URL", user.image)}
       </details>
-      <div className="flex items-center justify-between gap-4 border-t border-gray-6 pt-5">
+      <div className="flex items-center justify-between gap-4">
         <span
           role={state.result === "error" ? "alert" : "status"}
           className="text-red-12"
         >
           {!changed && !pending && state.result === "error" && t(state.message)}
         </span>
-        <Button type="submit" size="3" disabled={saved} loading={pending}>
+        <Action kind="main" type="submit" disabled={saved} loading={pending}>
           {t(saved ? "saved" : "save")}
-        </Button>
+        </Action>
       </div>
     </form>
   );

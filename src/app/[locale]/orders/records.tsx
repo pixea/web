@@ -1,12 +1,9 @@
 "use client";
 
+import { Action, IconAction } from "@/components/workspace-ui";
 import { useState, type ReactNode } from "react";
-import { AlertDialog, Button, IconButton, TextField } from "@radix-ui/themes";
-import {
-  MagnifyingGlassIcon,
-  PencilIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+import { AlertDialog, TextField } from "@radix-ui/themes";
+import { MagnifyingGlassIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 
@@ -126,25 +123,18 @@ export function RecordActions({
   const t = useTranslations("Records");
   return (
     <td>
-      <div className="flex items-center justify-end gap-1">
-        <Button size={{ initial: "3", sm: "2" }} variant="soft" asChild>
+      <div className="flex items-center justify-end gap-2">
+        <Action asChild>
           <Link href={href} prefetch={false}>
-            <PencilIcon className="size-4" /> {t("edit")}
+            {" "}
+            {t("edit")}
           </Link>
-        </Button>
+        </Action>
         <AlertDialog.Root>
           <AlertDialog.Trigger>
-            <IconButton
-              size={{ initial: "3", sm: "2" }}
-              variant="ghost"
-              color="gray"
-              className="!m-0 hover:!text-red-12"
-              aria-label={t("delete")}
-              title={t("delete")}
-              disabled={pending}
-            >
+            <IconAction label={t("delete")} danger disabled={pending}>
               <TrashIcon className="size-[18px]" />
-            </IconButton>
+            </IconAction>
           </AlertDialog.Trigger>
           <AlertDialog.Content maxWidth="400px">
             <AlertDialog.Title className="break-words">
@@ -154,13 +144,11 @@ export function RecordActions({
             <form action={remove} className="mt-6 flex justify-end gap-3">
               <input type="hidden" name="id" value={href.params.id} />
               <AlertDialog.Cancel>
-                <Button type="button" color="gray" variant="soft">
-                  {t("cancel")}
-                </Button>
+                <Action type="button">{t("cancel")}</Action>
               </AlertDialog.Cancel>
-              <Button type="submit" color="red" highContrast loading={pending}>
+              <Action kind="danger" type="submit" loading={pending}>
                 {t("delete")}
-              </Button>
+              </Action>
             </form>
           </AlertDialog.Content>
         </AlertDialog.Root>

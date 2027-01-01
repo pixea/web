@@ -7,6 +7,7 @@
 @import "./_themes/yellow.css";
 @import "@pixea/brand/dist/brand.css";
 @import "../components/shop/shop.css";
+@import "../components/workspace.css";
 @import "../components/shop/print-3d.css";
 @import "../components/shop/home.css";
 @import "../components/shop/product.css";

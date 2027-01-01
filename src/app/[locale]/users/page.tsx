@@ -1,4 +1,4 @@
-import StaffHeading from "../orders/heading";
+import { PageHeading } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import UsersTable from "./table";
@@ -35,7 +35,7 @@ const UsersPage = async () => {
 
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")} />
+      <PageHeading title={t("title")} />
       <UsersTable users={users} />
     </Container>
   );

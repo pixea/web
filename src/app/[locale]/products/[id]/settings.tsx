@@ -1,13 +1,13 @@
 "use client";
 
+import { Action, IconAction } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import {
-  PlusIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
-import { Button, IconButton, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import {
   productSchema,
@@ -81,47 +81,32 @@ function RowActions<T>({
     onChange(next);
   }
   return (
-    <div className="flex items-center gap-0.5">
-      <IconButton
-        size="3"
+    <div className="flex items-center gap-1.5">
+      <IconAction
         type="button"
-        aria-label={t("up")}
-        title={t("up")}
-        color="gray"
-        variant="ghost"
-        className="!m-0 !box-border !size-10"
+        label={t("up")}
         disabled={index === 0}
         onClick={() => move(-1)}
       >
         <ArrowUpIcon className="size-4" />
-      </IconButton>
-      <IconButton
-        size="3"
+      </IconAction>
+      <IconAction
         type="button"
-        aria-label={t("down")}
-        title={t("down")}
-        color="gray"
-        variant="ghost"
-        className="!m-0 !box-border !size-10"
+        label={t("down")}
         disabled={index === items.length - 1}
         onClick={() => move(1)}
       >
         <ArrowDownIcon className="size-4" />
-      </IconButton>
-      <IconButton
-        size="3"
+      </IconAction>
+      <IconAction
         type="button"
-        aria-label={t("remove")}
-        title={t("remove")}
-        color="red"
-        highContrast
-        variant="ghost"
-        className="!m-0 !box-border !size-10"
+        label={t("remove")}
+        danger
         disabled={keepOne && items.length === 1}
         onClick={() => onChange(items.filter((_, i) => i !== index))}
       >
         <TrashIcon className="size-4" />
-      </IconButton>
+      </IconAction>
     </div>
   );
 }
@@ -178,15 +163,12 @@ function Choices({
           </div>
         </fieldset>
       ))}
-      <Button
+      <Action
         type="button"
-        size="3"
-        variant="soft"
         onClick={() => setOptions([...field.options, newChoice()])}
       >
-        <PlusIcon className="size-4" />
         {t("addChoice")}
-      </Button>
+      </Action>
     </>
   );
 }
@@ -242,10 +224,10 @@ export default function Settings({
   }
 
   return (
-    <div className="max-w-3xl space-y-9 [&_input[type=checkbox]]:size-[18px] [&_input[type=checkbox]]:accent-blue-9 [&_input]:scroll-mt-32">
+    <div className="max-w-3xl space-y-5 [&_input[type=checkbox]]:size-[18px] [&_input[type=checkbox]]:accent-blue-9 [&_input]:scroll-mt-32">
       {creating && (
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">{products(product.status)}</h2>
+        <section className="card">
+          <h2>{products(product.status)}</h2>
           <Names
             label={products("name")}
             value={product.name}
@@ -281,8 +263,8 @@ export default function Settings({
           </label>
         </section>
       )}
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">{t("sizes")}</h2>
+      <section className="card">
+        <h2>{t("sizes")}</h2>
         {sizes.map((size, index) => (
           <fieldset
             key={index}
@@ -348,27 +330,21 @@ export default function Settings({
             </div>
           </fieldset>
         ))}
-        <Button
+        <Action
           type="button"
-          size="3"
-          variant="soft"
           onClick={() => setSizes([...sizes, { dimensions: [0, 0] }])}
         >
-          <PlusIcon className="size-4" />
           {t("addSize")}
-        </Button>
+        </Action>
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">{t("questions")}</h2>
+      <section className="card">
+        <h2>{t("questions")}</h2>
         {questions.map((field, index) => {
           const setQuestion = (next: Question) =>
             setQuestions(questions.with(index, next));
           return (
-            <fieldset
-              key={field.id}
-              className="min-w-0 space-y-4 rounded-4 border border-gray-6 p-4 sm:p-5"
-            >
+            <fieldset key={field.id} className="card">
               <legend className="sr-only">
                 {t("question")} {index + 1}
               </legend>
@@ -427,22 +403,12 @@ export default function Settings({
           );
         })}
         <div className="flex flex-wrap gap-3">
-          <Button
-            type="button"
-            size="3"
-            variant="soft"
-            onClick={() => addQuestion("radio-card")}
-          >
+          <Action type="button" onClick={() => addQuestion("radio-card")}>
             {t("addQuestion")}
-          </Button>
-          <Button
-            type="button"
-            size="3"
-            variant="soft"
-            onClick={() => addQuestion("textarea")}
-          >
+          </Action>
+          <Action type="button" onClick={() => addQuestion("textarea")}>
             {t("addText")}
-          </Button>
+          </Action>
         </div>
       </section>
     </div>

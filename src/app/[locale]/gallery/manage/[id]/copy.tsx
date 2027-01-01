@@ -1,6 +1,7 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
-import { Button, TextArea, TextField } from "@radix-ui/themes";
+import { TextArea, TextField } from "@radix-ui/themes";
 import { useState } from "react";
 import { useToast } from "@/components/toast/toast";
 
@@ -44,9 +45,9 @@ export default function CopyLink({
           onFocus={(event) => event.target.select()}
         />
       </label>
-      <Button size="3" className="mt-3" onClick={() => copy(link)}>
+      <Action kind="main" className="mt-3" onClick={() => copy(link)}>
         {sk ? "Kopírovať odkaz" : "Copy link"}
-      </Button>
+      </Action>
       <details className="mt-3">
         <summary className="cursor-pointer text-blue-11">
           <FieldLabel required={false}>
@@ -74,8 +75,7 @@ export default function CopyLink({
             {sk ? "Pridať dátum skončenia platnosti" : "Include expiry date"}
           </label>
         )}
-        <Button
-          variant="soft"
+        <Action
           onClick={() =>
             copy(
               [text.trim(), includeDate && deadline, link]
@@ -85,7 +85,7 @@ export default function CopyLink({
           }
         >
           {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
-        </Button>
+        </Action>
       </details>
     </div>
   );

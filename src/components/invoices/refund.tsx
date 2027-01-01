@@ -1,10 +1,10 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import {
-  ArrowUturnLeftIcon,
   ClockIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
@@ -120,34 +120,30 @@ export default function RefundForm({
             : "Sign the payment in the Fio app to release it."}
         </p>
         {alert}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
+        <div className="flex flex-row-reverse flex-wrap items-center gap-2">
+          <Action
+            kind="main"
             type="button"
-            size="3"
             loading={pending}
             onClick={() => run({ action: "submit", id })}
           >
             {sk ? "Odoslať do Fio na podpis" : "Send to Fio for approval"}
-          </Button>
-          <button
+          </Action>
+          <Action
             type="button"
-            className="min-h-11 cursor-pointer px-2 text-blue-11 hover:underline"
             disabled={pending}
             onClick={() => run({ action: "discard", id })}
           >
             {sk ? "Zrušiť návrh" : "Discard draft"}
-          </button>
+          </Action>
         </div>
       </div>
     );
   return (
     <details data-refund="">
-      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 font-medium text-blue-11 hover:underline">
-        <ArrowUturnLeftIcon className="size-4" aria-hidden />
-        {title}
-      </summary>
+      <summary className="disclose btn btn-quiet">{title}</summary>
       <form
-        className="grid gap-3 pb-3 pt-1"
+        className="grid gap-3 py-3"
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -191,15 +187,9 @@ export default function RefundForm({
             : "Verify the name and IBAN directly with the customer."}
         </p>
         {alert}
-        <Button
-          size="3"
-          className="justify-self-start"
-          variant="soft"
-          type="submit"
-          loading={pending}
-        >
+        <Action className="justify-self-end" type="submit" loading={pending}>
           {sk ? "Skontrolovať návrh" : "Review draft"}
-        </Button>
+        </Action>
       </form>
     </details>
   );

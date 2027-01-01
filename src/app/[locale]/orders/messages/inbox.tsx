@@ -1,5 +1,5 @@
+import { Action } from "@/components/workspace-ui";
 import { threadRows } from "@/shop/support-reads";
-import { Button } from "@radix-ui/themes";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -35,9 +35,9 @@ export async function Thread({ locale, id }: { locale: Locales; id: string }) {
   const pending = results.filter((item) => item.staff && item.pending);
   const resolveButton = last.pending === 1 && (
     <form action={resolve.bind(null, last.id)}>
-      <Button type="submit" variant="soft">
+      <Action type="submit">
         {sk ? "Označiť ako vybavené" : "Mark resolved"}
-      </Button>
+      </Action>
     </form>
   );
   return (
@@ -183,9 +183,9 @@ export async function Unmatched({
         <p className="font-medium">{sk ? "Vybavené" : "Resolved"}</p>
       ) : (
         <form action={reviewed.bind(null, id)}>
-          <Button type="submit" size="3" variant="soft">
+          <Action type="submit">
             {sk ? "Označiť ako vybavené" : "Mark resolved"}
-          </Button>
+          </Action>
         </form>
       )}
     </section>

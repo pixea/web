@@ -1,7 +1,8 @@
+import { Action, PageHeading } from "@/components/workspace-ui";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { Button, Container } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -14,7 +15,6 @@ import {
   validPeriod,
   zone,
 } from "@/shop/accounting/month";
-import StaffHeading from "../heading";
 import Download from "./download";
 import Month from "./month";
 
@@ -74,17 +74,12 @@ export default async function Accounting({
   const older = revision !== current.revision;
   return (
     <Container className="my-5 w-full">
-      <StaffHeading title={sk ? "Účtovníctvo" : "Accounting"} />
+      <PageHeading title={sk ? "Účtovníctvo" : "Accounting"} />
       <nav
         className="mt-6 flex items-center gap-2"
         aria-label={sk ? "Výber mesiaca" : "Select month"}
       >
-        <Button
-          size="3"
-          variant="soft"
-          asChild
-          disabled={!validPeriod(earlier)}
-        >
+        <Action asChild disabled={!validPeriod(earlier)}>
           {validPeriod(earlier) ? (
             <Link
               prefetch={false}
@@ -98,7 +93,7 @@ export default async function Accounting({
               <ChevronLeftIcon className="size-5" />
             </span>
           )}
-        </Button>
+        </Action>
         <Month
           key={period}
           period={period}
@@ -106,7 +101,7 @@ export default async function Accounting({
           latest={DateTime.now().setZone(zone).toFormat("yyyy-MM")}
         />
         {validPeriod(later) ? (
-          <Button size="3" variant="soft" asChild>
+          <Action asChild>
             <Link
               prefetch={false}
               aria-label={sk ? "Ďalší mesiac" : "Next month"}
@@ -114,27 +109,22 @@ export default async function Accounting({
             >
               <ChevronRightIcon className="size-5" />
             </Link>
-          </Button>
+          </Action>
         ) : (
-          <Button
-            disabled
-            size="3"
-            variant="soft"
-            aria-label={sk ? "Ďalší mesiac" : "Next month"}
-          >
+          <Action disabled aria-label={sk ? "Ďalší mesiac" : "Next month"}>
             <ChevronRightIcon className="size-5" />
-          </Button>
+          </Action>
         )}
       </nav>
       {older && (
-        <p className="mt-4 rounded-3 bg-yellow-3 p-3">
+        <p data-tone="note" className="card mt-4 !block">
           {sk ? "Uložená verzia. " : "Saved version. "}
           <Link className="text-link" href={url(period)}>
             {sk ? "Aktuálny prehľad" : "Latest figures"}
           </Link>
         </p>
       )}
-      <dl className="mt-5 divide-y divide-gray-6 tabular-nums">
+      <dl className="card mt-5 !gap-0 divide-y divide-gray-6 !py-2 tabular-nums">
         {rows.map(([label, value]) => (
           <div
             key={label}
@@ -169,14 +159,17 @@ export default async function Accounting({
       {exceptions.length > 0 && (
         <Link
           href="/orders/attention"
-          className="mb-4 block font-medium text-yellow-11 underline underline-offset-4"
+          className="mb-4 block font-medium text-[var(--link)] underline underline-offset-4"
         >
           {sk ? "Prevody na kontrolu" : "Transfers for review"} ·{" "}
           {exceptions.length}
         </Link>
       )}
       {balances.length || exceptions.length ? (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-4 bg-gray-3 p-4">
+        <div
+          data-tone="quiet"
+          className="card mt-5 !flex flex-wrap items-center justify-between !gap-4"
+        >
           <div>
             <p className="font-semibold">{pdf} PDF · 5 CSV</p>
             <p className="mt-1 text-sm text-gray-11">

@@ -31,7 +31,11 @@ export default async function Materials({
   const missing = rows.some(({ actual, estimate }) => !actual && !estimate);
   const pending = rows.some(({ actual, estimate }) => !actual && estimate);
   return (
-    <details id="materials" className="mb-6 border-t border-gray-6 pt-2">
+    <details
+      id="materials"
+      data-tone="quiet"
+      className="card mb-6 !block !py-2"
+    >
       <summary className="cursor-pointer py-3 marker:text-blue-11 hover:text-blue-11">
         <h2 className="inline text-lg font-semibold">{t("summary")}</h2>
         {known.length > 0 && (

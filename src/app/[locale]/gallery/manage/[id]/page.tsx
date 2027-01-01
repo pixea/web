@@ -1,9 +1,9 @@
+import { Action, PageHeading, Status } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
-import { Button, Container, Heading, TextField } from "@radix-ui/themes";
+import { Container, TextField } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { capacity } from "@/studios/delivery";
@@ -36,21 +36,19 @@ export default async function Manager({
   const change = manage.bind(null, id, gallery.revision);
   return (
     <Container className="w-full mt-5">
-      <Link
-        href="/gallery/manage"
-        className="text-sm text-blue-11 hover:underline"
-      >
-        ← {sk ? "Moje galérie" : "My galleries"}
-      </Link>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <Heading as="h1" size="7">
-          {gallery.title}
-        </Heading>
-        <span className="text-sm text-gray-11">
-          {key ? (sk ? "Zdieľaná" : "Shared") : sk ? "Súkromná" : "Private"} ·{" "}
-          {photos.length} / {capacity}
-        </span>
-      </div>
+      <PageHeading
+        back={{
+          href: "/gallery/manage",
+          label: sk ? "Moje galérie" : "My galleries",
+        }}
+        title={gallery.title}
+        status={
+          <Status tone={key ? "ok" : "quiet"}>
+            {key ? (sk ? "Zdieľaná" : "Shared") : sk ? "Súkromná" : "Private"} ·{" "}
+            {photos.length} / {capacity}
+          </Status>
+        }
+      />
       {gallery.expiresAt ? (
         <form
           action={change}
@@ -76,9 +74,9 @@ export default async function Manager({
                 required
               />
             </label>
-            <Button name="operation" value="extend" variant="soft">
+            <Action name="operation" value="extend">
               {sk ? "Predĺžiť" : "Extend"}
-            </Button>
+            </Action>
           </div>
         </form>
       ) : (
@@ -89,7 +87,7 @@ export default async function Manager({
       )}
       {!key && (
         <details className="mt-2">
-          <summary className="cursor-pointer py-1 text-sm text-blue-11">
+          <summary className="disclose btn btn-quiet">
             {sk ? "Premenovať" : "Rename"}
           </summary>
           <form className="mt-2 flex items-end gap-2" action={change}>
@@ -103,13 +101,13 @@ export default async function Manager({
                 required
               />
             </label>
-            <Button type="submit" name="operation" value="rename">
+            <Action kind="main" type="submit" name="operation" value="rename">
               {sk ? "Uložiť" : "Save"}
-            </Button>
+            </Action>
           </form>
         </details>
       )}
-      <section className="my-5 border-y border-gray-6 py-5">
+      <section className="card my-5">
         {key ? (
           <>
             <CopyLink
@@ -135,14 +133,20 @@ export default async function Manager({
               <Upload
                 id={id}
                 remaining={capacity - rows.length}
+                first={!photos.length}
                 pending={pending.map((photo) => photo.id)}
                 sk={sk}
               />
               {!!photos.length && !pending.length && (
                 <form action={change}>
-                  <Button size="3" name="operation" value="share" type="submit">
+                  <Action
+                    kind="main"
+                    name="operation"
+                    value="share"
+                    type="submit"
+                  >
                     {sk ? "Vytvoriť odkaz" : "Create private link"}
-                  </Button>
+                  </Action>
                 </form>
               )}
             </div>
@@ -157,15 +161,9 @@ export default async function Manager({
                   >
                     <input type="hidden" name="photo" value={photo.id} />
                     <span className="break-all text-sm">{photo.name}</span>
-                    <Button
-                      size="1"
-                      variant="soft"
-                      name="operation"
-                      value="remove"
-                      color="red"
-                    >
+                    <Action kind="danger" name="operation" value="remove">
                       {sk ? "Zrušiť" : "Cancel"}
-                    </Button>
+                    </Action>
                   </form>
                 ))}
               </div>
@@ -201,14 +199,9 @@ export default async function Manager({
                       {sk ? "Titulná fotka" : "Cover"}
                     </span>
                   ) : (
-                    <Button
-                      variant="soft"
-                      type="submit"
-                      name="operation"
-                      value="cover"
-                    >
+                    <Action type="submit" name="operation" value="cover">
                       {sk ? "Použiť ako titulnú" : "Set cover"}
-                    </Button>
+                    </Action>
                   )}
                   <Confirm
                     sk={sk}
