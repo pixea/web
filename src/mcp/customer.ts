@@ -1,3 +1,5 @@
+import { studioAccess } from "../db/permissions.ts";
+import { currentShipping } from "@/shop/current-shipping";
 import { deliveryDraft, exchangeDraft, favourites } from "./drafts";
 import { orderDocuments } from "./documents";
 import { z } from "zod";
@@ -25,7 +27,7 @@ import { reply } from "@/shop/reply";
 import { sendInquiry } from "@/shop/inquiry";
 import { reads, estimate, methods, pickup } from "./reads";
 import { quoteCart, personalOrder, buyer, digest } from "@/shop/orders";
-import { shipping, shippingQuote, merchant } from "@/shop/delivery";
+import { shippingQuote, merchant } from "@/shop/delivery";
 import { billing } from "@/shop/invoices/model";
 import { getShop } from "@/db/shop";
 import { addressLine, fill } from "@/lib/shop-details";
@@ -68,12 +70,13 @@ const item = { itemId: id, ...product, cartId: id };
 const order = { orderId: id };
 const configuration = orderItemSchema.shape.configuration;
 const choice = {
-  delivery: z.enum(["courier", "zbox"]),
+  delivery: z.enum(["courier", "zbox", "personal"]),
   payment: z.enum(["collection", "transfer"]),
   point: id.optional(),
 };
 const details = z.object({
   ...choice,
+  recipient: id.optional(),
   email: z.email(),
   phone: id,
   address: address.optional(),
@@ -140,7 +143,7 @@ async function checkout(
     cart.content.items?.some((i) => i.needsConfirmation)
   )
     throw new Problem("Cart changed or settings need confirmation.");
-  const cfg = required(shipping(), "Checkout unavailable.");
+  const cfg = required(await currentShipping(), "Checkout unavailable.");
   const fees = required(
     shippingQuote(cfg, a.details),
     "Check delivery, payment, email and phone.",
@@ -235,7 +238,7 @@ export const customerTools = [
     },
     "read",
     async (a, c) => {
-      const cfg = shipping();
+      const cfg = await currentShipping();
       const shop = await getShop();
       const locale = a.locale ?? c.locale;
       const policy =
@@ -250,6 +253,9 @@ export const customerTools = [
         methods: methods(cfg),
         currency: "EUR",
         courier: cfg?.courier,
+        personal: cfg?.personal,
+        locations: cfg?.locations,
+        recipientRequired: cfg?.recipientRequired,
         zbox: cfg?.zbox,
         transfer: cfg?.transfer,
         policy: policy && {
@@ -266,7 +272,7 @@ export const customerTools = [
     reads.find_pickup_points.inputSchema.shape,
     "read",
     async (a) => {
-      const result = pickup(shipping(), a);
+      const result = pickup(await currentShipping(), a);
       // Preserve the deployed array response for page-based clients.
       return a.offset === undefined ? (result?.points ?? []) : required(result);
     },
@@ -278,7 +284,12 @@ export const customerTools = [
     "read",
     async (a, c) => {
       const locale = a.locale ?? c.locale;
-      const q = estimate(await activeProducts(locale), locale, a, shipping());
+      const q = estimate(
+        await activeProducts(locale),
+        locale,
+        a,
+        await currentShipping(),
+      );
       if (!q.quote) throw new Problem(q.error);
       return {
         label: q.label,
@@ -867,7 +878,7 @@ export const customerTools = [
         galleries: (
           await db()
             .prepare(
-              "SELECT g.id,g.revision,g.title,g.expiresAt FROM gallery g JOIN galleryRecipient r ON g.id=r.galleryId AND g.share=r.invitation JOIN photographer p ON p.userId=g.photographerId WHERE r.userId=? AND p.enabled=1 AND g.host=? AND (g.expiresAt IS NULL OR g.expiresAt>?) ORDER BY g.id LIMIT 100 OFFSET ?",
+              `SELECT g.id,g.revision,g.title,g.expiresAt FROM gallery g JOIN galleryRecipient r ON g.id=r.galleryId AND g.share=r.invitation JOIN photographer p ON p.userId=g.photographerId WHERE r.userId=? AND ${studioAccess} AND g.host=? AND (g.expiresAt IS NULL OR g.expiresAt>?) ORDER BY g.id LIMIT 100 OFFSET ?`,
             )
             .bind(
               user.id,

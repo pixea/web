@@ -1,6 +1,8 @@
 # Private gallery pilot
 
-Staff approve a verified account under Users. The approval gives the owner a My galleries link in their account. It does not grant administrator access. Revoking approval stops the owner's invitations. Reapproving an account requires fresh links.
+Under **Users → Roles**, staff can combine Photographer and Admin on a single account. Everyone keeps Customer. Photographer requires a verified email and adds **My galleries** to the account menu. Admin grants back-office tools independently. Removing Photographer immediately closes every shared link for that owner. Restoring the role requires new links.
+
+Apply the additive D1 migration before releasing the updated Worker. The account role list controls access after the first role save. For existing accounts without an explicit list, Pixea reads the former admin and photographer flags. Saves keep those flags in sync during rollout. Use the role editor to change permissions so revocations and studio provisioning happen in the same transaction.
 
 A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
 
@@ -8,7 +10,25 @@ The owner chooses 1–365 days when creating a gallery. The default is 90 days f
 
 Gallery access requires the original host and a valid invitation. The secret travels in a URL fragment and is exchanged for a host-only HttpOnly session cookie. Images and ZIPs check the current grant and delivery revision again. Favourites live in session storage for one gallery revision. Stopping delivery cannot recall a downloaded file. A photo intentionally added to a private bag or accepted order remains available through that record's own authorization.
 
-An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name and logo are public there. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local tests use only localhost and its subdomains.
+An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name, logo, tagline and optional website are public there. A studio can set its accent, background tint and heading style in **My galleries → Studio settings** and preview the storefront and a gallery before saving. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local browser tests use disposable local bindings, with the branded host mapped to the test Worker.
+
+## Customer galleries
+
+Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. A small footer credits Pixea for printing and delivery. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. Clients enter the ordering interface when they open the print editor.
+
+## Studio styles
+
+The browser samples up to five colours from the logo. **Read site details** checks a public HTTPS homepage without sending anything to OpenAI. The Worker reads up to 256 KiB for the title, site name, description, theme colour, embedded styles, body style and up to four headings. It can read up to 128 KiB from one same-origin stylesheet within the same 4.5-second deadline. It ignores query strings, imports, redirects, third-party assets, scripts and images. It sends no account cookies.
+
+**Suggest 3 styles with AI** is optional. A verified photographer supplies a logo, a homepage or both. On request the Worker sends the studio name, a normalized PNG up to 280 × 96 pixels if present and selected homepage text, colours and type hints if available. The AI sees the actual logo and structured website clues. Gallery files, account data, invitations, storage keys and raw HTML stay out of the model input. If the homepage is unavailable the photographer can continue with the logo. The source label identifies which inputs were used.
+
+Pixea uses the existing Worker secret `OPENAI_API_KEY` with the OpenAI Responses API and `gpt-4.1-mini` for image input and strict JSON output. Use a separate key in each environment. Storage is disabled on the request. The Worker gives the model 20 seconds and uses the existing `ORDER_LIMIT` binding with an independent per-photographer key. It checks all three proposals for supported type, colours, distinct titles and accents, and plain text of the expected lengths. If the key or limit is missing or the model fails, manual editing and site details remain available.
+
+**Browse fonts** shows the studio name in 18 open fonts grouped by style. The AI picks three different families. An exact match from the homepage takes the first spot when available. Site analysis prefers heading rules to body copy, resolves common CSS variables and ignores standalone font declarations. It cannot see typography applied only by JavaScript. The three original presets remain under **Original**.
+
+Only the studio title and headings change. The Latin and Latin Extended subsets ship with Pixea via Fontsource. A client visiting the shop or a gallery loads only the subsets needed for the chosen family. No font service sees the visit. For a new family, update [the catalogue](../src/studios/fonts.ts), [the CSS imports](../src/studios/font-faces.ts) and [the licence notices](../public/studio-font-licenses.txt). Check its Slovak characters before adding it.
+
+Photographers can compare gallery and storefront previews, change each suggestion independently, reset the selected style, or cancel. **Apply to draft** copies only the studio name, tagline, colours and heading style. Only **Save** persists them. The permanent subdomain, website and logo are controlled separately. Suggestions stay in the tab until the source changes, another set replaces them or the page reloads.
 
 ## Local checks
 
@@ -17,12 +37,12 @@ With Node 24, installed project and browser dependencies and local Chromium, run
 ```sh
 npm run cf:check
 npm run test:cloudflare
-CHROMIUM_PATH=/usr/bin/chromium node --test browser/galleries.mjs browser/studio.mjs
+CHROMIUM_PATH=/usr/bin/chromium node --test browser/galleries.mjs browser/studio.mjs browser/brand.mjs
 node --test browser/gallery-volume.mjs
 GALLERY_FULL_SIZE=1 node --test --test-name-pattern="stream over" browser/gallery-volume.mjs
 ```
 
-Set `GALLERY_SHOTS` to a local directory for captures. The invitation field is masked. All data, sessions, storage and delivery endpoints in these scenarios are disposable.
+Set `GALLERY_SHOTS` for the gallery tests or `BRAND_SHOTS` for the full desktop and mobile role, branding and checkout walkthrough. Use a local directory for captures. The invitation field is masked. All data, sessions, storage and delivery endpoints in these scenarios are disposable.
 
 See the [share message](ux/review/10/share.png), [English count limit](ux/review/10/minimum-1280.png), [Slovak mobile selection](ux/review/10/print-390.png), [studio address](ux/review/10/studio.png) and [branded delivery](ux/review/10/branded.png).
 

@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { inboxRows, threadRows } from "@/shop/support-reads";
 import { Button } from "@radix-ui/themes";
 import { notFound } from "next/navigation";
@@ -18,7 +19,7 @@ import { Compose } from "./mailbox";
 
 async function resolve(id: string) {
   "use server";
-  if (!inboxEnabled() || (await auth())?.user.role !== "admin") return;
+  if (!inboxEnabled() || !can((await auth())?.user, "backOffice")) return;
   await markHandled(getDb().$client, id).run();
   revalidatePath("/[locale]/orders", "layout");
 }

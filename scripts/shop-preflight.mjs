@@ -1,3 +1,4 @@
+import { adminAccess } from "../src/db/permissions.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { shopDetails } from "../src/lib/shop-details.ts";
 
 export const counts = `
 SELECT
-  (SELECT count(*) FROM user WHERE role='admin' AND emailVerified IS NOT NULL AND email IS NOT NULL) staff,
+  (SELECT count(*) FROM user WHERE ${adminAccess} AND emailVerified IS NOT NULL AND email IS NOT NULL) staff,
   count(*) products,
   count(*) FILTER (WHERE coalesce(trim(json_extract(pricing,'$.formula')),'')=''
     OR coalesce(json_array_length(size,'$.options'),0)=0
@@ -47,6 +48,10 @@ export function preflight(data, read) {
   if (!env.AUTH_SECRET?.trim()) missing.push("AUTH_SECRET");
   if (!env.AUTH_RESEND_KEY?.trim()) missing.push("AUTH_RESEND_KEY");
   if (!merchant()) missing.push("transfer beneficiary and IBAN");
+  const packeta = [env.PACKETA_API_KEY, env.PACKETA_API_PASSWORD];
+  if (packeta.some(Boolean) && !packeta.every((s) => s?.trim()))
+    missing.push("Packeta credentials");
+  if (!env.PIXEA_SHIPPING) return missing;
   const config = shipping();
   if (!config) missing.push("delivery and payment methods");
   else if (

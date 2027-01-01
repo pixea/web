@@ -15,6 +15,7 @@ export async function startShop({
   fio,
   rejectMail,
   attachment,
+  studioSite,
   mcpAccessKeys,
   interpret,
   google,
@@ -108,6 +109,7 @@ export async function startShop({
         }),
         ...(drafts && { PIXEA_POLICY_DRAFTS: "1" }),
         ...(checkout && {
+          PIXEA_DELIVERY_FIXTURE: "1",
           PIXEA_SHIPPING: JSON.stringify({
             courier: { fee: 350, collection: 120 },
             zbox: { fee: 250 },
@@ -120,7 +122,9 @@ export async function startShop({
           }),
           PIXEA_IBAN: "SK5000000000000000000001",
           PIXEA_BENEFICIARY: "Test Print",
-          PIXEA_MAIL_ORIGIN: "https://shop.example.invalid",
+          PIXEA_MAIL_ORIGIN: studioSite
+            ? "https://pixea.sk"
+            : "https://shop.example.invalid",
           PIXEA_STAFF_EMAIL: "staff@example.invalid",
         }),
         ...(fio && {
@@ -130,6 +134,8 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (studioSite && new URL(request.url).origin === "https://lipa.studio")
+          return studioSite(request, Response);
         if (
           mcpAccessKeys &&
           request.url ===

@@ -918,3 +918,44 @@ textarea.input {
     animation: none;
   }
 }
+
+/* Only the studio name, selected colours and bundled type presets cross
+   the studio boundary. Maintain the shop's foreground contrast in both modes. */
+.studio-theme,
+.studio-preview {
+  --action: var(--studio-action);
+  --action-hover: var(--studio-hover);
+  --link: var(--studio-link);
+  --on-action: white;
+  --page: var(--studio-paper);
+  --surface: color-mix(in srgb, var(--page), var(--studio-accent) 6%);
+  --line: color-mix(in srgb, var(--page), var(--ink) 18%);
+  --tint: color-mix(in srgb, var(--page), var(--studio-accent) 12%);
+  --wall: var(--tint);
+  --wall-light: var(--page);
+  --blue-9: var(--action);
+  --blue-10: var(--action-hover);
+  --blue-11: var(--link);
+  --blue-contrast: var(--on-action);
+  --gray-1: var(--page);
+  --gray-2: var(--surface);
+  --gray-5: var(--line);
+  --gray-6: var(--line);
+  background-color: var(--page);
+}
+.dark .studio-theme,
+.dark .studio-preview {
+  --page: var(--studio-dark);
+  --link: var(--studio-bright);
+  --action: var(--studio-bright);
+  --action-hover: color-mix(in srgb, var(--action), white 15%);
+  --on-action: black;
+}
+.shop .studio-title,
+.shop .studio-theme h1,
+.shop.studio-theme h1 {
+  font-family: var(--studio-heading);
+  font-weight: var(--studio-weight);
+  letter-spacing: var(--studio-spacing, -0.025em);
+  overflow-wrap: anywhere;
+}

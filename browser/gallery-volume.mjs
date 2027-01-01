@@ -16,7 +16,9 @@ async function fixture(t, name, size) {
   const key = createHmac("sha256", AUTH_SECRET)
     .update(album + "." + host + "." + share)
     .digest("base64url");
-  await db.prepare("INSERT INTO user(id) VALUES ('owner')").run();
+  await db
+    .prepare("INSERT INTO user(id,emailVerified) VALUES ('owner',1)")
+    .run();
   await db
     .prepare("INSERT INTO photographer (userId,enabled) VALUES ('owner',1)")
     .run();

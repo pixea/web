@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "82ae420f-2544-4195-b180-e3f546dcb206",
+  "id": "3a568077-7a2e-4bb2-99b1-99938f45b777",
   "prevId": "54099794-c08b-4c82-86f1-ca183b54456b",
   "tables": {
     "accountingReport": {
@@ -554,6 +554,51 @@
           "value": "typeof(\"customerPrice\".\"percent\")='integer' AND \"customerPrice\".\"percent\" BETWEEN 1 AND 99"
         }
       }
+    },
+    "deliverySettings": {
+      "name": "deliverySettings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "packeta": {
+          "name": "packeta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dpd": {
+          "name": "dpd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cod": {
+          "name": "cod",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "locations": {
+          "name": "locations",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "directMail": {
       "name": "directMail",
@@ -1797,44 +1842,6 @@
         }
       }
     },
-    "mcpBeta": {
-      "name": "mcpBeta",
-      "columns": {
-        "userId": {
-          "name": "userId",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mcpBeta_userId_user_id_fk": {
-          "name": "mcpBeta_userId_user_id_fk",
-          "tableFrom": "mcpBeta",
-          "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "mcpDraft": {
       "name": "mcpDraft",
       "columns": {
@@ -2003,13 +2010,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "betaUserId": {
-          "name": "betaUserId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -2034,13 +2034,6 @@
           ],
           "isUnique": true
         },
-        "mcpGrant_beta": {
-          "name": "mcpGrant_beta",
-          "columns": [
-            "betaUserId"
-          ],
-          "isUnique": false
-        },
         "mcpGrant_owner": {
           "name": "mcpGrant_owner",
           "columns": [
@@ -2056,21 +2049,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "mcpGrant_betaUserId_mcpBeta_userId_fk": {
-          "name": "mcpGrant_betaUserId_mcpBeta_userId_fk",
-          "tableFrom": "mcpGrant",
-          "tableTo": "mcpBeta",
-          "columnsFrom": [
-            "betaUserId"
-          ],
-          "columnsTo": [
-            "userId"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -2867,6 +2846,58 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "packetaDraft": {
+      "name": "packetaDraft",
+      "columns": {
+        "orderId": {
+          "name": "orderId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created": {
+          "name": "created",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "packetaDraft_orderId_order_id_fk": {
+          "name": "packetaDraft_orderId_order_id_fk",
+          "tableFrom": "packetaDraft",
+          "tableTo": "order",
+          "columnsFrom": [
+            "orderId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

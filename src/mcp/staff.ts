@@ -1,3 +1,8 @@
+import {
+  defaults as deliveryDefaults,
+  savedDelivery,
+} from "@/shop/current-shipping";
+import { saveDelivery } from "@/shop/settings/delivery";
 import { checkDetails, saveDetails } from "@/shop/settings/actions";
 import { readSettings } from "@/shop/settings/read";
 import { fields, type Values } from "@/shop/settings/fields";
@@ -30,7 +35,8 @@ import { markHandled, inboxEnabled } from "@/shop/support-mail";
 import { settleOrder } from "@/shop/settlement";
 import { recordMaterials } from "@/shop/record-materials";
 import { printJob, missingPhotos } from "@/shop/print-job";
-import { setPhotographer } from "@/studios/actions";
+import { readRoles } from "@/db/roles";
+import { accountRoles, assignedRoles } from "@/lib/acl";
 import { saveCustomerPrice } from "@/shop/save-price";
 import { saveUserAction, deleteUserAction } from "@/shop/users";
 import {
@@ -99,13 +105,16 @@ async function changeReview(a: { orderId: string }) {
   };
 }
 const confirm = { review: changeReview };
-const getUser = async (userId: string) =>
-  required(
+const getUser = async (userId: string) => {
+  const user = required(
     await getDb().query.users.findFirst({
       columns: { cart: false },
       where: eq(users.id, userId),
     }),
   );
+  const { role, ...profile } = user;
+  return { ...profile, roles: await readRoles(getDb(), { ...user, role }) };
+};
 const getProduct = async (productId: string) =>
   required(
     await getDb().query.products.findFirst({
@@ -157,10 +166,41 @@ export const staffTools = [
       const { past, locked: fixed, ...settings } = await readSettings(db());
       return {
         ...settings,
+        delivery: (await savedDelivery()) ?? deliveryDefaults,
         lockedFields: fixed ? locked.map((key) => "seller." + key) : [],
         history: past.slice((page - 1) * 20, page * 20),
         nextPage: past.length > page * 20 ? page + 1 : null,
       };
+    },
+  ),
+  tool(
+    "save_delivery_settings",
+    "Replace Slovak shipping prices in euro cents and all free pickup locations after administrator review.",
+    {
+      packeta: z.int().min(0).max(99999),
+      dpd: z.int().min(0).max(99999),
+      cod: z.int().min(0).max(99999),
+      locations: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(1)
+            .max(160)
+            .regex(/^[^\r\n]+$/),
+        )
+        .min(1)
+        .max(50),
+    },
+    "review",
+    async (a) => {
+      const data = new FormData();
+      for (const key of ["packeta", "dpd", "cod"] as const)
+        data.set(key, (a[key] / 100).toFixed(2));
+      data.set("locations", a.locations.join("\n"));
+      if ((await saveDelivery("", data)) !== "saved")
+        throw new Problem("Check delivery prices and pickup locations.");
+      return { saved: true };
     },
   ),
   tool(
@@ -674,14 +714,15 @@ export const staffTools = [
   ),
   tool(
     "users",
-    "List accounts or inspect a specific user with professional approval and agreed prices.",
+    "List accounts or inspect a specific user with roles, studio and agreed prices.",
     { userId: id.optional(), page, search: optional },
     "read",
     async (a) => {
       if (a.userId)
         return {
           profile: await getUser(a.userId),
-          professional: await getDb().query.photographers.findFirst({
+          studio: await getDb().query.photographers.findFirst({
+            columns: { enabled: false, logo: false },
             where: eq(photographers.userId, a.userId),
           }),
           prices: await getDb().query.customerPrices.findMany({
@@ -692,20 +733,23 @@ export const staffTools = [
       return (
         await db()
           .prepare(
-            "SELECT id,name,email,role,updated FROM user WHERE instr(lower(coalesce(name,'')||' '||coalesce(email,'')),lower(?))>0 ORDER BY created DESC,id LIMIT 40 OFFSET ?",
+            "SELECT id,name,email,role,roles,updated,(SELECT enabled FROM photographer WHERE userId=user.id) legacy FROM user WHERE instr(lower(coalesce(name,'')||' '||coalesce(email,'')),lower(?))>0 ORDER BY created DESC,id LIMIT 40 OFFSET ?",
           )
           .bind(q, (a.page - 1) * 40)
-          .all()
-      ).results;
+          .all<{ role: string; roles: string | null; legacy: number }>()
+      ).results.map(({ role, roles, legacy, ...account }) => ({
+        ...account,
+        roles: assignedRoles(roles ? JSON.parse(roles) : null, role, !!legacy),
+      }));
     },
   ),
   tool(
     "save_user",
-    "Edit an account including role. Pass updated from users.",
+    "Edit an account. Pass updated and the complete roles list including customer. Photographer requires a verified email. Removing photographer permanently revokes shared gallery links.",
     {
       userId: id,
       updated: id,
-      role: z.enum(["admin", "customer"]),
+      roles: z.array(z.enum(accountRoles)).min(1).max(accountRoles.length),
       email: z.email(),
       name: optional,
       phone: optional,
@@ -723,7 +767,10 @@ export const staffTools = [
     "review",
     async (a) => {
       const u = await getUser(a.userId);
-      return saveUserAction(null, form({ ...u, ...u.address, ...a, id: u.id }));
+      const data = form({ ...u, ...u.address, ...a, id: u.id });
+      data.delete("roles");
+      a.roles.forEach((role) => data.append("roles", role));
+      return saveUserAction(null, data);
     },
     { review: async (a) => ({ previous: await getUser(a.userId), change: a }) },
   ),
@@ -734,14 +781,6 @@ export const staffTools = [
     "review",
     async (a) => deleteUserAction(null, form({ id: a.userId })),
     { review: async (a) => getUser(a.userId) },
-  ),
-  tool(
-    "approve_professional",
-    "Grant a verified user studio access or disable it and revoke gallery shares.",
-    { userId: id, enabled: z.boolean() },
-    "review",
-    async (a) => setPhotographer(a.userId, a.enabled),
-    { review: async (a) => ({ user: await getUser(a.userId), change: a }) },
   ),
   tool(
     "customer_price",

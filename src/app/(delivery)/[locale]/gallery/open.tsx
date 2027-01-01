@@ -1,9 +1,7 @@
 "use client";
-import { useLocale } from "next-intl";
 import { useEffect, useState } from "react";
 
-export default function OpenGallery() {
-  const sk = useLocale() === "sk";
+export default function OpenGallery({ sk }: { sk: boolean }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     async function open() {
@@ -31,15 +29,23 @@ export default function OpenGallery() {
     window.addEventListener("hashchange", redeem);
     return () => window.removeEventListener("hashchange", redeem);
   }, []);
+  if (failed) return <Unavailable sk={sk} />;
   return (
-    <p className="my-auto" role="status">
-      {failed
-        ? sk
-          ? "Odkaz už nefunguje. Požiadajte fotografa o nový."
-          : "This link is unavailable. Ask your photographer for a new one."
-        : sk
-          ? "Otváram galériu…"
-          : "Opening gallery…"}
+    <p className="my-auto text-center" role="status">
+      {sk ? "Otváram galériu…" : "Opening gallery…"}
     </p>
+  );
+}
+
+export function Unavailable({ sk }: { sk: boolean }) {
+  return (
+    <section className="m-auto max-w-md py-12 text-center" role="status">
+      <h1>{sk ? "Odkaz už nefunguje." : "This link is unavailable."}</h1>
+      <p className="mt-3 text-gray-11">
+        {sk
+          ? "Požiadajte fotografa o nový."
+          : "Ask your photographer for a new one."}
+      </p>
+    </section>
   );
 }

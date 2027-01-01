@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -11,7 +12,7 @@ import { messageHistory, privateText } from "@/shop/message-history";
 
 export async function history(input: string, page: number) {
   if (
-    (await auth())?.user.role !== "admin" ||
+    !can((await auth())?.user, "backOffice") ||
     typeof input !== "string" ||
     input.length > 254
   )
@@ -20,7 +21,7 @@ export async function history(input: string, page: number) {
 }
 
 export async function resolveInbound(reference: string) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const saved = await getDb()
     .$client.prepare(
       "UPDATE orderReply SET reviewed=? WHERE id=? AND body IS NULL AND reviewed IS NULL",
@@ -48,7 +49,7 @@ const draft = z.object({
 
 export async function send(input: z.input<typeof draft>) {
   if (
-    (await auth())?.user.role !== "admin" ||
+    !can((await auth())?.user, "backOffice") ||
     process.env.PIXEA_ENVIRONMENT === "preview" ||
     !process.env.AUTH_RESEND_KEY
   )

@@ -31,6 +31,7 @@
     "guestAccount": "You are not signed in.",
     "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
+      "galleries": "My galleries",
       "account": "Account",
       "orders": "Orders",
       "products": "Products",
@@ -203,6 +204,7 @@
     "sets": "Sets",
     "prints": "Prints",
     "lineTotal": "Item price",
+    "recipient": "Recipient’s full name",
     "destination": "Delivery address",
     "deliveryFee": "Delivery fee",
     "paymentFee": "Payment fee",
@@ -349,7 +351,7 @@
     "name": "Name",
     "company": "Company",
     "email": "Email",
-    "role": "Role",
+    "role": "Roles",
     "created": "Created",
     "updated": "Updated",
     "actions": "Actions",
@@ -359,7 +361,13 @@
     "delete": "Delete",
     "back": "Back",
     "save": "Save",
-    "photographer": "Photographer access",
+    "permissions": {
+      "customer": "Place orders and track purchases. Included with every account.",
+      "photographer": "Brand a studio and share private galleries with clients.",
+      "admin": "Manage the shop, orders, users and their roles."
+    },
+    "verifiedRequired": "Photographers need a verified email. Remove this role before changing the address.",
+    "revoke": "Remove Photographer and permanently disable all shared gallery links?",
     "unverified": "Email unverified",
     "saved": "Saved",
     "image": "Profile image",
@@ -527,11 +535,11 @@
     "copied": "Copied",
     "manual": "Copy the selected value manually.",
     "point": "Select a location",
-    "changePoint": "Edit Z-BOX selection",
+    "changePoint": "Edit pickup location",
     "findPoint": "Town, street or postcode",
-    "noPoints": "No Z-BOX found. Try a different street or town.",
+    "noPoints": "No location found. Try a different street or town.",
     "morePoints": "More locations",
-    "pointRemoved": "Your Z-BOX is no longer available. Choose another location or delivery method.",
+    "pointRemoved": "Your pickup location is no longer available. Choose another location or delivery method.",
     "address": "Delivery and payment",
     "agreeInvoice": "I agree to the <terms>terms and conditions</terms> and electronic delivery of my invoice. I have read the <privacy>privacy policy</privacy> and confirm my obligation to pay.",
     "printedInvoice": "You will also receive a printed copy.",
@@ -771,12 +779,12 @@
     "how": "Three steps and you’re done",
     "stepText": {
       "files": "Choose your photos, size and finish. You see the price and size straight away.",
-      "delivery": "By courier to your door in Slovakia, or to a Z-BOX.",
+      "delivery": "Local pickup, Packeta or DPD home delivery in Slovakia.",
       "check": "Check your order and the final price, then send it."
     },
     "delivery": {
       "title": "From our printer to your hands",
-      "text": "A courier brings it to your door anywhere in Slovakia, or you pick it up from a Packeta Z-BOX whenever it suits you."
+      "text": "Collect your order in person, at a Packeta pickup point or Z-BOX, or choose DPD home delivery in Slovakia."
     },
     "visit": {
       "title": "We’re happy to advise you in person",

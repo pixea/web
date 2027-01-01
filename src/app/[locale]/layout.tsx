@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Head from "next/head";
 import "@pixea/brand/fonts.css";
+import "@/studios/font-faces";
 import "../globals.css";
 import { Flex, Theme } from "@radix-ui/themes";
 import { ThemeProvider } from "next-themes";
@@ -14,6 +15,8 @@ import { LoadingBar } from "@/components/loading-bar";
 import { PullGradient } from "@/components/pull-gradient";
 import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
+import { publicStudio } from "@/studios/server";
+import { theme } from "@/studios/identity";
 import Studio from "./studio";
 import Footer from "./footer";
 import themeConfig from "../_themes/config";
@@ -41,7 +44,7 @@ export default async function RootLayout({
     notFound();
   }
 
-  const messages = await getMessages();
+  const [messages, studio] = await Promise.all([getMessages(), publicStudio()]);
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -51,7 +54,13 @@ export default async function RootLayout({
 
       <body className="bg-[var(--page)] antialiased">
         <ThemeProvider attribute="class">
-          <Theme {...themeConfig} className="shop flex flex-col">
+          <Theme
+            {...themeConfig}
+            style={studio?.name ? theme(studio) : undefined}
+            className={
+              "shop flex flex-col" + (studio?.name ? " studio-theme" : "")
+            }
+          >
             <NextIntlClientProvider messages={messages}>
               <ToastProvider>
                 {/* Pulling past the top moves this wrapper, not <body>, so
@@ -66,7 +75,7 @@ export default async function RootLayout({
                     {messages.Header.skip}
                   </a>
                   <Header />
-                  <Studio locale={locale} />
+                  <Studio locale={locale} studio={studio} />
 
                   <Flex
                     direction="column"

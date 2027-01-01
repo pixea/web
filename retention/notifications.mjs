@@ -1,3 +1,4 @@
+import { studioAccess } from "../src/db/permissions.ts";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { matchingPrices, productIds } from "../src/shop/customer-prices.ts";
 import { bestReward } from "../src/shop/rewards.ts";
@@ -59,13 +60,13 @@ export function bagStage(saved, now) {
 export const gallerySql = `
 SELECT g.id,g.expiresAt,g.ownerLocale locale,u.id recipient,u.email,'owner' kind
 FROM gallery g JOIN photographer p ON g.photographerId=p.userId JOIN user u ON u.id=p.userId
-WHERE p.enabled AND u.emailVerified IS NOT NULL AND g.share IS NOT NULL AND g.expiresAt<=?
+WHERE ${studioAccess} AND u.emailVerified IS NOT NULL AND g.share IS NOT NULL AND g.expiresAt<=?
 UNION ALL
 SELECT g.id,g.expiresAt,r.locale,u.id,u.email,'client' FROM gallery g
 JOIN photographer p ON g.photographerId=p.userId
 JOIN galleryRecipient r ON r.galleryId=g.id AND r.invitation=g.share
 JOIN user u ON u.id=r.userId
-WHERE p.enabled AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.expiresAt<=? AND g.expiresAt>?
+WHERE ${studioAccess} AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.expiresAt<=? AND g.expiresAt>?
 `;
 
 function mailKey(id) {

@@ -57,7 +57,10 @@ test("the public shop carries only the current studio identity through ordering"
     const file = crypto.randomUUID();
     const secret = crypto.randomUUID();
     const host = new URL(base).host;
-    await db.prepare("INSERT INTO user(id) VALUES (?)").bind(id).run();
+    await db
+      .prepare("INSERT INTO user(id,emailVerified) VALUES (?,1)")
+      .bind(id)
+      .run();
     await db
       .prepare(
         "INSERT INTO photographer(userId,enabled,name,slug,logo,accent) VALUES (?,1,?,?,?,'#ad3a19')",

@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { history } from "@/shop/transfer-review";
@@ -17,7 +18,7 @@ export default async function TransferReview({
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
-  if ((await auth())?.user.role !== "admin") notFound();
+  if (!can((await auth())?.user, "backOffice")) notFound();
   const { id } = await searchParams;
   if (!id || typeof id !== "string") notFound();
   const record = await getDb().query.bankMovements.findFirst({

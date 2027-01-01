@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
+import { options as studioOptions } from "../browser/studio-fixture.mjs";
 import { startShop } from "../browser/local.mjs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -84,7 +85,12 @@ test(
   async (t) => {
     const original = readFileSync("public/family.jpg");
     const downloads = [];
+    const brandRequests = [];
     const { db, origin, close, mf } = await startShop({
+      interpret(input) {
+        brandRequests.push(input);
+        return { options: studioOptions };
+      },
       pricingTests: true,
       checkout: true,
       corrections: true,
@@ -681,6 +687,7 @@ test(
     const logo = await studio.call("save_studio", {
       name: "Test Studio",
       accent: "#223344",
+      typography: "fraunces",
       pickLogo: true,
     });
     const logoForm = new FormData();
@@ -702,6 +709,27 @@ test(
       "completed",
     );
     assert.equal((await studio.call("studio")).hasLogo, true);
+    assert.equal((await studio.call("studio")).typography, "fraunces");
+    assert.ok(
+      (
+        await studio.client.callTool({
+          name: "suggest_brand",
+          arguments: { useSavedLogo: true },
+        })
+      ).isError,
+    );
+    assert.equal(brandRequests.length, 0);
+    const suggested = await studio.call("suggest_brand", {
+      ai: true,
+      useSavedLogo: true,
+    });
+    assert.equal(suggested.options.length, 3);
+    assert.equal(suggested.options[0].typography, "playfair-display");
+    assert.equal(brandRequests.length, 1);
+    assert.equal(brandRequests[0].input[0].content[1].type, "input_image");
+    assert.equal((await studio.call("studio")).name, "Test Studio");
+    assert.ok(!customer.names.includes("suggest_brand"));
+    assert.ok(!staff.names.includes("suggest_brand"));
     const share = await studio.call("manage_gallery", {
       galleryId: gallery.id,
       revision: (await studio.call("gallery", { galleryId: gallery.id }))
@@ -1166,6 +1194,10 @@ test(
     );
     const settings = await staff.call("shop_details");
     assert(settings.available);
+    assert.equal(settings.delivery.packeta, 369);
+    assert(staff.names.includes("save_delivery_settings"));
+    assert(!customer.names.includes("save_delivery_settings"));
+    assert(!studio.names.includes("save_delivery_settings"));
     const change = {
       revision: settings.revision,
       values: { ...settings.current, email: "shop@example.invalid" },

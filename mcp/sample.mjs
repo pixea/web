@@ -22,7 +22,16 @@ export function sampleGrant(audience, id = audience) {
   return {
     connectionId: "demo-" + id,
     audience,
-    user: { id, verified: true, role: id === "staff" ? "admin" : "customer" },
+    user: {
+      id,
+      verified: true,
+      roles:
+        audience === "staff"
+          ? ["customer", "admin"]
+          : audience === "professionals"
+            ? ["customer", "photographer"]
+            : ["customer"],
+    },
     scopes: {
       customer: [],
       professionals: ["galleries:read"],

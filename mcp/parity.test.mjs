@@ -22,7 +22,9 @@ const pages = files
       !p.includes("[...missing]"),
   )
   .map((p) =>
-    p.replace(/^app\/(?:\[locale\]\/)?/, "").replace(/\/?page\.tsx$/, ""),
+    p
+      .replace(/^app\/(?:\([^)]+\)\/)*(?:\[locale\]\/)?/, "")
+      .replace(/\/?page\.tsx$/, ""),
   );
 const source = (file) => readFileSync(new URL(file, root), "utf8");
 const exported = (n) =>

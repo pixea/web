@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { download } from "@/shop/download";
 import { auth } from "@/auth";
 import { getPhotos } from "@/utils/s3";
@@ -15,7 +16,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const deny = () => new Response(null, { status: 404 });
-  if ((await auth())?.user.role !== "admin") return deny();
+  if (!can((await auth())?.user, "backOffice")) return deny();
   const order = await findOrder((await params).id);
   if (
     !order ||

@@ -1,3 +1,5 @@
+import { fonts } from "../studios/fonts.ts";
+import type { AccountRole } from "@/lib/acl";
 import { sequence } from "../shop/sequence.ts";
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
@@ -42,14 +44,15 @@ const timestamps = () => ({
 const translatedColumn = () =>
   json().$type<Record<Locales, string>>().notNull().default({ en: "", sk: "" });
 
-const roles = ["customer", "admin"] as const;
+const legacyRoles = ["customer", "admin"] as const;
 const productStatuses = ["active", "draft"] as const;
 export const users = sqliteTable(
   "user",
   {
     id: id(),
     name: text(),
-    role: text({ enum: roles }).notNull().default("customer"),
+    roles: json().$type<AccountRole[]>(),
+    role: text({ enum: legacyRoles }).notNull().default("customer"),
     company: text(),
     companyId: text(),
     taxId: text(),
@@ -456,6 +459,10 @@ export const photographers = sqliteTable("photographer", {
   slug: text().unique(),
   name: text(),
   accent: text(),
+  background: text(),
+  typography: text({ enum: fonts }),
+  tagline: text(),
+  website: text(),
   logo: text(),
 });
 
@@ -830,3 +837,28 @@ export const mcpDrafts = sqliteTable(
     index("mcpDraft_expiry").on(table.expires),
   ],
 );
+
+export const deliverySettings = sqliteTable("deliverySettings", {
+  id: integer().primaryKey(),
+  packeta: integer().notNull(),
+  dpd: integer().notNull(),
+  cod: integer().notNull(),
+  locations: json().$type<string[]>().notNull(),
+});
+
+export const packetaDraft = sqliteTable("packetaDraft", {
+  orderId: text()
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  state: text().notNull(),
+  barcode: text(),
+  created: integer().notNull(),
+});
+
+export const packetaCheck = sqliteTable("packetaCheck", {
+  id: integer().primaryKey(),
+  state: text().notNull(),
+  branches: integer(),
+  boxes: integer(),
+  checkedAt: integer(),
+});

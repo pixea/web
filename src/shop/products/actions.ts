@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { products } from "@/db/schema";
@@ -22,7 +23,7 @@ import { revalidatePath } from "next/cache";
 
 export const saveProduct = async (_prevState: unknown, formData: FormData) => {
   const session = await auth();
-  if (session?.user.role !== "admin") return error("forbidden");
+  if (!can(session?.user, "backOffice")) return error("forbidden");
 
   const locale = (await getLocale()) as Locales;
   const id = formData.get("id");
@@ -100,7 +101,7 @@ export const generateProductDraftAction = async (
   void _prevState;
 
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     return { result: "error", message: "forbidden" } as const;
   }
 
@@ -216,7 +217,7 @@ export const deleteProductAction = async (
   formData: FormData,
 ) => {
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     return { result: "error", message: "forbidden" } as const;
   }
 

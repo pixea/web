@@ -153,7 +153,7 @@ test("MCP migrations preserve legacy dev grants and revocation clears reviews an
 
 test("production beta removal clears only its grants, reviews and drafts on upgrade", (t) => {
   const { db, apply } = setup(t);
-  const beta = files.findIndex((f) => f.name === "0023_mcp_beta.sql");
+  const beta = files.findIndex((f) => f.name === "0026_mcp_beta.sql");
   assert(beta > 0);
   files.slice(1, beta).forEach(apply);
   db.exec(`INSERT INTO user(id,email,emailVerified) VALUES ('buyer','tester@example.invalid',1);

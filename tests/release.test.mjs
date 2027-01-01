@@ -177,6 +177,10 @@ test("storefront promotion checks main, Access and DNS before routing and conver
     "PIXEA_VERTECO_CLIENT_SECRET",
     "PIXEA_VERTECO_MODE",
     "PIXEA_FIO_TOKEN",
+    "PACKETA_API_KEY",
+    "PACKETA_API_PASSWORD",
+    "PACKETA_SENDER",
+    "PACKETA_WEIGHT_KG",
     "PIXEA_RESEND_WEBHOOK_SECRET",
     "PIXEA_MAIL_ORIGIN",
   ]) {

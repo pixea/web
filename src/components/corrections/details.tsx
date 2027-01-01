@@ -17,7 +17,8 @@ export default function Contact({
   paid: boolean;
   update: (value: Details) => void;
 }) {
-  const labels = copy[useLocale() as Locales];
+  const locale = useLocale() as Locales;
+  const labels = copy[locale];
   const t = useTranslations("Correction");
   const delivery = config[details.delivery];
   const input =
@@ -60,6 +61,7 @@ export default function Contact({
               update({
                 ...details,
                 delivery: next,
+                point: "",
                 payment:
                   config[next]?.collection === undefined
                     ? "transfer"
@@ -67,7 +69,7 @@ export default function Contact({
               });
             }}
           >
-            {(["courier", "zbox"] as const).map(
+            {(["courier", "zbox", "personal"] as const).map(
               (mode) =>
                 config[mode] && (
                   <option
@@ -107,11 +109,31 @@ export default function Contact({
               <option value="transfer">{labels.transfer}</option>
             )}
             {delivery?.collection !== undefined && (
-              <option value="collection">{labels.collection}</option>
+              <option value="collection">
+                {details.delivery === "personal"
+                  ? labels.payAtPickup
+                  : labels.collection}
+              </option>
             )}
           </select>
         </label>
-        {details.delivery === "zbox" ? (
+        {config.recipientRequired && details.delivery !== "personal" && (
+          <label>
+            {locale === "sk"
+              ? "Meno a priezvisko príjemcu"
+              : "Recipient’s full name"}
+            <input
+              className={input}
+              required
+              maxLength={160}
+              value={details.recipient ?? ""}
+              onChange={(e) =>
+                update({ ...details, recipient: e.target.value })
+              }
+            />
+          </label>
+        )}
+        {details.delivery !== "courier" ? (
           <label>
             <FieldLabel required>{labels.point}</FieldLabel>
             {mark(details.point !== original.point)}
@@ -123,7 +145,10 @@ export default function Contact({
               }
             >
               <option value="">{labels.point}</option>
-              {config.points.map((point) => (
+              {(details.delivery === "personal"
+                ? (config.locations ?? [])
+                : config.points
+              ).map((point) => (
                 <option key={point.id} value={point.id}>
                   {point.label}
                 </option>

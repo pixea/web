@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
@@ -18,7 +19,7 @@ export default async function ReviewPage({
 }) {
   const locale = (await getLocale()) as Locales;
   const user = (await auth())?.user;
-  if (user?.role !== "admin" || !user.id) {
+  if (!can(user, "backOffice") || !user.id) {
     const path = getPathname({ locale, href: "/orders/feedback" });
     redirect("/" + locale + "/auth?" + new URLSearchParams({ redirect: path }));
   }

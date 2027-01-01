@@ -448,7 +448,7 @@ test("verified admins link Google with one email code and keep their role on ano
   await other.page.waitForURL(shop.origin + other.path);
   const user = await other.session();
   assert.equal(user.id, "staff");
-  assert.equal(user.role, "admin");
+  assert.deepEqual(user.roles, ["customer", "admin"]);
   assert.equal(shop.mail.length, 1);
 });
 
@@ -459,9 +459,11 @@ test("a promoted Gmail customer keeps the same Google login", async (t) => {
   await first.attempt(gmail);
   await first.page.waitForURL(shop.origin + first.path);
   const customer = await first.session();
-  assert.equal(customer.role, "customer");
+  assert.deepEqual(customer.roles, ["customer"]);
   await shop.db
-    .prepare("UPDATE user SET role='admin' WHERE id=?")
+    .prepare(
+      "UPDATE user SET role='admin',roles=json_array('customer','admin') WHERE id=?",
+    )
     .bind(customer.id)
     .run();
 
@@ -470,7 +472,7 @@ test("a promoted Gmail customer keeps the same Google login", async (t) => {
   await other.page.waitForURL(shop.origin + other.path);
   const admin = await other.session();
   assert.equal(admin.id, customer.id);
-  assert.equal(admin.role, "admin");
+  assert.deepEqual(admin.roles, ["customer", "admin"]);
   assert.equal(shop.mail.length, 0);
 });
 
@@ -540,7 +542,7 @@ test("new customers get one verified account without external redirects, retaine
   await page.waitForURL(shop.origin + "/en/auth");
   const user = await session();
   assert.ok(user.verified);
-  assert.equal(user.role, "customer");
+  assert.deepEqual(user.roles, ["customer"]);
   assert.equal(
     await shop.db
       .prepare("SELECT reminderLocale FROM user WHERE id=?")

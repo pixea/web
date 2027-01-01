@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -18,7 +19,7 @@ export async function recordMaterials(
   expected: MaterialRecord | null,
   entries: Material[],
 ) {
-  if ((await auth())?.user.role !== "admin") return "forbidden";
+  if (!can((await auth())?.user, "backOffice")) return "forbidden";
   if (typeof orderId !== "string" || typeof itemId !== "string")
     return "invalid";
   const record = materialRecord(itemId, entries);

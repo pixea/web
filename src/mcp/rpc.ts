@@ -21,7 +21,7 @@ const descriptor = (t: Tool, s: Audience) => ({
   annotations: {
     readOnlyHint: t.mode === "read",
     destructiveHint: t.mode !== "read",
-    openWorldHint: t.mode !== "read",
+    openWorldHint: t.mode !== "read" || t.name === "suggest_brand",
     idempotentHint: t.mode === "read",
   },
   _meta: {

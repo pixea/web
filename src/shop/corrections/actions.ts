@@ -1,12 +1,14 @@
 "use server";
+import { currentShipping } from "@/shop/current-shipping";
 
+import { can } from "@/lib/acl";
 import { z } from "zod";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { orderItemSchema, orderItemFileSchema } from "@/db/validation";
 import { activeProducts } from "@/shop/cart/editor";
 import { quoteItem } from "@/utils/pricing";
-import { shipping, shippingQuote } from "@/shop/delivery";
+import { shippingQuote } from "@/shop/delivery";
 import { digest, options } from "@/shop/orders";
 import { flush } from "@/shop/mail";
 import type { Snapshot } from "@/shop/model";
@@ -31,7 +33,7 @@ export async function requestCorrection(
   const admin = (await auth())?.user;
   if (
     !order ||
-    admin?.role !== "admin" ||
+    !can(admin, "backOffice") ||
     !admin.id ||
     order.cancelledAt ||
     order.status === "delivered"
@@ -131,7 +133,7 @@ export async function reviewCorrection(
     .safeParse(answers);
   if (!items.success || !replies.success) return { error: "invalid" } as const;
   const original = order.snapshot;
-  const config = shipping();
+  const config = await currentShipping();
   const delivery =
     config &&
     shippingQuote(

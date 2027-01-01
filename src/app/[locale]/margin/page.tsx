@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import StaffHeading from "../orders/heading";
 import { Button, Container, Heading } from "@radix-ui/themes";
@@ -28,7 +29,7 @@ export default async function MarginPage({
   }>;
 }) {
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({ locale, href: "/margin" });
     redirect("/" + locale + "/auth?" + new URLSearchParams({ redirect: path }));
   }
