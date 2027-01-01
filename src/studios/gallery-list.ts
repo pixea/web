@@ -11,7 +11,6 @@ type Database = ReturnType<typeof getDb>;
 export async function photographerProfile(db: Database, user: Viewer) {
   if (!user?.id || !can(user, "manageGalleries")) return;
   return db.query.photographers.findFirst({
-    columns: { enabled: false },
     where: and(eq(photographers.userId, user.id), activeStudio),
   });
 }

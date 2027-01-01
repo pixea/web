@@ -725,7 +725,7 @@ export const adminTools = [
         return {
           profile: await getUser(a.userId),
           studio: await getDb().query.photographers.findFirst({
-            columns: { enabled: false, logo: false },
+            columns: { logo: false },
             where: eq(photographers.userId, a.userId),
           }),
           prices: await getDb().query.customerPrices.findMany({
