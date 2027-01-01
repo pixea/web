@@ -13,7 +13,7 @@ export function skPoints(data: Point[]): Destination[] {
   return data
     .filter(
       (p) =>
-        p.country === "sk" &&
+        p.country?.toLowerCase() === "sk" &&
         String(p.displayFrontend) === "1" &&
         String(p.status?.statusId) === "1" &&
         /^\d+$/.test(String(p.id)) &&
@@ -26,16 +26,18 @@ export function skPoints(data: Point[]): Destination[] {
     }));
 }
 
+class FeedError extends Error {}
+
 async function livePoints(key: string, type: string) {
   const res = await fetch(
     "https://pickup-point.api.packeta.com/v5/" +
-      encodeURIComponent(key) +
+      encodeURIComponent(key.trim()) +
       "/" +
       type +
       "/json?country=sk&lang=sk",
-    { signal: AbortSignal.timeout(6000), redirect: "error" },
+    { signal: AbortSignal.timeout(12000), redirect: "manual" },
   );
-  if (!res.ok) throw Error("Feed unavailable");
+  if (!res.ok) throw new FeedError(type + "-http-" + res.status);
   return skPoints(await res.json<Point[]>());
 }
 
@@ -177,7 +179,7 @@ export async function runPacketa(env: Env) {
         method: "POST",
         headers: { "Content-Type": "application/xml; charset=utf-8" },
         body,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(7000),
       });
       const xml = await response.text();
@@ -247,17 +249,18 @@ async function checkConnection(
         method: "POST",
         headers: { "Content-Type": "application/xml; charset=utf-8" },
         body,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(7000),
       });
+      if (!res.ok) state = "validation-http-" + res.status;
       const xml = await res.text();
       if (res.ok && /<status>\s*ok\s*<\/status>/.test(xml)) state = "valid";
       else if (/AuthenticationFault|WrongPassword|InvalidPassword/i.test(xml))
         state = "authentication-error";
       else if (/PacketAttributesFault/i.test(xml)) state = "attributes-error";
     }
-  } catch {
-    /* Only persist the failed stage. */
+  } catch (error) {
+    if (error instanceof FeedError) state = error.message;
   }
   await db
     .prepare(
