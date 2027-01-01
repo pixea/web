@@ -1,0 +1,391 @@
+import { request } from "node:http";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { startShop } from "./local.mjs";
+
+test("combined roles, studio suggestions and branded private delivery", async (t) => {
+  let visits = 0;
+  const { db, mf, close, origin } = await startShop({
+    checkout: true,
+    studioSite(request, Response) {
+      visits++;
+      assert.equal(request.headers.get("cookie"), null);
+      if (visits === 1)
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://lipa.studio/" },
+        });
+      return new Response(
+        `<!doctype html><html><head>
+        <meta property="og:site_name" content="Lipa Studio">
+        <meta name="description" content="Family photography · Bratislava">
+        <meta name="theme-color" content="#32604d">
+        <style>body { background:#f7f3e9; color:#bd704d; font-family:Georgia,serif }</style>
+        </head><body></body></html>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
+    },
+  });
+
+  const browser = await chromium.launch({
+    args: ["--host-resolver-rules=MAP * ~NOTFOUND"],
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(async () => {
+    try {
+      // Let the last page finish its prefetches while local interception is active.
+      await Promise.all(
+        browser
+          .contexts()
+          .flatMap((ctx) =>
+            ctx.pages().map((page) => page.waitForLoadState("networkidle")),
+          ),
+      );
+    } finally {
+      await browser.close();
+      await close();
+    }
+  });
+  // Intercept the simulated production hosts before creating any pages.
+  // All browser traffic stays in this disposable local Worker.
+  const base = "https://pixea.sk",
+    studio = "https://lipa.pixea.sk";
+  async function visit(id) {
+    const context = await browser.newContext({
+      baseURL: base,
+      reducedMotion: "reduce",
+      serviceWorkers: "block",
+      viewport: { width: 1360, height: 940 },
+    });
+    await context.route("**/*", async (route) => {
+      const req = route.request();
+      if (![base, studio].includes(new URL(req.url()).origin))
+        return route.abort();
+      const headers = await req.allHeaders();
+      delete headers["accept-encoding"];
+      headers.host = headers["x-forwarded-host"] = new URL(req.url()).host;
+      headers["x-forwarded-proto"] = "https";
+      const url = new URL(req.url());
+      const res = await new Promise((resolve, reject) => {
+        const local = request(
+          origin + url.pathname + url.search,
+          { method: req.method(), headers },
+          resolve,
+        );
+        local.setTimeout(15000, () =>
+          local.destroy(new Error("Local response timed out")),
+        );
+        local.on("error", reject);
+        local.end(req.postDataBuffer());
+      });
+      const out = { ...res.headers };
+
+      delete out["transfer-encoding"];
+      delete out["content-length"];
+      if (out["set-cookie"]) out["set-cookie"] = out["set-cookie"].join("\n");
+      const chunks = [];
+      for await (const chunk of res) chunks.push(chunk);
+      // A navigation can cancel a prefetched route while the Worker is responding.
+      if (req.failure()) return;
+      await route.fulfill({
+        status: res.statusCode,
+        headers: out,
+        body: Buffer.concat(chunks),
+      });
+    });
+    if (id) {
+      const session = crypto.randomUUID();
+      await db
+        .prepare(
+          "INSERT INTO session(sessionToken,userId,expires) VALUES (?,?,?)",
+        )
+        .bind(session, id, Date.now() + 600000)
+        .run();
+      await context.addCookies([
+        { name: "__Secure-authjs.session-token", value: session, url: base },
+        { name: "authjs.session-token", value: session, url: base },
+      ]);
+    }
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on("pageerror", (e) => t.diagnostic(e.message.slice(0, 200)));
+    return page;
+  }
+  for (const [id, name, role, verified] of [
+    ["buyer", "Martina Holá", "customer", 1],
+    ["new", "Michal Rybár", "customer", null],
+    ["owner", "Daniel Kováč", "customer", 1],
+    ["admin", "Nina Urbanová", "admin", 1],
+    ["lipa", "Eva Nováková", "admin", 1],
+  ])
+    await db
+      .prepare(
+        "INSERT INTO user(id,name,email,role,emailVerified) VALUES(?,?,?,?,?)",
+      )
+      .bind(id, name, id + "@example.invalid", role, verified)
+      .run();
+  await db
+    .prepare(
+      "INSERT INTO photographer(userId,enabled,name) VALUES ('owner',1,'Tatry')",
+    )
+    .run();
+  await db.prepare("UPDATE user SET reminderLocale='sk' WHERE id='lipa'").run();
+  const admin = await visit("admin"),
+    pro = await visit("lipa"),
+    client = await visit();
+  const btn = (p, name) => p.getByRole("button", { name, exact: true });
+  async function shot(page, name, fullPage = true) {
+    if (!process.env.BRAND_SHOTS) return;
+    await page.evaluate(async () => {
+      window.scrollTo(0, 0);
+      await document.fonts.ready;
+      for (const image of document.images) {
+        if (image.offsetWidth) image.loading = "eager";
+      }
+    });
+    await page.waitForFunction(() =>
+      [...document.images].every(
+        (image) => !image.offsetWidth || image.complete,
+      ),
+    );
+    await page.waitForTimeout(180);
+    const width = page.viewportSize().width;
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    );
+    assert.ok(overflow <= 0, name + " overflows by " + overflow);
+    await page.screenshot({
+      path: process.env.BRAND_SHOTS + "/" + name + "-" + width + ".png",
+      fullPage,
+      animations: "disabled",
+      mask: name === "share" ? [page.locator("main input[readonly]")] : [],
+      maskColor: "#e9eaeb",
+    });
+  }
+  async function both(page, name, full = true) {
+    if (!process.env.BRAND_SHOTS) return;
+    for (const width of [1360, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 940 });
+      await shot(page, name, full);
+    }
+    await page.setViewportSize({ width: 1360, height: 940 });
+  }
+  await admin.goto("/en/users/new");
+  const box = admin.getByRole("checkbox", {
+    name: "Photographer",
+    exact: true,
+  });
+  await box.waitFor();
+  assert.ok(await box.isDisabled());
+  await both(admin, "unverified", false);
+  await pro.goto("/en/gallery/manage");
+  assert.equal(await pro.locator("input[name=title]").count(), 0);
+  await admin.goto("/en/users/lipa");
+  await box.check();
+  await both(admin, "roles", false);
+  async function saveRoles() {
+    await btn(admin.locator("main form").first(), "Save").click();
+    await btn(admin, "Saved").waitFor();
+  }
+  await saveRoles();
+  assert.equal(
+    await db
+      .prepare("SELECT reminderLocale FROM user WHERE id='lipa'")
+      .first("reminderLocale"),
+    "sk",
+  );
+  const profile = () =>
+    db.prepare("SELECT roles FROM user WHERE id='lipa'").first("roles");
+  assert.deepEqual(JSON.parse(await profile()), [
+    "customer",
+    "photographer",
+    "admin",
+  ]);
+  await admin.goto("/en/users");
+  await both(admin, "users");
+  await pro.goto("/en/auth");
+  await pro
+    .locator("main h1")
+    .getByText("Photographer", { exact: true })
+    .waitFor();
+  await both(pro, "account", false);
+  if (process.env.BRAND_SHOTS)
+    for (const width of [1360, 390]) {
+      await pro.setViewportSize({ width, height: width === 390 ? 844 : 940 });
+      await pro.locator('header button[data-signed-in="true"]:visible').click();
+      await pro.getByRole("menuitem", { name: "My galleries" }).waitFor();
+      await shot(pro, "menu", false);
+      await pro.keyboard.press("Escape");
+    }
+  await pro.setViewportSize({ width: 1360, height: 940 });
+  await pro.goto("/en/gallery/manage?view=studio");
+  const form = pro.locator("#studio");
+  await form.locator("[name=slug]").waitFor();
+  await both(pro, "new-studio");
+  await form.locator("[name=slug]").fill("lipa");
+  const png = await pro.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 200;
+    canvas.height = 170;
+    const c = canvas.getContext("2d");
+    c.fillStyle = "#bc704d";
+    c.beginPath();
+    c.arc(100, 30, 19, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#32604d";
+    c.fill(
+      new Path2D(
+        "M96 148C31 148 18 105 13 48C72 51 98 90 96 148M104 149C106 79 135 54 187 42C180 115 165 145 104 149",
+      ),
+    );
+    c.fillStyle = "#c69a55";
+    c.fill(new Path2D("M100 110Q77 84 100 57Q123 84 100 110"));
+    return canvas.toDataURL().split(",")[1];
+  });
+  await form.locator("[name=logo]").setInputFiles({
+    name: "lipa.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await form.getByText("From logo").waitFor();
+  await form
+    .getByRole("button", { name: /Use as accent/ })
+    .first()
+    .click();
+  await both(pro, "logo");
+  await form.locator("[name=website]").fill("http://127.0.0.1");
+  assert.ok(await btn(form, "Find styles").isDisabled());
+  await form.locator("[name=website]").fill("lipa.studio");
+  assert.equal(visits, 0);
+  await btn(form, "Find styles").click();
+  await form.getByText(/No usable styles found/).waitFor();
+  assert.equal(visits, 1);
+  await both(pro, "fallback");
+  await btn(form, "Find styles").click();
+  await btn(form, "Apply suggestions").waitFor();
+  assert.equal(visits, 2);
+  await both(pro, "hints");
+  assert.equal(await form.locator("[name=name]").inputValue(), "");
+  await btn(form, "Apply suggestions").click();
+  assert.equal(await form.locator("[name=name]").inputValue(), "Lipa Studio");
+  assert.equal(await form.locator("[name=accent]").inputValue(), "#32604d");
+  assert.equal(
+    await form.locator("[name=typography]:checked").inputValue(),
+    "classic",
+  );
+  await both(pro, "suggestions");
+  await btn(form, "Storefront").click();
+  await both(pro, "store-preview");
+  await btn(form, "Save").click();
+  await pro.getByText("Saved", { exact: true }).waitFor();
+  await pro.reload();
+  await form.getByText("From logo").waitFor();
+  assert.equal(
+    await form.locator("[name=tagline]").inputValue(),
+    "Family photography · Bratislava",
+  );
+  await both(pro, "studio");
+  await pro.goto("/sk/galeria/sprava?view=studio");
+  await form.locator("[name=name]").waitFor();
+  await both(pro, "studio-sk");
+  await pro.goto("/en/gallery/manage");
+  await pro.locator("input[name=title]").fill("The Novák family");
+  await both(pro, "first");
+  await btn(pro, "Create gallery").click();
+  await pro.waitForURL(/manage\//);
+  const id = pro.url().split("/").pop();
+  await both(pro, "new-gallery");
+  const bucket = await mf.getR2Bucket("PHOTOS");
+  async function picture(gallery, src, name) {
+    const photo = crypto.randomUUID();
+    const data = readFileSync("public/" + src + ".jpg");
+    await db
+      .prepare(
+        "INSERT INTO galleryPhoto(id,galleryId,name,size,ready) VALUES(?,?,?,?,1)",
+      )
+      .bind(photo, gallery, name + ".jpg", data.length)
+      .run();
+    for (const key of ["original", "thumbnail"])
+      await bucket.put(key + "/gallery/" + gallery + "/" + photo, data, {
+        customMetadata: { width: "960", height: "640" },
+      });
+    return photo;
+  }
+  const cover = await picture(id, "family", "Novak-01");
+  await picture(id, "design/butterfly", "Novak-02");
+  await db
+    .prepare("UPDATE gallery SET coverId=? WHERE id=?")
+    .bind(cover, id)
+    .run();
+  await pro.reload();
+  await btn(pro, "Create private link").waitFor();
+  await both(pro, "prepare");
+  await btn(pro, "Create private link").click();
+  const invitation = await pro.locator("main input[readonly]").inputValue();
+  assert.ok(invitation.startsWith(studio + "/en/gallery#"));
+  await pro.getByText("Add a message").click();
+  await both(pro, "share");
+  const second = crypto.randomUUID();
+  await db
+    .prepare(
+      "INSERT INTO gallery(id,title,photographerId) VALUES (?,'Summer in the garden','lipa')",
+    )
+    .bind(second)
+    .run();
+  await picture(second, "design/butterfly", "Nature");
+  await pro.goto("/en/gallery/manage");
+  assert.equal(await pro.locator("main li img").count(), 2);
+  await both(pro, "galleries");
+  await client.goto(studio + "/en");
+  await client.getByText("Lipa Studio", { exact: true }).first().waitFor();
+  assert.ok(!(await client.content()).includes(id));
+  await both(client, "storefront", false);
+  await client.goto(studio + "/en/order");
+  await client.locator("main input[type=file]").waitFor({ state: "attached" });
+  await both(client, "upload");
+  await client.goto(studio + "/sk/objednavka");
+  await client.locator("main input[type=file]").waitFor({ state: "attached" });
+  await client.goto(invitation);
+  await client.getByText("The Novák family", { exact: true }).waitFor();
+  await both(client, "gallery");
+  await client.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await both(client, "dark");
+  await client.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await client.getByRole("button", { name: /Favourite Novak-01/ }).click();
+  await client.getByText(/Print favourites/).click();
+  await both(client, "select");
+  await btn(client, "Open editor").click();
+  await btn(client, "Continue").waitFor();
+  await both(client, "editor");
+  await btn(client, "Continue").click();
+  await client.locator("main input[name=phone]").waitFor();
+  await both(client, "checkout");
+  await client.goto(invitation.replace("/en/gallery", "/sk/galeria"));
+  await client.getByText("The Novák family", { exact: true }).waitFor();
+  await both(client, "gallery-sk");
+  await admin.goto("/en/users/lipa");
+  await box.uncheck();
+  await both(admin, "revoke", false);
+  admin.once("dialog", (dialog) => dialog.accept());
+  await saveRoles();
+  assert.deepEqual(JSON.parse(await profile()), ["customer", "admin"]);
+  assert.equal(
+    await db
+      .prepare("SELECT share FROM gallery WHERE id=?")
+      .bind(id)
+      .first("share"),
+    null,
+  );
+  await client.goto(studio + "/en");
+  assert.equal(
+    await client.getByText("Lipa Studio", { exact: true }).count(),
+    0,
+  );
+  await box.check();
+  await saveRoles();
+  await client.goto(invitation);
+  await client.getByText(/link is unavailable/).waitFor();
+  await both(client, "expired", false);
+});

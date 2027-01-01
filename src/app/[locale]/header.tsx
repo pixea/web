@@ -2,7 +2,7 @@ import { Container } from "@radix-ui/themes";
 import type { Session } from "next-auth";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
-import { accountRoles, type AccountRole } from "@/components/account-role";
+import { type AccountRole } from "@/components/account-role";
 import { readPage } from "@/components/shop-info";
 import MobileNavigation from "@/components/mobile-menu/nav";
 import DesktopNavigation from "@/components/desktop-menu/nav";
@@ -10,7 +10,7 @@ import { getCurrentCartItemCountAction } from "@/shop/cart/actions";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, hasListing } from "@/lib/catalog";
 import { getTiles } from "@/lib/tiles";
-import { photographer } from "@/studios/server";
+import { site } from "@/studios/server";
 
 export type NavigationProps = {
   products: {
@@ -28,17 +28,24 @@ export type NavigationProps = {
 };
 
 export default async function Header() {
-  const [session, studio, cartItemCount, catalog, tiles, about, locale] =
-    await Promise.all([
-      auth(),
-      photographer(),
-      getCurrentCartItemCountAction(),
-      getCatalog(),
-      // A broken product must not take the header down with it.
-      getTiles().catch(() => []),
-      readPage("about"),
-      getLocale() as Promise<Locales>,
-    ]);
+  const [
+    session,
+    { host, root },
+    cartItemCount,
+    catalog,
+    tiles,
+    about,
+    locale,
+  ] = await Promise.all([
+    auth(),
+    site(),
+    getCurrentCartItemCountAction(),
+    getCatalog(),
+    // A broken product must not take the header down with it.
+    getTiles().catch(() => []),
+    readPage("about"),
+    getLocale() as Promise<Locales>,
+  ]);
   const other = locale === "en" ? "sk" : "en";
   const navigation: NavigationProps = {
     products: catalog.map(({ name, slug }, index) => ({
@@ -57,11 +64,13 @@ export default async function Header() {
       user: {
         name: session.user.name,
         email: session.user.email,
-        role: session.user.role,
+        roles: session.user.roles?.filter(
+          (role) => role !== "photographer" || host === root,
+        ),
         verified: session.user.verified,
       },
     },
-    accountRole: accountRoles(session?.user.role, !!studio),
+    accountRole: session?.user.roles ?? [],
     cartItemCount,
   };
 

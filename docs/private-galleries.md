@@ -1,6 +1,8 @@
 # Private gallery pilot
 
-Staff approve a verified account under Users. The approval gives the owner a My galleries link in their account. It does not grant administrator access. Revoking approval stops the owner's invitations. Reapproving an account requires fresh links.
+Under **Users → Roles**, staff can combine Photographer and Admin on a single account. Everyone keeps Customer. Photographer requires a verified email and adds **My galleries** to the account menu. Admin grants back-office tools independently. Removing Photographer immediately closes every shared link for that owner. Restoring the role requires new links.
+
+Apply the additive D1 migration before releasing the updated Worker. The account role list controls access after the first role save. For existing accounts without an explicit list, Pixea reads the former admin and photographer flags. Saves keep those flags in sync during rollout. Use the role editor to change permissions so revocations and studio provisioning happen in the same transaction.
 
 A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
 
@@ -8,7 +10,9 @@ The owner chooses 1–365 days when creating a gallery. The default is 90 days f
 
 Gallery access requires the original host and a valid invitation. The secret travels in a URL fragment and is exchanged for a host-only HttpOnly session cookie. Images and ZIPs check the current grant and delivery revision again. Favourites live in session storage for one gallery revision. Stopping delivery cannot recall a downloaded file. A photo intentionally added to a private bag or accepted order remains available through that record's own authorization.
 
-An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name and logo are public there. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local tests use only localhost and its subdomains.
+An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name, logo, tagline and optional website are public there. A studio can set its accent, background tint and heading style in **My galleries → Studio settings** and preview the storefront and a gallery before saving. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local browser tests use disposable local bindings, with the branded host mapped to the test Worker.
+
+**Find styles** is optional. The browser samples up to five colours from the logo. A verified photographer can request a rate-limited check of an HTTPS homepage. The Worker reads up to 256 KiB of HTML for the title, site name, description, theme colour, embedded styles and body style. It ignores redirects, external stylesheets, scripts and images and sends no account cookies. A site with no useful hints can be styled manually. Review the suggestions before applying them and save to publish the settings.
 
 ## Local checks
 
@@ -17,12 +21,12 @@ With Node 24, installed project and browser dependencies and local Chromium, run
 ```sh
 npm run cf:check
 npm run test:cloudflare
-CHROMIUM_PATH=/usr/bin/chromium node --test browser/galleries.mjs browser/studio.mjs
+CHROMIUM_PATH=/usr/bin/chromium node --test browser/galleries.mjs browser/studio.mjs browser/brand.mjs
 node --test browser/gallery-volume.mjs
 GALLERY_FULL_SIZE=1 node --test --test-name-pattern="stream over" browser/gallery-volume.mjs
 ```
 
-Set `GALLERY_SHOTS` to a local directory for captures. The invitation field is masked. All data, sessions, storage and delivery endpoints in these scenarios are disposable.
+Set `GALLERY_SHOTS` for the gallery tests or `BRAND_SHOTS` for the full desktop and mobile role, branding and checkout walkthrough. Use a local directory for captures. The invitation field is masked. All data, sessions, storage and delivery endpoints in these scenarios are disposable.
 
 See the [share message](ux/review/10/share.png), [English count limit](ux/review/10/minimum-1280.png), [Slovak mobile selection](ux/review/10/print-390.png), [studio address](ux/review/10/studio.png) and [branded delivery](ux/review/10/branded.png).
 

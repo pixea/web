@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { Link } from "@/i18n/navigation";
 import { PlusIcon } from "@heroicons/react/24/solid";
 import StaffHeading from "../orders/heading";
@@ -14,7 +15,7 @@ import { desc } from "drizzle-orm";
 const ProductsPage = async () => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
   }
 

@@ -130,7 +130,7 @@ const remote = {
   },
   professionals: {
     "gallery/manage":
-      "studio save_studio list_galleries create_gallery review_status",
+      "studio save_studio suggest_brand list_galleries create_gallery review_status",
     "gallery/manage/[id]":
       "gallery upload_photo gallery_preview edit_gallery manage_gallery",
   },
@@ -151,8 +151,7 @@ const remote = {
     "products/[id]":
       "manage_products save_product product_draft_schema draft_product delete_product",
     users: "users",
-    "users/[id]":
-      "users save_user delete_user approve_professional customer_price",
+    "users/[id]": "users save_user delete_user customer_price",
     "shop-details":
       "shop_details check_shop_details save_shop_details shop_capabilities",
   },
@@ -184,6 +183,10 @@ export const operations = {
       name: null,
       slug: null,
       accent: null,
+      background: null,
+      typography: null,
+      tagline: null,
+      website: null,
       removeLogo: null,
       pickLogo: null,
       file: null,
@@ -201,7 +204,7 @@ export const operations = {
     },
     draft_product: { mode: ["create", "update"] },
     save_shop_details: { values: null, revision: null },
-    save_user: { role: ["customer", "admin"] },
+    save_user: { roles: ["customer", "photographer", "admin"] },
   },
   customer: {
     mix_sizes: { mode: ["move", "extra"] },
@@ -233,7 +236,9 @@ export function verifyOperations(servers) {
       )?.inputSchema;
       for (const [path, required] of Object.entries(inputs)) {
         const nodes = fields(schema, path.split("."));
-        const values = nodes.flatMap((node) => node.enum ?? [node.const]);
+        const values = nodes.flatMap(
+          (node) => node.enum ?? node.items?.enum ?? [node.const],
+        );
         if (!nodes.length || required?.some((v) => !values.includes(v)))
           throw Error(
             "Missing operation or field " + role + "." + name + "." + path,

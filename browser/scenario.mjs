@@ -166,7 +166,7 @@ export async function scenario({ page, context, browser }, options) {
           .getByRole("heading", {
             name:
               role === "admin"
-                ? /^Pixea test admin\s*Admin$/
+                ? /^Pixea test admin\s*Customer\s*Admin$/
                 : /^Pixea test customer\s*Customer$/,
             level: 1,
           })

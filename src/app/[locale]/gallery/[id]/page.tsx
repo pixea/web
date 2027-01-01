@@ -41,6 +41,10 @@ export default async function GalleryPage({
       studio={{
         name: branded ? null : owner.name,
         accent: owner.accent,
+        background: owner.background,
+        typography: owner.typography,
+        tagline: branded ? null : owner.tagline,
+        website: branded ? null : owner.website,
         logo: !branded && !!owner.logo,
       }}
       photos={photos}

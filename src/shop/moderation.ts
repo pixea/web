@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -12,7 +13,7 @@ export async function review(
   form: FormData,
 ) {
   const user = (await auth())?.user;
-  if (user?.role !== "admin" || !user.id) return "changed" as const;
+  if (!can(user, "backOffice") || !user.id) return "changed" as const;
   const action = form.get("action");
   if (action !== "publish" && action !== "hide") return "invalid" as const;
   const excerpt =

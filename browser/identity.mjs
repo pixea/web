@@ -1253,7 +1253,18 @@ test("the account's role sits beside the name in the menus and on the account pa
         .prepare("INSERT INTO photographer (userId,enabled) VALUES (?,1)")
         .bind(id)
         .run();
-    // Staff who also have photographer access are still shown as staff.
+    if (role !== "customer")
+      await shop.db
+        .prepare("UPDATE user SET roles=? WHERE id=?")
+        .bind(
+          JSON.stringify(
+            role === "admin"
+              ? ["customer", "photographer", "admin"]
+              : ["customer", "photographer"],
+          ),
+          id,
+        )
+        .run();
     if (role === "admin")
       await shop.db
         .prepare("UPDATE user SET role='admin' WHERE id=?")

@@ -446,11 +446,11 @@ test("an invalid grant or a change during the read withholds private data", asyn
       { ...valid, scopes: [] },
       {
         ...valid,
-        user: { id: "unapproved", role: "customer", verified: true },
+        user: { id: "unapproved", roles: ["customer"], verified: true },
       },
       {
         ...valid,
-        user: { id: "professionals", role: "customer", verified: false },
+        user: { id: "professionals", roles: ["customer"], verified: false },
       },
     ]) {
       resolve = () => grant;
@@ -460,7 +460,7 @@ test("an invalid grant or a change during the read withholds private data", asyn
       null,
       { ...valid, connectionId: "changed" },
       { ...valid, user: { ...valid.user, id: "other" } },
-      { ...valid, user: { ...valid.user, role: "customer", verified: false } },
+      { ...valid, user: { ...valid.user, roles: ["customer"], verified: false } },
     ]) {
       let checks = 0;
       resolve = () => (++checks === 1 ? valid : replacement);

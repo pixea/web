@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -8,7 +9,7 @@ import { feedbackPolicy } from "@/db/schema";
 import { parsePolicy, rewardTestsEnabled } from "@/shop/rewards";
 
 export async function saveFeedbackPolicy(revision: number, input: unknown) {
-  if (!rewardTestsEnabled() || (await auth())?.user.role !== "admin")
+  if (!rewardTestsEnabled() || !can((await auth())?.user, "backOffice"))
     return "forbidden";
   const values = parsePolicy(input);
   if (!values || !Number.isSafeInteger(revision) || revision < 0)

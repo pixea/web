@@ -74,7 +74,10 @@ export const actions = {
       manage: "edit_gallery manage_gallery",
       reservePhotos: "upload_photo",
     },
-    "studios/brand": { saveStudio: "save_studio" },
+    "studios/brand": {
+      saveStudio: "save_studio",
+      suggestBrand: "suggest_brand",
+    },
     "app/api/gallery/[id]/route": {
       GET: "gallery gallery_preview",
       PUT: "upload_photo",
@@ -93,8 +96,6 @@ export const actions = {
     },
   },
   staff: {
-    "app/[locale]/gallery/actions": { setPhotographer: "approve_professional" },
-    "studios/actions": { setPhotographer: "approve_professional" },
     "app/[locale]/orders/accounting/actions": { exportMonth: "export_month" },
     "app/[locale]/orders/[id]/page": {
       recordCancellation: "cancel_order",

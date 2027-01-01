@@ -1,3 +1,4 @@
+import { can, type AccountRole } from "../lib/acl.ts";
 import type { Order } from "@/db/schema";
 import { stages, type Stage } from "./attention.ts";
 import type { Payment } from "./model";
@@ -18,10 +19,10 @@ export type QueueRow = Pick<
 const accepted =
   "snapshot IS NOT NULL AND reference IS NOT NULL AND total IS NOT NULL";
 
-type StaffViewer = { role?: string } | undefined;
+type StaffViewer = { roles?: AccountRole[]; verified: boolean } | undefined;
 
 export function canListStaffOrders(user: StaffViewer) {
-  return user?.role === "admin";
+  return can(user, "backOffice");
 }
 
 export async function listStaffOrders(

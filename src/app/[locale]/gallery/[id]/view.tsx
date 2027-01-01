@@ -1,4 +1,5 @@
 "use client";
+import { theme, homepage, type Identity } from "@/studios/identity";
 import DraftTransfer from "@/components/draft-transfer";
 import { useState, useTransition, useSyncExternalStore, useRef } from "react";
 import { Button, Heading, Container } from "@radix-ui/themes";
@@ -25,7 +26,7 @@ type Props = {
     deadline: string | null;
     revision: number;
   };
-  studio: { name: string | null; accent: string | null; logo: boolean };
+  studio: Identity & { name: string | null; logo: boolean };
   photos: Photo[];
   products: {
     id: string;
@@ -60,6 +61,7 @@ export default function View({
   products,
   locale,
 }: Props) {
+  const website = studio.website && homepage(studio.website);
   const sk = locale === "sk";
   const { id, revision } = gallery;
   const storage = "favourites-" + id + "-" + revision;
@@ -144,7 +146,13 @@ export default function View({
   const size = formatFileSize(photos.reduce((sum, p) => sum + p.size, 0));
   const other = sk ? "en" : "sk";
   return (
-    <Container size="4" className="w-full mt-2">
+    <Container
+      size="4"
+      style={studio.name ? theme(studio) : undefined}
+      className={
+        "w-full mt-2" + (studio.name ? " studio-theme p-4 rounded-2xl" : "")
+      }
+    >
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-center md:gap-12">
         <Image
           priority
@@ -169,7 +177,7 @@ export default function View({
             )}
             {studio.name && (
               <p
-                className="text-sm font-bold break-all border-l-4 pl-2"
+                className="studio-title text-xl break-words border-l-4 pl-2"
                 style={{ borderColor: studio.accent ?? undefined }}
               >
                 {studio.name}
@@ -183,6 +191,19 @@ export default function View({
               {sk ? "English" : "Slovenčina"}
             </Link>
           </div>
+          {studio.tagline && (
+            <p className="text-sm text-gray-11">{studio.tagline}</p>
+          )}
+          {website && (
+            <a
+              className="text-link text-sm"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={website}
+            >
+              {new URL(website).hostname} ↗
+            </a>
+          )}
           <Heading as="h1" size="8" className="mt-1 tracking-tight">
             {gallery.title}
           </Heading>

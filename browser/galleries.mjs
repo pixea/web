@@ -151,10 +151,23 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await admin.getByRole("menuitem", { name: "Používatelia" }).click();
   await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");
-  for (const id of ["Maya", "Lukas"]) {
-    await button(access(id), "Approve").click();
-    await button(access(id), "Revoke access").waitFor();
+  async function setRole(id, grant) {
+    await access(id).getByRole("link", { name: "Edit" }).click();
+    const box = admin.getByRole("checkbox", {
+      name: "Photographer",
+      exact: true,
+    });
+    await box.setChecked(grant);
+    if (!grant) admin.once("dialog", (dialog) => dialog.accept());
+    await button(admin.locator("main form").first(), "Save").click();
+    await button(admin, "Saved").waitFor();
+    await admin.goto("/en/users");
+    assert.equal(
+      await access(id).getByText("Photographer", { exact: true }).count(),
+      Number(grant),
+    );
   }
+  for (const id of ["Maya", "Lukas"]) await setRole(id, true);
   await shot(admin, "approval");
   await owner.goto("/en/auth");
   await owner.getByRole("link", { name: /My galleries/ }).click();
@@ -547,9 +560,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await second.goto(link);
   await second.getByText(/link is unavailable/).waitFor();
   await open(second, newLink);
-  admin.once("dialog", (dialog) => dialog.accept());
-  await button(access("Maya"), "Revoke access").click();
-  await button(access("Maya"), "Approve").waitFor();
+  await setRole("Maya", false);
   assert.equal(
     (
       await second.request.get(
@@ -659,7 +670,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.equal((await photos.list()).objects.length, 19);
   await other.goto("/en/gallery/manage");
   await other.getByText("Studio settings").click();
-  const form = other.locator("main details form");
+  const form = other.locator("main form#studio");
   await form.locator("input[name=name]").fill("Blue Hill");
   await form.locator("input[name=slug]").fill("admin");
   await button(form, "Save").click();
@@ -689,13 +700,13 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await button(form, "Save").click();
   assert.ok((await savedBrand).ok());
   await other.reload();
-  await other.getByText("Studio settings").click();
   assert.equal(
     await form.locator("input[name=name]").inputValue(),
     "Blue Hill Studio",
   );
   assert.equal(await home.getAttribute("href"), studio);
   await shot(other, "studio");
+  await other.getByRole("link", { name: "Galleries", exact: true }).click();
   await other.locator("main input[name=title]").fill("Mountain road");
   await other.getByText("60 days", { exact: true }).click();
   await button(other, "Create gallery").click();

@@ -1,3 +1,4 @@
+import { studioAccess } from "../db/permissions.ts";
 import { createHash } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { and, eq, sql } from "drizzle-orm";
@@ -85,7 +86,7 @@ export async function storeGalleryPhoto(
     d1
       .prepare(
         `UPDATE galleryPhoto SET ready=1 WHERE id=? AND galleryId=? AND ready=0 AND julianday(created)>julianday('now','-1 hour')
-      AND EXISTS(SELECT 1 FROM gallery JOIN photographer ON photographer.userId=gallery.photographerId WHERE gallery.id=? AND share IS NULL AND enabled=1)`,
+      AND EXISTS(SELECT 1 FROM gallery JOIN photographer p ON p.userId=gallery.photographerId WHERE gallery.id=? AND share IS NULL AND ${studioAccess})`,
       )
       .bind(photo.id, id, id),
     d1

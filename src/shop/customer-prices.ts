@@ -1,3 +1,4 @@
+import { adminAccess } from "../db/permissions.ts";
 import type { Product } from "@/db/schema";
 import type { ShoppingCartItem } from "@/db/validation";
 import { quoteItem } from "../utils/pricing.ts";
@@ -60,7 +61,7 @@ export async function savePrice(
       (!Number.isInteger(percent) || percent < 1 || percent > 99))
   )
     return false;
-  const allowed = `EXISTS (SELECT 1 FROM user WHERE id=? AND role='admin')`;
+  const allowed = `EXISTS (SELECT 1 FROM user WHERE id=? AND ${adminAccess})`;
   if (percent === null) {
     const removed = await db
       .prepare(

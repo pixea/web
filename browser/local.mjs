@@ -15,6 +15,7 @@ export async function startShop({
   fio,
   rejectMail,
   attachment,
+  studioSite,
   mcpAccessKeys,
   interpret,
   google,
@@ -120,7 +121,9 @@ export async function startShop({
           }),
           PIXEA_IBAN: "SK5000000000000000000001",
           PIXEA_BENEFICIARY: "Test Print",
-          PIXEA_MAIL_ORIGIN: "https://shop.example.invalid",
+          PIXEA_MAIL_ORIGIN: studioSite
+            ? "https://pixea.sk"
+            : "https://shop.example.invalid",
           PIXEA_STAFF_EMAIL: "staff@example.invalid",
         }),
         ...(fio && {
@@ -130,6 +133,8 @@ export async function startShop({
         }),
       },
       outboundService: async (request) => {
+        if (studioSite && request.url === "https://lipa.studio/")
+          return studioSite(request, Response);
         if (
           mcpAccessKeys &&
           request.url ===

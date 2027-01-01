@@ -73,7 +73,9 @@ flowchart TD
   API --> Mail["Mail queue"]
 ```
 
-The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff approve photographers through the private back office. A person with multiple roles can connect each independently.
+The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff edit the complete `roles` list through `save_user`. Include `customer` plus either or both of `photographer` and `admin`. Photographer requires a verified address. Removing it permanently closes active invitations. A person with multiple roles can connect each independently.
+
+The Professionals tool `suggest_brand` can read an optional public HTTPS homepage and suggest a name, tagline, colours and type style. Review the suggestions before passing any to `save_studio`. A saved website link is public.
 
 Both the hosted and offline servers import [shared read definitions](../src/mcp/reads.ts), including quote, pickup and shipping logic. Both accept a product ID or a localized slug for quotes. Supplying both requires them to identify the same product. The hosted response keeps fields used by the interactive editor. The SDK demo exposes a smaller read-only view.
 
