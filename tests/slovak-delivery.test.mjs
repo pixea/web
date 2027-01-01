@@ -124,3 +124,30 @@ test("Packeta claims a paid transfer or confirmed COD only once, including lost 
     ],
   );
 });
+
+test("operator check validates fresh feeds and credentials without registering a packet", async (t) => {
+  const { db, close } = await startShop({ catalog: false });
+  t.after(close);
+  const methods = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (!options.body) return Response.json([point]);
+    methods.push(options.body.split(">")[0]);
+    return new Response("<response><status>ok</status></response>");
+  });
+  const env = {
+    DB: db,
+    PIXEA_ENVIRONMENT: "production",
+    PACKETA_API_KEY: "key",
+    PACKETA_API_PASSWORD: "password",
+  };
+  await db
+    .prepare("INSERT INTO packetaCheck(id,state) VALUES(1,'requested')")
+    .run();
+  await runPacketa(env);
+  await runPacketa(env);
+  assert.deepEqual(methods, ["<packetAttributesValid"]);
+  assert.deepEqual(
+    await db.prepare("SELECT state,branches,boxes FROM packetaCheck").first(),
+    { state: "valid", branches: 1, boxes: 1 },
+  );
+});

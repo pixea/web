@@ -49,7 +49,7 @@ Next.js reads `.env.local`. Wrangler loads local environment files when `.dev.va
 
 Checkout requires `0001_accepted_orders.sql`. It adds nullable order fields, a revision counter, the mail queue and private feedback. Old Workers can continue to use existing orders. Keep the migration in place if rolling back the Worker.
 
-Apply `0023_slovak_delivery.sql` before updating the Worker. Under **Shop details → Delivery in Slovakia** (`/sk/udaje-obchodu`), enter each pickup address on a separate line. Local pickup starts with “Po dohode” and is always free. Packeta starts at €3.69 and manual DPD home delivery at €4.92. Cash on delivery adds €2 to either carrier. Changing prices requires customers with open checkouts to review the new total.
+Apply `0023_slovak_delivery.sql` and `0024_packeta_check.sql` before updating the Worker. Under **Shop details → Delivery in Slovakia** (`/sk/udaje-obchodu`), enter each pickup address on a separate line. Local pickup starts with “Po dohode” and is always free. Packeta starts at €3.69 and manual DPD home delivery at €4.92. Cash on delivery adds €2 to either carrier. Changing prices requires customers with open checkouts to review the new total.
 
 Set production Worker secrets `PACKETA_API_KEY` (Slovak point feeds) and `PACKETA_API_PASSWORD` (XML API). The sender defaults to `pixea`. Set `PACKETA_SENDER` only to override it. Only production submits packets. The existing minute schedule picks up settled transfers and unpaid COD orders once staff move them to processed or prepared. Packeta receives the order reference, recipient, contact details, point ID, declared value, COD and provisional weight (`PACKETA_WEIGHT_KG`, default 1 kg). Verify weight, size, COD and point before handover. Adjust or cancel any already registered packet in Packeta if the order changes. No collection, label printing or carrier handover is requested by Pixea.
 
@@ -134,3 +134,7 @@ See Cloudflare's [Worker Previews](https://developers.cloudflare.com/workers/pre
 The Worker handles requests on demand. No application server, database process or scheduled task has to stay running. D1 records and R2 photos persist when requests stop. Storage, operations, image transformations, builds, paid plan minimums and optional external services can still incur charges. Removing a branch preview leaves the shared data in place. Review usage and retention for test uploads.
 
 Pixea is licensed under [AGPL-3.0-only](LICENSE).
+
+### Packeta connection check
+
+In production D1, run `INSERT INTO packetaCheck(id,state) VALUES(1,'requested') ON CONFLICT(id) DO UPDATE SET state='requested'`. After the next minute job, query `SELECT * FROM packetaCheck`. Expect positive branch and box counts and state `valid`. The check calls `packetAttributesValid` with synthetic details. No parcel is created.

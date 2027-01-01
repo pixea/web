@@ -834,3 +834,11 @@ export const packetaDraft = sqliteTable("packetaDraft", {
   barcode: text(),
   created: integer().notNull(),
 });
+
+export const packetaCheck = sqliteTable("packetaCheck", {
+  id: integer().primaryKey(),
+  state: text().notNull(),
+  branches: integer(),
+  boxes: integer(),
+  checkedAt: integer(),
+});

@@ -26,6 +26,19 @@ export function skPoints(data: Point[]): Destination[] {
     }));
 }
 
+async function livePoints(key: string, type: string) {
+  const res = await fetch(
+    "https://pickup-point.api.packeta.com/v5/" +
+      encodeURIComponent(key) +
+      "/" +
+      type +
+      "/json?country=sk&lang=sk",
+    { signal: AbortSignal.timeout(6000), redirect: "error" },
+  );
+  if (!res.ok) throw Error("Feed unavailable");
+  return skPoints(await res.json<Point[]>());
+}
+
 export async function packetaPoints(key: string) {
   const points: Destination[] = [];
   // Fetch sequentially to bound peak Worker memory. Cache only the public fields.
@@ -38,16 +51,7 @@ export async function packetaPoints(key: string) {
         points.push(...(await cached.json<Destination[]>()));
         continue;
       }
-      const res = await fetch(
-        "https://pickup-point.api.packeta.com/v5/" +
-          encodeURIComponent(key) +
-          "/" +
-          type +
-          "/json?country=sk&lang=sk",
-        { signal: AbortSignal.timeout(6000), redirect: "error" },
-      );
-      if (!res.ok) continue;
-      const rows = skPoints(await res.json<Point[]>());
+      const rows = await livePoints(key, type);
       points.push(...rows);
       await cache.put(
         url,
@@ -65,6 +69,7 @@ export async function packetaPoints(key: string) {
 type Env = {
   DB: D1Database;
   PIXEA_ENVIRONMENT?: string;
+  PACKETA_API_KEY?: string;
   PACKETA_API_PASSWORD?: string;
   PACKETA_SENDER?: string;
   PACKETA_WEIGHT_KG?: string;
@@ -76,11 +81,18 @@ function escapeXml(s: string) {
     .replaceAll(">", "&gt;");
 }
 export function packetXml(
-  snapshot: Snapshot,
+  snapshot: {
+    total: number;
+    checkout: Pick<
+      Snapshot["checkout"],
+      "recipient" | "phone" | "email" | "point" | "payment"
+    >;
+  },
   reference: string,
   password: string,
   sender: string,
   kg: number,
+  method: "createPacket" | "packetAttributesValid" = "createPacket",
 ) {
   const c = snapshot.checkout;
   const [name, ...rest] = (c.recipient ?? "").trim().split(/\s+/);
@@ -102,13 +114,17 @@ export function packetXml(
     eshop: sender,
   };
   return (
-    "<createPacket><apiPassword>" +
+    "<" +
+    method +
+    "><apiPassword>" +
     escapeXml(password) +
     "</apiPassword><packetAttributes>" +
     Object.entries(fields)
       .map(([k, v]) => "<" + k + ">" + escapeXml(v) + "</" + k + ">")
       .join("") +
-    "</packetAttributes></createPacket>"
+    "</packetAttributes></" +
+    method +
+    ">"
   );
 }
 
@@ -125,6 +141,10 @@ export async function runPacketa(env: Env) {
   const { DB: db, PACKETA_API_PASSWORD: password } = env;
   if (env.PIXEA_ENVIRONMENT !== "production" || !password) return;
   const sender = env.PACKETA_SENDER?.trim() || "pixea";
+  if (env.PACKETA_API_KEY)
+    await checkConnection(db, env.PACKETA_API_KEY, password, sender).catch(() =>
+      console.warn("Packeta check failed"),
+    );
   const rows = await db
     .prepare(
       `SELECT id FROM "order" WHERE ${eligible} ORDER BY created LIMIT 5`,
@@ -173,4 +193,76 @@ export async function runPacketa(env: Env) {
       .bind(state, barcode, id)
       .run();
   }
+}
+
+// An operator can request a fresh check through D1. No public endpoint,
+// order data, customer notifications or createPacket calls are involved.
+async function checkConnection(
+  db: D1Database,
+  key: string,
+  password: string,
+  sender: string,
+) {
+  if (
+    !(await db
+      .prepare("SELECT id FROM packetaCheck WHERE id=1 AND state='requested'")
+      .first())
+  )
+    return;
+  const claimed = await db
+    .prepare(
+      "UPDATE packetaCheck SET state='checking' WHERE id=1 AND state='requested'",
+    )
+    .run();
+  if (!claimed.meta.changes) return;
+  let state = "feed-error",
+    branches = 0,
+    boxes = 0;
+  try {
+    const points = await livePoints(key, "branch");
+    branches = points.length;
+    const lockers = await livePoints(key, "box");
+    boxes = lockers.length;
+    const point = points[0] ?? lockers[0];
+    if (point) {
+      state = "validation-error";
+      const body = packetXml(
+        {
+          total: 1000,
+          checkout: {
+            recipient: "Test Pixea",
+            phone: "+421900123456",
+            email: "test@example.com",
+            payment: "transfer",
+            point: point.id,
+          },
+        },
+        "PXTEST",
+        password,
+        sender,
+        1,
+        "packetAttributesValid",
+      );
+      const res = await fetch("https://www.zasilkovna.cz/api/rest", {
+        method: "POST",
+        headers: { "Content-Type": "application/xml; charset=utf-8" },
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(7000),
+      });
+      const xml = await res.text();
+      if (res.ok && /<status>\s*ok\s*<\/status>/.test(xml)) state = "valid";
+      else if (/AuthenticationFault|WrongPassword|InvalidPassword/i.test(xml))
+        state = "authentication-error";
+      else if (/PacketAttributesFault/i.test(xml)) state = "attributes-error";
+    }
+  } catch {
+    /* Only persist the failed stage. */
+  }
+  await db
+    .prepare(
+      "UPDATE packetaCheck SET state=?,branches=?,boxes=?,checkedAt=? WHERE id=1 AND state='checking'",
+    )
+    .bind(state, branches, boxes, Date.now())
+    .run();
 }

@@ -169,6 +169,13 @@
       "when": 1798819314903,
       "tag": "0023_slovak_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798820726971,
+      "tag": "0024_packeta_check",
+      "breakpoints": true
     }
   ]
 }
