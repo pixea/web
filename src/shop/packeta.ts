@@ -240,6 +240,31 @@ async function checkConnection(
     state = results.every((v) => v === "valid")
       ? "valid"
       : "branch:" + results[0] + ",box:" + results[1];
+    if (state !== "valid") {
+      // Distinguish account approval and sender setup from authentication.
+      const res = await fetch("https://www.zasilkovna.cz/api/rest", {
+        method: "POST",
+        headers: { "Content-Type": "application/xml; charset=utf-8" },
+        body:
+          "<senderGetReturnRouting><apiPassword>" +
+          escapeXml(password) +
+          "</apiPassword><senderLabel>" +
+          escapeXml(sender) +
+          "</senderLabel></senderGetReturnRouting>",
+        redirect: "manual",
+        signal: AbortSignal.timeout(7000),
+      });
+      const xml = await res.text();
+      const routing =
+        res.ok && /<status>\s*ok\s*<\/status>/.test(xml)
+          ? "valid"
+          : /SenderNotExists/i.test(xml)
+            ? "unknown"
+            : /IncorrectApiPasswordFault/i.test(xml)
+              ? "authentication-error"
+              : "unavailable";
+      state += ",sender:" + routing;
+    }
   } catch (error) {
     if (error instanceof FeedError) state = error.message;
   }
@@ -286,10 +311,20 @@ async function validatePoint(id: string, password: string, sender: string) {
   )
     return "authentication-error";
   if (/PacketAttributesFault/i.test(xml)) {
+    if (
+      /account is not approved|účet není schválen|účet nie je schválen/i.test(
+        xml,
+      )
+    )
+      return "account-unapproved";
+    if (/sender is not given/i.test(xml)) return "sender-missing";
     const fields = [
-      ...xml.matchAll(
-        /<name>\s*(number|name|surname|email|phone|addressId|cod|value|currency|weight|eshop|size|sender)\s*<\/name>/g,
-      ),
+      ...xml
+        .replaceAll("<![CDATA[", "")
+        .replaceAll("]]>", "")
+        .matchAll(
+          /<name>\s*(number|name|surname|email|phone|addressId|address_id|branch_id|cod|value|currency|weight|eshop|size|sender|eshop_id|user_id|sender_id|barcode|client_id|country_id|currency_id|address|branch|client|user)\s*<\/name>/g,
+        ),
     ].map((m) => m[1]);
     return fields.join("+") || "attributes-error";
   }
