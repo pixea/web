@@ -66,6 +66,15 @@ export default async function OrderPage({
   });
   const { checkout, destination, deliveryFee, paymentFee, lines } =
     order.snapshot;
+  const packet =
+    checkout.delivery === "zbox" && checkout.recipient
+      ? await getDb()
+          .$client.prepare(
+            "SELECT state,barcode,created FROM packetaDraft WHERE orderId=?",
+          )
+          .bind(id)
+          .first<{ state: string; barcode: string | null; created: number }>()
+      : null;
   const { entries, originals } = printJob(order, locale);
   const sk = locale === "sk";
   const expired =
@@ -349,7 +358,25 @@ export default async function OrderPage({
             <Heading as="h2" size="4" className="flex items-center gap-2">
               <TruckIcon className="size-5" /> {labels[checkout.delivery]}
             </Heading>
+            {checkout.delivery !== "personal" && checkout.recipient && (
+              <p>{checkout.recipient}</p>
+            )}
             <p className="mt-2 break-words">{destination}</p>
+            {checkout.delivery === "zbox" && checkout.recipient && (
+              <p className="mt-2 font-semibold">
+                Packeta ·{" "}
+                {packet?.barcode ??
+                  (packet &&
+                  (packet.state === "review" ||
+                    new Date().getTime() - packet.created > 120000)
+                    ? sk
+                      ? "Overte zásielku v Packete pred ručným vytvorením."
+                      : "Check Packeta before manual submission."
+                    : sk
+                      ? "Čaká na vytvorenie"
+                      : "Awaiting submission")}
+              </p>
+            )}
             <a
               className="mt-1 flex items-center gap-2 break-all py-1 text-blue-11 hover:underline"
               href={"mailto:" + order.email}
@@ -365,7 +392,11 @@ export default async function OrderPage({
           </section>
           <section className="border-t border-gray-6 pt-5">
             <Heading as="h2" size="4" className="flex items-center gap-2">
-              <CreditCardIcon className="size-5" /> {labels[checkout.payment]}{" "}
+              <CreditCardIcon className="size-5" />{" "}
+              {checkout.delivery === "personal" &&
+              checkout.payment === "collection"
+                ? labels.payAtPickup
+                : labels[checkout.payment]}{" "}
               <span className="ml-auto whitespace-nowrap">
                 {!adjusted && money(order.settledCents ?? order.total, locale)}
               </span>

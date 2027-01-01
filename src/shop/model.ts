@@ -2,10 +2,10 @@ import type { Billing } from "./invoices/model";
 import type { OrderItemPayload } from "@/db/validation";
 import type { Locales } from "@/i18n/locales";
 
-export type Delivery = "courier" | "zbox";
+export type Delivery = "courier" | "zbox" | "personal";
 export type Payment = "transfer" | "collection";
 export type Rate = { fee: number; collection?: number };
-export type Destination = { id: string; label: string };
+export type Destination = { noCod?: boolean; id: string; label: string };
 export type Address = {
   street: string;
   additional: string;
@@ -13,6 +13,9 @@ export type Address = {
   city: string;
 };
 export type Shipping = {
+  personal?: Rate;
+  locations?: Destination[];
+  recipientRequired?: boolean;
   courier?: Rate;
   zbox?: Rate;
   points: Destination[];
@@ -23,6 +26,7 @@ export type Shipping = {
 export type Details = {
   billing?: Billing;
   email: string;
+  recipient?: string;
   phone: string;
   delivery: Delivery;
   payment: Payment;

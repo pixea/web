@@ -142,6 +142,8 @@ export async function withPersonas(request, env, next) {
     env.AUTH_RESEND_KEY ||
     env.PIXEA_INVOICES ||
     env.PIXEA_FIO_TOKEN ||
+    env.PACKETA_API_KEY ||
+    env.PACKETA_API_PASSWORD ||
     env.PIXEA_VERTECO_CLIENT_SECRET
   )
     return endpoint ? denied() : next(request);

@@ -1,4 +1,6 @@
 import { can } from "@/lib/acl";
+import DeliveryForm from "./delivery";
+import { defaults, savedDelivery } from "@/shop/current-shipping";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
@@ -35,6 +37,10 @@ export default async function ShopDetailsPage() {
         revision={revision}
         locked={locked}
         available={available}
+      />
+      <DeliveryForm
+        settings={(await savedDelivery()) ?? defaults}
+        sk={locale === "sk"}
       />
       {!!past.length && (
         <section className="mt-12">

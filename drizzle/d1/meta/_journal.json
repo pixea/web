@@ -166,8 +166,22 @@
     {
       "idx": 23,
       "version": "6",
-      "when": 1798803409049,
-      "tag": "0023_account_roles_studio_identity",
+      "when": 1798819314903,
+      "tag": "0023_slovak_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798820726971,
+      "tag": "0024_packeta_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798822820172,
+      "tag": "0025_account_roles_studio_identity",
       "breakpoints": true
     }
   ]

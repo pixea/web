@@ -1,3 +1,8 @@
+import {
+  defaults as deliveryDefaults,
+  savedDelivery,
+} from "@/shop/current-shipping";
+import { saveDelivery } from "@/shop/settings/delivery";
 import { checkDetails, saveDetails } from "@/shop/settings/actions";
 import { readSettings } from "@/shop/settings/read";
 import { fields, type Values } from "@/shop/settings/fields";
@@ -161,10 +166,41 @@ export const staffTools = [
       const { past, locked: fixed, ...settings } = await readSettings(db());
       return {
         ...settings,
+        delivery: (await savedDelivery()) ?? deliveryDefaults,
         lockedFields: fixed ? locked.map((key) => "seller." + key) : [],
         history: past.slice((page - 1) * 20, page * 20),
         nextPage: past.length > page * 20 ? page + 1 : null,
       };
+    },
+  ),
+  tool(
+    "save_delivery_settings",
+    "Replace Slovak shipping prices in euro cents and all free pickup locations after administrator review.",
+    {
+      packeta: z.int().min(0).max(99999),
+      dpd: z.int().min(0).max(99999),
+      cod: z.int().min(0).max(99999),
+      locations: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(1)
+            .max(160)
+            .regex(/^[^\r\n]+$/),
+        )
+        .min(1)
+        .max(50),
+    },
+    "review",
+    async (a) => {
+      const data = new FormData();
+      for (const key of ["packeta", "dpd", "cod"] as const)
+        data.set(key, (a[key] / 100).toFixed(2));
+      data.set("locations", a.locations.join("\n"));
+      if ((await saveDelivery("", data)) !== "saved")
+        throw new Problem("Check delivery prices and pickup locations.");
+      return { saved: true };
     },
   ),
   tool(

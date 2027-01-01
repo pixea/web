@@ -16,6 +16,7 @@ type Field =
   | "sets"
   | "prints"
   | "lineTotal"
+  | "recipient"
   | "phone"
   | "email"
   | "delivery"
@@ -44,6 +45,11 @@ export function changes(before: Snapshot, after: Snapshot, locale: Locales) {
     if (oldValue !== newValue)
       result.push({ field, before: oldValue, after: newValue, ...location });
   }
+  compare(
+    "recipient",
+    before.checkout.recipient ?? "",
+    after.checkout.recipient ?? "",
+  );
   for (const key of ["email", "phone", "delivery", "payment"] as const)
     compare(key, before.checkout[key], after.checkout[key]);
   for (const key of ["destination", "deliveryFee", "paymentFee"] as const)
