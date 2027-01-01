@@ -85,7 +85,9 @@ async function browserConsent(page, challenge, callback, decision) {
         requestId,
         responseCode: 200,
         responseHeaders: [{ name: "Content-Type", value: "text/html" }],
-        body: Buffer.from("<h1>Connected app</h1>").toString("base64"),
+        body: Buffer.from(
+          '<link rel="icon" href="data:,"><h1>Connected app</h1>',
+        ).toString("base64"),
       });
     return cdp.send("Fetch.failRequest", {
       requestId,
@@ -107,6 +109,10 @@ async function browserConsent(page, challenge, callback, decision) {
   assert.equal(callbacks.length, 1);
   assert.equal(callbacks[0].method, "GET");
   assert.equal(callbacks[0].headers.Referer, undefined);
+  // Leave the mock callback before detaching its request interceptor.
+  await page.goto("about:blank");
+  await cdp.send("Fetch.disable");
+  await cdp.detach();
   await page.close();
   return new URL(callbacks[0].url);
 }

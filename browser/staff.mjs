@@ -6,13 +6,14 @@ import { chromium } from "playwright";
 import { unzipSync } from "fflate";
 import { startShop } from "./local.mjs";
 
-async function landscape(page, sunset) {
+async function landscape(page, sunset, size) {
   return Buffer.from(
-    await page.evaluate((warm) => {
+    await page.evaluate(({ warm, size }) => {
       const canvas = document.createElement("canvas");
-      canvas.width = 300;
-      canvas.height = warm ? 160 : 200;
+      canvas.width = size?.width ?? 300;
+      canvas.height = size?.height ?? (warm ? 160 : 200);
       const ctx = canvas.getContext("2d");
+      if (size) ctx.scale(size.width / 300, size.height / 200);
       ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
       ctx.fillRect(0, 0, 300, 200);
       ctx.fillStyle = "#fff6d5";
@@ -31,7 +32,7 @@ async function landscape(page, sunset) {
         ctx.fill();
       }
       return canvas.toDataURL("image/jpeg").split(",")[1];
-    }, sunset),
+    }, { warm: sunset, size }),
     "base64",
   );
 }
@@ -607,13 +608,15 @@ test("private print queue, original downloads and independent payment records", 
   await dialog.locator("img").evaluate((image) => image.decode());
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  const image = readFileSync("public/family.jpg");
+  // Keep the decoded original and the recorded crop dimensions in sync.
+  const metadata = { width: 640, height: 427 };
+  const image = await landscape(page, false, metadata);
   const portrait = {
     ...files[1],
     name: "IMG_4560.jpg",
     s3Key: "job/" + crypto.randomUUID(),
     size: image.length,
-    metadata: { width: 640, height: 427 },
+    metadata,
     crop: { x: 40, y: 50 },
   };
   await photos.put("original/" + portrait.s3Key, image);
