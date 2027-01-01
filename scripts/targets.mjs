@@ -167,6 +167,10 @@ export function checkBuild(env, vars, trusted = false) {
     vars.CLOUDFLARE_ENV ||
     vars.OPENAI_API_KEY ||
     vars.PIXEA_FIO_TOKEN ||
+    vars.PACKETA_API_KEY ||
+    vars.PACKETA_API_PASSWORD ||
+    vars.PACKETA_SENDER ||
+    vars.PACKETA_WEIGHT_KG ||
     vars.PIXEA_FIO_MODE ||
     vars.PIXEA_INVOICES ||
     vars.PIXEA_VERTECO_MODE ||

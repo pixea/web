@@ -20,6 +20,7 @@ const settings = z.object({
   suggestions: z.array(address).catch([]),
 });
 const contact = z.object({
+  recipient: text.optional(),
   billing: billing.optional(),
   email: z
     .email({ pattern: whole(EMAIL) })
@@ -29,6 +30,9 @@ const contact = z.object({
   payment: z.enum(["transfer", "collection"]),
 });
 const input = z.discriminatedUnion("delivery", [
+  contact
+    .omit({ recipient: true })
+    .extend({ delivery: z.literal("personal"), point: text }),
   contact.extend({ delivery: z.literal("zbox"), point: text }),
   contact.extend({ delivery: z.literal("courier"), address }),
 ]);
@@ -83,13 +87,27 @@ export function shippingQuote(config: Shipping, raw: unknown) {
   if (!parsed.success) return;
   const d = parsed.data;
   if (Boolean(config.billing) !== Boolean(d.billing)) return;
+  if (
+    config.recipientRequired &&
+    d.delivery !== "personal" &&
+    !/^\S+\s+\S+/u.test(d.recipient ?? "")
+  )
+    return;
   const fees = deliveryFees(config, d.delivery, d.payment);
   if (!fees) return;
+  if (
+    d.delivery === "zbox" &&
+    d.payment === "collection" &&
+    config.points.find((p) => p.id === d.point)?.noCod
+  )
+    return;
   const bank = d.payment === "transfer" ? merchant() : undefined;
   if (d.payment === "transfer" && !bank) return;
   const destination =
-    d.delivery === "zbox"
-      ? config.points.find((p) => p.id === d.point)?.label
+    d.delivery !== "courier"
+      ? (d.delivery === "personal" ? config.locations : config.points)?.find(
+          (p) => p.id === d.point,
+        )?.label
       : [
           d.address.street,
           d.address.additional,
@@ -100,7 +118,7 @@ export function shippingQuote(config: Shipping, raw: unknown) {
           .join(", ");
   if (!destination) return;
   const checkout: Details =
-    d.delivery === "zbox"
+    d.delivery !== "courier"
       ? { ...d, address: { street: "", city: "", zip: "", additional: "" } }
       : { ...d, point: "" };
   return {

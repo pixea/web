@@ -817,3 +817,28 @@ export const mcpDrafts = sqliteTable(
     index("mcpDraft_expiry").on(table.expires),
   ],
 );
+
+export const deliverySettings = sqliteTable("deliverySettings", {
+  id: integer().primaryKey(),
+  packeta: integer().notNull(),
+  dpd: integer().notNull(),
+  cod: integer().notNull(),
+  locations: json().$type<string[]>().notNull(),
+});
+
+export const packetaDraft = sqliteTable("packetaDraft", {
+  orderId: text()
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  state: text().notNull(),
+  barcode: text(),
+  created: integer().notNull(),
+});
+
+export const packetaCheck = sqliteTable("packetaCheck", {
+  id: integer().primaryKey(),
+  state: text().notNull(),
+  branches: integer(),
+  boxes: integer(),
+  checkedAt: integer(),
+});

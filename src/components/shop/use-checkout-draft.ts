@@ -108,7 +108,9 @@ export function useCheckoutDraft(
       const data: Details = draft.values;
       if (!data?.address) return;
       const delivery =
-        (data.delivery === "zbox" || data.delivery === "courier") &&
+        (data.delivery === "personal" ||
+          data.delivery === "zbox" ||
+          data.delivery === "courier") &&
         config[data.delivery]
           ? data.delivery
           : values.delivery;
@@ -121,9 +123,11 @@ export function useCheckoutDraft(
             ? "collection"
             : "transfer",
         point:
-          delivery === "zbox" &&
+          delivery !== "courier" &&
           data.delivery === delivery &&
-          config.points.some((p) => p.id === data.point)
+          (delivery === "personal" ? config.locations : config.points)?.some(
+            (p) => p.id === data.point,
+          )
             ? data.point
             : "",
         email: email || data.email,

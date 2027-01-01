@@ -142,6 +142,7 @@ export const actions = {
     "shop/reward-policy": { saveFeedbackPolicy: "save_reward_policy" },
     "shop/save-price": { saveCustomerPrice: "customer_price" },
     "shop/search-orders": { findOrders: "search_orders" },
+    "shop/settings/delivery": { saveDelivery: "save_delivery_settings" },
     "shop/settings/actions": {
       checkDetails: "check_shop_details",
       saveDetails: "save_shop_details",

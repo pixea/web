@@ -24,7 +24,7 @@ const quote = z.strictObject({
     .discriminatedUnion("delivery", [
       z.strictObject({ delivery: z.literal("courier"), payment }),
       z.strictObject({
-        delivery: z.literal("zbox"),
+        delivery: z.enum(["zbox", "personal"]),
         payment,
         point: z.string().min(1).max(160),
       }),
@@ -73,7 +73,7 @@ export const reads = {
 export function methods(config?: Shipping) {
   const options = [];
   if (config)
-    for (const delivery of ["zbox", "courier"] as const) {
+    for (const delivery of ["personal", "zbox", "courier"] as const) {
       if (delivery === "zbox" && !config.points.length) continue;
       for (const payment of ["transfer", "collection"] as const) {
         const fees = deliveryFees(config, delivery, payment);
@@ -150,10 +150,15 @@ export function estimate(
   const fees = config && deliveryFees(config, s.delivery, s.payment);
   if (!fees) return { error: "Choose an available delivery and payment pair." };
   const point =
-    s.delivery === "zbox"
-      ? config?.points.find((p) => p.id === s.point)
+    s.delivery !== "courier"
+      ? (s.delivery === "personal" ? config?.locations : config?.points)?.find(
+          (p) => p.id === s.point,
+        )
       : undefined;
-  if (s.delivery === "zbox" && !point)
+  if (
+    s.delivery !== "courier" &&
+    (!point || (s.payment === "collection" && point.noCod))
+  )
     return { error: "Choose an available pickup point." };
   const total = q.cents + fees.deliveryFee + fees.paymentFee;
   if (!Number.isSafeInteger(total) || total > 2147483647)
