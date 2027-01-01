@@ -32,6 +32,12 @@ export async function POST(request: Request, { params }: Context) {
   const key: unknown = await request.json().catch(() => null);
   if (typeof key !== "string" || !(await sharedGallery(id, key)))
     return denied();
+  await getDb()
+    .$client.prepare(
+      "UPDATE gallery SET opened=? WHERE id=? AND opened IS NULL AND photographerId IS NOT ?",
+    )
+    .bind(Date.now(), id, (await auth())?.user.id ?? null)
+    .run();
   const response = new NextResponse(null, {
     status: 204,
     headers: privateHeaders,
@@ -89,19 +95,33 @@ export async function GET(request: Request, { params }: Context) {
   async function track(stream: ReadableStream<Uint8Array>) {
     if (managing || request.method !== "GET") return stream;
     const user = (await auth())?.user;
-    if (!user?.verified || !user.id) return stream;
-    const db = getDb().$client;
-    const mark = db.prepare(
-      "UPDATE galleryRecipient SET downloaded=? WHERE galleryId=? AND userId=? AND invitation=? AND downloaded IS NULL",
-    );
     const invitation = current?.gallery.share;
-    if (!invitation) return stream;
+    if (!invitation || user?.id === current.owner.userId) return stream;
+    const known = user?.verified && user.id;
+    // A guest is not remembered, only that somebody has the photos.
+    if (!known && current.gallery.downloaded) return stream;
+    const db = getDb().$client;
+    const now = Date.now();
+    const marks = [
+      db
+        .prepare(
+          "UPDATE gallery SET downloaded=? WHERE id=? AND share=? AND downloaded IS NULL",
+        )
+        .bind(now, id, invitation),
+    ];
+    if (known)
+      marks.push(
+        db
+          .prepare(
+            "UPDATE galleryRecipient SET downloaded=? WHERE galleryId=? AND userId=? AND invitation=? AND downloaded IS NULL",
+          )
+          .bind(now, id, known, invitation),
+      );
     return stream.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         async flush() {
-          await mark
-            .bind(Date.now(), id, user.id, invitation)
-            .run()
+          await db
+            .batch(marks)
             .catch(() => console.error("Download tracking failed"));
         },
       }),
@@ -116,6 +136,7 @@ export async function GET(request: Request, { params }: Context) {
   }
   const photoId = query.get("photo");
   const preview = query.has("preview");
+  if (!managing && !preview && !current.gallery.allowDownload) return denied();
   if (photoId) {
     const photo = await getDb().query.galleryPhotos.findFirst({
       where: and(
@@ -142,7 +163,7 @@ export async function GET(request: Request, { params }: Context) {
       },
     });
   }
-  if (managing || !/^[1-9]\d?$/.test(query.get("part") ?? "")) return denied();
+  if (!/^[1-9]\d?$/.test(query.get("part") ?? "")) return denied();
   const photos = await originals(id);
   const selection = selectPhotos(photos, query.get("only"));
   if (!selection?.length) return denied();
@@ -152,7 +173,10 @@ export async function GET(request: Request, { params }: Context) {
   if (!part) return denied();
   const entries = part.photos.map((photo) => ({
     name:
-      String(photos.indexOf(photo) + 1).padStart(3, "0") +
+      String(photos.findIndex(({ id }) => id === photo.id) + 1).padStart(
+        3,
+        "0",
+      ) +
       "-" +
       photoFilename(photo.name),
     key: keyFor(id, photo.id),

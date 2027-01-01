@@ -279,7 +279,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     }
   }
   await pro.setViewportSize({ width: 1360, height: 940 });
-  await pro.goto("/en/gallery/manage?view=studio");
+  await pro.goto("/en/studio/brand");
   const form = pro.locator("#studio");
   await form.locator("[name=slug]").waitFor();
   await both(pro, "new-studio");
@@ -541,7 +541,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   );
   assert.equal(await selected(form), "playfair-display");
   await both(pro, "studio");
-  await pro.goto("/sk/galeria/sprava?view=studio");
+  await pro.goto("/sk/studio/znacka");
   await form.locator("[name=name]").waitFor();
   await both(pro, "studio-sk");
   await btn(form, "Navrhnúť 3 štýly s AI").click();
@@ -628,7 +628,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     assert.equal(await client.locator(".radix-themes").count(), 0);
     assert.equal(
       await client
-        .locator("nav, aside, header a[href='/'], img[src*='/brand/']")
+        .locator("nav, aside, header a[href='/'], header img[src*='/brand/']")
         .count(),
       0,
     );
@@ -636,7 +636,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     assert.doesNotMatch(await client.locator("main").innerText(), /pixea/i);
     assert.match(
       await client.locator("footer").innerText(),
-      sk ? /tlač a doručenie.*Pixea/ : /Powered by Pixea.*prints and delivers/,
+      sk ? /Pixea tlačí.*doručí/ : /Powered by Pixea.*print.*deliver/,
     );
     assert.equal(
       await client.locator("header a[href='https://lipa.studio']").count(),

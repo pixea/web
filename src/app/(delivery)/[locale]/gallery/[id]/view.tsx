@@ -11,9 +11,11 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import type { Locales } from "@/i18n/locales";
+import { PixeaLogo } from "../pixea";
 import { formatFileSize } from "@/utils/file";
 import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
 import { printSelection } from "./print";
+import SendSelection from "./send";
 
 type Props = {
   gallery: {
@@ -24,6 +26,8 @@ type Props = {
     revision: number;
   };
   photos: Photo[];
+  download: boolean;
+  photographer: string | null;
   products: {
     id: string;
     name: string;
@@ -50,7 +54,14 @@ function limitLabel(sk: boolean, min: number, max: number) {
   return `Vyberte ${range} ${unit}`;
 }
 
-export default function View({ gallery, photos, products, locale }: Props) {
+export default function View({
+  gallery,
+  photos,
+  download,
+  photographer,
+  products,
+  locale,
+}: Props) {
   const sk = locale === "sk";
   const { id, revision } = gallery;
   const storage = "favourites-" + id + "-" + revision;
@@ -84,7 +95,13 @@ export default function View({ gallery, photos, products, locale }: Props) {
   const [pending, start] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<number>();
-  const visible = filter ? chosen : photos.map((_, i) => i);
+  const [section, setSection] = useState<string>();
+  const sections = [...new Set(photos.flatMap((photo) => photo.section ?? []))];
+  const visible = filter
+    ? chosen
+    : photos.flatMap((photo, i) =>
+        section === undefined || photo.section === section ? [i] : [],
+      );
   const position = active === undefined ? -1 : visible.indexOf(active);
   function step(direction: number) {
     setActive(
@@ -105,14 +122,16 @@ export default function View({ gallery, photos, products, locale }: Props) {
     const picked = chosen.includes(i);
     return (
       <>
-        <a
-          download
-          href={url(photo)}
-          aria-label={(sk ? "Stiahnuť " : "Download ") + photo.name}
-          className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
-        >
-          <ArrowDownTrayIcon aria-hidden className="size-5 shrink-0" />
-        </a>
+        {download && (
+          <a
+            download
+            href={url(photo)}
+            aria-label={(sk ? "Stiahnuť " : "Download ") + photo.name}
+            className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
+          >
+            <ArrowDownTrayIcon aria-hidden className="size-5 shrink-0" />
+          </a>
+        )}
         <button
           type="button"
           aria-label={(sk ? "Obľúbená " : "Favourite ") + photo.name}
@@ -163,44 +182,56 @@ export default function View({ gallery, photos, products, locale }: Props) {
           {gallery.deadline && (
             <p className="mt-1 text-sm text-gray-11">{gallery.deadline}</p>
           )}
-          <div className="mt-5 flex flex-wrap gap-2">
-            {parts.map((part, i) => (
-              <a
-                key={i}
-                className={i ? "btn btn-quiet" : "btn btn-main"}
-                download
-                href={
-                  selected.length === 1
-                    ? url(selected[0])
-                    : media +
-                      "&part=" +
-                      (i + 1) +
-                      "&locale=" +
-                      locale +
-                      (only ? "&only=" + only : "")
-                }
-              >
-                <ArrowDownTrayIcon className="size-5 shrink-0" />
-                {parts.length > 1
-                  ? (sk ? "Časť " : "Part ") + (i + 1) + " / " + parts.length
-                  : only
-                    ? sk
-                      ? "Stiahnuť výber"
-                      : "Download favourites"
-                    : sk
-                      ? "Stiahnuť všetko"
-                      : "Download all"}
-                {" · "}
-                {formatFileSize(part.size)}
-              </a>
-            ))}
-          </div>
+          {download && (
+            <>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {parts.map((part, i) => (
+                  <a
+                    key={i}
+                    className={i ? "btn btn-quiet" : "btn btn-main"}
+                    download
+                    href={
+                      selected.length === 1
+                        ? url(selected[0])
+                        : media +
+                          "&part=" +
+                          (i + 1) +
+                          "&locale=" +
+                          locale +
+                          (only ? "&only=" + only : "")
+                    }
+                  >
+                    <ArrowDownTrayIcon className="size-5 shrink-0" />
+                    {parts.length > 1
+                      ? (sk ? "Časť " : "Part ") +
+                        (i + 1) +
+                        " / " +
+                        parts.length
+                      : only
+                        ? sk
+                          ? "Stiahnuť výber"
+                          : "Download favourites"
+                        : sk
+                          ? "Stiahnuť všetko"
+                          : "Download all"}
+                    {" · "}
+                    {formatFileSize(part.size)}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-gray-11">
+                {sk ? "Originály sú zadarmo." : "Originals are free."}
+                {parts.length > 1 &&
+                  (sk
+                    ? " Stiahnite každú časť zvlášť. Pri prerušení zopakujte iba danú časť."
+                    : " Save each part separately. If a download stops, retry just that part.")}
+              </p>
+            </>
+          )}
           <p className="mt-2 text-sm text-gray-11">
-            {sk ? "Originály sú zadarmo." : "Originals are free."}
-            {parts.length > 1 &&
-              (sk
-                ? " Stiahnite každú časť zvlášť. Pri prerušení zopakujte iba danú časť."
-                : " Save each part separately. If a download stops, retry just that part.")}
+            {sk
+              ? "Fotograf vidí, či je galéria otvorená a fotky stiahnuté. Srdcia vidí až po odoslaní výberu."
+              : "The photographer can see whether the gallery was opened and downloaded. Hearts stay with you until you send them."}
           </p>
           {!!products.length && (
             <details className="mt-5 border-t border-gray-6 pt-4">
@@ -214,6 +245,10 @@ export default function View({ gallery, photos, products, locale }: Props) {
                     : "Order prints"}{" "}
                 · {selected.length}
               </summary>
+              <p className="mt-1 flex items-center gap-2 text-sm text-gray-11">
+                {sk ? "Tlač a doručenie" : "Printed and delivered by"}
+                <PixeaLogo width={54} />
+              </p>
               {products.map((product) => {
                 const limit = printLimit(selected.length, product);
                 return (
@@ -302,6 +337,17 @@ export default function View({ gallery, photos, products, locale }: Props) {
             </button>
           </>
         )}
+        {!!chosen.length && (
+          <SendSelection
+            id={id}
+            sk={sk}
+            photographer={photographer}
+            photos={chosen.map((i) => ({
+              ...photos[i],
+              src: url(photos[i]) + "&preview",
+            }))}
+          />
+        )}
         <a
           href="#delivery"
           className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-blue-11 hover:bg-[var(--tint)]"
@@ -311,6 +357,25 @@ export default function View({ gallery, photos, products, locale }: Props) {
           <ArrowUpIcon className="size-5 shrink-0" aria-hidden />
         </a>
       </div>
+      {sections.length > 0 && !filter && (
+        <div
+          role="group"
+          aria-label={sk ? "Časti galérie" : "Parts of the gallery"}
+          className="mb-4 flex flex-wrap gap-2"
+        >
+          {[undefined, ...sections].map((name) => (
+            <button
+              key={name ?? ""}
+              type="button"
+              aria-pressed={section === name}
+              onClick={() => setSection(name)}
+              className="min-h-11 rounded-xl border border-gray-6 px-4 font-medium aria-pressed:border-[var(--link)] aria-pressed:bg-[var(--tint)] aria-pressed:text-[var(--link)]"
+            >
+              {name ?? (sk ? "Všetky fotky" : "All photos")}
+            </button>
+          ))}
+        </div>
+      )}
       <ul
         className={
           "grid grid-cols-2 gap-3 md:gap-5 " +
@@ -319,7 +384,7 @@ export default function View({ gallery, photos, products, locale }: Props) {
       >
         {photos.map((photo, i) => {
           const picked = chosen.includes(i);
-          if (filter && !picked) return null;
+          if (!visible.includes(i)) return null;
           return (
             <li
               key={photo.id}

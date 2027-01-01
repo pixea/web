@@ -33,7 +33,13 @@ export const coverage = [
     "studio",
     ["gallery/manage"],
     ["list_galleries"],
-    "Studio settings and creating galleries",
+    "Gallery overview and creating galleries",
+  ],
+  [
+    "studio",
+    ["studio/clients", "studio/prices", "studio/brand"],
+    [],
+    "Clients, own price list and studio branding",
   ],
   [
     "studio",
@@ -133,14 +139,16 @@ const remote = {
       "receipt recover_order reply_to_shop reorder feedback withdraw_feedback correction_draft correction_upload respond_to_correction",
     gallery: "open_invitation shared_galleries",
     "gallery/[id]":
-      "shared_photos save_favourites print_selection download_selection gallery_preview",
+      "shared_photos save_favourites print_selection download_selection send_selection gallery_preview",
   },
   studio: {
     changelog: "changelog",
-    "gallery/manage":
-      "studio save_studio suggest_brand list_galleries create_gallery review_status",
+    "gallery/manage": "list_galleries create_gallery review_status",
+    "studio/clients": "studio_clients",
+    "studio/prices": "studio_prices",
+    "studio/brand": "studio save_studio suggest_brand",
     "gallery/manage/[id]":
-      "gallery upload_photo gallery_preview edit_gallery manage_gallery",
+      "gallery upload_photo gallery_preview edit_gallery manage_gallery client_selections finish_selection",
   },
   admin: {
     dashboard:
@@ -190,7 +198,15 @@ export const remoteCoverage = [
 // after a supported action or a required UI input has been removed.
 export const operations = {
   studio: {
-    edit_gallery: { operation: ["rename", "cover"] },
+    edit_gallery: {
+      operation: ["rename", "cover", "details", "section"],
+      client: null,
+      allowDownload: null,
+      allowPrint: null,
+      photos: null,
+      section: null,
+    },
+    finish_selection: { done: null },
     manage_gallery: {
       operation: ["share", "stop", "remove", "extend"],
       photo: null,

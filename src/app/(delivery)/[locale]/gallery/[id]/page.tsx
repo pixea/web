@@ -44,8 +44,10 @@ export default async function GalleryPage({
           deadline: deadlineLabel(gallery.expiresAt, locale),
         }}
         photos={photos}
+        download={gallery.allowDownload}
+        photographer={owner.name}
         locale={locale}
-        products={products
+        products={(gallery.allowPrint ? products : [])
           .filter(({ files }) => (files.min ?? 1) <= photos.length)
           .map(({ id, name, files, updated }) => ({
             id,

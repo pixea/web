@@ -45,11 +45,13 @@ export default function CopyLink({
           onFocus={(event) => event.target.select()}
         />
       </label>
-      <Action kind="main" className="mt-3" onClick={() => copy(link)}>
-        {sk ? "Kopírovať odkaz" : "Copy link"}
-      </Action>
+      <div className="mt-3 flex justify-end">
+        <Action kind="main" onClick={() => copy(link)}>
+          {sk ? "Kopírovať odkaz" : "Copy link"}
+        </Action>
+      </div>
       <details className="mt-3">
-        <summary className="cursor-pointer text-blue-11">
+        <summary className="disclose btn btn-quiet">
           <FieldLabel required={false}>
             {sk ? "Pridať správu" : "Add a message"}
           </FieldLabel>
@@ -75,17 +77,19 @@ export default function CopyLink({
             {sk ? "Pridať dátum skončenia platnosti" : "Include expiry date"}
           </label>
         )}
-        <Action
-          onClick={() =>
-            copy(
-              [text.trim(), includeDate && deadline, link]
-                .filter(Boolean)
-                .join("\n"),
-            )
-          }
-        >
-          {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
-        </Action>
+        <div className="flex justify-end">
+          <Action
+            onClick={() =>
+              copy(
+                [text.trim(), includeDate && deadline, link]
+                  .filter(Boolean)
+                  .join("\n"),
+              )
+            }
+          >
+            {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
+          </Action>
+        </div>
       </details>
     </div>
   );

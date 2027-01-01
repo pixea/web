@@ -2,7 +2,7 @@ import { activeProducts } from "@/shop/cart/editor";
 import { readCart, startCart, editCart } from "@/db/cart";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import { sharedGallery, originals } from "@/studios/server";
+import { managedGallery, sharedGallery, originals } from "@/studios/server";
 import { keyFor, printLimit, selectPhotos } from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
 import { photoIdentity, storedCamera } from "@/utils/camera";
@@ -16,10 +16,14 @@ export async function printSelection(
   updated: string,
   locale: Locales,
   ensureGuest?: () => Promise<void>,
+  /** The photographer orders from a gallery of their own. */
+  own = false,
 ) {
-  const current = await sharedGallery(id);
+  const open = () => (own ? managedGallery(id) : sharedGallery(id));
+  const current = await open();
   if (
     !current ||
+    (!own && !current.gallery.allowPrint) ||
     current.gallery.revision !== revision ||
     (only !== null && typeof only !== "string")
   )
@@ -47,7 +51,9 @@ export async function printSelection(
       if (object?.size !== photo.size) return;
       const { width, height } = object.customMetadata ?? {};
       items.push({
-        ...photo,
+        id: photo.id,
+        name: photo.name,
+        size: photo.size,
         pieces: 1,
         s3Key: keyFor(id, photo.id),
         hasThumbnail: true,
@@ -69,7 +75,7 @@ export async function printSelection(
     cart = await startCart();
   }
   // Checking hundreds of originals can outlast the offer or invitation.
-  const [product, delivery] = await Promise.all([offer(), sharedGallery(id)]);
+  const [product, delivery] = await Promise.all([offer(), open()]);
   if (!product || delivery?.gallery.revision !== revision) return;
   const entry = { id: line, productId, files: { pieces: 1, items } };
   const options = resolveOptions(product, entry);

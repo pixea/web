@@ -3,11 +3,14 @@ import { ArrowUpRightIcon, GlobeAltIcon } from "@heroicons/react/24/outline";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { homepage, theme } from "@/studios/identity";
-import type { publicStudio } from "@/studios/server";
+import getDb from "@/db";
+import { addressLine, loadShop } from "@/lib/shop-details";
+import { site, type publicStudio } from "@/studios/server";
+import { PixeaLogo } from "./pixea";
 
 type Studio = Awaited<ReturnType<typeof publicStudio>>;
 
-export default function GalleryFrame({
+export default async function GalleryFrame({
   locale,
   studio,
   delivery,
@@ -19,6 +22,10 @@ export default function GalleryFrame({
   children: React.ReactNode;
 }) {
   const sk = locale === "sk";
+  const [{ seller }, { protocol, root, domain }] = await Promise.all([
+    loadShop(getDb().$client),
+    site(),
+  ]);
   const name = studio?.name || (sk ? "Súkromná galéria" : "Private gallery");
   const website = studio?.website && homepage(studio.website);
   const logo = delivery
@@ -88,10 +95,43 @@ export default function GalleryFrame({
         <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
           {children}
         </main>
-        <footer className="mt-12 border-t border-gray-6 py-6 text-center text-sm text-gray-11">
-          {sk
-            ? "Galériu, tlač a doručenie objednávok zabezpečuje Pixea."
-            : "Powered by Pixea, which prints and delivers your orders."}
+        <footer className="mt-12 flex flex-wrap items-start justify-between gap-x-10 gap-y-4 border-t border-gray-6 py-6 text-sm text-gray-11">
+          <div className="grid max-w-xl gap-2">
+            <PixeaLogo width={64} />
+            <p>
+              {sk
+                ? "Pixea tlačí fotografie, fotoplátna a panely a doručí ich po celom Slovensku."
+                : "Powered by Pixea. We print photos, canvases and panels and deliver them across Slovakia."}
+              {studio?.name &&
+                (sk
+                  ? ` Galériu pripravilo ${studio.name}.`
+                  : ` This gallery was prepared by ${studio.name}.`)}
+            </p>
+            <p>
+              {sk ? "Prevádzkuje " : "Operated by "}
+              {seller.name}, {addressLine(seller)}, {sk ? "IČO " : "ID "}
+              {seller.companyId}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-x-5 [&_a:hover]:underline [&_a]:py-2">
+            {(
+              [
+                ["/", domain],
+                ["/contact", sk ? "Kontakt" : "Contact"],
+                ["/terms", sk ? "Obchodné podmienky" : "Terms"],
+                ["/privacy", sk ? "Ochrana údajov" : "Privacy"],
+              ] as const
+            ).map(([href, label]) => (
+              <a
+                key={href}
+                target="_blank"
+                rel="noopener"
+                href={protocol + root + getPathname({ locale, href })}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
         </footer>
       </div>
     </div>

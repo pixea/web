@@ -193,6 +193,12 @@ export async function sweep(
           "UPDATE gallery SET expiresAt=?+retentionDays*86400000 WHERE share IS NOT NULL AND expiresAt IS NULL",
         )
         .bind(now),
+      // Names and notes of clients go with the gallery they belong to.
+      db
+        .prepare(
+          "DELETE FROM gallerySelection WHERE galleryId IN (SELECT id FROM gallery WHERE expiresAt<=?)",
+        )
+        .bind(now),
       db
         .prepare(
           `UPDATE "order" SET photoExpires=? WHERE status='delivered' AND photoExpires IS NULL AND cancelledAt IS NULL`,

@@ -566,6 +566,13 @@ export const galleries = sqliteTable(
     coverId: text(),
     share: text(),
     host: text(),
+    /** Whoever the photographer made it for, in their own words. */
+    client: text(),
+    allowDownload: integer({ mode: "boolean" }).notNull().default(true),
+    allowPrint: integer({ mode: "boolean" }).notNull().default(true),
+    /** When the current link was first opened and first downloaded from. */
+    opened: integer(),
+    downloaded: integer(),
   },
   (table) => [
     index("gallery_by_owner").on(table.photographerId, table.created),
@@ -583,8 +590,26 @@ export const galleryPhotos = sqliteTable(
     size: integer().notNull(),
     created: text().notNull().default(now),
     ready: integer({ mode: "boolean" }).notNull().default(false),
+    /** A named part of the gallery, such as the ceremony. */
+    section: text(),
   },
   (table) => [index("photo_by_gallery").on(table.galleryId, table.created)],
+);
+
+/** Photos a client picked and sent to the photographer, with notes. */
+export const gallerySelections = sqliteTable(
+  "gallerySelection",
+  {
+    id: id(),
+    galleryId: text()
+      .notNull()
+      .references(() => galleries.id, { onDelete: "cascade" }),
+    name: text(),
+    photos: json().$type<{ id: string; note?: string }[]>().notNull(),
+    sent: integer().notNull(),
+    seen: integer(),
+  },
+  (table) => [index("selection_by_gallery").on(table.galleryId, table.sent)],
 );
 
 export const bankSync = sqliteTable("bankSync", {

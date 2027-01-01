@@ -5,6 +5,7 @@ export const actions = {
     "app/[locale]/auth/actions": { saveAccountAction: "update_account" },
     "app/(delivery)/[locale]/gallery/[id]/print": {
       printSelection: "print_selection",
+      sendSelection: "send_selection",
     },
     "app/[locale]/order/actions": {
       placeOrder: "checkout",
@@ -75,6 +76,15 @@ export const actions = {
       createGallery: "create_gallery",
       manage: "edit_gallery manage_gallery",
       reservePhotos: "upload_photo",
+      saveDetails: "edit_gallery",
+      movePhotos: "edit_gallery",
+      removePhotos: "manage_gallery",
+    },
+    "studios/selection-actions": {
+      markSelection: "finish_selection",
+      editDetails: "edit_gallery",
+      groupPhotos: "edit_gallery",
+      dropPhotos: "manage_gallery",
     },
     "studios/brand": {
       saveStudio: "save_studio",
@@ -87,7 +97,6 @@ export const actions = {
     },
     "app/api/studio/logo/route": { GET: "studio" },
     "app/[locale]/gallery/manage/[id]/page": {
-      "operation:cover": "edit_gallery",
       "operation:rename": "edit_gallery",
       "operation:extend": "manage_gallery",
       "operation:share": "manage_gallery",
@@ -95,7 +104,6 @@ export const actions = {
     },
     "app/[locale]/gallery/manage/[id]/confirm": {
       "operation:stop": "manage_gallery",
-      "operation:remove": "manage_gallery",
     },
   },
   admin: {
@@ -221,6 +229,9 @@ export const protectedSteps = {
   },
   "shop/dispatch-actions": {
     undoDispatchAction: "web-only grace period before a status email",
+  },
+  "studios/selection-actions": {
+    orderPrints: "puts own gallery photos into this browser's cart",
   },
   "shop/cart/sharing": {
     leaveSharedCartAction: "return from a reminder email",

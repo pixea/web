@@ -138,6 +138,7 @@ export function originals(id: string) {
       id: galleryPhotos.id,
       name: galleryPhotos.name,
       size: galleryPhotos.size,
+      section: galleryPhotos.section,
     })
     .from(galleryPhotos)
     .where(and(eq(galleryPhotos.galleryId, id), eq(galleryPhotos.ready, true)))

@@ -62,7 +62,13 @@ async function shot(page, name, mask = []) {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(
-      [...document.querySelectorAll("main img")].map((image) => image.decode()),
+      // The logo for the other theme is hidden and never loads.
+      [...document.querySelectorAll("main img")]
+        .filter((image) => image.offsetWidth)
+        .map((image) => {
+          image.loading = "eager";
+          return image.decode();
+        }),
     );
   });
   assert.ok(
@@ -184,7 +190,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await owner.waitForURL(/\/en\/gallery\/manage\/[^/]+$/);
   const path = new URL(owner.url()).pathname;
   const id = path.split("/").pop();
-  const fileInput = owner.locator("main input[type=file]");
+  const fileInput = owner.locator("main input[type=file]").first();
   const files = await pictures(owner);
   files[2].buffer = await cameraJpeg(files[2].buffer);
   const actions = JSON.parse(
@@ -236,15 +242,18 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await button(owner, "Cancel").click();
   await fileInput.waitFor({ state: "attached" });
   await button(owner, "Create private link").waitFor();
-  await button(owner, "Remove").first().click();
+  const tick = (n) => owner.locator("main li input[type=checkbox]").nth(n);
+  await tick(0).check();
+  await button(owner, "Remove").click();
   const confirm = owner.getByRole("alertdialog");
   await shot(owner, "confirm-remove");
   await button(confirm, "Cancel").click();
   assert.equal(await owner.locator("main li img").count(), 6);
-  await button(owner, "Remove").first().click();
+  await button(owner, "Remove").click();
   await button(confirm, "Remove").click();
   await owner.getByText("Private · 5 / 500").waitFor();
-  await button(owner, "Set cover").first().click();
+  await tick(1).check();
+  await button(owner, "Set cover").click();
   await owner
     .locator("main li")
     .nth(1)
@@ -319,7 +328,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     await owner.evaluate(() => navigator.clipboard.readText()),
     [
       "Your mountain photographs are ready.",
-      await owner.locator("main time").innerText(),
+      await owner.getByText(/^Available until/).innerText(),
       link,
     ].join("\n"),
   );
@@ -331,7 +340,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   };
   await open(outsider, link);
   assert.equal(
-    await outsider.locator("nav, aside, img[src*='/brand/']").count(),
+    await outsider.locator("nav, aside, header img[src*='/brand/']").count(),
     0,
   );
   assert.match(
@@ -547,7 +556,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     .prepare("UPDATE gallery SET expiresAt=? WHERE id=?")
     .bind(firstExpiry, id)
     .run();
-  await owner.goto(path);
+  await owner.goto(path + "?tab=sharing");
   await button(owner, "Stop sharing").click();
   await button(confirm, "Stop sharing").click();
   await button(owner, "Create private link").waitFor();
@@ -679,7 +688,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   }
   assert.equal((await photos.list()).objects.length, 19);
   await other.goto("/en/gallery/manage");
-  await other.getByText("Studio settings").click();
+  await other.getByRole("link", { name: "My brand", exact: true }).click();
   const form = other.locator("main form#studio");
   await form.locator("input[name=name]").fill("Blue Hill");
   await form.locator("input[name=slug]").fill("admin");
@@ -723,7 +732,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   );
   assert.equal(await home.getAttribute("href"), studio);
   await shot(other, "studio");
-  await other.getByRole("link", { name: "Galleries", exact: true }).click();
+  await other.getByRole("link", { name: "My galleries", exact: true }).click();
   await other.locator("main input[name=title]").fill("Mountain road");
   await other.getByText("60 days", { exact: true }).click();
   await button(other, "Create gallery").click();
@@ -737,6 +746,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   );
   await other
     .locator("main input[type=file][multiple]")
+    .first()
     .setInputFiles(files.slice(0, 2));
   await other.getByText("Private · 2 / 500").waitFor();
   await button(other, "Create private link").click();

@@ -5,6 +5,20 @@ import { useRouter } from "next/navigation";
 import { formats, maxBytes } from "@/studios/delivery";
 import { reservePhotos } from "@/studios/actions";
 
+/** Photos from a folder keep the name of the folder they were in. */
+function sectionOf(file: File, all: File[]) {
+  const path = (item: File) => item.webkitRelativePath.split("/");
+  const own = path(file);
+  if (own.length < 2) return;
+  const name =
+    own.length > 2
+      ? own[1]
+      : all.some((item) => path(item).length > 2)
+        ? ""
+        : own[0];
+  return name.trim().slice(0, 60) || undefined;
+}
+
 type Task = { id: string; file: File };
 
 export default function Upload({
@@ -79,7 +93,11 @@ export default function Upload({
     setProgress({ done: 0, total: files.length });
     const ids = await reservePhotos(
       id,
-      files.map(({ name, size }) => ({ name, size })),
+      files.map((file) => ({
+        name: file.name,
+        size: file.size,
+        section: sectionOf(file, files),
+      })),
     ).catch(() => undefined);
     if (!ids) {
       setError(
@@ -96,31 +114,58 @@ export default function Upload({
   return (
     <div className="min-w-0">
       {!failed.length && (
-        <label
-          className={`btn cursor-pointer focus-within:ring-2 focus-within:ring-blue-11 focus-within:ring-offset-2 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 ${
-            first ? "btn-main" : "btn-quiet"
-          }`}
-        >
-          {sk ? "Pridať fotografie" : "Add photos"}
-          <input
-            type="file"
-            className="sr-only"
-            multiple
-            accept={formats.join(",")}
-            disabled={!!progress || !remaining}
-            onChange={(event) => {
-              const batch = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              void reserve(batch);
-            }}
-          />
-        </label>
+        <div className="flex flex-wrap gap-3">
+          <label
+            className={`btn cursor-pointer focus-within:ring-2 focus-within:ring-blue-11 focus-within:ring-offset-2 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 ${
+              first ? "btn-main" : "btn-quiet"
+            }`}
+          >
+            {sk ? "Pridať fotografie" : "Add photos"}
+            <input
+              type="file"
+              className="sr-only"
+              multiple
+              accept={formats.join(",")}
+              disabled={!!progress || !remaining}
+              onChange={(event) => {
+                const batch = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = "";
+                void reserve(batch);
+              }}
+            />
+          </label>
+          <label className="btn btn-quiet cursor-pointer focus-within:ring-2 focus-within:ring-blue-11 focus-within:ring-offset-2 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 [@media(pointer:coarse)]:hidden">
+            {sk ? "Pridať priečinok" : "Add a folder"}
+            <input
+              type="file"
+              className="sr-only"
+              multiple
+              ref={(input) => {
+                input?.setAttribute("webkitdirectory", "");
+              }}
+              disabled={!!progress || !remaining}
+              onChange={(event) => {
+                // Folders also hold catalogues and hidden files.
+                const batch = Array.from(
+                  event.currentTarget.files ?? [],
+                ).filter((file) => formats.includes(file.type));
+                event.currentTarget.value = "";
+                void reserve(batch);
+              }}
+            />
+          </label>
+        </div>
       )}
       <p className="mt-2 text-sm text-gray-11">
         {sk ? "Voľné miesta" : "Remaining slots"} · {remaining}
       </p>
       <p className="text-sm text-gray-11">
         JPEG, PNG, WebP, AVIF, HEIC · {sk ? "do 20 MB" : "up to 20 MB"}
+      </p>
+      <p className="text-sm text-[var(--muted)] [@media(pointer:coarse)]:hidden">
+        {sk
+          ? "Z priečinkov vzniknú časti galérie, napríklad Obrad a Hostina."
+          : "Folders become parts of the gallery, such as Ceremony and Reception."}
       </p>
       {progress && (
         <p role="status" className="mt-2 font-medium tabular-nums">

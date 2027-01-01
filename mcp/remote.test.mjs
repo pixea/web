@@ -991,9 +991,12 @@ test(
     assert.equal(extended.revision, shared.revision);
     assert.equal(extended.expiresAt, shared.expiresAt + 2 * 86400000);
     const manager = await (
-      await fetch(origin + "/en/gallery/manage/" + gallery.id, {
-        headers: { cookie: tokens.editor },
-      })
+      await fetch(
+        origin + "/en/gallery/manage/" + gallery.id + "?tab=sharing",
+        {
+          headers: { cookie: tokens.editor },
+        },
+      )
     ).text();
     const secret = manager.match(
       new RegExp("#" + gallery.id + "[.]([a-zA-Z0-9_-]{43})"),

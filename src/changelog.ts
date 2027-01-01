@@ -27,6 +27,54 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.18.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Klient vám z galérie pošle svoj výber aj s poznámkami k fotkám. Nájdete ho v galérii v časti Výber klienta, stiahnete ho alebo z neho rovno objednáte tlač.",
+        en: "Clients can send you their selection with notes on the photos. Find it in the gallery under Client’s selection, download it or order prints from it.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Galéria môže mať časti, napríklad Obrad a Hostina. Vzniknú samy, keď nahráte priečinok.",
+        en: "A gallery can have parts, such as Ceremony and Reception. They are made for you when you upload a folder.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Pri zdieľaní určíte, či klient môže fotky stiahnuť a objednať tlač. Vidíte, či galériu otvoril a fotky stiahol, a odkaz máte aj ako QR kód.",
+        en: "When sharing, you decide whether the client can download photos and order prints. You see whether the gallery was opened and downloaded, and get the link as a QR code.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Stránka Klienti ukazuje, čo ktorý klient urobil a čo je na rade.",
+        en: "The Clients page shows what each client has done and what comes next.",
+      },
+      {
+        area: "shop",
+        kind: "new",
+        sk: "Môj cenník ukazuje vaše ceny tlače. Doplníte, za koľko predávate, a kalkulačka spočíta ponuku a koľko vám zostane.",
+        en: "My price list shows your print prices. Add what you sell for and the calculator works out an offer and what you keep.",
+      },
+      {
+        area: "galleries",
+        kind: "improved",
+        sk: "Moje galérie majú obrázky, hľadanie a navrchu novinky od klientov. Vzhľad štúdia je na vlastnej stránke Moja značka.",
+        en: "My galleries has pictures, search and news from clients on top. Your studio’s look has its own page, My brand.",
+      },
+      {
+        area: "galleries",
+        kind: "improved",
+        sk: "Klient v galérii vidí, že tlač a doručenie zabezpečuje Pixea a kto ju prevádzkuje.",
+        en: "Clients see in the gallery that Pixea prints and delivers, and which company runs it.",
+      },
+    ],
+  },
+  {
     version: "0.17.0",
     date: "2027-01-01",
     changes: [

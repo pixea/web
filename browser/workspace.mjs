@@ -51,7 +51,7 @@ test("staff and professionals work outside the shop's navigation", async (t) => 
 
   for (const [user, entry, area, start, other] of [
     ["admin", "Administrácia", "Administrácia", "/sk/prehlad", "Produkty"],
-    ["pro", "Štúdio", "Štúdio", "/sk/galeria/sprava", "Moje objednávky"],
+    ["pro", "Štúdio", "Štúdio", "/sk/galeria/sprava", "Môj cenník"],
   ]) {
     const page = await visit(user, 1280);
     await page.goto("/sk");

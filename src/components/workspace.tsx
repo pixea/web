@@ -20,6 +20,8 @@ import {
   ShoppingBagIcon,
   Square3Stack3DIcon,
   Squares2X2Icon,
+  SwatchIcon,
+  TagIcon,
   UserCircleIcon,
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
@@ -66,6 +68,9 @@ const items = {
   accounting: { href: "/orders/accounting", icon: DocumentArrowDownIcon },
   margin: { href: "/margin", icon: ChartBarIcon },
   galleries: { href: "/gallery/manage", icon: PhotoIcon },
+  clients: { href: "/studio/clients", icon: UserGroupIcon },
+  prices: { href: "/studio/prices", icon: TagIcon },
+  brand: { href: "/studio/brand", icon: SwatchIcon },
   purchases: { href: account("orders"), icon: ShoppingBagIcon },
   account: { href: account("account"), icon: UserCircleIcon },
 } as const;
@@ -88,12 +93,15 @@ const groups: Record<Area, { title?: string; items: Item[] }[]> = {
     { title: "store", items: ["products", "materials", "users", "rewards"] },
     { title: "finance", items: ["payments", "accounting", "margin"] },
   ],
-  studio: [{ items: ["galleries", "purchases"] }],
+  studio: [
+    { items: ["galleries", "clients", "purchases"] },
+    { title: "own", items: ["prices", "brand"] },
+  ],
 };
 /** One thumb away on a phone. Everything else is in the menu. */
 const quick: Record<Area, Item[]> = {
   admin: ["dashboard", "orders", "attention", "messages"],
-  studio: ["galleries", "purchases", "account"],
+  studio: ["galleries", "clients", "purchases", "account"],
 };
 /** A step of the work on an order has a colour of its own. */
 const steps: Partial<Record<Item, string>> = {
@@ -126,7 +134,8 @@ function areaOf(pathname: string, { admin, studio }: Access): Area | undefined {
     return admin ? "admin" : studio ? "studio" : undefined;
   const item = itemAt(pathname);
   if (!item) return;
-  if (item === "galleries") return studio ? "studio" : undefined;
+  if (groups.studio.some(({ items }) => items.includes(item)))
+    return studio ? "studio" : undefined;
   return admin ? "admin" : undefined;
 }
 

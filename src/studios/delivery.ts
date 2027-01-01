@@ -1,4 +1,9 @@
-export type Photo = { id: string; name: string; size: number };
+export type Photo = {
+  id: string;
+  name: string;
+  size: number;
+  section?: string | null;
+};
 export const capacity = 500;
 export const maxBytes = 20_000_000;
 export const formats = [
