@@ -47,7 +47,7 @@ function useFirstSight(
 
 /** One photo, half glossy and half matte. A native slider moves the line, so
  *  it works with a mouse, a finger, the keyboard and a screen reader. */
-function PaperShow() {
+function FinishShow({ material }: { material: "paper" | "magnet" }) {
   const t = useTranslations("Product.show.paper");
   const stage = useRef<HTMLDivElement>(null);
   const slider = useRef<HTMLInputElement>(null);
@@ -93,8 +93,8 @@ function PaperShow() {
   };
   const print = (finish: "glossy" | "matte") => (
     <Print3D
-      src={butterfly}
-      material="paper"
+      src={material === "magnet" ? "/design/forest.jpg" : butterfly}
+      material={material}
       finish={finish}
       sizes={wide}
       className="size-full"
@@ -278,18 +278,20 @@ export function MaterialShow({
   image,
 }: {
   /** Leave it out when the picture doesn't say what the product is made of. */
-  material?: Exclude<Material, "magnet">;
+  material?: Material;
   image: string | null;
 }) {
   const t = useTranslations("Product.show");
-  const kind = (image && material) || "other";
+  const kind = material === "magnet" ? "paper" : (image && material) || "other";
   return (
     <section className="reveal show" data-show={kind}>
       <header className="home-head">
         <h2>{t(`${kind}.title`)}</h2>
         <p>{t(`${kind}.text`)}</p>
       </header>
-      {kind === "paper" && <PaperShow />}
+      {kind === "paper" && (
+        <FinishShow material={material === "magnet" ? "magnet" : "paper"} />
+      )}
       {kind === "canvas" && <CanvasShow image={image!} />}
       {kind === "panel" && <PanelShow image={image!} />}
       {kind === "other" && <PhotoShow />}

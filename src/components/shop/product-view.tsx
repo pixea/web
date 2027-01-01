@@ -46,11 +46,15 @@ export function ProductView({
   const t = useTranslations("Product");
   const shop = useTranslations("Shop");
   const home = useTranslations("Home");
+  const range = useTranslations("Range");
   const locale = useLocale();
   const material = materialOf(image, name);
   const example = material === "magnet" ? "/design/dog.jpg" : butterfly;
-  // Only these pictures show a material up close, so only they get its show.
-  const closeUp = closeUps.some((file) => image?.endsWith(`/${file}.jpg`));
+  // Magnets use their own 3D finish comparison even with the photo listing image.
+  const closeUp =
+    material === "magnet" ||
+    closeUps.some((file) => image?.endsWith(`/${file}.jpg`));
+  const intro = description || (material === "magnet" && range("magnetText"));
   const visibleOptions = options.filter((option) => {
     if (
       !closeUp ||
@@ -67,7 +71,7 @@ export function ProductView({
       finishes.some((name) => /^(glossy|gloss|lesk|lesklý|lesklá)$/.test(name))
     );
   });
-  const custom = !!image && !closeUp && material !== "magnet";
+  const custom = !!image && !closeUp;
   const sorted = [...sizes].sort((a, b) => a.short * a.long - b.short * b.long);
   const middle = sorted[Math.floor(sorted.length / 2)];
   // The print has the shape of a size people can really order.
@@ -110,9 +114,9 @@ export function ProductView({
         />
         <div className="product-intro">
           <h1 className="display">{name}</h1>
-          {description && (
+          {intro && (
             <p className="line-clamp-6 whitespace-pre-line text-pretty text-lg leading-normal">
-              {description}
+              {intro}
             </p>
           )}
           <div>
@@ -156,12 +160,7 @@ export function ProductView({
       </article>
 
       <div className="product-body">
-        {material !== "magnet" && (
-          <MaterialShow
-            material={closeUp ? material : undefined}
-            image={image}
-          />
-        )}
+        <MaterialShow material={closeUp ? material : undefined} image={image} />
 
         {sorted.length > 0 && (
           <section className="reveal">
