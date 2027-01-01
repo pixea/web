@@ -90,6 +90,7 @@ import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
 import { reviewQueue } from "@/shop/feedback";
+import { staffSearch } from "@/shop/staff-search";
 import {
   deliveredSince,
   feedbackEntries,
@@ -829,6 +830,13 @@ export const adminTools = [
     { page },
     "read",
     async (a, c) => (await reviewQueue(db(), c.userId, a.page)).results,
+  ),
+  tool(
+    "search_shop",
+    "Search recent orders, accounts, messages and products at once by name, email, phone, order number or words in a message. Accents don't matter.",
+    { query: z.string().min(2).max(254) },
+    "read",
+    (a) => staffSearch(db(), a.query, "sk", inboxEnabled()),
   ),
   tool(
     "feedback_report",

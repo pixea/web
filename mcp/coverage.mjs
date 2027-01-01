@@ -142,7 +142,8 @@ const remote = {
       "gallery upload_photo gallery_preview edit_gallery manage_gallery",
   },
   admin: {
-    dashboard: "pending_orders attention order_history support_inbox",
+    dashboard:
+      "pending_orders attention order_history support_inbox search_shop",
     orders:
       "pending_orders order_history search_orders attention review_status",
     "orders/[id]":

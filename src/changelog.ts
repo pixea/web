@@ -27,6 +27,24 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.13.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "app",
+        kind: "new",
+        sk: "Hľadanie v celej administrácii: hore v paneli alebo cez Ctrl K. Nájde objednávky, zákazníkov, správy, produkty aj nastavenia a nevadí, keď píšete bez diakritiky.",
+        en: "Search the whole admin at the top of the panel or with Ctrl K. It finds orders, customers, messages, products and settings, with or without accents.",
+      },
+      {
+        area: "messages",
+        kind: "new",
+        sk: "Z hľadania rovno napíšete zákazníkovi, príjemca je už vyplnený.",
+        en: "Write to a customer straight from the search, with the recipient filled in.",
+      },
+    ],
+  },
+  {
     version: "0.12.0",
     date: "2027-01-01",
     changes: [

@@ -25,6 +25,7 @@ import {
 import { Theme } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { logoutAction } from "@/app/[locale]/auth/actions";
@@ -36,6 +37,9 @@ import { Link } from "@/i18n/navigation";
 import { usePathname } from "@/i18n/routing";
 import { countsChanged } from "./counts-changed";
 import type { StaffCounts } from "@/shop/staff-counts";
+
+const loadSearch = () => import("./staff-search");
+const StaffSearch = dynamic(loadSearch, { ssr: false });
 
 export type Access = { admin: boolean; studio: boolean; rewards: boolean };
 type Area = "admin" | "studio";
@@ -187,6 +191,28 @@ function Count({
       {value > 99 ? "99+" : value}
     </span>
   );
+}
+
+/** Ctrl K or ⌘ K opens the search from every admin page. */
+function useSearch(area?: Area) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (area !== "admin") return;
+    const press = (event: KeyboardEvent) => {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "k"
+      )
+        return;
+      event.preventDefault();
+      setOpen((open) => !open);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [area]);
+  return [open && area === "admin", setOpen] as const;
 }
 
 type MenuProps = {
@@ -404,6 +430,7 @@ export function Workspace({
   const tab = useSearchParams().get("tab");
   const area = areaOf(pathname, access);
   const counts = useCounts(area);
+  const [searching, setSearching] = useSearch(area);
   const active =
     pathname === "/auth"
       ? area === "studio" && tab !== "account" && tab !== "mcp"
@@ -419,12 +446,53 @@ export function Workspace({
             <div className="mb-3 px-3">
               <Brand area={menu.area} />
             </div>
+            {menu.area === "admin" && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-keyshortcuts="Control+K Meta+K"
+                onPointerEnter={() => void loadSearch()}
+                onClick={() => setSearching(true)}
+                className="mb-3 flex min-h-11 items-center gap-2.5 rounded-xl border border-[var(--edge)] bg-[var(--page)] px-3 text-left text-[var(--muted)] hover:border-[var(--ink)]"
+              >
+                <MagnifyingGlassIcon aria-hidden className="size-5 shrink-0" />
+                <span className="flex-1">{t("search")}</span>
+                <kbd className="font-sans text-[0.8125rem]">Ctrl K</kbd>
+              </button>
+            )}
             <Menu {...menu} />
           </aside>
           <header className="sticky top-0 z-10 flex h-[3.75rem] items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--page)] px-4 lg:hidden print:hidden">
             <Brand area={menu.area} />
-            <PhoneMenu {...menu} />
+            <div className="flex gap-2">
+              {menu.area === "admin" && (
+                <button
+                  type="button"
+                  aria-label={t("search")}
+                  aria-haspopup="dialog"
+                  onClick={() => setSearching(true)}
+                  className="grid size-11 shrink-0 place-items-center rounded-[0.875rem] bg-[var(--surface)]"
+                >
+                  <MagnifyingGlassIcon aria-hidden className="size-6" />
+                </button>
+              )}
+              <PhoneMenu {...menu} />
+            </div>
           </header>
+          {searching && (
+            <StaffSearch
+              pages={groups.admin
+                .flatMap(({ items }) => items)
+                .concat("settings", "account")
+                .filter((key) => key !== "rewards" || access.rewards)
+                .map((key) => ({
+                  key,
+                  href: items[key].href,
+                  label: t(key),
+                }))}
+              close={() => setSearching(false)}
+            />
+          )}
         </>
       ) : (
         header

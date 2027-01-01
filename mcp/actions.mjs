@@ -185,6 +185,7 @@ export const actions = {
       GET: "attention pending_orders production_queue dispatch_queue support_inbox",
     },
     "app/api/staff/feedback/route": { GET: "feedback_report" },
+    "app/api/staff/search/route": { POST: "search_shop" },
     "app/api/staff/labels/route": { GET: "dispatch_queue" },
     "app/api/staff/print/route": { GET: "production_queue" },
     "app/api/staff/orders/[id]/route": { GET: "print_files print_preview" },

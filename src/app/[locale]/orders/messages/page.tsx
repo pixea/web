@@ -16,6 +16,7 @@ import { copy } from "@/shop/copy";
 import { messageHistory } from "@/shop/message-history";
 import { lookup } from "@/shop/order-lookup";
 import { findOrder } from "@/shop/orders";
+import { recipientOf } from "@/shop/staff-search";
 import { queuedMail, type Queued } from "@/shop/outbox";
 import { openTickets, ticketPage, tickets } from "@/shop/tickets";
 import PendingMail from "../[id]/pending-mail";
@@ -35,7 +36,8 @@ type Query = Partial<
     | "view"
     | "sent"
     | "page"
-    | "write",
+    | "write"
+    | "to",
     string
   >
 >;
@@ -245,14 +247,17 @@ export default async function Messages({
     );
   }
 
-  const [matches, items] = await Promise.all([
+  const [matches, items, to] = await Promise.all([
     lookup(db, reference),
     messageHistory(db, reference),
+    query.to ? recipientOf(db, query.to) : undefined,
   ]);
   const direct = queued.filter((item) => !item.orderId);
   return frame(
     <Mailbox
+      key={query.write === "1" ? "write" + (query.to ?? "") : "list"}
       write={query.write === "1"}
+      to={to}
       locale={locale}
       query={reference}
       items={items}

@@ -15,6 +15,8 @@ type Reply = { id: string; email: string; subject: string };
 type Props = {
   reply?: Reply;
   write?: boolean;
+  /** Who the new message is for, when that is already known. */
+  to?: Recipient;
   locale: Locales;
   query: string;
   items: Awaited<ReturnType<typeof history>>;
@@ -32,10 +34,11 @@ export default function Mailbox({
   preview,
   reply,
   write,
+  to,
 }: Props) {
   const sk = locale === "sk";
   const { show } = useToast();
-  const [target, setTarget] = useState<Recipient>();
+  const [target, setTarget] = useState<Recipient | undefined>(to);
   const [compose, setCompose] = useState(!!write);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
