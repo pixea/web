@@ -1,3 +1,4 @@
+import { runPacketa } from "../src/shop/packeta.ts";
 import { liveMcp, machinePaths, machineRequest } from "../mcp/paths.mjs";
 import { abandonedMail } from "../src/shop/outbox.ts";
 import { sweep } from "./storage.mjs";
@@ -67,6 +68,9 @@ export default {
     }
     if (event.cron === fioCron) {
       const result = await pollFio(env);
+      await runPacketa(env).catch(() =>
+        console.warn("Packeta queue unavailable"),
+      );
       if (result === "synced") await runInvoices(env);
       if (
         ["configuration", "mismatch", "unavailable", "needs-review"].includes(

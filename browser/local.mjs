@@ -108,6 +108,7 @@ export async function startShop({
         }),
         ...(drafts && { PIXEA_POLICY_DRAFTS: "1" }),
         ...(checkout && {
+          PIXEA_DELIVERY_FIXTURE: "1",
           PIXEA_SHIPPING: JSON.stringify({
             courier: { fee: 350, collection: 120 },
             zbox: { fee: 250 },

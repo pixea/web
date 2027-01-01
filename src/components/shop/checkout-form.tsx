@@ -158,7 +158,10 @@ function Fields(props: CheckoutProps) {
     .join(" ");
   const courier = values.delivery === "courier";
   const billing = config.billing ? buyerFor(values) : undefined;
-  const point = config.points.find((p) => p.id === values.point);
+  const personal = values.delivery === "personal";
+  const points = personal ? (config.locations ?? []) : config.points;
+  const collect = personal ? t.payAtPickup : t.collection;
+  const point = points.find((p) => p.id === values.point);
   const currency = (n: number) => money(n, locale);
 
   function editDetails() {
@@ -277,7 +280,7 @@ function Fields(props: CheckoutProps) {
           checked={values[name] === method}
           onChange={onChange}
         />
-        {t[method]}
+        {method === "collection" ? collect : t[method]}
         <span className="ml-auto whitespace-nowrap tabular-nums">
           {currency(fee)}
         </span>
@@ -329,8 +332,11 @@ function Fields(props: CheckoutProps) {
                     ? "collection"
                     : "transfer";
               const point =
-                delivery === "zbox" &&
-                config.points.some((p) => p.id === draft.point)
+                delivery !== "courier" &&
+                (delivery === "personal"
+                  ? config.locations
+                  : config.points
+                )?.some((p) => p.id === draft.point)
                   ? draft.point
                   : "";
               update({
@@ -360,6 +366,7 @@ function Fields(props: CheckoutProps) {
           {review ? (
             <div className="grid justify-items-start gap-4 [overflow-wrap:anywhere]">
               <div>
+                {!personal && <p>{values.recipient}</p>}
                 <p>{values.email}</p>
                 <p>{values.phone}</p>
               </div>
@@ -385,7 +392,7 @@ function Fields(props: CheckoutProps) {
                   <BillingSummary buy={billing} locale={locale} />
                 </div>
               )}
-              <p>{t[values.payment]}</p>
+              <p>{values.payment === "collection" ? collect : t.transfer}</p>
               <button
                 type="button"
                 className="btn btn-quiet"
@@ -425,7 +432,7 @@ function Fields(props: CheckoutProps) {
                   <FieldLabel required>{t.delivery}</FieldLabel>
                 </legend>
                 <div className={options}>
-                  {(["zbox", "courier"] as const).map((method) => {
+                  {(["personal", "zbox", "courier"] as const).map((method) => {
                     const shipping = config[method];
                     return (
                       shipping &&
@@ -442,6 +449,31 @@ function Fields(props: CheckoutProps) {
                     );
                   })}
                 </div>
+                {!personal && (
+                  <p className="mt-2 text-sm text-[var(--muted)]">
+                    {locale === "sk"
+                      ? "Predpokladané doručenie do 1–2 pracovných dní po odoslaní."
+                      : "Estimated delivery in 1–2 working days after dispatch."}
+                  </p>
+                )}
+                {!personal && config.recipientRequired && (
+                  <label className="mt-4 grid gap-1.5 text-sm font-semibold">
+                    <FieldLabel required>
+                      {locale === "sk"
+                        ? "Meno a priezvisko príjemcu"
+                        : "Recipient’s full name"}
+                    </FieldLabel>
+                    <input
+                      className="input font-normal"
+                      required
+                      autoComplete="name"
+                      pattern={String.raw`.*\S+\s+\S+.*`}
+                      maxLength={160}
+                      value={values.recipient ?? ""}
+                      onChange={(e) => update({ recipient: e.target.value })}
+                    />
+                  </label>
+                )}
                 {pointRemoved && (
                   <p
                     role="status"
@@ -490,9 +522,17 @@ function Fields(props: CheckoutProps) {
                 ) : (
                   <PickupPoint
                     locale={locale}
-                    points={config.points}
+                    key={values.delivery}
+                    points={points}
                     selected={point}
-                    onSelect={(point) => update({ point })}
+                    onSelect={(point) =>
+                      update({
+                        point,
+                        ...(points.find((p) => p.id === point)?.noCod
+                          ? { payment: "transfer" as const }
+                          : {}),
+                      })
+                    }
                   />
                 )}
               </fieldset>
@@ -512,7 +552,8 @@ function Fields(props: CheckoutProps) {
                     choice("payment", "transfer", 0, () =>
                       update({ payment: "transfer" }),
                     )}
-                  {rate.collection !== undefined &&
+                  {!point?.noCod &&
+                    rate.collection !== undefined &&
                     choice("payment", "collection", rate.collection, () =>
                       update({ payment: "collection" }),
                     )}
@@ -542,7 +583,7 @@ function Fields(props: CheckoutProps) {
             {reward && <RewardLine reward={reward} locale={locale} />}
             <SummaryRow label={t[values.delivery]} price={currency(rate.fee)} />
             {values.payment === "collection" && (
-              <SummaryRow label={t.collection} price={currency(paymentFee)} />
+              <SummaryRow label={collect} price={currency(paymentFee)} />
             )}
           </>
         }

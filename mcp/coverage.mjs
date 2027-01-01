@@ -156,7 +156,7 @@ const remote = {
     "users/[id]":
       "users save_user delete_user approve_professional customer_price",
     "shop-details":
-      "shop_details check_shop_details save_shop_details shop_capabilities",
+      "shop_details check_shop_details save_shop_details save_delivery_settings shop_capabilities",
   },
 };
 export const remoteCoverage = [
@@ -202,6 +202,7 @@ export const operations = {
       status: ["new", "processed", "prepared", "delivery", "delivered"],
     },
     draft_product: { mode: ["create", "update"] },
+    save_delivery_settings: { packeta: null, dpd: null, cod: null, locations: null },
     save_shop_details: { values: null, revision: null },
     save_user: { role: ["customer", "admin"] },
   },

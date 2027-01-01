@@ -170,7 +170,7 @@ export async function commitOrder(
       phone,
       user && !resume ? account : null,
       JSON.stringify({
-        type: delivery === "zbox" ? "pickup" : "courier",
+        type: delivery !== "courier" ? "pickup" : "courier",
         destination: snapshot.destination,
       }),
       JSON.stringify({ ...address, country: "SK" }),

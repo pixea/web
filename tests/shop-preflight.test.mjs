@@ -30,6 +30,8 @@ test("release checks use local counts and report missing settings by name only",
       ? { ...defaults, email: "shop@example.invalid" }
       : { terms: page, privacy: page, delivery: page, about: page };
   Object.assign(process.env, {
+    PACKETA_API_KEY: "test-key",
+    PACKETA_API_PASSWORD: "test-password",
     AUTH_SECRET: "local-only",
     AUTH_RESEND_KEY: "never-send",
     PIXEA_MAIL_ORIGIN: "https://shop.example.invalid",

@@ -1,3 +1,4 @@
+import { currentShipping } from "@/shop/current-shipping";
 import { getLocale, getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
@@ -5,7 +6,7 @@ import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { activeProducts, printOptions } from "@/shop/cart/editor";
 import type { AcceptedOrder } from "@/shop/orders";
-import { shipping } from "@/shop/delivery";
+
 import { enabled, requests, previewSnapshot } from "@/shop/corrections/records";
 import Review from "./review";
 import Request from "./request";
@@ -45,7 +46,7 @@ export default async function CorrectionPanel({
   const paid = order.paid ? (order.settledCents ?? order.total) : 0;
   const active = history[0];
   const pending = active && !active.response;
-  const config = shipping();
+  const config = await currentShipping();
   return (
     <section id="corrections" className="my-5 grid scroll-mt-24 gap-5">
       {pending &&

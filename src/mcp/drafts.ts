@@ -15,8 +15,9 @@ const address = {
 };
 export const deliveryDraft = z.strictObject({
   email: z.string().max(254),
+  recipient: line.optional(),
   phone: z.string().max(32),
-  delivery: z.enum(["courier", "zbox"]),
+  delivery: z.enum(["courier", "zbox", "personal"]),
   payment: z.enum(["collection", "transfer"]),
   point: line.default(""),
   address: z.strictObject(address),

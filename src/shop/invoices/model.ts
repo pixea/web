@@ -260,7 +260,7 @@ export function prepare(
     !supported(snapshot) ||
     !["sk", "en"].includes(locale) ||
     !["transfer", "collection"].includes(checkout.payment) ||
-    !["courier", "zbox"].includes(checkout.delivery) ||
+    !["courier", "zbox", "personal"].includes(checkout.delivery) ||
     sale.email !== checkout.email ||
     sale.total !== amount.positive().parse(snapshot.total) ||
     !/^\d{10}$/.test(sale.reference) ||
