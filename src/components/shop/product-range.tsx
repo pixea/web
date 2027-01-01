@@ -10,20 +10,18 @@ import { Photo } from "./photo";
 import { Tilt } from "./tilt";
 
 const photos = {
-  panel: ["forest", "ridge", "dog"],
-  canvas: ["couple", "hikers", "window"],
-  paper: ["autumn", "embrace", "dog"],
-  magnet: ["embrace", "dog", "couple"],
+  panel: ["ridge"],
+  canvas: ["hikers", "couple"],
+  paper: ["autumn", "harvest", "embrace"],
+  magnet: ["window", "forest", "dog", "sunset"],
 };
 
 export function ProductRange({
   product,
   magnet = false,
-  action,
 }: {
   product: Tile;
   magnet?: boolean;
-  action?: string;
 }) {
   const t = useTranslations("Range");
   const more = useTranslations("Home.stories");
@@ -34,7 +32,7 @@ export function ProductRange({
   const [matte, setMatte] = useState(false);
   return (
     <section className="range" data-kind={material}>
-      <div className="flex flex-col items-start gap-4">
+      <div className="range-copy">
         <header className="home-head !mb-0">
           <h2>{product.name}</h2>
           <p>
@@ -44,17 +42,13 @@ export function ProductRange({
                 : more(`${material}.text`))}
           </p>
         </header>
-        <div
-          role="group"
-          aria-label={product.name}
-          className="range-looks w-full"
-        >
+        <div role="group" aria-label={product.name} className="range-looks">
           {hasFinish
             ? (["glossy", "matte"] as const).map((finish) => (
                 <button
                   type="button"
                   key={finish}
-                  className="choice min-h-12 font-semibold"
+                  className="choice min-h-11 font-semibold"
                   aria-pressed={matte === (finish === "matte")}
                   onClick={() => setMatte(finish === "matte")}
                 >
@@ -65,7 +59,7 @@ export function ProductRange({
                 <button
                   type="button"
                   key={view}
-                  className="choice min-h-12 font-semibold"
+                  className="choice min-h-11 font-semibold"
                   aria-pressed={detail === (view === "detail")}
                   onClick={() => setDetail(view === "detail")}
                 >
@@ -73,7 +67,7 @@ export function ProductRange({
                 </button>
               ))}
         </div>
-        <p aria-live="polite" className="text-[var(--muted)]">
+        <p aria-live="polite" className="sr-only">
           {t(`notes.${hasFinish ? (matte ? "matte" : "glossy") : material}`)}
         </p>
         <div className="flex flex-wrap items-center gap-4">
@@ -81,9 +75,9 @@ export function ProductRange({
             prefetch={false}
             href={product.href}
             onClick={product.onClick}
-            className="btn btn-quiet gap-2"
+            className="text-link gap-2"
           >
-            {action ?? more("more")}
+            {more("more")}
             <ArrowRightIcon aria-hidden className="size-4 shrink-0" />
           </Link>
           {product.price && <strong>{product.price}</strong>}
@@ -95,7 +89,7 @@ export function ProductRange({
             src={product.image}
             alt={product.name}
             sizes="640px"
-            className="inset-0 size-full rounded-2xl"
+            className="inset-0 size-full"
             style={{ position: "absolute" }}
           />
         )}
@@ -109,7 +103,11 @@ export function ProductRange({
               src={`/design/${photo}.jpg`}
               material={material}
               finish={matte ? "matte" : "glossy"}
-              sizes="(max-width: 640px) 42vw, 320px"
+              sizes={
+                material === "panel"
+                  ? "(max-width: 768px) 86vw, 600px"
+                  : "(max-width: 640px) 46vw, 320px"
+              }
             />
           ))}
         </div>

@@ -443,7 +443,10 @@ test("home previews separate products without a size comparison", async (t) => {
     assert.equal(await ranges.count(), 4);
     for (const [i, material] of ["panel", "canvas"].entries()) {
       const row = ranges.nth(i);
-      assert.equal(await row.locator(`[data-material=${material}]`).count(), 3);
+      assert.equal(
+        await row.locator(`[data-material=${material}]`).count(),
+        material === "panel" ? 1 : 2,
+      );
       await row.getByRole("button").last().click();
       await row.locator(".range-wall > .photo").waitFor();
     }
@@ -453,6 +456,7 @@ test("home previews separate products without a size comparison", async (t) => {
       path === "/sk" ? "Magnetky" : "Photo magnets",
     );
     assert.doesNotMatch(await magnets.innerText(), /Pripravujeme|Coming soon/);
+    assert.equal(await magnets.locator('[data-material="magnet"]').count(), 4);
     const magnet = magnets.locator('[data-material="magnet"]').first();
     assert.equal(await magnet.locator(".p3-side").count(), 4);
     assert.ok(

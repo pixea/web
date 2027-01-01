@@ -826,7 +826,7 @@
       "sharp": {
         "big": "0 surprises",
         "title": "We check every order",
-        "text": "See the size, crop and price up front. We flag potential issues and check each order after you place it."
+        "text": "You’ll see the size, crop and price up front, and we’ll check your order after you place it."
       },
       "prints": {
         "big": "100,000+",
@@ -1005,8 +1005,6 @@
     },
     "detail": "Close-up",
     "preview": "Preview",
-    "ask": "Ask about magnets",
-    "magnets": "Photo magnets",
     "magnetText": "Put your favourite moments on the fridge."
   },
   "Guarantee": {

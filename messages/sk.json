@@ -826,7 +826,7 @@
       "sharp": {
         "big": "0 prekvapení",
         "title": "Každú objednávku skontrolujeme",
-        "text": "Rozmer, orez aj cenu uvidíte vopred. Upozorníme vás na možné problémy a po odoslaní objednávku skontrolujeme."
+        "text": "Rozmer, orez aj cenu uvidíte vopred a po odoslaní objednávku skontrolujeme."
       },
       "prints": {
         "big": "100 000+",
@@ -1005,8 +1005,6 @@
     },
     "detail": "Detail",
     "preview": "Náhľad",
-    "ask": "Opýtať sa na magnetky",
-    "magnets": "Magnetky",
     "magnetText": "Obľúbené zábery aj na chladničke."
   },
   "Guarantee": {
