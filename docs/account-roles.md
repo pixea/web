@@ -5,10 +5,10 @@ In **Users**, open an account and choose **Roles**. Every account can shop. A ve
 | Role | Web permissions | MCP connection |
 | --- | --- | --- |
 | Customer | Shop, order and open invitations | Customer |
-| Photographer | Manage the owner's studio and galleries | Professionals |
-| Admin | Manage the shop, orders and accounts | Back Office |
+| Photographer | Manage the owner's studio and galleries | Studio |
+| Admin | Manage the shop, orders and accounts | Admin |
 
-Back Office uses the same save operation as the form. Read the current profile with `users` and send its `updated` value and the whole list to `save_user`. For both roles, send `["customer","photographer","admin"]`. Removing a role revokes the corresponding MCP grant. Removing Photographer also invalidates shared links while preserving the studio and its photos. Reassigning the role requires new links and authorization.
+Admin uses the same save operation as the form. Read the current profile with `users` and send its `updated` value and the whole list to `save_user`. For both roles, send `["customer","photographer","admin"]`. Removing a role revokes the corresponding MCP grant. Removing Photographer also invalidates shared links while preserving the studio and its photos. Reassigning the role requires new links and authorization.
 
 ## Upgrading an existing database
 

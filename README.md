@@ -72,7 +72,7 @@ Uppy uploads to the Worker on the same origin. The `/api/s3` routes validate the
 
 ## MCP servers
 
-[Connect a dev MCP client or run the local demos](mcp/README.md) for customers, Professionals and Back Office. Production MCP access is disabled.
+[Connect a dev MCP client or run the local demos](mcp/README.md) for Pixea Customer, Pixea Studio and Pixea Admin. Production connections require private access.
 
 ## Verify a change
 

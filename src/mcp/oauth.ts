@@ -6,12 +6,8 @@ import type { Session } from "next-auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
 import { photographerProfile } from "@/studios/gallery-list";
+import { servers } from "./identity";
 
-export const servers = {
-  customer: "Pixea Customer",
-  professionals: "Pixea Professionals",
-  staff: "Pixea Back Office",
-} as const;
 export type Audience = keyof typeof servers;
 export const valid = (s: string): s is Audience => Object.hasOwn(servers, s);
 export type Grant = {
@@ -63,7 +59,7 @@ export function discovery(
     protectedResource
       ? {
           resource: issuer,
-          resource_name: servers[server],
+          resource_name: servers[server].title,
           authorization_servers: [issuer],
           scopes_supported,
           bearer_methods_supported: ["header"],
@@ -171,12 +167,13 @@ export function principal(user?: Session["user"], guest?: string) {
 export async function allowed(server: Audience, user?: Session["user"]) {
   if (server === "customer") return !user || user.verified;
   if (!user?.verified || !user.id) return false;
-  return server === "staff"
+  return server === "admin"
     ? can(user, "backOffice")
     : !!(await photographerProfile(getDb(), user));
 }
 export async function identity(grant: Grant) {
-  if (grant.expires <= Date.now()) return;
+  // Stored grants for retired audiences must never authorize a browser action.
+  if (!valid(grant.server) || grant.expires <= Date.now()) return;
   const id = grant.principal.slice(2);
   if (grant.principal.startsWith("g:")) {
     if (grant.server === "customer" && grant.identity === sign(id))
@@ -215,8 +212,8 @@ export async function identity(grant: Grant) {
       roles: roles.filter(
         (role) =>
           role === "customer" ||
-          (grant.server === "staff" && role === "admin") ||
-          (grant.server === "professionals" && role === "photographer"),
+          (grant.server === "admin" && role === "admin") ||
+          (grant.server === "studio" && role === "photographer"),
       ),
       company: user.company ?? undefined,
       companyId: user.companyId ?? undefined,

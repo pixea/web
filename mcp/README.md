@@ -2,6 +2,8 @@
 
 The web app and MCP tools call the same TypeScript operations. The operations own data access and business rules. The adapters identify the caller and format the response for a page or an agent. The target is full UI parity for each audience in [#73](https://github.com/pixea/web/issues/73).
 
+**Reconnecting after the rename** — Remove the old Professionals or Back Office connection in your client and add Pixea Studio or Pixea Admin using the matching URL below. Approve a fresh OAuth connection. The old addresses, scopes and tokens no longer work. Pixea Customer is unchanged.
+
 ## Private production
 
 Only existing approved storefront testers can authorize a client. Sign in at [Pixea](https://pixea.sk/en/auth), then add a remote Streamable HTTP server with OAuth and dynamic registration. Select the connection you need.
@@ -9,8 +11,8 @@ Only existing approved storefront testers can authorize a client. Sign in at [Pi
 | Connection | Server | Who can approve |
 | --- | --- | --- |
 | Customer | `https://pixea.sk/mcp/customer` | A verified customer or the guest cart in this browser |
-| Professionals | `https://pixea.sk/mcp/professionals` | A verified account with Photographer |
-| Back Office | `https://pixea.sk/mcp/staff` | A verified account with Admin |
+| Studio | `https://pixea.sk/mcp/studio` | A verified account with Photographer |
+| Admin | `https://pixea.sk/mcp/admin` | A verified account with Admin |
 
 The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Revoke active grants as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
 
@@ -20,29 +22,29 @@ Use one remote Streamable HTTP connection per audience. Choose OAuth with dynami
 
 | Audience | MCP URL | First test |
 | --- | --- | --- |
-| Back Office | `https://dev.pixea.sk/mcp/staff` | List new jobs and show the first one's crop and copies. |
+| Admin | `https://dev.pixea.sk/mcp/admin` | List new jobs and show the first one's crop and copies. |
 | Customer | `https://dev.pixea.sk/mcp/customer` | Quote four copies of one 10 × 15 cm print and three of another. |
-| Professionals | `https://dev.pixea.sk/mcp/professionals` | Create a private gallery, upload a test photo and select its cover. |
+| Studio | `https://dev.pixea.sk/mcp/studio` | Create a private gallery, upload a test photo and select its cover. |
 
 Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
 
 - [Manage or revoke individual connections](https://dev.pixea.sk/api/connections). Each connection lasts up to seven days. The OAuth flow binds a single-use two-minute code to its client, callback, resource and S256 proof. Access tokens last up to 15 minutes. Refresh rotates both credentials. Discovery and calls check the active role.
-- [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/lib/request-actor.ts) supplies the actor to the same web operations. A customer connection cannot invoke staff operations even for an administrator.
+- [Tool inventory](coverage.mjs) maps the pages to each remote server. [Shared request context](../src/lib/request-actor.ts) supplies the actor to the same web operations. A Customer connection cannot invoke Admin operations even for an administrator.
 - [Private approvals](../src/mcp/reviews.ts) expire in ten minutes. Open the link in the connected browser, verify the proposed change and approve once. Then call `review_status` with the returned ID. After approval, the connection can check the result for up to an hour, limited by the grant lifetime. Use `recover_order` with the quoted revision for an uncertain checkout.
-- Staff use `update_order` to advance an order. The [same fulfilment checks](../src/shop/lifecycle.ts) apply to the website and Back Office, including when a correction opens after review. Wait for the customer to submit outstanding corrections before marking an order delivered. An update with a note leaves customer replies unread. Use `resolve_replies` with the last reply you read. Refresh the order if an approval fails. An `export_month` link is returned only for a saved edition. Request a new review if the month changed.
+- Staff use `update_order` to advance an order. The [same fulfilment checks](../src/shop/lifecycle.ts) apply to the website and Pixea Admin, including when a correction opens after review. Wait for the customer to submit outstanding corrections before marking an order delivered. An update with a note leaves customer replies unread. Use `resolve_replies` with the last reply you read. Refresh the order if an approval fails. An `export_month` link is returned only for a saved edition. Request a new review if the month changed.
 - [Photo uploads](../src/mcp/upload.ts) accept supported ChatGPT attachment downloads. Omit the file in Gemini or when only a preview is available and use the protected Pixea picker. The picker accepts up to 32 MiB in total, with a 20 MB limit per gallery photo. For larger orders, additional print formats and multipart originals use the returned `fullUploader` URL. It opens the same item in the web editor with the normal account limits. Read `print_item` to check dimensions and get protected download links. Originals stay in the authenticated browser.
 - Optional [MCP Apps UI](../src/mcp/card.tsx) shows quotes, orders, galleries and print previews. Widget thumbnails stay out of the model text. Keep a text result for clients without UI support.
 
 ## Switching between web and chat
 
-Refresh tools in the client after updating dev. The SDK on dev advertises 53 staff tools, 45 customer tools and 10 Professionals tools. Numbers count registrations, including tools with the same name on several servers.
+Refresh tools in the client after updating dev. The SDK on dev advertises 53 Admin tools, 45 Customer tools and 11 Studio tools. Numbers count registrations, including tools with the same name on several servers.
 
 - **Slovak delivery** — Read `shop_details.delivery` and use the staff-only `save_delivery_settings` review to replace Packeta, DPD and COD amounts in cents plus the complete list of free pickup locations. The web form and staff approval share [saveDelivery](../src/shop/settings/delivery.ts). Customers use `shop_information.locations` for `personal`, `find_pickup_points` for `zbox` (Packeta branches and boxes) or a Slovak address for `courier`. Include the recipient’s full name in `recipient` for both carriers.
-- **Back Office** — Start with `shop_capabilities`. Read `shop_details` for current values, revision, locked fields and paged change history. Send the entire flat record to `check_shop_details` and review the normalized changes. Request `save_shop_details` with that revision. The administrator types the confirmation on Pixea. An intervening save or invoice lock can prevent the change. Use `accounting_versions` for archived monthly editions and `order_documents` for invoice PDFs, delivery reports, correction targets and eligible refunds. The same [document panel](../src/shop/invoices/panel.ts) and [shop settings](../src/shop/settings/actions.ts) serve both surfaces.
+- **Admin** — Start with `shop_capabilities`. Read `shop_details` for current values, revision, locked fields and paged change history. Send the entire flat record to `check_shop_details` and review the normalized changes. Request `save_shop_details` with that revision. The administrator types the confirmation on Pixea. An intervening save or invoice lock can prevent the change. Use `accounting_versions` for archived monthly editions and `order_documents` for invoice PDFs, delivery reports, correction targets and eligible refunds. The same [document panel](../src/shop/invoices/panel.ts) and [shop settings](../src/shop/settings/actions.ts) serve both surfaces.
 - **Dev restrictions** — Live bank matching, invoice issuance, refunds, external mail, the support inbox and test-only reward configuration keep their web restrictions. A disabled operation cannot be activated by MCP. If provider drafting is unavailable, the connected assistant can read `product_draft_schema`, compose values, validate them through the same tool and request approval via `save_product`.
 - **Customer** — Open the web cart using the link in `cart`. In checkout or an invited gallery select the connected app and choose **Send** or **Load**. The browser never sends unfinished forms on each keystroke. `checkout_draft` and `save_checkout_draft` exchange a partial form, including blank strings. `shared_photos` and `save_favourites` exchange ascending zero-based photo indexes for one gallery revision. Pass the selected indexes to `print_selection` or `download_selection`. A saved draft is encrypted, bound to one connection and cart or gallery revision, and accessible for at most 24 hours. Clearing the app copy leaves the local form untouched. Checkout always requires a fresh review.
 - **Invitations** — Use `open_invitation` and paste the link only on Pixea. Signed-in customers can also open a gallery normally before calling `shared_galleries`. Guest invitations are specific to the chosen connection. Access is checked against the host, active photographer, live share and deadline. On dev, newly shared galleries use the protected dev host even when the studio has a slug.
-- **Professionals** — Inspect `gallery` for remaining capacity and unfinished uploads. Retry with `upload_photo` and `pendingId` using the original filename and size. To cancel use `manage_gallery` with `remove`. Share privately and copy the link at `manageAt`. An expiry extension uses the existing deadline and preserves the gallery revision. Use `save_studio` with `pickLogo` to attach a PNG or JPEG under 500 kB during approval.
+- **Studio** — Inspect `gallery` for remaining capacity and unfinished uploads. Retry with `upload_photo` and `pendingId` using the original filename and size. To cancel use `manage_gallery` with `remove`. Share privately and copy the link at `manageAt`. An expiry extension uses the existing deadline and preserves the gallery revision. Use `save_studio` with `pickLogo` to attach a PNG or JPEG under 500 kB during approval.
 
 ## Interpreting results
 
@@ -66,17 +68,17 @@ After installing both npm projects, run `npm run cf:check` then `node --test mcp
 ```mermaid
 flowchart TD
   Web["Next.js pages and actions"] --> API["Shared Pixea operations"]
-  Customer["Pixea customer MCP"] --> API
-  Professionals["Pixea Professionals MCP"] --> API
-  Staff["Private staff MCP"] --> API
+  Customer["Pixea Customer MCP"] --> API
+  Studio["Pixea Studio MCP"] --> API
+  Admin["Pixea Admin MCP"] --> API
   API --> D1["D1 records"]
   API --> R2["Private R2 photos"]
   API --> Mail["Mail queue"]
 ```
 
-The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. A photographer managing the same gallery uses the Professionals connection. Staff edit the complete `roles` list through `save_user`. Include `customer` plus either or both of `photographer` and `admin`. Both elevated roles require a verified address. Removing either role revokes the corresponding MCP grant. Removing Photographer permanently closes active invitations. See [account roles](../docs/account-roles.md). A person with multiple roles can connect each independently.
+The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/studio` and `/mcp/admin`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. A photographer managing the same gallery uses the Studio connection. Staff edit the complete `roles` list through `save_user`. Include `customer` plus either or both of `photographer` and `admin`. Both elevated roles require a verified address. Removing either role revokes the corresponding MCP grant. Removing Photographer permanently closes active invitations. See [account roles](../docs/account-roles.md). A person with multiple roles can connect each independently.
 
-The Professionals tool `suggest_brand` can read an optional public HTTPS homepage and suggest a name, tagline, colours and type style. By default this uses local parsing. Only with the photographer’s explicit request, set `ai` to true to send selected homepage details and/or the saved studio logo (`useSavedLogo`) to OpenAI for three draft styles. Each AI suggestion includes an open heading font. Review the suggestions before passing any to `save_studio`. Use the returned `typography` ID or another family from the tool schema. The original `modern`, `classic` and `minimal` presets remain valid. A saved website link is public.
+The Studio tool `suggest_brand` can read an optional public HTTPS homepage and suggest a name, tagline, colours and type style. By default this uses local parsing. Only with the photographer’s explicit request, set `ai` to true to send selected homepage details and/or the saved studio logo (`useSavedLogo`) to OpenAI for three draft styles. Each AI suggestion includes an open heading font. Review the suggestions before passing any to `save_studio`. Use the returned `typography` ID or another family from the tool schema. The original `modern`, `classic` and `minimal` presets remain valid. A saved website link is public.
 
 Both the hosted and offline servers import [shared read definitions](../src/mcp/reads.ts), including quote, pickup and shipping logic. Both accept a product ID or a localized slug for quotes. Supplying both requires them to identify the same product. The hosted response keeps fields used by the interactive editor. The SDK demo exposes a smaller read-only view.
 
@@ -88,8 +90,8 @@ Both the hosted and offline servers import [shared read definitions](../src/mcp/
 | Customer | `shop_information` | [contactDetails](../src/lib/shop-content.ts) and [deliveryFees](../src/shop/delivery.ts) supply public support and available delivery and payment pairs. |
 | Customer | `find_pickup_points` | [matchPoints](../src/shop/locations.ts) searches town, street and postcode. Results come in pages of 20. |
 | Customer | `quote_prints` | [quoteItem](../src/utils/pricing.ts) and deliveryFees calculate a single line in euro cents. A quote excludes other items, account prices and rewards. |
-| Professionals | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks the Photographer role, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
-| Staff | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history. |
+| Studio | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks the Photographer role, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
+| Admin | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history. |
 
 For individual prints use one copy count per photo. Four plus three yields seven prints. For a set, repeat the set count for each photo. Two photos with three copies each yield three sets. When checkout is paused, an item quote still works and there are no shipping options.
 
@@ -108,8 +110,8 @@ Connect a local MCP client over stdio with command `node` and the absolute path 
 | Argument | Try this request |
 | --- | --- |
 | `customer` | What would four copies of one 10 × 15 cm print and three of another cost? |
-| `professionals` | Which of my galleries are shared, private or expired? |
-| `staff` | Show processed jobs, then check cancelled orders in history. |
+| `studio` | Which of my galleries are shared, private or expired? |
+| `admin` | Show processed jobs, then check cancelled orders in history. |
 
 To verify the same records across surfaces, run `npm run cf:check`, follow the [browser setup](../browser/README.md#local-development) and run `PIXEA_MCP_BROWSER=1 node --test --test-concurrency=1 mcp/remote.test.mjs mcp/journey.mjs` with local Chromium. These checks cover gallery edits in both directions, the staff inbox, stale reports and lost approval results. They use synthetic accounts and disposable D1 and R2 storage.
 
@@ -121,4 +123,4 @@ To verify the same records across surfaces, run `npm run cf:check`, follow the [
 
 ## Before wider distribution
 
-Keep the storefront and authorizations private. The broader rollout still requires the [security review](https://github.com/pixea/web/issues/74), cost measurements and provider checks. Validate client attachment handoffs and original dimensions on real devices, review all remaining browser-only steps, and test enabled live workflows separately. Assess ChatGPT directory submission and Google Connected Apps eligibility for the shop separately. Keep staff private. Muse is on hold.
+Keep the storefront and authorizations private. The broader rollout still requires the [security review](https://github.com/pixea/web/issues/74), cost measurements and provider checks. Validate client attachment handoffs and original dimensions on real devices, review all remaining browser-only steps, and test enabled live workflows separately. Assess ChatGPT directory submission and Google Connected Apps eligibility for the shop separately. Keep Pixea Admin private. Muse is on hold.

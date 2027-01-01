@@ -2,7 +2,8 @@ import { Preview } from "./previews";
 import { z } from "zod";
 import { getLocale } from "next-intl/server";
 import { outcome, toolError } from "./outcome";
-import { authenticate, headers, json, servers, type Audience } from "./oauth";
+import { authenticate, headers, json, type Audience } from "./oauth";
+import { servers } from "./identity";
 import { registry } from "./registry";
 import { caller } from "@/lib/request-actor";
 import { prepare } from "./reviews";
@@ -72,7 +73,7 @@ export async function rpc(
   const fail = (code: number, message: string) =>
     json({ jsonrpc: "2.0", id, error: { code, message } });
   if (id === undefined) return new Response(null, { status: 202, headers });
-  const info = { name: "pixea-" + s, title: servers[s], version: "0.3.0" };
+  const info = { ...servers[s], version: "0.3.0" };
   const capabilities = { tools: {}, resources: {} };
   const instructions =
     (process.env.PIXEA_ENVIRONMENT === "production"
