@@ -608,10 +608,53 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await both(client, "upload");
   await client.goto(studio + "/sk/objednavka");
   await client.locator("main input[type=file]").waitFor({ state: "attached" });
+  async function checkDelivery(sk = false) {
+    await client
+      .locator("header")
+      .getByText("Lipa Studio", { exact: true })
+      .waitFor();
+    assert.equal(await client.title(), "Lipa Studio");
+    assert.match(
+      await client.locator("link[rel=icon]").getAttribute("href"),
+      /^\/api\/(gallery|studio)\//,
+    );
+    assert.equal(await client.locator(".radix-themes").count(), 0);
+    assert.equal(
+      await client
+        .locator("nav, aside, header a[href='/'], img[src*='/brand/']")
+        .count(),
+      0,
+    );
+    assert.doesNotMatch(await client.locator("header").innerText(), /pixea/i);
+    assert.doesNotMatch(await client.locator("main").innerText(), /pixea/i);
+    assert.match(
+      await client.locator("footer").innerText(),
+      sk ? /tlač a doručenie.*Pixea/ : /Powered by Pixea.*prints and delivers/,
+    );
+    assert.equal(
+      await client.locator("header a[href='https://lipa.studio']").count(),
+      1,
+    );
+    assert.equal(await client.locator("header img").count(), 1);
+    assert.equal(
+      await client.locator("meta[name=referrer]").getAttribute("content"),
+      "no-referrer",
+    );
+  }
+  // A direct link must never reveal the private delivery before redemption.
+  await client.goto(studio + "/en/gallery/" + id);
+  await client.getByText(/link is unavailable/).waitFor();
+  await checkDelivery();
+  assert.equal(await client.getByText("The Novák family").count(), 0);
   await client.goto(invitation);
   await client.getByText("The Novák family", { exact: true }).waitFor();
   await assertHeading(client, "Playfair Display", "main h1");
+  await checkDelivery();
   await both(client, "gallery");
+  await client.locator("main li button[aria-haspopup]").first().click();
+  await client.getByRole("dialog").locator("img").waitFor();
+  await both(client, "lightbox", false);
+  await btn(client.getByRole("dialog"), "Close").click();
   await client.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await both(client, "dark");
   await client.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -627,6 +670,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await both(client, "checkout");
   await client.goto(invitation.replace("/en/gallery", "/sk/galeria"));
   await client.getByText("The Novák family", { exact: true }).waitFor();
+  await checkDelivery(true);
   await both(client, "gallery-sk");
   assert.ok(clientFonts.length > 0);
   for (const url of clientFonts) {
@@ -655,5 +699,6 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await saveRoles();
   await client.goto(invitation);
   await client.getByText(/link is unavailable/).waitFor();
+  await checkDelivery();
   await both(client, "expired", false);
 });

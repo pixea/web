@@ -266,7 +266,12 @@ export function LivePreview({
             className="aspect-[2.4] w-full rounded-xl object-cover"
             alt=""
           />
-          <p className="studio-title mt-3 text-2xl sm:text-3xl">
+          <p
+            className={
+              "studio-title mt-3 text-2xl sm:text-3xl" +
+              (shop ? "" : " text-[var(--link)]")
+            }
+          >
             {shop
               ? sk
                 ? "Vytlačte si spomienky"

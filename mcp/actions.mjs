@@ -3,7 +3,9 @@
 export const actions = {
   customer: {
     "app/[locale]/auth/actions": { saveAccountAction: "update_account" },
-    "app/[locale]/gallery/[id]/print": { printSelection: "print_selection" },
+    "app/(delivery)/[locale]/gallery/[id]/print": {
+      printSelection: "print_selection",
+    },
     "app/[locale]/order/actions": {
       placeOrder: "checkout",
       recoverOrder: "recover_order",

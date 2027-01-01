@@ -4,9 +4,10 @@ import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { activeProducts } from "@/shop/cart/editor";
 import type { Locales } from "@/i18n/locales";
-import { originals, sharedGallery, site } from "@/studios/server";
+import { originals, sharedGallery } from "@/studios/server";
 import { deadlineLabel } from "@/studios/deadline";
 import View from "./view";
+import GalleryFrame from "../frame";
 
 export default async function GalleryPage({
   params,
@@ -17,7 +18,6 @@ export default async function GalleryPage({
   const current = await sharedGallery(id);
   if (!current) notFound();
   const { gallery, owner } = current;
-  const branded = gallery.host !== (await site()).root;
   const locale = (await getLocale()) as Locales;
   const [photos, products] = await Promise.all([
     originals(id),
@@ -29,35 +29,32 @@ export default async function GalleryPage({
     await rememberRecipient(id, user.id, gallery.share, locale);
   }
   return (
-    <View
-      key={id + gallery.revision}
-      gallery={{
-        id,
-        title: gallery.title,
-        revision: gallery.revision,
-        cover: gallery.coverId,
-        deadline: deadlineLabel(gallery.expiresAt, locale),
-      }}
-      studio={{
-        name: branded ? null : owner.name,
-        accent: owner.accent,
-        background: owner.background,
-        typography: owner.typography,
-        tagline: branded ? null : owner.tagline,
-        website: branded ? null : owner.website,
-        logo: !branded && !!owner.logo,
-      }}
-      photos={photos}
+    <GalleryFrame
       locale={locale}
-      products={products
-        .filter(({ files }) => (files.min ?? 1) <= photos.length)
-        .map(({ id, name, files, updated }) => ({
+      studio={owner}
+      delivery={{ id, revision: gallery.revision }}
+    >
+      <View
+        key={id + gallery.revision}
+        gallery={{
           id,
-          name: name[locale],
-          min: files.min ?? 1,
-          max: files.max,
-          updated,
-        }))}
-    />
+          title: gallery.title,
+          revision: gallery.revision,
+          cover: gallery.coverId,
+          deadline: deadlineLabel(gallery.expiresAt, locale),
+        }}
+        photos={photos}
+        locale={locale}
+        products={products
+          .filter(({ files }) => (files.min ?? 1) <= photos.length)
+          .map(({ id, name, files, updated }) => ({
+            id,
+            name: name[locale],
+            min: files.min ?? 1,
+            max: files.max,
+            updated,
+          }))}
+      />
+    </GalleryFrame>
   );
 }

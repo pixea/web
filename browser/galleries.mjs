@@ -329,6 +329,15 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     assert.ok(!page.url().includes("#"));
   };
   await open(outsider, link);
+  assert.equal(
+    await outsider.locator("nav, aside, img[src*='/brand/']").count(),
+    0,
+  );
+  assert.match(
+    await outsider.locator("footer").innerText(),
+    /Powered by Pixea/,
+  );
+  assert.doesNotMatch(await outsider.locator("header").innerText(), /Pixea/i);
   const downloaded = () =>
     db
       .prepare(

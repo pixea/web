@@ -1,8 +1,6 @@
 "use client";
-import { theme, homepage, type Identity } from "@/studios/identity";
 import DraftTransfer from "@/components/draft-transfer";
 import { useState, useTransition, useSyncExternalStore, useRef } from "react";
-import { Button, Heading, Container } from "@radix-ui/themes";
 import Image from "next/image";
 import {
   ArrowDownTrayIcon,
@@ -12,7 +10,6 @@ import {
   ChevronRightIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { formatFileSize } from "@/utils/file";
 import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
@@ -26,7 +23,6 @@ type Props = {
     deadline: string | null;
     revision: number;
   };
-  studio: Identity & { name: string | null; logo: boolean };
   photos: Photo[];
   products: {
     id: string;
@@ -54,14 +50,7 @@ function limitLabel(sk: boolean, min: number, max: number) {
   return `Vyberte ${range} ${unit}`;
 }
 
-export default function View({
-  gallery,
-  studio,
-  photos,
-  products,
-  locale,
-}: Props) {
-  const website = studio.website && homepage(studio.website);
+export default function View({ gallery, photos, products, locale }: Props) {
   const sk = locale === "sk";
   const { id, revision } = gallery;
   const storage = "favourites-" + id + "-" + revision;
@@ -120,20 +109,22 @@ export default function View({
           download
           href={url(photo)}
           aria-label={(sk ? "Stiahnuť " : "Download ") + photo.name}
-          className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-gray-a3"
+          className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
         >
-          <ArrowDownTrayIcon aria-hidden className="size-5" />
+          <ArrowDownTrayIcon aria-hidden className="size-5 shrink-0" />
         </a>
         <button
           type="button"
           aria-label={(sk ? "Obľúbená " : "Favourite ") + photo.name}
           aria-pressed={picked}
           onClick={() => toggle(i)}
-          className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-gray-a3"
+          className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
         >
           <HeartIcon
             aria-hidden
-            className={picked ? "size-6 fill-red-9 text-red-9" : "size-6"}
+            className={
+              picked ? "size-6 fill-current text-[var(--link)]" : "size-6"
+            }
           />
         </button>
       </>
@@ -144,16 +135,9 @@ export default function View({
   const parts = splitDelivery(selected);
   const cover = photos.find((photo) => photo.id === gallery.cover) ?? photos[0];
   const size = formatFileSize(photos.reduce((sum, p) => sum + p.size, 0));
-  const other = sk ? "en" : "sk";
   return (
-    <Container
-      size="4"
-      style={studio.name ? theme(studio) : undefined}
-      className={
-        "w-full mt-2" + (studio.name ? " studio-theme p-4 rounded-2xl" : "")
-      }
-    >
-      <div className="grid gap-5 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-center md:gap-12">
+    <>
+      <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] md:gap-10 lg:gap-16">
         <Image
           priority
           unoptimized
@@ -161,53 +145,13 @@ export default function View({
           width={1200}
           height={900}
           src={url(cover) + "&preview"}
-          className="w-full max-h-[55svh] rounded-3 object-contain"
+          className="max-h-[58svh] w-full rounded-2xl object-contain"
         />
         <div className="min-w-0" id="delivery" tabIndex={-1}>
-          <div className="flex items-center justify-between gap-3">
-            {studio.logo && (
-              <Image
-                unoptimized
-                src={media + "&logo"}
-                width={120}
-                height={48}
-                alt=""
-                className="w-24 max-h-12 object-contain"
-              />
-            )}
-            {studio.name && (
-              <p
-                className="studio-title text-xl break-words border-l-4 pl-2"
-                style={{ borderColor: studio.accent ?? undefined }}
-              >
-                {studio.name}
-              </p>
-            )}
-            <Link
-              className="py-2 text-sm text-gray-11 hover:underline ml-auto"
-              href={{ pathname: "/gallery/[id]", params: { id } }}
-              locale={other}
-            >
-              {sk ? "English" : "Slovenčina"}
-            </Link>
-          </div>
-          {studio.tagline && (
-            <p className="text-sm text-gray-11">{studio.tagline}</p>
-          )}
-          {website && (
-            <a
-              className="text-link text-sm"
-              target="_blank"
-              rel="noopener noreferrer"
-              href={website}
-            >
-              {new URL(website).hostname} ↗
-            </a>
-          )}
-          <Heading as="h1" size="8" className="mt-1 tracking-tight">
+          <h1 className="display break-words text-[var(--link)]">
             {gallery.title}
-          </Heading>
-          <p className="mt-2 text-gray-11">
+          </h1>
+          <p className="mt-3 text-gray-11">
             {sk ? "Fotografie" : "Photos"} · {photos.length} · {size}
           </p>
           <DraftTransfer
@@ -221,34 +165,34 @@ export default function View({
           )}
           <div className="mt-5 flex flex-wrap gap-2">
             {parts.map((part, i) => (
-              <Button asChild size="3" variant={i ? "soft" : "solid"} key={i}>
-                <a
-                  download
-                  href={
-                    selected.length === 1
-                      ? url(selected[0])
-                      : media +
-                        "&part=" +
-                        (i + 1) +
-                        "&locale=" +
-                        locale +
-                        (only ? "&only=" + only : "")
-                  }
-                >
-                  <ArrowDownTrayIcon className="size-5" />
-                  {parts.length > 1
-                    ? (sk ? "Časť " : "Part ") + (i + 1) + " / " + parts.length
-                    : only
-                      ? sk
-                        ? "Stiahnuť výber"
-                        : "Download favourites"
-                      : sk
-                        ? "Stiahnuť všetko"
-                        : "Download all"}
-                  {" · "}
-                  {formatFileSize(part.size)}
-                </a>
-              </Button>
+              <a
+                key={i}
+                className={i ? "btn btn-quiet" : "btn btn-main"}
+                download
+                href={
+                  selected.length === 1
+                    ? url(selected[0])
+                    : media +
+                      "&part=" +
+                      (i + 1) +
+                      "&locale=" +
+                      locale +
+                      (only ? "&only=" + only : "")
+                }
+              >
+                <ArrowDownTrayIcon className="size-5 shrink-0" />
+                {parts.length > 1
+                  ? (sk ? "Časť " : "Part ") + (i + 1) + " / " + parts.length
+                  : only
+                    ? sk
+                      ? "Stiahnuť výber"
+                      : "Download favourites"
+                    : sk
+                      ? "Stiahnuť všetko"
+                      : "Download all"}
+                {" · "}
+                {formatFileSize(part.size)}
+              </a>
             ))}
           </div>
           <p className="mt-2 text-sm text-gray-11">
@@ -287,9 +231,10 @@ export default function View({
                         {limitLabel(sk, limit.min, limit.max)}
                       </a>
                     ) : (
-                      <Button
+                      <button
+                        type="button"
                         disabled={pending}
-                        variant="soft"
+                        className="btn btn-quiet"
                         onClick={() =>
                           start(async () => {
                             setFailed(false);
@@ -305,7 +250,7 @@ export default function View({
                         }
                       >
                         {sk ? "Upraviť" : "Open editor"}
-                      </Button>
+                      </button>
                     )}
                   </div>
                 );
@@ -324,14 +269,18 @@ export default function View({
       <div
         id="photos"
         tabIndex={-1}
-        className="sticky top-[4.75rem] z-[1] mt-4 mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-6 bg-gray-1 py-2 sm:gap-x-4"
+        className="sticky top-0 z-[1] mt-6 mb-4 md:mt-10 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-6 bg-gray-1 py-2 sm:gap-x-4"
       >
         <h2 className="!text-base sm:!text-xl" aria-live="polite">
           {sk ? "Obľúbené" : "Favourites"} · {chosen.length}
         </h2>
         {!!chosen.length && (
           <>
-            <Button size="2" variant="soft" onClick={() => setFilter(!filter)}>
+            <button
+              type="button"
+              className="min-h-11 rounded-xl bg-[var(--tint)] px-3 text-sm font-medium text-[var(--link)]"
+              onClick={() => setFilter(!filter)}
+            >
               {filter
                 ? sk
                   ? "Všetky"
@@ -339,11 +288,10 @@ export default function View({
                 : sk
                   ? "Iba obľúbené"
                   : "Only favourites"}
-            </Button>
-            <Button
-              size="2"
-              variant="ghost"
-              color="gray"
+            </button>
+            <button
+              type="button"
+              className="min-h-11 px-2 text-sm text-gray-11 hover:underline"
               aria-label={sk ? "Zrušiť výber" : "Clear"}
               onClick={() => {
                 select([]);
@@ -351,19 +299,24 @@ export default function View({
               }}
             >
               {sk ? "Zrušiť" : "Clear"}
-            </Button>
+            </button>
           </>
         )}
         <a
           href="#delivery"
-          className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-blue-11 hover:bg-blue-3"
+          className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-blue-11 hover:bg-[var(--tint)]"
           aria-label={sk ? "Späť na sťahovanie" : "Back to downloads"}
           title={sk ? "Späť na sťahovanie" : "Back to downloads"}
         >
-          <ArrowUpIcon className="size-5" aria-hidden />
+          <ArrowUpIcon className="size-5 shrink-0" aria-hidden />
         </a>
       </div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
+      <ul
+        className={
+          "grid grid-cols-2 gap-3 md:gap-5 " +
+          (visible.length > 2 ? "sm:grid-cols-3 lg:grid-cols-4" : "")
+        }
+      >
         {photos.map((photo, i) => {
           const picked = chosen.includes(i);
           if (filter && !picked) return null;
@@ -374,7 +327,7 @@ export default function View({
             >
               <button
                 type="button"
-                className="block w-full rounded-2 focus-visible:outline-blue-11"
+                className="block w-full rounded-lg focus-visible:outline-blue-11"
                 aria-haspopup="dialog"
                 onClick={() => {
                   setActive(i);
@@ -387,7 +340,7 @@ export default function View({
                   height={480}
                   src={url(photo) + "&preview"}
                   alt={photo.name}
-                  className={`aspect-[4/3] w-full rounded-2 bg-gray-2 object-contain ${picked ? "ring-2 ring-blue-9 ring-offset-2 ring-offset-gray-1" : ""}`}
+                  className={`aspect-[4/3] w-full rounded-lg bg-gray-2 object-contain ${picked ? "ring-2 ring-blue-9 ring-offset-2 ring-offset-gray-1" : ""}`}
                 />
               </button>
               <div className="flex items-center">
@@ -412,7 +365,7 @@ export default function View({
           if (event.key === "ArrowRight") step(1);
           if (event.key === "ArrowLeft") step(-1);
         }}
-        className="m-auto w-full max-w-5xl max-h-[100dvh] overscroll-contain bg-gray-1 text-gray-12 sm:rounded-4 backdrop:bg-black/85"
+        className="m-auto w-full max-w-5xl max-h-[100dvh] overscroll-contain bg-gray-1 text-gray-12 sm:rounded-2xl backdrop:bg-black/85"
       >
         <div className="flex items-center px-3 py-1 gap-2">
           <span
@@ -424,7 +377,7 @@ export default function View({
           {active !== undefined && actions(active)}
           <button
             type="button"
-            className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-gray-a3"
+            className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
             aria-label={sk ? "Zavrieť" : "Close"}
             onClick={() => dialog.current?.close()}
           >
@@ -447,26 +400,26 @@ export default function View({
           <div className="flex items-center justify-center gap-6 py-2">
             <button
               type="button"
-              className="grid place-items-center size-11 rounded-full hover:bg-gray-a3"
+              className="grid place-items-center size-11 rounded-full hover:bg-[var(--tint)]"
               aria-label={sk ? "Predchádzajúca fotografia" : "Previous photo"}
               onClick={() => step(-1)}
             >
-              <ChevronLeftIcon aria-hidden className="size-5" />
+              <ChevronLeftIcon aria-hidden className="size-5 shrink-0" />
             </button>
             <span className="tabular-nums text-sm text-gray-11">
               {position + 1} / {visible.length}
             </span>
             <button
               type="button"
-              className="grid place-items-center size-11 rounded-full hover:bg-gray-a3"
+              className="grid place-items-center size-11 rounded-full hover:bg-[var(--tint)]"
               aria-label={sk ? "Ďalšia fotografia" : "Next photo"}
               onClick={() => step(1)}
             >
-              <ChevronRightIcon aria-hidden className="size-5" />
+              <ChevronRightIcon aria-hidden className="size-5 shrink-0" />
             </button>
           </div>
         )}
       </dialog>
-    </Container>
+    </>
   );
 }

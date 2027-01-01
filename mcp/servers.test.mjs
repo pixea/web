@@ -150,7 +150,11 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     recursive: true,
   })
     .filter((p) => p.endsWith("/page.tsx") && !p.includes("[...missing]"))
-    .map((p) => p.replace(/^\[locale\]\//, "").replace(/\/?page\.tsx$/, ""));
+    .map((p) =>
+      p
+        .replace(/^(?:\([^)]+\)\/)*\[locale\]\//, "")
+        .replace(/\/?page\.tsx$/, ""),
+    );
   const clients = {
     customer: await connect(t, customerServer({ db })),
     professionals: await connect(
