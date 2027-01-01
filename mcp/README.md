@@ -9,8 +9,8 @@ Only existing approved storefront testers can authorize a client. Sign in at [Pi
 | Connection | Server | Who can approve |
 | --- | --- | --- |
 | Customer | `https://pixea.sk/mcp/customer` | A verified customer or the guest cart in this browser |
-| Professionals | `https://pixea.sk/mcp/professionals` | An approved photographer |
-| Back Office | `https://pixea.sk/mcp/staff` | An administrator |
+| Professionals | `https://pixea.sk/mcp/professionals` | A verified account with Photographer |
+| Back Office | `https://pixea.sk/mcp/staff` | A verified account with Admin |
 
 The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Revoke active grants as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
 
@@ -74,7 +74,7 @@ flowchart TD
   API --> Mail["Mail queue"]
 ```
 
-The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff edit the complete `roles` list through `save_user`. Include `customer` plus either or both of `photographer` and `admin`. Photographer requires a verified address. Removing it permanently closes active invitations. A person with multiple roles can connect each independently.
+The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. A photographer managing the same gallery uses the Professionals connection. Staff edit the complete `roles` list through `save_user`. Include `customer` plus either or both of `photographer` and `admin`. Both elevated roles require a verified address. Removing either role revokes the corresponding MCP grant. Removing Photographer permanently closes active invitations. See [account roles](../docs/account-roles.md). A person with multiple roles can connect each independently.
 
 The Professionals tool `suggest_brand` can read an optional public HTTPS homepage and suggest a name, tagline, colours and type style. By default this uses local parsing. Only with the photographer’s explicit request, set `ai` to true to send selected homepage details and/or the saved studio logo (`useSavedLogo`) to OpenAI for three draft styles. Each AI suggestion includes an open heading font. Review the suggestions before passing any to `save_studio`. Use the returned `typography` ID or another family from the tool schema. The original `modern`, `classic` and `minimal` presets remain valid. A saved website link is public.
 
@@ -88,7 +88,7 @@ Both the hosted and offline servers import [shared read definitions](../src/mcp/
 | Customer | `shop_information` | [contactDetails](../src/lib/shop-content.ts) and [deliveryFees](../src/shop/delivery.ts) supply public support and available delivery and payment pairs. |
 | Customer | `find_pickup_points` | [matchPoints](../src/shop/locations.ts) searches town, street and postcode. Results come in pages of 20. |
 | Customer | `quote_prints` | [quoteItem](../src/utils/pricing.ts) and deliveryFees calculate a single line in euro cents. A quote excludes other items, account prices and rewards. |
-| Professionals | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks photographer approval, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
+| Professionals | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks the Photographer role, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
 | Staff | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history. |
 
 For individual prints use one copy count per photo. Four plus three yields seven prints. For a set, repeat the set count for each photo. Two photos with three copies each yield three sets. When checkout is paused, an item quote still works and there are no shipping options.

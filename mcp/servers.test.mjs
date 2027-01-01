@@ -464,7 +464,10 @@ test("an invalid grant or a change during the read withholds private data", asyn
       null,
       { ...valid, connectionId: "changed" },
       { ...valid, user: { ...valid.user, id: "other" } },
-      { ...valid, user: { ...valid.user, roles: ["customer"], verified: false } },
+      {
+        ...valid,
+        user: { ...valid.user, roles: ["customer"], verified: false },
+      },
     ]) {
       let checks = 0;
       resolve = () => (++checks === 1 ? valid : replacement);
@@ -494,7 +497,9 @@ test("gallery pages are bounded and access ends when approval is withdrawn mid-r
   const connection = async () => {
     if (revoke && ++checks === 2) {
       await db.$client
-        .prepare("UPDATE photographer SET enabled=0 WHERE userId='other'")
+        .prepare(
+          "UPDATE user SET roles=json_array('customer') WHERE id='other'",
+        )
         .run();
     }
     return grant;

@@ -172,11 +172,11 @@ test("D1 prices require staff and a verified account, stale revisions fail and a
   const content = { id: "cart", saved: "1", items: [item("a", 5)] };
   await db
     .prepare(
-      `INSERT INTO user(id,email,emailVerified,role,cart) VALUES
-    ('staff','staff@example.invalid',1,'admin',NULL),
-    ('buyer','buyer@example.invalid',1,'customer',?),
-    ('other','other@example.invalid',1,'customer',NULL),
-    ('pending','pending@example.invalid',NULL,'customer',NULL)`,
+      `INSERT INTO user(id,email,emailVerified,roles,cart) VALUES
+    ('staff','staff@example.invalid',1,json_array('customer','admin'),NULL),
+    ('buyer','buyer@example.invalid',1,json_array('customer'),?),
+    ('other','other@example.invalid',1,json_array('customer'),NULL),
+    ('pending','pending@example.invalid',NULL,json_array('customer'),NULL)`,
     )
     .bind(JSON.stringify(content))
     .run();

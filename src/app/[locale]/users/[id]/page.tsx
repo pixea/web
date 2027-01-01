@@ -1,11 +1,10 @@
-import { can } from "@/lib/acl";
+import { can, assignedRoles } from "@/lib/acl";
 import StaffHeading from "../../orders/heading";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { readRoles } from "@/db/roles";
 import getDb from "@/db";
 import { users, customerPrices } from "@/db/schema";
 import UserForm from "./form";
@@ -27,7 +26,7 @@ const UserEditPage = async ({
   const { id } = await params;
   const account = await getDb().query.users.findFirst({
     where: eq(users.id, id),
-    columns: { cart: false, created: false },
+    columns: { cart: false, created: false, role: false },
   });
 
   if (!account) {
@@ -57,7 +56,7 @@ const UserEditPage = async ({
       />
       <UserForm
         key={id}
-        user={{ ...user, roles: await readRoles(getDb(), user) }}
+        user={{ ...user, roles: assignedRoles(user.roles) }}
         verified={!!emailVerified}
       />
       <Prices

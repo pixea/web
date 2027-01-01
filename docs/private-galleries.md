@@ -1,8 +1,8 @@
 # Private gallery pilot
 
-Under **Users → Roles**, staff can combine Photographer and Admin on a single account. Everyone keeps Customer. Photographer requires a verified email and adds **My galleries** to the account menu. Admin grants back-office tools independently. Removing Photographer immediately closes every shared link for that owner. Restoring the role requires new links.
+In **Users → Roles**, staff can assign Photographer and Admin independently to the same verified account. Everyone keeps Customer. Photographer adds **My galleries** to the account menu. Removing Photographer closes shared links and revokes Professionals connections. Restoring it requires new links and a new connection.
 
-Apply the additive D1 migration before releasing the updated Worker. The account role list controls access after the first role save. For existing accounts without an explicit list, Pixea reads the former admin and photographer flags. Saves keep those flags in sync during rollout. Use the role editor to change permissions so revocations and studio provisioning happen in the same transaction.
+Apply migration 0025 and [backfill existing accounts](account-roles.md) before deploying the Worker. Only the account role list controls access. Use the role editor so revocations and studio provisioning happen in the same transaction.
 
 A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
 

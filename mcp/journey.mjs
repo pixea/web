@@ -22,8 +22,13 @@ test("a gallery created and renamed on the web updates a connected Professionals
   const sessionToken = crypto.randomUUID();
   await db
     .insert(schema.users)
-    .values({ id, email: "studio@example.invalid", emailVerified: new Date() });
-  await db.insert(schema.photographers).values({ userId: id, enabled: true });
+    .values({
+      id,
+      email: "studio@example.invalid",
+      roles: ["customer", "photographer"],
+      emailVerified: new Date(),
+    });
+  await db.insert(schema.photographers).values({ userId: id });
   await db.insert(schema.sessions).values({
     sessionToken,
     userId: id,

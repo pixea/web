@@ -93,7 +93,7 @@ test("refuse storefront, stale deployment, other accounts, storage drift and oth
   }
 });
 
-test("revoke only the run's token and policy and remove both accounts on browser failure", async () => {
+test("revoke only the run's token and policy and remove all test accounts and profiles on browser failure", async () => {
   const { api, calls } = harness();
   await assert.rejects(
     runPreview(
@@ -119,11 +119,24 @@ test("revoke only the run's token and policy and remove both accounts on browser
     .map((c) => c.body);
   const created = queries.filter((q) => q.sql.startsWith("INSERT INTO user"));
   assert.deepEqual(
-    created.map((q) => q.params[3]),
-    ["customer", "admin"],
+    created.map((q) => JSON.parse(q.params[3])),
+    [
+      ["customer"],
+      ["customer", "admin"],
+      ["customer", "photographer"],
+      ["customer", "photographer", "admin"],
+    ],
   );
   assert.deepEqual(
-    queries.filter((q) => q.sql.startsWith("DELETE")).map((q) => q.params),
+    queries
+      .filter((q) => q.sql.startsWith("DELETE FROM photographer"))
+      .map((q) => q.params),
+    created.slice(2).map((q) => q.params.slice(0, 2)),
+  );
+  assert.deepEqual(
+    queries
+      .filter((q) => q.sql.startsWith("DELETE FROM user"))
+      .map((q) => q.params),
     created.map((q) => q.params.slice(0, 2)),
   );
 });

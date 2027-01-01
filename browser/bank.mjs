@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -42,10 +43,11 @@ test("only staff can inspect and resolve an unmatched movement without collectin
   const token = crypto.randomUUID();
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,role) VALUES('staff','staff@example.invalid',?,'admin')",
+      "INSERT INTO user(id,email,emailVerified) VALUES('staff','staff@example.invalid',?)",
     )
     .bind(Date.now())
     .run();
+  await assignRole(db, "staff", "admin");
   await db
     .prepare(
       "INSERT INTO session(sessionToken,userId,expires) VALUES(?,'staff',?)",
@@ -361,10 +363,11 @@ test("staff confirm a missing payment reference and check the matching order bef
     .run();
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,role) VALUES('staff','staff@example.invalid',?,'admin')",
+      "INSERT INTO user(id,email,emailVerified) VALUES('staff','staff@example.invalid',?)",
     )
     .bind(Date.now())
     .run();
+  await assignRole(db, "staff", "admin");
   const token = crypto.randomUUID();
   await db
     .prepare(

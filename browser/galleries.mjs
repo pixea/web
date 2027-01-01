@@ -108,14 +108,14 @@ test("private gallery preparation, invitation, favourites and free delivery", as
       const token = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,name,role) VALUES(?,?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,name,roles) VALUES(?,?,?,?,?)",
         )
         .bind(
           id,
           id + "@example.invalid",
           Date.now(),
           id,
-          id === "admin" ? "admin" : "customer",
+          JSON.stringify(id === "admin" ? ["customer", "admin"] : ["customer"]),
         )
         .run();
       await db

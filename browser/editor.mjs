@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
@@ -538,10 +539,11 @@ test("ten originals give eight small prints and three large prints through sign-
   const session = crypto.randomUUID();
   await db
     .prepare(
-      "INSERT INTO user(id,email,emailVerified,role) VALUES('admin','staff@example.invalid',?,'admin')",
+      "INSERT INTO user(id,email,emailVerified) VALUES('admin','staff@example.invalid',?)",
     )
     .bind(Date.now())
     .run();
+  await assignRole(db, "admin", "admin");
   await db
     .prepare(
       "INSERT INTO session(sessionToken,userId,expires) VALUES(?,'admin',?)",

@@ -44,20 +44,20 @@ async function provision(env, scope) {
   const statements = roles.map((role, i) =>
     db
       .prepare(
-        "INSERT INTO user(id,email,emailVerified,name,role,reminderLocale) VALUES(?,?,?,?,?,NULL) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO user(id,email,emailVerified,name,roles,reminderLocale) VALUES(?,?,?,?,?,NULL) ON CONFLICT(id) DO NOTHING",
       )
       .bind(
         ids[i],
         role + "-" + ids[i] + "@personas.example.invalid",
         Date.now(),
         "Test · " + role,
-        i === 0 ? "admin" : "customer",
+        JSON.stringify(i < 2 ? ["customer", role] : ["customer"]),
       ),
   );
   statements.push(
     db
       .prepare(
-        "INSERT INTO photographer(userId,enabled,name) VALUES(?,1,'Test Studio') ON CONFLICT(userId) DO NOTHING",
+        "INSERT INTO photographer(userId,name) VALUES(?,'Test Studio') ON CONFLICT(userId) DO NOTHING",
       )
       .bind(ids[1]),
   );
@@ -161,7 +161,7 @@ export async function withPersonas(request, env, next) {
   const operator =
     token &&
     (await env.DB.prepare(
-      `SELECT user.id,session.expires FROM session JOIN user ON user.id=session.userId WHERE sessionToken=? AND expires>? AND ${adminAccess} AND emailVerified IS NOT NULL AND email NOT LIKE '%@personas.example.invalid'`,
+      `SELECT user.id,session.expires FROM session JOIN user ON user.id=session.userId WHERE sessionToken=? AND expires>? AND ${adminAccess} AND email NOT LIKE '%@personas.example.invalid'`,
     )
       .bind(token, Date.now())
       .first());
