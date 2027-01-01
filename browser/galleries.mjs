@@ -89,7 +89,31 @@ async function shot(page, name, mask = []) {
 }
 
 test("private gallery preparation, invitation, favourites and free delivery", async (t) => {
-  const { db, mf, origin, mail, close } = await startShop({ checkout: true });
+  const prompts = [];
+  const { db, mf, origin, mail, close } = await startShop({
+    checkout: true,
+    interpret(input) {
+      prompts.push(JSON.parse(input.input));
+      return {
+        kind: "direct",
+        choices: [
+          {
+            budget: null,
+            items: [
+              {
+                product: "sample",
+                size: [100, 150],
+                options: [],
+                files: [
+                  { from: 1, to: 2, each: 1, landscape: null, portrait: null },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    },
+  });
   t.after(close);
   const photos = await mf.getR2Bucket("PHOTOS");
   const browser = await chromium.launch({
@@ -510,6 +534,25 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     .addCookies([{ url: origin, name: "cartId", value: guestCookie }]);
   await button(guest, "Vytlačiť výber").click();
   await guest.locator('iframe[src*="/sk/objednavka/polozka/"]').waitFor();
+  const order = guest.frameLocator("iframe");
+  const description = order.getByRole("textbox", { name: "Vaša predstava" });
+  await description.waitFor();
+  assert.deepEqual(
+    await order
+      .locator("section:has(#print-request) > div > div > ul > li img")
+      .evaluateAll((images) => images.map((image) => image.alt)),
+    [files[2].name, files[4].name],
+  );
+  assert.equal(await order.locator("main #settings").count(), 0);
+  assert.equal(prompts.length, 0);
+  assert.equal(
+    await guest.locator("#delivery a[download]").first().innerText(),
+    "Stiahnuť výber",
+  );
+  assert.doesNotMatch(
+    await guest.locator("#delivery").innerText(),
+    /CEST|CET|GMT|UTC|SELČ|SEČ/,
+  );
   assert.ok(guest.url().includes("/sk/galeria/"));
   const cartId = (await guest.context().cookies()).find(
     (c) => c.name === "cartId",
@@ -522,6 +565,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   );
   assert.equal(cartId, guestCookie);
   assert.equal(cart.items.length, 2);
+  assert.equal(cart.items[1].needsConfirmation, true);
   assert.deepEqual(cart.items[0], unrelated);
   assert.deepEqual(
     cart.items[1].files.items.map((file) => file.id),
@@ -536,6 +580,24 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   const html = await (await guest.request.get(guest.url())).text();
   assert.doesNotMatch(html, /Fixture Camera|Private Author|ExposureTime/);
   assert.ok(!html.includes(imported.metadata.checksum));
+  const words = "Z každej jednu fotku 10 × 15 cm.";
+  await description.fill(words);
+  await button(order, "Pripraviť objednávku").click();
+  await order.locator(".review-item").first().waitFor();
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].count, 2);
+  assert.equal(prompts[0].request, words);
+  const updated = JSON.parse(
+    await db
+      .prepare('SELECT content FROM "guest-cart" WHERE id=?')
+      .bind(cartId)
+      .first("content"),
+  );
+  assert.deepEqual(
+    updated.request.files.map((file) => file.id),
+    [rows[1].id, rows[3].id],
+  );
+  assert.deepEqual(updated.items[0], unrelated);
   const sourceKey = imported.s3Key;
   const preserved = "/api/s3/download?key=" + encodeURIComponent(sourceKey);
   assert.equal((await guest.request.get(preserved)).status(), 200);

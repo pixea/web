@@ -15,7 +15,7 @@ export async function printSelection(
   only: string | null,
   productId: string,
   updated: string,
-  sizeIndex: number,
+  mode: number | "describe",
 ) {
   const result = await addSelection(
     id,
@@ -35,7 +35,7 @@ export async function printSelection(
         });
       }
     },
-    sizeIndex,
+    mode,
   );
   return result?.url;
 }

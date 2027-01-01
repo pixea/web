@@ -662,10 +662,10 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await client.getByRole("button", { name: /Favourite Novak-01/ }).click();
   await client
     .locator("#delivery")
-    .getByRole("link", { name: "Print favourites" })
+    .getByRole("link", { name: "Explore prints" })
     .click();
   await both(client, "select");
-  await btn(client, "Print favourites").click();
+  await btn(client, "Order photo prints").click();
   const frame = client.frameLocator("iframe");
 
   await btn(frame, "Continue").waitFor();

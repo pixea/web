@@ -1,6 +1,4 @@
-import { useState } from "react";
 import Image from "next/image";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import type { Locales } from "@/i18n/locales";
 import { printLimit } from "@/studios/delivery";
 import type { printOffer } from "@/studios/offer";
@@ -30,7 +28,6 @@ export default function Offers({
   only,
   preview,
   pending,
-  failed,
   showAll,
   onSelect,
 }: {
@@ -40,57 +37,26 @@ export default function Offers({
   only: string | null;
   preview: (index: number) => string;
   pending: boolean;
-  failed: boolean;
   showAll: () => void;
   onSelect: (offer: Offer, indexes: string | null) => void;
 }) {
   const sk = locale === "sk";
-  const [focus, setFocus] = useState(0);
-  const featured = showcase[focus] ?? showcase[0];
+  const featured = showcase[0];
   return (
     <section
       id="prints"
       className="mt-10 scroll-mt-5 border-t border-gray-6 pt-7 sm:mt-12"
       aria-labelledby="print-title"
     >
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="print-title" className="studio-title !text-2xl sm:!text-3xl">
-            {sk ? "Do albumu alebo na stenu?" : "For the album or the wall?"}
-          </h2>
-          <p className="mt-2 text-sm text-gray-11">
-            {sk
-              ? "Označte zábery srdiečkom a vyskúšajte si ich v tlači. Rozmer aj orez doladíte pred objednaním."
-              : "Heart your favourite shots to try them in print. Fine-tune the size and crop before ordering."}
-          </p>
-        </div>
-        {showcase.length > 1 && (
-          <div className="flex items-center gap-2 rounded-full bg-[var(--tint)] text-[var(--link)]">
-            <button
-              type="button"
-              className="grid size-11 place-items-center"
-              aria-label={
-                sk ? "Predošlý záber na tlač" : "Previous print preview"
-              }
-              onClick={() =>
-                setFocus((focus + showcase.length - 1) % showcase.length)
-              }
-            >
-              <ChevronLeftIcon className="size-5" />
-            </button>
-            <span className="text-sm tabular-nums" aria-live="polite">
-              {focus + 1} / {showcase.length}
-            </span>
-            <button
-              type="button"
-              className="grid size-11 place-items-center"
-              aria-label={sk ? "Ďalší záber na tlač" : "Next print preview"}
-              onClick={() => setFocus((focus + 1) % showcase.length)}
-            >
-              <ChevronRightIcon className="size-5" />
-            </button>
-          </div>
-        )}
+      <div className="mb-5">
+        <h2 id="print-title" className="studio-title !text-2xl sm:!text-3xl">
+          {sk ? "Do albumu alebo na stenu?" : "For the album or the wall?"}
+        </h2>
+        <p className="mt-2 text-sm text-gray-11">
+          {sk
+            ? "Vyberte si produkt a rovno dolaďte rozmer, počet kusov a orez."
+            : "Pick a product to go straight to size, quantity and crop."}
+        </p>
       </div>
       <div
         className={
@@ -153,9 +119,7 @@ export default function Offers({
                         <Image
                           key={offset}
                           unoptimized
-                          src={preview(
-                            showcase[(focus + offset) % showcase.length],
-                          )}
+                          src={preview(showcase[offset])}
                           alt=""
                           width={400}
                           height={300}
@@ -211,12 +175,8 @@ export default function Offers({
                           : "Create magnets"
                         : paper
                           ? sk
-                            ? only
-                              ? "Vytlačiť výber"
-                              : "Vytlačiť všetky zábery"
-                            : only
-                              ? "Print favourites"
-                              : "Print all shots"
+                            ? "Objednať fotografie"
+                            : "Order photo prints"
                           : product.kind === "canvas"
                             ? sk
                               ? "Vytvoriť fotoplátno"
@@ -231,13 +191,6 @@ export default function Offers({
           );
         })}
       </div>
-      {failed && (
-        <p role="alert" className="mt-2 text-red-11">
-          {sk
-            ? "Objednávku sa nepodarilo otvoriť. Obnovte galériu a skúste znova."
-            : "Unable to start your order. Refresh the gallery and try again."}
-        </p>
-      )}
     </section>
   );
 }

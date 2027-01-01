@@ -17,8 +17,11 @@ export async function printSelection(
   updated: string,
   locale: Locales,
   ensureGuest?: () => Promise<void>,
-  sizeIndex?: number,
+  mode?: number | "describe",
 ) {
+  const describe = mode === "describe";
+  if (describe && !only) return;
+  const sizeIndex = describe ? undefined : mode;
   const current = await sharedGallery(id);
   if (
     !current ||
@@ -88,6 +91,8 @@ export async function printSelection(
   const entry = {
     id: line,
     productId,
+    // Use the ordinary numbered-file request flow, including its confirmation gate.
+    ...(describe && { needsConfirmation: true }),
     configuration: sizeIndex === undefined ? undefined : printDefaults(product),
     size: dimensions
       ? { dimensions: [dimensions[0], dimensions[1]] as [number, number] }
@@ -105,7 +110,10 @@ export async function printSelection(
       href: {
         pathname: "/order/item/[id]",
         params: { id: line },
-        query: { productId },
+        query: {
+          productId,
+          ...(mode !== undefined && { flow: describe ? "describe" : "quick" }),
+        },
       },
     }),
   };

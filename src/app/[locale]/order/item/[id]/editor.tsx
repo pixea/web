@@ -19,6 +19,7 @@ export default async function OrderEditor({
   bag,
   files,
   prefill,
+  galleryFlow,
 }: {
   cart: ActiveCart;
   products: Product[];
@@ -28,6 +29,7 @@ export default async function OrderEditor({
   /** Starts with the files rather than with what to print. */
   files?: boolean;
   prefill?: boolean;
+  galleryFlow?: "quick" | "describe";
 }) {
   const product = products.find((entry) => entry.id === item.productId);
   if (!product) {
@@ -66,7 +68,8 @@ export default async function OrderEditor({
       <Form
         resumed={!!cart.access}
         key={item.id}
-        assisted={!!service()}
+        assisted={galleryFlow ? galleryFlow === "describe" : !!service()}
+        quick={galleryFlow === "quick"}
         authenticated={cart.source === "user" && !cart.access}
         initial={await editorView(cart.content, product, item)}
         products={await Promise.all(

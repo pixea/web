@@ -13,7 +13,7 @@ import {
 import type { Locales } from "@/i18n/locales";
 import { formatFileSize } from "@/utils/file";
 import Offers from "./offers";
-import { splitDelivery, type Photo } from "@/studios/delivery";
+import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
 import type { printOffer } from "@/studios/offer";
 import { printSelection, submitSelection } from "./print";
 
@@ -73,6 +73,7 @@ export default function View({
   }
   const [filter, setFilter] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [printError, setPrintError] = useState<"selection" | "offer">();
   const [pending, start] = useTransition();
   const orderDialog = useRef<HTMLDialogElement>(null);
   const [order, setOrder] = useState<{ url: string; selection: string }>();
@@ -145,7 +146,48 @@ export default function View({
         photos.indexOf(cover),
         ...photos.flatMap((p, i) => (p === cover ? [] : [i])),
       ];
-  const size = formatFileSize(photos.reduce((sum, p) => sum + p.size, 0));
+  const size = formatFileSize(selected.reduce((sum, p) => sum + p.size, 0));
+  const eligible = products.filter(
+    (product) => !printLimit(chosen.length, product),
+  );
+  const initial =
+    eligible.find((product) => product.kind === "prints") ?? eligible[0];
+  const printFailure = printError && (
+    <p role="alert" className="mt-2 text-red-11">
+      {sk
+        ? "Objednávku sa nepodarilo otvoriť. Obnovte galériu a skúste znova."
+        : "Unable to start your order. Refresh the gallery and try again."}
+    </p>
+  );
+  function openOrder(
+    product: Props["products"][number],
+    indexes: string | null,
+    describe = false,
+  ) {
+    start(async () => {
+      setPrintError(undefined);
+      const selection =
+        (describe ? "describe" : "offer:" + product.id) +
+        ":" +
+        (indexes ?? "all");
+      if (order?.selection !== selection) {
+        const result = await printSelection(
+          id,
+          revision,
+          indexes,
+          product.id,
+          product.updated,
+          describe ? "describe" : product.index,
+        ).catch(() => undefined);
+        if (!result) {
+          setPrintError(describe ? "selection" : "offer");
+          return;
+        }
+        setOrder({ url: result, selection });
+      }
+      orderDialog.current?.showModal();
+    });
+  }
   return (
     <>
       <dialog
@@ -207,7 +249,12 @@ export default function View({
                   ? "Zábery"
                   : "Photos"}{" "}
             · {photos.length}
-            {!proof && " · " + size}
+            {!proof && (
+              <span>
+                {only ? (sk ? " · Výber " : " · Selection ") : " · "}
+                {size}
+              </span>
+            )}
           </p>
           {!proof && (
             <DraftTransfer
@@ -254,49 +301,47 @@ export default function View({
             )
           ) : (
             <>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-5 flex flex-wrap items-start gap-2">
                 {parts.map((part, i) => (
-                  <a
-                    key={i}
-                    className={i ? "btn btn-quiet" : "btn btn-main"}
-                    download
-                    href={
-                      selected.length === 1
-                        ? url(selected[0])
-                        : media +
-                          "&part=" +
+                  <div key={i} className="flex flex-col items-center gap-1">
+                    <a
+                      className={i ? "btn btn-quiet" : "btn btn-main"}
+                      download
+                      href={
+                        selected.length === 1
+                          ? url(selected[0])
+                          : media +
+                            "&part=" +
+                            (i + 1) +
+                            "&locale=" +
+                            locale +
+                            (only ? "&only=" + only : "")
+                      }
+                    >
+                      <ArrowDownTrayIcon className="size-5 shrink-0" />
+                      {parts.length > 1
+                        ? (sk ? "Časť " : "Part ") +
                           (i + 1) +
-                          "&locale=" +
-                          locale +
-                          (only ? "&only=" + only : "")
-                    }
-                  >
-                    <ArrowDownTrayIcon className="size-5 shrink-0" />
-                    {parts.length > 1
-                      ? (sk ? "Časť " : "Part ") +
-                        (i + 1) +
-                        " / " +
-                        parts.length
-                      : only
-                        ? sk
-                          ? "Stiahnuť výber"
-                          : "Download favourites"
-                        : sk
-                          ? "Stiahnuť všetko"
-                          : "Download all"}
-                    {" · "}
-                    {formatFileSize(part.size)}
-                  </a>
+                          " / " +
+                          parts.length
+                        : only
+                          ? sk
+                            ? "Stiahnuť výber"
+                            : "Download favourites"
+                          : sk
+                            ? "Stiahnuť všetko"
+                            : "Download all"}
+                    </a>
+                    {parts.length > 1 && (
+                      <span className="text-sm text-gray-11">
+                        {formatFileSize(part.size)}
+                      </span>
+                    )}
+                  </div>
                 ))}
                 {!!products.length && (
                   <a href="#prints" className="btn btn-quiet">
-                    {chosen.length
-                      ? sk
-                        ? "Vytlačiť výber"
-                        : "Print favourites"
-                      : sk
-                        ? "Pozrieť možnosti tlače"
-                        : "Explore prints"}
+                    {sk ? "Pozrieť možnosti tlače" : "Explore prints"}
                   </a>
                 )}
               </div>
@@ -338,32 +383,11 @@ export default function View({
           only={only}
           preview={(i) => url(photos[i]) + "&preview"}
           pending={pending}
-          failed={failed}
           showAll={() => setFilter(false)}
-          onSelect={(product, indexes) =>
-            start(async () => {
-              setFailed(false);
-              const selection = product.id + ":" + (indexes ?? "all");
-              if (order?.selection !== selection) {
-                const result = await printSelection(
-                  id,
-                  revision,
-                  indexes,
-                  product.id,
-                  product.updated,
-                  product.index,
-                ).catch(() => undefined);
-                if (!result) {
-                  setFailed(true);
-                  return;
-                }
-                setOrder({ url: result, selection });
-              }
-              orderDialog.current?.showModal();
-            })
-          }
+          onSelect={openOrder}
         />
       )}
+      {printError === "offer" && printFailure}
       {proof && !submitted && (
         <dialog
           ref={confirm}
@@ -490,11 +514,23 @@ export default function View({
                 {sk ? "Odoslať výber" : "Send selection"}
               </button>
             )}
-            {!!products.length && (
-              <a href="#prints" className="btn btn-main">
-                {sk ? "Vytlačiť výber" : "Print favourites"}
-              </a>
+            {initial && only && (
+              <button
+                type="button"
+                className="btn btn-main"
+                disabled={pending}
+                onClick={() => openOrder(initial, only, true)}
+              >
+                {pending
+                  ? sk
+                    ? "Pripravujem…"
+                    : "Preparing…"
+                  : sk
+                    ? "Vytlačiť výber"
+                    : "Print favourites"}
+              </button>
             )}
+            {printError === "selection" && printFailure}
           </>
         )}
         <a

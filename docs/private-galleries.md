@@ -14,7 +14,9 @@ A studio address opens a private-gallery landing page. The name, logo, tagline a
 
 ## Customer galleries
 
-Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. A small footer credits Pixea for printing and delivery. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. The gallery shows real print offers with a preview of the selected shot. Paper prints include all favourites or all shots if none are marked. Canvas and panel offers use the shot on display. The chosen size and the print settings used for the displayed price go into a private cart. Editing, delivery and checkout stay inside the gallery, with a way back to the photos.
+Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. A small footer credits Pixea for printing and delivery. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. The download size is shown outside the button. Deadlines use Bratislava local time without a zone label.
+
+**Print favourites** opens the standard request form with just the selected shots, ready for a description. These items require confirmation. Clients can also start from a recommended product and go directly to its size, copies and crop settings. The product stays fixed in this quick editor. Paper prints and magnets include all favourites or all shots if none are marked. Canvas and panel offers use the first favourite or the cover. The chosen size and the print settings used for the displayed price go into a private cart. Editing, delivery and checkout stay inside the gallery, with a way back to the photos.
 
 ## Finished shots and proof selection
 

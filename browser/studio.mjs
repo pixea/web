@@ -8,6 +8,12 @@ import { startShop } from "./local.mjs";
 test("studio hosts expose a private landing page and embedded gallery ordering", async (t) => {
   const { db, mf, origin, close } = await startShop({ checkout: true });
   t.after(close);
+  await db
+    .prepare(
+      `INSERT INTO product (id,name,slug,size,status,files,pricing,image)
+    SELECT 'canvas','{"en":"Canvas","sk":"Fotoplátno"}','{"en":"canvas","sk":"fotoplatno"}',size,status,files,pricing,'/products/canvas.jpg' FROM product WHERE id='sample'`,
+    )
+    .run();
   const bucket = await mf.getR2Bucket("PHOTOS");
   const { AUTH_SECRET } = await mf.getBindings();
   const browser = await chromium.launch({
@@ -155,7 +161,18 @@ test("studio hosts expose a private landing page and embedded gallery ordering",
     assert.match(await explore.getAttribute("class"), /\bbtn-quiet\b/);
     await explore.click();
     await page.waitForURL("**/" + album + "#prints");
-    await page.locator("#prints button.btn-main").first().click();
+    assert.equal(
+      await page.locator("#prints button:not(.btn-main)").count(),
+      0,
+    );
+    assert.equal(
+      await delivery.locator("a[download]").innerText(),
+      sk ? "Stiahnuť všetko" : "Download all",
+    );
+    const canvas = page
+      .locator("#prints article")
+      .filter({ hasText: sk ? "Fotoplátno" : "Canvas" });
+    await canvas.getByRole("button").click();
     const frame = page.frameLocator(".gallery-order iframe");
     const review = frame.getByRole("button", {
       name: sk ? "Pokračovať" : "Continue",
@@ -163,6 +180,13 @@ test("studio hosts expose a private landing page and embedded gallery ordering",
       exact: true,
     });
     await review.waitFor();
+    assert.equal(
+      await frame.locator("main #print-request,main select").count(),
+      0,
+    );
+    await frame
+      .getByRole("heading", { name: sk ? "Fotoplátno" : "Canvas", exact: true })
+      .waitFor();
     await page.locator("main img").first().waitFor();
     assert.equal(
       await frame.locator("header nav, aside img, footer a[href='/']").count(),
@@ -191,6 +215,8 @@ test("studio hosts expose a private landing page and embedded gallery ordering",
         .first("content"),
     );
     assert.equal(cart.items.length, 1);
+    assert.equal(cart.items[0].productId, "canvas");
+    assert.ok(!cart.items[0].needsConfirmation);
     const attached = cart.items[0].files.items[0];
     assert.equal(attached.s3Key, "gallery/" + album + "/" + file);
     assert.equal(attached.metadata.studio, name);

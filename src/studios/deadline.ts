@@ -8,7 +8,6 @@ export function deadlineLabel(expiresAt: number | null, locale: string) {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZoneName: "short",
   });
   return (sk ? "Platí do " : "Available until ") + date;
 }

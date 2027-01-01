@@ -10,10 +10,15 @@ export default async function OrderItemPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ productId?: string; bag?: string }>;
+  searchParams: Promise<{
+    productId?: string;
+    bag?: string;
+    flow?: string;
+    gallery?: string;
+  }>;
 }) {
   const { id } = await params;
-  const { productId, bag } = await searchParams;
+  const { productId, bag, flow, gallery } = await searchParams;
   const locale = (await getLocale()) as Locales;
   const current = await readCart();
   if (!current && (await hasSharedCart())) return <EndedCart />;
@@ -24,6 +29,15 @@ export default async function OrderItemPage({
       cart={cart}
       products={await activeProducts(locale)}
       item={item ?? { id, productId }}
+      galleryFlow={
+        gallery &&
+        (flow === "quick" || flow === "describe") &&
+        item?.files?.items.some((photo) =>
+          photo.s3Key.startsWith("gallery/" + gallery + "/"),
+        )
+          ? flow
+          : undefined
+      }
       prefill={!item && !!productId}
       bag={bag === "1"}
     />

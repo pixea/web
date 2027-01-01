@@ -52,6 +52,7 @@ import { toPhoto, usePhotoSelection } from "./use-photo-selection";
 
 export default function Form({
   assisted,
+  quick,
   resumed,
   authenticated,
   initial,
@@ -63,6 +64,7 @@ export default function Form({
   prefill,
 }: {
   assisted: boolean;
+  quick?: boolean;
   resumed: boolean;
   authenticated: boolean;
   initial: EditorView;
@@ -373,7 +375,7 @@ export default function Form({
         authenticated={authenticated}
       />
       <PrintEditor
-        title={print("settings")}
+        title={quick ? product.name[locale] : print("settings")}
         panel={panel}
         onPanel={setPanel}
         home={home}
@@ -664,6 +666,7 @@ export default function Form({
           )
         }
         product={
+          !quick &&
           products.length > 1 && (
             <div className="flex flex-col gap-2.5">
               <label className="flex flex-col gap-2.5">
