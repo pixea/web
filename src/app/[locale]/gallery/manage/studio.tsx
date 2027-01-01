@@ -15,12 +15,7 @@ import {
   GlobeAltIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import {
-  LivePreview,
-  StyleFields,
-  typeNames,
-  type Draft,
-} from "./style-fields";
+import { LivePreview, StyleFields, typeName, type Draft } from "./style-fields";
 import StyleIdeas from "./style-ideas";
 import { useToastAfter } from "@/components/toast/toast";
 import { saveStudio, suggestBrand } from "@/studios/brand";
@@ -84,7 +79,6 @@ export default function Studio(props: Props) {
     if (next.background !== undefined) setBackground(next.background);
     if (next.typography !== undefined) setType(next.typography);
   }
-  const names = typeNames(sk);
   const uploadError = sk
     ? "Skontrolujte veľkosť a formát loga."
     : "Check the size and format of the logo.";
@@ -394,7 +388,8 @@ export default function Studio(props: Props) {
                 )}
                 {suggestions.typography && (
                   <span>
-                    {sk ? "Písmo" : "Type"} · {names[suggestions.typography]}
+                    {sk ? "Písmo" : "Type"} ·{" "}
+                    {typeName(suggestions.typography, sk)}
                   </span>
                 )}
                 <Button

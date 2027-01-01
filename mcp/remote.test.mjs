@@ -689,6 +689,7 @@ test(
     const logo = await studio.call("save_studio", {
       name: "Test Studio",
       accent: "#223344",
+      typography: "fraunces",
       pickLogo: true,
     });
     const logoForm = new FormData();
@@ -710,6 +711,7 @@ test(
       "completed",
     );
     assert.equal((await studio.call("studio")).hasLogo, true);
+    assert.equal((await studio.call("studio")).typography, "fraunces");
     assert.ok(
       (
         await studio.client.callTool({
@@ -724,6 +726,7 @@ test(
       useSavedLogo: true,
     });
     assert.equal(suggested.options.length, 3);
+    assert.equal(suggested.options[0].typography, "playfair-display");
     assert.equal(brandRequests.length, 1);
     assert.equal(brandRequests[0].input[0].content[1].type, "input_image");
     assert.equal((await studio.call("studio")).name, "Test Studio");

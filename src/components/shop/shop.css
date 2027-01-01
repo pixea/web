@@ -956,6 +956,6 @@ textarea.input {
 .shop.studio-theme h1 {
   font-family: var(--studio-heading);
   font-weight: var(--studio-weight);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--studio-spacing, -0.025em);
   overflow-wrap: anywhere;
 }

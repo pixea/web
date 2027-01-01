@@ -1,8 +1,9 @@
 import { contrast } from "../components/shop/contrast.ts";
 import type { CSSProperties } from "react";
 
-export const fonts = ["modern", "classic", "minimal"] as const;
-export type Typography = (typeof fonts)[number];
+import { headingFont, type Typography } from "./fonts.ts";
+import { websiteFont } from "./website-font.ts";
+
 export type Identity = {
   accent: string | null;
   background: string | null;
@@ -86,12 +87,7 @@ export function theme(
       : accent;
   const action = readable(accent, white, black, 7);
   const paper = readable(tint, black, white, 16);
-  const heading =
-    identity.typography === "classic"
-      ? 'Georgia, "Times New Roman", serif'
-      : identity.typography === "minimal"
-        ? "var(--font-body)"
-        : "var(--font-heading)";
+  const heading = headingFont(identity.typography);
   return {
     "--studio-accent": accent,
     "--studio-paper": paper,
@@ -100,13 +96,9 @@ export function theme(
     "--studio-hover": mix(action, black, 0.16),
     "--studio-link": readable(action, paper, black, 7),
     "--studio-bright": readable(accent, "#303030", white, 7),
-    "--studio-heading": heading,
-    "--studio-weight":
-      identity.typography === "classic"
-        ? 400
-        : identity.typography === "minimal"
-          ? 500
-          : 750,
+    "--studio-heading": heading.family,
+    "--studio-weight": heading.weight,
+    "--studio-spacing": heading.spacing ?? "-0.025em",
   } as CSSProperties;
 }
 
@@ -181,17 +173,5 @@ export function styleHints(css: string, themeColor?: string) {
     }
     if (colours.size === 5 || ++checked === 100) break;
   }
-  const family = css.match(/font-family\s*:\s*([^;}]{1,140})/i)?.[1];
-  const typography: Typography | undefined = !family
-    ? undefined
-    : /georgia|times new roman|playfair|garamond|baskerville|(?:^|[ ,])serif\b/i.test(
-          family,
-        )
-      ? "classic"
-      : /inter\b|helvetica|arial|system-ui/i.test(family)
-        ? "minimal"
-        : /sans-serif|raleway|montserrat/i.test(family)
-          ? "modern"
-          : undefined;
-  return { colours: [...colours], typography };
+  return { colours: [...colours], typography: websiteFont(css) };
 }

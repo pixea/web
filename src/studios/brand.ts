@@ -8,7 +8,8 @@ import { revalidatePath } from "next/cache";
 import { activeStudio } from "@/db/roles";
 import getDb from "@/db";
 import { photographers } from "@/db/schema";
-import { colour, fonts, homepage, type Typography } from "./identity";
+import { colour, homepage } from "./identity";
+import { fonts, type Typography } from "./fonts";
 import { inspectHomepage } from "./website";
 import { photographer } from "@/studios/server";
 import { getPhotos } from "@/utils/s3";
@@ -94,7 +95,7 @@ export async function suggestStyles(form: FormData): Promise<StyleResult> {
     }
     if ((saved || file) && !bytes?.byteLength) return { error: "logo" };
     const hints = origin
-      ? await inspectHomepage(origin, true).catch(() => undefined)
+      ? await inspectHomepage(origin).catch(() => undefined)
       : undefined;
     const site =
       hints &&
@@ -125,7 +126,7 @@ export async function suggestStyles(form: FormData): Promise<StyleResult> {
     });
     if (response.status === 429) return { error: "limited" };
     if (!response.ok) return unavailable;
-    const options = readStyles(await response.json(), name);
+    const options = readStyles(await response.json(), name, site?.typography);
     if (!options) return unavailable;
     return {
       options,

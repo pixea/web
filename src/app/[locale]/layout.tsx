@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Head from "next/head";
 import "@pixea/brand/fonts.css";
+import "@/studios/font-faces";
 import "../globals.css";
 import { Flex, Theme } from "@radix-ui/themes";
 import { ThemeProvider } from "next-themes";

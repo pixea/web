@@ -97,7 +97,7 @@ test("website hints prioritise theme colour, deduplicate equivalent hex colours 
   );
   assert.equal(
     styleHints("body{font-family:Montserrat,sans-serif}").typography,
-    "modern",
+    "montserrat",
   );
   assert.deepEqual(styleHints("body{color:inherit}"), {
     colours: [],

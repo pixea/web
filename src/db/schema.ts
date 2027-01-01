@@ -1,3 +1,4 @@
+import { fonts } from "../studios/fonts.ts";
 import type { AccountRole } from "@/lib/acl";
 import { sequence } from "../shop/sequence.ts";
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
@@ -459,7 +460,7 @@ export const photographers = sqliteTable("photographer", {
   name: text(),
   accent: text(),
   background: text(),
-  typography: text({ enum: ["modern", "classic", "minimal"] }),
+  typography: text({ enum: fonts }),
   tagline: text(),
   website: text(),
   logo: text(),

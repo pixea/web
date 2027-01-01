@@ -47,7 +47,6 @@ async function readPublic(
 
 export async function inspectHomepage(
   input: string,
-  includeStylesheet = false,
 ): Promise<(Suggestions & { headings: string[] }) | undefined> {
   const origin = homepage(input);
   if (!origin || typeof HTMLRewriter === "undefined") return;
@@ -63,8 +62,7 @@ export async function inspectHomepage(
     .on("head link[rel~=stylesheet]", {
       element(el) {
         const href = el.getAttribute("href");
-        if (includeStylesheet && !stylesheet && href)
-          stylesheet = publicStylesheet(origin, href);
+        if (!stylesheet && href) stylesheet = publicStylesheet(origin, href);
       },
     })
     .on("head meta", {
@@ -87,7 +85,9 @@ export async function inspectHomepage(
       },
     })
     .on("body h1, body h2", {
-      element() {
+      element(el) {
+        const style = el.getAttribute("style");
+        if (style) css += el.tagName + "{" + style + "}";
         headings.push("");
       },
       text(chunk) {
@@ -99,7 +99,7 @@ export async function inspectHomepage(
     })
     .on("body", {
       element(el) {
-        css += ";" + (el.getAttribute("style") ?? "");
+        css += "body{" + (el.getAttribute("style") ?? "") + "}";
       },
     })
     .transform(

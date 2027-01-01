@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { openFonts, faces, headingFont } from "../src/studios/fonts.ts";
 import { options } from "./studio-fixture.mjs";
 import { startShop } from "./local.mjs";
 
@@ -34,9 +35,12 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     studioSite(request, Response) {
       assert.equal(request.headers.get("cookie"), null);
       if (request.url === "https://lipa.studio/theme.css")
-        return new Response("h1 {color:rgb(24, 49, 99)}", {
-          headers: { "Content-Type": "text/css" },
-        });
+        return new Response(
+          "h1 {color:rgb(24, 49, 99); font-family: 'Playfair Display', serif}",
+          {
+            headers: { "Content-Type": "text/css" },
+          },
+        );
       assert.equal(request.url, "https://lipa.studio/");
       visits++;
       if (redirectNext)
@@ -165,6 +169,25 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     pro = await visit("lipa"),
     client = await visit();
   const btn = (p, name) => p.getByRole("button", { name, exact: true });
+  async function assertHeading(
+    scope,
+    family,
+    selector = ".studio-preview div.studio-title",
+  ) {
+    const actual = await scope
+      .locator(selector)
+      .first()
+      .evaluate(async (el) => {
+        const css = getComputedStyle(el);
+        await document.fonts.ready;
+        return css.fontFamily.split(",")[0].replaceAll('"', "");
+      });
+    assert.equal(actual, family);
+  }
+  const browse = (scope) => scope.getByRole("button", { name: /Browse fonts/ });
+  const collapse = (scope) => scope.getByRole("button", { name: /Hide fonts/ });
+  const selected = (scope) =>
+    scope.locator("input[name=typography]").inputValue();
   async function shot(page, name, fullPage = true) {
     if (!process.env.BRAND_SHOTS) return;
     await page.evaluate(async () => {
@@ -322,6 +345,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   assert.equal(request.text.format.strict, true);
   const [text, logo] = request.input[0].content;
   assert.equal(logo.type, "input_image");
+  assert.equal(JSON.parse(text.text).homepage.typography, "playfair-display");
   assert.ok(JSON.parse(text.text).homepage.colours.includes("#183163"));
   assert.match(logo.image_url, /^data:image\/png;base64,iVBOR/);
   assert.equal(JSON.parse(text.text).homepage.name, "Lipa Studio");
@@ -343,6 +367,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     ).name,
     null,
   );
+  await assertHeading(modal, "Playfair Display");
   await captureIdeas("ai-compare");
   await modal.getByText("Amber hour").click();
   await btn(modal, "Storefront").click();
@@ -350,22 +375,27 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     await modal.locator("input[name=accent]").inputValue(),
     "#9d4c30",
   );
+  await assertHeading(modal, "Montserrat");
   await captureIdeas("ai-store");
   await modal.getByLabel("Tagline").fill("Together, as you are");
   await modal.locator("input[name=accent]").fill("#7a3b2b");
-  await modal.getByText("Classic", { exact: true }).last().click();
+  await browse(modal).click();
+  await captureIdeas("ai-fonts");
+  await btn(modal, "Script").click();
+  await btn(modal, "Dancing Script").click();
+  await assertHeading(modal, "Dancing Script");
+  await captureIdeas("ai-script");
+  await collapse(modal).click();
   await modal.getByText("Soft focus").click();
   await btn(modal, "Gallery").click();
+  await assertHeading(modal, "DM Sans");
   await captureIdeas("ai-minimal");
   await modal.getByText("Amber hour").click();
   assert.equal(
     await modal.getByLabel("Tagline").inputValue(),
     "Together, as you are",
   );
-  assert.equal(
-    await modal.locator("input[name=typography]:checked").inputValue(),
-    "classic",
-  );
+  assert.equal(await selected(modal), "dancing-script");
   await captureIdeas("ai-edit");
   await btn(modal, "Cancel").click();
   await modal.waitFor({ state: "hidden" });
@@ -380,7 +410,12 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     await modal.locator("input[name=accent]").inputValue(),
     "#9d4c30",
   );
+  assert.equal(await selected(modal), "montserrat");
   await modal.getByText("Morning light").click();
+  await browse(modal).click();
+  await btn(modal, "Lora").click();
+  await assertHeading(modal, "Lora");
+  await collapse(modal).click();
   await modal.getByLabel("Tagline").fill("Real moments · Bratislava");
   await btn(modal, "Apply to draft").click();
   await modal.waitFor({ state: "hidden" });
@@ -398,6 +433,8 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     ).name,
     null,
   );
+  assert.equal(await selected(form), "lora");
+  await assertHeading(form, "Lora");
   await both(pro, "ai-draft");
   badModel = true;
   await btn(form, "New ideas").click();
@@ -417,6 +454,32 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     await form.locator("[name=tagline]").inputValue(),
     "Real moments · Bratislava",
   );
+  assert.equal(await selected(form), "lora");
+  await assertHeading(form, "Lora");
+  await browse(form).click();
+  await both(pro, "studio-fonts");
+  await btn(form, "Display").click();
+  await btn(form, "Cinzel").click();
+  await assertHeading(form, "Cinzel");
+  await both(pro, "studio-display");
+  await btn(form, "Original").click();
+  await btn(form, "Classic").click();
+  assert.equal(await selected(form), "classic");
+  await collapse(form).click();
+  // Check real Latin and Latin Extended assets in the built Worker.
+  for (const id of openFonts) {
+    const loaded = await pro.evaluate(
+      async ({ name, weight }) => {
+        const result = await document.fonts.load(
+          weight + ' 22px "' + name + '"',
+          "Šťastná rodina Ľubomíra",
+        );
+        return result.map((face) => face.status);
+      },
+      { name: faces[id].name, weight: headingFont(id).weight },
+    );
+    assert.deepEqual(loaded, ["loaded", "loaded"], id);
+  }
   await form.locator("[name=website]").fill("");
   await openStyles();
   assert.equal(modelCalls[2].input[0].content[1].type, "input_image");
@@ -457,10 +520,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await btn(form, "Apply suggestions").click();
   assert.equal(await form.locator("[name=name]").inputValue(), "Lipa Studio");
   assert.equal(await form.locator("[name=accent]").inputValue(), "#32604d");
-  assert.equal(
-    await form.locator("[name=typography]:checked").inputValue(),
-    "classic",
-  );
+  assert.equal(await selected(form), "playfair-display");
   await both(pro, "suggestions");
   await btn(form, "Storefront").click();
   await both(pro, "store-preview");
@@ -472,6 +532,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     await form.locator("[name=tagline]").inputValue(),
     "Family photography · Bratislava",
   );
+  assert.equal(await selected(form), "playfair-display");
   await both(pro, "studio");
   await pro.goto("/sk/galeria/sprava?view=studio");
   await form.locator("[name=name]").waitFor();
@@ -480,6 +541,9 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await modal.getByText("Ranné svetlo").waitFor();
   assert.equal(modelCalls.length, 5);
   await captureIdeas("ai-sk");
+  await modal.getByRole("button", { name: /Vybrať písmo/ }).click();
+  await btn(modal, "Cormorant Garamond").click();
+  await captureIdeas("ai-sk-fonts");
   await pro.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
   await pro.goto("/en/gallery/manage");
@@ -530,9 +594,14 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await pro.goto("/en/gallery/manage");
   assert.equal(await pro.locator("main li img").count(), 2);
   await both(pro, "galleries");
+  const clientFonts = [];
+  client.on("request", (request) => {
+    if (request.resourceType() === "font") clientFonts.push(request.url());
+  });
   await client.goto(studio + "/en");
   await client.getByText("Lipa Studio", { exact: true }).first().waitFor();
   assert.ok(!(await client.content()).includes(id));
+  await assertHeading(client, "Playfair Display", ".studio-title");
   await both(client, "storefront", false);
   await client.goto(studio + "/en/order");
   await client.locator("main input[type=file]").waitFor({ state: "attached" });
@@ -541,6 +610,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await client.locator("main input[type=file]").waitFor({ state: "attached" });
   await client.goto(invitation);
   await client.getByText("The Novák family", { exact: true }).waitFor();
+  await assertHeading(client, "Playfair Display", "main h1");
   await both(client, "gallery");
   await client.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await both(client, "dark");
@@ -553,10 +623,16 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await both(client, "editor");
   await btn(client, "Continue").click();
   await client.locator("main input[name=phone]").waitFor();
+  await assertHeading(client, "Playfair Display", ".studio-title");
   await both(client, "checkout");
   await client.goto(invitation.replace("/en/gallery", "/sk/galeria"));
   await client.getByText("The Novák family", { exact: true }).waitFor();
   await both(client, "gallery-sk");
+  assert.ok(clientFonts.length > 0);
+  for (const url of clientFonts) {
+    assert.equal(new URL(url).origin, studio);
+    assert.match(url, /raleway|playfair/i);
+  }
   await admin.goto("/en/users/lipa");
   await box.uncheck();
   await both(admin, "revoke", false);

@@ -2,8 +2,19 @@
 
 import { useId, useState } from "react";
 import Image from "next/image";
-import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
-import { colour, defaultStudioColours, fonts, theme } from "@/studios/identity";
+import {
+  ArrowDownTrayIcon,
+  CheckIcon,
+  ChevronDownIcon,
+} from "@heroicons/react/24/outline";
+import {
+  faces,
+  fonts,
+  headingFont,
+  isOpenFont,
+  type Typography,
+} from "@/studios/fonts";
+import { colour, defaultStudioColours, theme } from "@/studios/identity";
 import type { StyleOption } from "@/studios/style-options";
 
 export type Draft = Omit<StyleOption, "title" | "reason">;
@@ -13,11 +24,136 @@ export type PreviewContext = {
   address: string;
   root: string;
 };
-export const typeNames = (sk: boolean) => ({
-  modern: sk ? "Moderné" : "Modern",
-  classic: sk ? "Klasické" : "Classic",
-  minimal: sk ? "Jednoduché" : "Minimal",
-});
+const groups = {
+  serif: ["Serif", "Pätkové"],
+  sans: ["Sans", "Bezpätkové"],
+  display: ["Display", "Výrazné"],
+  script: ["Script", "Písané"],
+  original: ["Original", "Pôvodné"],
+} as const;
+type Group = keyof typeof groups;
+const groupOf = (id: Typography): Group =>
+  isOpenFont(id) ? faces[id].group : "original";
+
+export function typeName(id: Typography, sk: boolean) {
+  return isOpenFont(id)
+    ? faces[id].name
+    : {
+        modern: sk ? "Moderné" : "Modern",
+        classic: sk ? "Klasické" : "Classic",
+        minimal: sk ? "Jednoduché" : "Minimal",
+      }[id];
+}
+
+function FontPicker({
+  sk,
+  value,
+  sample,
+  onChange,
+}: {
+  sk: boolean;
+  value: Typography;
+  sample: string;
+  onChange: (font: Typography) => void;
+}) {
+  const panel = useId();
+  const [group, setGroup] = useState<Group | null>(null);
+  const expanded = group !== null;
+  const label = expanded
+    ? sk
+      ? "Skryť písma"
+      : "Hide fonts"
+    : sk
+      ? "Vybrať písmo"
+      : "Browse fonts";
+  const style = (id: Typography) => {
+    const { family, weight, spacing } = headingFont(id);
+    return {
+      fontFamily: family,
+      fontWeight: weight,
+      letterSpacing: spacing ?? "-0.025em",
+    };
+  };
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1.5 text-sm font-medium">
+        {sk ? "Písmo nadpisov" : "Heading font"}
+      </legend>
+      <input type="hidden" name="typography" value={value} />
+      <button
+        type="button"
+        className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-gray-7 px-3 text-left hover:bg-gray-2"
+        aria-expanded={expanded}
+        aria-controls={panel}
+        onClick={() => setGroup(expanded ? null : groupOf(value))}
+      >
+        <span
+          className="min-w-0 flex-1 text-xl leading-tight"
+          style={style(value)}
+        >
+          {typeName(value, sk)}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-blue-11">
+          {label}
+          <ChevronDownIcon
+            aria-hidden
+            className={"size-4 " + (expanded ? "rotate-180" : "")}
+          />
+        </span>
+      </button>
+      <div id={panel} hidden={!expanded}>
+        {expanded && (
+          <>
+            <div className="my-3 flex flex-wrap gap-1.5">
+              {(Object.keys(groups) as Group[]).map((key) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={group === key}
+                  onClick={() => setGroup(key)}
+                  className="min-h-9 rounded-full bg-gray-3 px-3 text-sm text-gray-11 hover:bg-gray-4 aria-pressed:bg-[var(--action)] aria-pressed:text-[var(--on-action)]"
+                >
+                  {groups[key][sk ? 1 : 0]}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {fonts
+                .filter((key) => groupOf(key) === group)
+                .map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={key === value}
+                    onClick={() => onChange(key)}
+                    className="relative grid min-w-0 content-start gap-1 rounded-xl border border-gray-6 px-3 py-2.5 text-left hover:border-gray-9 aria-pressed:border-blue-9 aria-pressed:bg-[var(--tint)]"
+                  >
+                    <span
+                      aria-hidden
+                      className="truncate text-xl leading-normal"
+                      style={style(key)}
+                    >
+                      {sample.trim() || (sk ? "Vaše štúdio" : "Your studio")}
+                    </span>
+                    <span className="flex items-center justify-between gap-1 text-xs text-gray-11">
+                      {typeName(key, sk)}
+                      {value === key && (
+                        <CheckIcon
+                          aria-hidden
+                          className="size-4 shrink-0 text-blue-11"
+                        />
+                      )}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
 function Colour({
   label,
   name,
@@ -165,7 +301,6 @@ export function StyleFields({
   change: (changes: Partial<Draft>) => void;
 }) {
   const { accent, background, typography } = draft;
-  const names = typeNames(sk);
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -182,36 +317,12 @@ export function StyleFields({
           change={(background) => change({ background })}
         />
       </div>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">
-          {sk ? "Písmo nadpisov" : "Heading style"}
-        </legend>
-        <div className="grid grid-cols-3 gap-2">
-          {fonts.map((key) => (
-            <label
-              key={key}
-              className="cursor-pointer rounded-xl border border-gray-6 px-0.5 py-2 text-center sm:px-2 has-[:checked]:border-blue-9 has-[:checked]:bg-[var(--tint)] has-[:focus-visible]:outline"
-            >
-              <input
-                type="radio"
-                className="sr-only"
-                name="typography"
-                value={key}
-                checked={typography === key}
-                onChange={() => change({ typography: key })}
-              />
-              <span
-                aria-hidden
-                style={theme({ accent, background, typography: key })}
-                className="studio-title block text-2xl"
-              >
-                Aa
-              </span>
-              <span className="text-xs sm:text-sm">{names[key]}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <FontPicker
+        sk={sk}
+        value={typography}
+        sample={draft.name}
+        onChange={(typography) => change({ typography })}
+      />
     </>
   );
 }

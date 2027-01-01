@@ -1,17 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { openFonts } from "../src/studios/fonts.ts";
 import { publicStylesheet, styleHints } from "../src/studios/identity.ts";
 import { readStyles, styleRequest } from "../src/studios/style-options.ts";
 
-const options = ["classic", "modern", "minimal"].map((typography, i) => ({
-  title: ["Forest", "Clay", "Slate"][i],
-  reason: "Based on the studio colours.",
-  name: "Lipa Studio",
-  tagline: "Moments together",
-  accent: ["#32604D", "#9d4c30", "#3f5468"][i],
-  background: "#fffafa",
-  typography,
-}));
+const options = ["playfair-display", "montserrat", "dm-sans"].map(
+  (typography, i) => ({
+    title: ["Forest", "Clay", "Slate"][i],
+    reason: "Based on the studio colours.",
+    name: "Lipa Studio",
+    tagline: "Moments together",
+    accent: ["#32604D", "#9d4c30", "#3f5468"][i],
+    background: "#fffafa",
+    typography,
+  }),
+);
 function reply(options) {
   return {
     status: "completed",
@@ -120,5 +123,36 @@ test("site analysis keeps only same-origin stylesheet paths and valid RGB values
       "h1 {color: rgb(24, 49, 99);background:rgb(24 49 99)} h2{color:rgb(256,0,1)}",
     ).colours,
     ["#183163"],
+  );
+});
+
+test("the AI can only suggest licensed families, preserving a site match and varying repeated choices", () => {
+  const request = styleRequest({ locale: "en", name: "Lipa" });
+  const allowed =
+    request.text.format.schema.properties.options.items.properties.typography
+      .enum;
+  assert.deepEqual(allowed, openFonts);
+  for (const key of allowed) {
+    assert.ok(request.instructions.includes(key));
+    const repeated = options.map((option) => ({ ...option, typography: key }));
+    const result = readStyles(reply(repeated), "");
+    assert.equal(result[0].typography, key);
+    assert.equal(new Set(result.map((o) => o.typography)).size, 3);
+  }
+  assert.equal(readStyles(reply(options), "", "inter")[0].typography, "inter");
+  const match = readStyles(reply(options), "", "montserrat");
+  assert.equal(match[0].typography, "montserrat");
+  assert.notEqual(match[1].typography, "montserrat");
+  assert.equal(match[2].typography, "dm-sans");
+  assert.equal(
+    readStyles(reply(options), "", "minimal")[0].typography,
+    options[0].typography,
+  );
+  assert.equal(
+    readStyles(
+      reply([{ ...options[0], typography: "classic" }, ...options.slice(1)]),
+      "",
+    ),
+    undefined,
   );
 });

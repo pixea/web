@@ -13,7 +13,7 @@ import type { StyleOption, StyleResult } from "@/studios/style-options";
 import {
   LivePreview,
   StyleFields,
-  typeNames,
+  typeName,
   type Draft,
   type PreviewContext,
 } from "./style-fields";
@@ -72,7 +72,6 @@ export default function StyleIdeas({
   const [error, setError] = useState<Failure>();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const names = typeNames(sk);
   const current = ideas[selected];
 
   async function generate() {
@@ -214,18 +213,20 @@ export default function StyleIdeas({
                   <span className="studio-title min-w-0 break-words text-base leading-tight text-[var(--link)] md:text-2xl">
                     {idea.title}
                   </span>
-                  <span className="flex shrink-0 items-center gap-1.5 text-xs text-gray-11 md:text-sm">
+                  <span className="flex min-w-0 max-w-[55%] items-center gap-1.5 text-xs text-gray-11 md:max-w-none md:text-sm">
                     {[idea.accent, idea.background].map((c, index) => (
                       <span
                         key={index}
                         aria-hidden
-                        className="size-4 rounded-full border border-gray-7 md:size-5"
+                        className="size-4 shrink-0 rounded-full border border-gray-7 md:size-5"
                         style={{
                           backgroundColor: colour.test(c) ? c : undefined,
                         }}
                       />
                     ))}
-                    {names[idea.typography]}
+                    <span className="min-w-0">
+                      {typeName(idea.typography, sk)}
+                    </span>
                   </span>
                   <span
                     className={`absolute right-2 grid size-5 place-items-center rounded-full border md:right-3 md:top-3 ${i === selected ? "border-transparent bg-[var(--action)] text-[var(--on-action)]" : "border-gray-7 bg-gray-1"}`}
@@ -274,7 +275,12 @@ export default function StyleIdeas({
                     onChange={(e) => change({ tagline: e.target.value })}
                   />
                 </label>
-                <StyleFields sk={sk} draft={current} change={change} />
+                <StyleFields
+                  key={selected}
+                  sk={sk}
+                  draft={current}
+                  change={change}
+                />
               </div>
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-6 pt-4">

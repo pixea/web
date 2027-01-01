@@ -6,7 +6,7 @@ import { auth } from "@/auth";
 import { managedGallery, managedPhotos, photographer } from "@/studios/server";
 import { listGalleries } from "@/studios/gallery-list";
 import { createGallery, manage } from "@/studios/actions";
-import { fonts } from "@/studios/identity";
+import { fonts } from "@/studios/fonts";
 import { saveStudio, suggestBrand, suggestStyles } from "@/studios/brand";
 import { capacity } from "@/studios/delivery";
 import { attachment, fetchPhoto, upload } from "./upload";
