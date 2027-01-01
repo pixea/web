@@ -1,3 +1,4 @@
+import { printDefaults } from "./offer";
 import { activeProducts } from "@/shop/cart/editor";
 import { readCart, startCart, editCart } from "@/db/cart";
 import { getPathname } from "@/i18n/routing";
@@ -16,11 +17,13 @@ export async function printSelection(
   updated: string,
   locale: Locales,
   ensureGuest?: () => Promise<void>,
+  sizeIndex?: number,
 ) {
   const current = await sharedGallery(id);
   if (
     !current ||
     current.gallery.revision !== revision ||
+    current.gallery.delivery === "selection" ||
     (only !== null && typeof only !== "string")
   )
     return;
@@ -31,6 +34,8 @@ export async function printSelection(
       (p) =>
         p.id === productId &&
         p.updated === updated &&
+        (sizeIndex === undefined ||
+          (Number.isInteger(sizeIndex) && !!p.size.options[sizeIndex])) &&
         !printLimit(selected.length, p.files),
     );
   if (!(await offer())) return;
@@ -70,8 +75,25 @@ export async function printSelection(
   }
   // Checking hundreds of originals can outlast the offer or invitation.
   const [product, delivery] = await Promise.all([offer(), sharedGallery(id)]);
-  if (!product || delivery?.gallery.revision !== revision) return;
-  const entry = { id: line, productId, files: { pieces: 1, items } };
+  if (
+    !product ||
+    delivery?.gallery.revision !== revision ||
+    delivery.gallery.delivery === "selection"
+  )
+    return;
+  const dimensions =
+    sizeIndex === undefined
+      ? undefined
+      : product.size.options[sizeIndex].dimensions;
+  const entry = {
+    id: line,
+    productId,
+    configuration: sizeIndex === undefined ? undefined : printDefaults(product),
+    size: dimensions
+      ? { dimensions: [dimensions[0], dimensions[1]] as [number, number] }
+      : undefined,
+    files: { pieces: 1, items },
+  };
   const options = resolveOptions(product, entry);
   await editCart((draft) => {
     (draft.items ??= []).push({ ...entry, ...options });

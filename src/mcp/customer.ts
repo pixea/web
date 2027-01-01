@@ -916,13 +916,15 @@ export const customerTools = [
           ...p,
           index: (a.page - 1) * 40 + i,
           download:
-            c.origin +
-            "/api/gallery/" +
-            gallery.id +
-            "?v=" +
-            gallery.revision +
-            "&photo=" +
-            p.id,
+            gallery.delivery === "selection"
+              ? null
+              : c.origin +
+                "/api/gallery/" +
+                gallery.id +
+                "?v=" +
+                gallery.revision +
+                "&photo=" +
+                p.id,
         })),
       };
     },
@@ -938,6 +940,8 @@ export const customerTools = [
     "read",
     async (a, c) => {
       const { gallery } = required(await sharedGallery(a.galleryId));
+      if (gallery.delivery === "selection")
+        throw new Problem("Awaiting the photographer’s edits.");
       if (gallery.revision !== a.revision)
         throw new Problem("Gallery changed.");
       const selected = required(

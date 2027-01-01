@@ -1,3 +1,4 @@
+import { printOffer } from "@/studios/offer";
 import { auth } from "@/auth";
 import { rememberRecipient } from "@/studios/recipient";
 import { getLocale } from "next-intl/server";
@@ -21,7 +22,9 @@ export default async function GalleryPage({
   const locale = (await getLocale()) as Locales;
   const [photos, products] = await Promise.all([
     originals(id),
-    activeProducts(locale).catch(() => []),
+    gallery.delivery === "selection"
+      ? []
+      : activeProducts(locale).catch(() => []),
   ]);
   if (!photos.length) notFound();
   const user = (await auth())?.user;
@@ -40,6 +43,10 @@ export default async function GalleryPage({
         gallery={{
           id,
           title: gallery.title,
+          proof: gallery.delivery === "selection",
+          submitted:
+            gallery.delivery === "selection" ? gallery.selection : null,
+          delivered: gallery.delivery === "delivered",
           revision: gallery.revision,
           cover: gallery.coverId,
           deadline: deadlineLabel(gallery.expiresAt, locale),
@@ -48,13 +55,7 @@ export default async function GalleryPage({
         locale={locale}
         products={products
           .filter(({ files }) => (files.min ?? 1) <= photos.length)
-          .map(({ id, name, files, updated }) => ({
-            id,
-            name: name[locale],
-            min: files.min ?? 1,
-            max: files.max,
-            updated,
-          }))}
+          .map((product) => printOffer(product, locale))}
       />
     </GalleryFrame>
   );

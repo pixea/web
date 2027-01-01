@@ -13,7 +13,8 @@ import {
 import type { Locales } from "@/i18n/locales";
 import { formatFileSize } from "@/utils/file";
 import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
-import { printSelection } from "./print";
+import type { printOffer } from "@/studios/offer";
+import { printSelection, submitSelection } from "./print";
 
 type Props = {
   studioName: string | null;
@@ -21,17 +22,14 @@ type Props = {
     id: string;
     title: string;
     cover: string | null;
+    proof: boolean;
+    delivered: boolean;
+    submitted: string[] | null;
     deadline: string | null;
     revision: number;
   };
   photos: Photo[];
-  products: {
-    id: string;
-    name: string;
-    min: number;
-    max?: number;
-    updated: string;
-  }[];
+  products: ReturnType<typeof printOffer>[];
   locale: Locales;
 };
 
@@ -51,9 +49,17 @@ function limitLabel(sk: boolean, min: number, max: number) {
   return `Vyberte ${range} ${unit}`;
 }
 
-export default function View({ gallery, photos, products, locale, studioName }: Props) {
+export default function View({
+  gallery,
+  photos,
+  products,
+  locale,
+  studioName,
+}: Props) {
   const sk = locale === "sk";
-  const { id, revision } = gallery;
+  const { id, revision, proof, submitted, delivered } = gallery;
+  const confirm = useRef<HTMLDialogElement>(null);
+  const [focus, setFocus] = useState(0);
   const storage = "favourites-" + id + "-" + revision;
   const [changes, setChosen] = useState<number[]>();
   const stored = useSyncExternalStore(
@@ -71,11 +77,13 @@ export default function View({ gallery, photos, products, locale, studioName }: 
     () => null,
   );
   const saved = new Set(stored?.split(","));
-  const chosen =
-    changes ?? photos.flatMap((_, i) => (saved.has(String(i)) ? [i] : []));
+  const chosen = submitted
+    ? photos.flatMap((p, i) => (submitted.includes(p.id) ? [i] : []))
+    : (changes ?? photos.flatMap((_, i) => (saved.has(String(i)) ? [i] : [])));
   function select(indexes: number[]) {
     const ordered = indexes.sort((a, b) => a - b);
     setChosen(ordered);
+    setFocus(0);
     try {
       sessionStorage.setItem(storage, ordered.join(","));
     } catch {}
@@ -108,17 +116,28 @@ export default function View({ gallery, photos, products, locale, studioName }: 
     const picked = chosen.includes(i);
     return (
       <>
-        <a
-          download
-          href={url(photo)}
-          aria-label={(sk ? "Stiahnuť " : "Download ") + photo.name}
-          className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
-        >
-          <ArrowDownTrayIcon aria-hidden className="size-5 shrink-0" />
-        </a>
+        {!proof && (
+          <a
+            download
+            href={url(photo)}
+            aria-label={(sk ? "Stiahnuť " : "Download ") + photo.name}
+            className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
+          >
+            <ArrowDownTrayIcon aria-hidden className="size-5 shrink-0" />
+          </a>
+        )}
         <button
           type="button"
-          aria-label={(sk ? "Obľúbená " : "Favourite ") + photo.name}
+          disabled={!!submitted || pending}
+          aria-label={
+            (proof
+              ? sk
+                ? "Vybrať "
+                : "Select "
+              : sk
+                ? "Obľúbená "
+                : "Favourite ") + photo.name
+          }
           aria-pressed={picked}
           onClick={() => toggle(i)}
           className="grid place-items-center size-11 shrink-0 rounded-full hover:bg-[var(--tint)]"
@@ -137,6 +156,13 @@ export default function View({ gallery, photos, products, locale, studioName }: 
   const only = chosen.length ? chosen.join(",") : null;
   const parts = splitDelivery(selected);
   const cover = photos.find((photo) => photo.id === gallery.cover) ?? photos[0];
+  const showcase = chosen.length
+    ? chosen
+    : [
+        photos.indexOf(cover),
+        ...photos.flatMap((p, i) => (p === cover ? [] : [i])),
+      ];
+  const featured = showcase[focus] ?? showcase[0];
   const size = formatFileSize(photos.reduce((sum, p) => sum + p.size, 0));
   return (
     <>
@@ -146,20 +172,27 @@ export default function View({ gallery, photos, products, locale, studioName }: 
         aria-label={sk ? "Objednávka fotografií" : "Order prints"}
       >
         <div className="flex items-center justify-between gap-4 border-b border-gray-6 px-4 py-2 sm:px-6">
-          <button type="button"
+          <button
+            type="button"
             onClick={() => orderDialog.current?.close()}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium text-[var(--link)] hover:underline">
+            className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium text-[var(--link)] hover:underline"
+          >
             <ChevronLeftIcon className="size-5" aria-hidden />
             {sk ? "Späť do galérie" : "Back to gallery"}
           </button>
           <strong className="studio-title truncate text-lg sm:text-xl">
-            {studioName || gallery.title}
+            {order && (studioName || gallery.title)}
           </strong>
         </div>
         {order && (
           <iframe
             title={sk ? "Objednávka fotografií" : "Order prints"}
-            src={order.url + (order.url.includes("?") ? "&" : "?") + "gallery=" + id}
+            src={
+              order.url +
+              (order.url.includes("?") ? "&" : "?") +
+              "gallery=" +
+              id
+            }
             referrerPolicy="no-referrer"
             className="min-h-0 w-full flex-1 border-0"
           />
@@ -180,87 +213,281 @@ export default function View({ gallery, photos, products, locale, studioName }: 
             {gallery.title}
           </h1>
           <p className="mt-3 text-gray-11">
-            {sk ? "Fotografie" : "Photos"} · {photos.length} · {size}
+            {proof
+              ? sk
+                ? "Zábery na výber"
+                : "Proofs"
+              : delivered
+                ? sk
+                  ? "Upravené zábery"
+                  : "Edited shots"
+                : sk
+                  ? "Zábery"
+                  : "Photos"}{" "}
+            · {photos.length}
+            {!proof && " · " + size}
           </p>
-          <DraftTransfer
-            sk={sk}
-            target={{ kind: "favourites", galleryId: id, revision }}
-            value={chosen}
-            load={select}
-          />
+          {!proof && (
+            <DraftTransfer
+              sk={sk}
+              target={{ kind: "favourites", galleryId: id, revision }}
+              value={chosen}
+              load={select}
+            />
+          )}
           {gallery.deadline && (
             <p className="mt-1 text-sm text-gray-11">{gallery.deadline}</p>
           )}
-          <div className="mt-5 flex flex-wrap gap-2">
-            {parts.map((part, i) => (
-              <a
-                key={i}
-                className={i ? "btn btn-quiet" : "btn btn-main"}
-                download
-                href={
-                  selected.length === 1
-                    ? url(selected[0])
-                    : media +
-                      "&part=" +
-                      (i + 1) +
-                      "&locale=" +
-                      locale +
-                      (only ? "&only=" + only : "")
-                }
+          {proof ? (
+            submitted ? (
+              <div
+                role="status"
+                className="mt-5 rounded-2xl bg-[var(--tint)] p-5"
               >
-                <ArrowDownTrayIcon className="size-5 shrink-0" />
-                {parts.length > 1
-                  ? (sk ? "Časť " : "Part ") + (i + 1) + " / " + parts.length
-                  : only
-                    ? sk
-                      ? "Stiahnuť výber"
-                      : "Download favourites"
-                    : sk
-                      ? "Stiahnuť všetko"
-                      : "Download all"}
-                {" · "}
-                {formatFileSize(part.size)}
-              </a>
-            ))}
-          </div>
-          <p className="mt-2 text-sm text-gray-11">
-            {sk ? "Originály sú zadarmo." : "Originals are free."}
-            {parts.length > 1 &&
-              (sk
-                ? " Stiahnite každú časť zvlášť. Pri prerušení zopakujte iba danú časť."
-                : " Save each part separately. If a download stops, retry just that part.")}
-          </p>
-          {order && (
-            <button type="button" className="btn btn-quiet mt-3"
-              onClick={() => orderDialog.current?.showModal()}>
-              {sk ? "Späť k objednávke" : "Resume order"}
-            </button>
-          )}
-          {!!products.length && (
-            <details className="mt-5 border-t border-gray-6 pt-4">
-              <summary className="cursor-pointer py-2 font-semibold text-blue-11">
-                {chosen.length
-                  ? sk
-                    ? "Vytlačiť výber"
-                    : "Print favourites"
-                  : sk
-                    ? "Objednať tlač"
-                    : "Order prints"}{" "}
-                · {selected.length}
-              </summary>
-              {products.map((product) => {
-                const limit = printLimit(selected.length, product);
-                return (
-                  <div
-                    key={product.id}
-                    className="mt-3 flex flex-wrap gap-2 items-center justify-between"
+                <h2 className="studio-title">
+                  {sk ? "Výber odoslaný" : "Selection sent"} · {chosen.length}
+                </h2>
+                <p className="mt-2">
+                  {sk
+                    ? "Fotograf spracuje označené zábery. Keď budú hotové, nájdete ich na tomto odkaze."
+                    : "Your photographer will edit the selected shots. Come back to this link when they’re ready."}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5">
+                <h2 className="studio-title">
+                  {sk
+                    ? "Ktoré zábery si necháte?"
+                    : "Which shots would you like to keep?"}
+                </h2>
+                <p className="mt-2 text-gray-11">
+                  {sk
+                    ? "Srdiečkom označte zábery, ktoré má fotograf upraviť. Teraz vidíte zmenšené náhľady s vodoznakom. Hotové zábery nájdete na tomto odkaze."
+                    : "Tap the hearts to choose shots for editing. These are small, watermarked previews. Your finished shots will appear here."}
+                </p>
+                <a href="#photos" className="btn btn-main mt-4">
+                  {sk ? "Vybrať zábery" : "Choose shots"}
+                </a>
+              </div>
+            )
+          ) : (
+            <>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {!!products.length && (
+                  <a href="#prints" className="btn btn-main">
+                    {chosen.length
+                      ? sk
+                        ? "Vytlačiť výber"
+                        : "Print favourites"
+                      : sk
+                        ? "Pozrieť možnosti tlače"
+                        : "Explore prints"}
+                  </a>
+                )}
+                {parts.map((part, i) => (
+                  <a
+                    key={i}
+                    className={
+                      i || products.length ? "btn btn-quiet" : "btn btn-main"
+                    }
+                    download
+                    href={
+                      selected.length === 1
+                        ? url(selected[0])
+                        : media +
+                          "&part=" +
+                          (i + 1) +
+                          "&locale=" +
+                          locale +
+                          (only ? "&only=" + only : "")
+                    }
                   >
-                    <span>{product.name}</span>
+                    <ArrowDownTrayIcon className="size-5 shrink-0" />
+                    {parts.length > 1
+                      ? (sk ? "Časť " : "Part ") +
+                        (i + 1) +
+                        " / " +
+                        parts.length
+                      : only
+                        ? sk
+                          ? "Stiahnuť výber"
+                          : "Download favourites"
+                        : sk
+                          ? "Stiahnuť všetko"
+                          : "Download all"}
+                    {" · "}
+                    {formatFileSize(part.size)}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-gray-11">
+                {!delivered &&
+                  (sk
+                    ? "Zábery si môžete stiahnuť bezplatne."
+                    : "You can download these shots for free.")}
+                {parts.length > 1 &&
+                  (sk
+                    ? " Stiahnite každú časť zvlášť. Pri prerušení zopakujte iba danú časť."
+                    : " Save each part separately. If a download stops, retry just that part.")}
+              </p>
+              <a
+                href="#photos"
+                className="mt-3 mr-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--link)] hover:underline"
+              >
+                {sk ? "Prejsť na zábery" : "View shots"} ↓
+              </a>
+              {order && (
+                <button
+                  type="button"
+                  className="btn btn-quiet mt-3"
+                  onClick={() => orderDialog.current?.showModal()}
+                >
+                  {sk ? "Späť k objednávke" : "Resume order"}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      {!!products.length && (
+        <section
+          id="prints"
+          className="mt-10 scroll-mt-5 border-t border-gray-6 pt-7 sm:mt-12"
+          aria-labelledby="print-title"
+        >
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2
+                id="print-title"
+                className="studio-title !text-2xl sm:!text-3xl"
+              >
+                {sk
+                  ? "Do albumu alebo na stenu?"
+                  : "For the album or the wall?"}
+              </h2>
+              <p className="mt-2 text-sm text-gray-11">
+                {sk
+                  ? "Označte zábery srdiečkom a vyskúšajte si ich v tlači. Rozmer aj orez doladíte pred objednaním."
+                  : "Heart your favourite shots to try them in print. Fine-tune the size and crop before ordering."}
+              </p>
+            </div>
+            {showcase.length > 1 && (
+              <div className="flex items-center gap-2 rounded-full bg-[var(--tint)] text-[var(--link)]">
+                <button
+                  type="button"
+                  className="grid size-11 place-items-center"
+                  aria-label={
+                    sk ? "Predošlý záber na tlač" : "Previous print preview"
+                  }
+                  onClick={() =>
+                    setFocus((focus + showcase.length - 1) % showcase.length)
+                  }
+                >
+                  <ChevronLeftIcon className="size-5" />
+                </button>
+                <span className="text-sm tabular-nums" aria-live="polite">
+                  {focus + 1} / {showcase.length}
+                </span>
+                <button
+                  type="button"
+                  className="grid size-11 place-items-center"
+                  aria-label={sk ? "Ďalší záber na tlač" : "Next print preview"}
+                  onClick={() => setFocus((focus + 1) % showcase.length)}
+                >
+                  <ChevronRightIcon className="size-5" />
+                </button>
+              </div>
+            )}
+          </div>
+          <div
+            className={
+              products.length > 1
+                ? "grid snap-x snap-mandatory auto-cols-[86%] grid-flow-col gap-4 overflow-x-auto pb-2 sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-3 sm:overflow-visible"
+                : "grid sm:max-w-sm"
+            }
+          >
+            {products.map((product) => {
+              const paper = product.kind === "prints";
+              const one = !paper && product.min === 1;
+              const count = one ? 1 : selected.length;
+              const indexes = one ? String(featured) : only;
+              const limit = printLimit(count, product);
+              const price =
+                product.cents &&
+                new Intl.NumberFormat(locale, {
+                  style: "currency",
+                  currency: "EUR",
+                }).format((product.cents * count) / 100);
+              const caption = paper
+                ? sk
+                  ? "Na listovanie pri káve"
+                  : "For slow mornings with the album"
+                : product.kind === "canvas"
+                  ? sk
+                    ? "Dominanta obývačky"
+                    : "A centrepiece for the living room"
+                  : sk
+                    ? "Na poličku či pracovný stôl"
+                    : "For the shelf or your desk";
+              return (
+                <article
+                  key={product.id}
+                  className="flex min-w-0 snap-start flex-col"
+                >
+                  <div
+                    aria-hidden
+                    className={"product-scene scene-" + product.kind}
+                  >
+                    <div
+                      className="product-piece"
+                      style={{ aspectRatio: product.ratio }}
+                    >
+                      {paper &&
+                        count > 1 &&
+                        [1, 2]
+                          .slice(0, count - 1)
+                          .map((offset) => (
+                            <Image
+                              key={offset}
+                              unoptimized
+                              src={
+                                url(
+                                  photos[
+                                    showcase[(focus + offset) % showcase.length]
+                                  ],
+                                ) + "&preview"
+                              }
+                              alt=""
+                              width={400}
+                              height={300}
+                              className="extra-print"
+                            />
+                          ))}
+                      <Image
+                        unoptimized
+                        src={url(photos[featured]) + "&preview"}
+                        alt=""
+                        width={540}
+                        height={360}
+                        className="front-print"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-1 flex-col pt-3 pb-2">
+                    <h3 className="studio-title text-xl">{product.name}</h3>
+                    <p className="mb-2 mt-1 text-sm text-gray-11">{caption}</p>
+                    <div className="mt-auto flex flex-wrap items-baseline justify-between gap-1 pb-3 text-sm">
+                      <span>
+                        {product.dimensions} · {count}{" "}
+                        {sk ? "ks" : count === 1 ? "print" : "prints"}
+                      </span>
+                      {price && <strong className="text-base">{price}</strong>}
+                    </div>
                     {limit ? (
                       <a
                         href="#photos"
                         onClick={() => setFilter(false)}
-                        className="py-2 text-sm text-blue-11 hover:underline"
+                        className="btn btn-quiet"
                       >
                         {limitLabel(sk, limit.min, limit.max)}
                       </a>
@@ -268,55 +495,147 @@ export default function View({ gallery, photos, products, locale, studioName }: 
                       <button
                         type="button"
                         disabled={pending}
-                        className="btn btn-quiet"
+                        className="btn btn-main w-full"
                         onClick={() =>
                           start(async () => {
                             setFailed(false);
-                            const selection = product.id + ":" + (only ?? "all");
-                            if (order?.selection === selection) {
-                              orderDialog.current?.showModal();
-                              return;
+                            const selection =
+                              product.id + ":" + (indexes ?? "all");
+                            if (order?.selection !== selection) {
+                              const result = await printSelection(
+                                id,
+                                revision,
+                                indexes,
+                                product.id,
+                                product.updated,
+                                product.index,
+                              ).catch(() => undefined);
+                              if (!result) {
+                                setFailed(true);
+                                return;
+                              }
+                              setOrder({ url: result, selection });
                             }
-                            const url = await printSelection(
-                              id,
-                              revision,
-                              only,
-                              product.id,
-                              product.updated,
-                            );
-                            if (!url) {
-                              setFailed(true);
-                              return;
-                            }
-                            setOrder({ url, selection });
                             orderDialog.current?.showModal();
                           })
                         }
                       >
-                        {sk ? "Upraviť" : "Open editor"}
+                        {pending
+                          ? sk
+                            ? "Pripravujem…"
+                            : "Preparing…"
+                          : paper
+                            ? sk
+                              ? chosen.length
+                                ? "Vytlačiť výber"
+                                : "Vytlačiť všetky zábery"
+                              : chosen.length
+                                ? "Print favourites"
+                                : "Print all shots"
+                            : product.kind === "canvas"
+                              ? sk
+                                ? "Vytvoriť fotoplátno"
+                                : "Create a canvas"
+                              : sk
+                                ? "Vytvoriť fotopanel"
+                                : "Create a photo panel"}
                       </button>
                     )}
                   </div>
-                );
-              })}
-              {failed && (
-                <p role="alert" className="mt-2 text-red-11">
-                  {sk
-                    ? "Ponuka alebo galéria sa zmenila. Obnovte stránku."
-                    : "The offer or gallery changed. Reload this page."}
-                </p>
-              )}
-            </details>
+                </article>
+              );
+            })}
+          </div>
+          {failed && (
+            <p role="alert" className="mt-2 text-red-11">
+              {sk
+                ? "Objednávku sa nepodarilo otvoriť. Obnovte galériu a skúste znova."
+                : "Unable to start your order. Refresh the gallery and try again."}
+            </p>
           )}
-        </div>
-      </div>
+        </section>
+      )}
+      {proof && !submitted && (
+        <dialog
+          ref={confirm}
+          aria-labelledby="confirm-title"
+          className="m-auto w-[94vw] max-w-lg rounded-2xl bg-gray-1 p-6 text-gray-12 backdrop:bg-black/60"
+        >
+          <h2 id="confirm-title" className="studio-title">
+            {sk ? "Odoslať výber fotografovi?" : "Send your selection?"}
+          </h2>
+          <p className="mt-2 text-gray-11">
+            {sk
+              ? "Tento výber platí pre všetkých s odkazom. Po odoslaní ho už nezmeníte."
+              : "Once sent, this selection is final for everyone using this link."}
+          </p>
+          <ul className="mt-4 grid max-h-[45vh] grid-cols-3 gap-3 overflow-y-auto">
+            {chosen.map((i) => (
+              <li key={i}>
+                <Image
+                  alt=""
+                  width={160}
+                  height={120}
+                  className="aspect-[4/3] rounded-lg object-cover"
+                  unoptimized
+                  src={url(photos[i]) + "&preview"}
+                />
+                <p className="truncate text-xs">{photos[i].name}</p>
+              </li>
+            ))}
+          </ul>
+          {failed && (
+            <p role="alert">
+              {sk
+                ? "Výber sa nepodarilo odoslať. Obnovte stránku."
+                : "Unable to send. Please reload."}
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              disabled={pending}
+              className="btn btn-quiet"
+              onClick={() => confirm.current?.close()}
+            >
+              {sk ? "Späť" : "Back"}
+            </button>
+            <button
+              type="button"
+              disabled={pending || !only}
+              className="btn btn-main"
+              onClick={() =>
+                start(async () => {
+                  if (
+                    only &&
+                    (await submitSelection(id, revision, only).catch(
+                      () => false,
+                    ))
+                  )
+                    window.location.reload();
+                  else setFailed(true);
+                })
+              }
+            >
+              {sk ? "Odoslať" : "Send"} · {chosen.length}
+            </button>
+          </div>
+        </dialog>
+      )}
       <div
         id="photos"
         tabIndex={-1}
         className="sticky top-0 z-[1] mt-6 mb-4 md:mt-10 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-6 bg-gray-1 py-2 sm:gap-x-4"
       >
         <h2 className="!text-base sm:!text-xl" aria-live="polite">
-          {sk ? "Obľúbené" : "Favourites"} · {chosen.length}
+          {proof
+            ? sk
+              ? "Vybrané zábery"
+              : "Selected shots"
+            : sk
+              ? "Obľúbené"
+              : "Favourites"}{" "}
+          · {chosen.length}
         </h2>
         {!!chosen.length && (
           <>
@@ -330,27 +649,50 @@ export default function View({ gallery, photos, products, locale, studioName }: 
                   ? "Všetky"
                   : "Show all"
                 : sk
-                  ? "Iba obľúbené"
-                  : "Only favourites"}
+                  ? proof
+                    ? "Iba vybrané"
+                    : "Iba obľúbené"
+                  : proof
+                    ? "Selected only"
+                    : "Only favourites"}
             </button>
-            <button
-              type="button"
-              className="min-h-11 px-2 text-sm text-gray-11 hover:underline"
-              aria-label={sk ? "Zrušiť výber" : "Clear"}
-              onClick={() => {
-                select([]);
-                setFilter(false);
-              }}
-            >
-              {sk ? "Zrušiť" : "Clear"}
-            </button>
+            {!submitted && (
+              <button
+                type="button"
+                className="min-h-11 px-2 text-sm text-gray-11 hover:underline"
+                aria-label={sk ? "Zrušiť výber" : "Clear"}
+                onClick={() => {
+                  select([]);
+                  setFilter(false);
+                }}
+              >
+                {sk ? "Zrušiť" : "Clear"}
+              </button>
+            )}
+            {proof && !submitted && (
+              <button
+                type="button"
+                className="btn btn-main"
+                onClick={() => {
+                  setFailed(false);
+                  confirm.current?.showModal();
+                }}
+              >
+                {sk ? "Odoslať výber" : "Send selection"}
+              </button>
+            )}
+            {!!products.length && (
+              <a href="#prints" className="btn btn-main">
+                {sk ? "Vytlačiť výber" : "Print favourites"}
+              </a>
+            )}
           </>
         )}
         <a
           href="#delivery"
           className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-blue-11 hover:bg-[var(--tint)]"
-          aria-label={sk ? "Späť na sťahovanie" : "Back to downloads"}
-          title={sk ? "Späť na sťahovanie" : "Back to downloads"}
+          aria-label={sk ? "Späť hore" : "Back to top"}
+          title={sk ? "Späť hore" : "Back to top"}
         >
           <ArrowUpIcon className="size-5 shrink-0" aria-hidden />
         </a>

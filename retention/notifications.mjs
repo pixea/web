@@ -66,7 +66,7 @@ SELECT g.id,g.expiresAt,r.locale,u.id,u.email,'client' FROM gallery g
 JOIN photographer p ON g.photographerId=p.userId
 JOIN galleryRecipient r ON r.galleryId=g.id AND r.invitation=g.share
 JOIN user u ON u.id=r.userId
-WHERE ${studioAccess} AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.expiresAt<=? AND g.expiresAt>?
+WHERE ${studioAccess} AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.delivery IS NOT 'selection' AND g.expiresAt<=? AND g.expiresAt>?
 `;
 
 function mailKey(id) {

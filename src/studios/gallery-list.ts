@@ -5,7 +5,8 @@ import type getDb from "@/db";
 import { galleries, photographers } from "../db/schema.ts";
 
 type Viewer =
-  { id?: string; verified: boolean; roles?: AccountRole[] } | undefined;
+  | { id?: string; verified: boolean; roles?: AccountRole[] }
+  | undefined;
 type Database = ReturnType<typeof getDb>;
 
 export async function photographerProfile(db: Database, user: Viewer) {
@@ -26,6 +27,8 @@ export async function listGalleries(db: Database, user: Viewer, page?: number) {
     .select({
       id: galleries.id,
       title: galleries.title,
+      delivery: galleries.delivery,
+      submitted: isNotNull(galleries.selection),
       cover:
         page === undefined
           ? sql<
@@ -47,8 +50,17 @@ export async function listGalleries(db: Database, user: Viewer, page?: number) {
   return {
     owner,
     galleries: (page === undefined ? rows : rows.slice(0, pageSize)).map(
-      ({ id, title, shared, expiresAt, cover, revision }) => ({
-        ...(page === undefined ? { cover, revision } : {}),
+      ({
+        id,
+        title,
+        shared,
+        expiresAt,
+        cover,
+        revision,
+        delivery,
+        submitted,
+      }) => ({
+        ...(page === undefined ? { cover, revision, delivery, submitted } : {}),
         id,
         title,
         expiresAt,

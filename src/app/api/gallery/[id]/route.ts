@@ -1,3 +1,4 @@
+import { proofImage } from "@/studios/proof";
 import { storeGalleryPhoto } from "@/studios/upload";
 import { download } from "@/shop/download";
 import { auth } from "@/auth";
@@ -76,7 +77,7 @@ export async function GET(request: Request, { params }: Context) {
     new Response(
       sk
         ? "Fotografia chýba. Kontaktujte fotografa."
-        : "An original is missing. Contact the photographer.",
+        : "A photo is missing. Contact the photographer.",
       {
         status: 409,
         headers: {
@@ -116,6 +117,8 @@ export async function GET(request: Request, { params }: Context) {
   }
   const photoId = query.get("photo");
   const preview = query.has("preview");
+  const proof = !managing && current.gallery.delivery === "selection";
+  if (proof && (!photoId || !preview)) return denied();
   if (photoId) {
     const photo = await getDb().query.galleryPhotos.findFirst({
       where: and(
@@ -124,12 +127,27 @@ export async function GET(request: Request, { params }: Context) {
         eq(galleryPhotos.ready, true),
       ),
     });
-    if (!photo) return denied();
+    if (
+      !photo ||
+      (!managing &&
+        Boolean(photo.sourceId) !== (current.gallery.delivery === "delivered"))
+    )
+      return denied();
     const object = await bucket.get(
       (preview ? "thumbnail/" : "original/") + keyFor(id, photo.id),
     );
     if (!object || (!preview && object.size !== photo.size))
       return preview ? denied() : missing();
+    if (proof) {
+      const body = proofImage(await object.arrayBuffer());
+      return new Response(body, {
+        headers: {
+          ...privateHeaders,
+          "Content-Type": "image/jpeg",
+          "Content-Disposition": "inline",
+        },
+      });
+    }
     return download(preview ? object.body : await track(object.body), {
       headers: {
         ...privateHeaders,

@@ -86,11 +86,15 @@ export function galleryPreview(studio: boolean) {
     { galleryId: z.uuid(), photoId: z.uuid() },
     "read",
     async (a) => {
-      required(
+      const current = required(
         await (studio
           ? managedGallery(a.galleryId)
           : sharedGallery(a.galleryId)),
       );
+      if (!studio && current.gallery.delivery === "selection")
+        throw new Problem(
+          "Review the watermarked shots in the private gallery.",
+        );
       const photo = required(
         (await originals(a.galleryId)).find((f) => f.id === a.photoId),
       );

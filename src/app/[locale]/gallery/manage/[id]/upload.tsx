@@ -10,11 +10,13 @@ type Task = { id: string; file: File };
 export default function Upload({
   id,
   remaining,
+  sourceId,
   pending,
   sk,
 }: {
   id: string;
   remaining: number;
+  sourceId?: string;
   pending: string[];
   sk: boolean;
 }) {
@@ -77,6 +79,7 @@ export default function Upload({
     const ids = await reservePhotos(
       id,
       files.map(({ name, size }) => ({ name, size })),
+      sourceId,
     ).catch(() => undefined);
     if (!ids) {
       setError(
@@ -94,11 +97,17 @@ export default function Upload({
     <div className="min-w-0">
       {!failed.length && (
         <label className="inline-flex cursor-pointer items-center rounded-3 bg-blue-9 px-4 py-2 text-white hover:bg-blue-10 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-11 has-[:disabled]:cursor-default has-[:disabled]:opacity-60">
-          {sk ? "Pridať fotografie" : "Add photos"}
+          {sourceId
+            ? sk
+              ? "Nahrať úpravu"
+              : "Upload edit"
+            : sk
+              ? "Pridať fotografie"
+              : "Add photos"}
           <input
             type="file"
             className="sr-only"
-            multiple
+            multiple={!sourceId}
             accept={formats.join(",")}
             disabled={!!progress || !remaining}
             onChange={(event) => {
@@ -109,9 +118,11 @@ export default function Upload({
           />
         </label>
       )}
-      <p className="mt-2 text-sm text-gray-11">
-        {sk ? "Voľné miesta" : "Remaining slots"} · {remaining}
-      </p>
+      {!sourceId && (
+        <p className="mt-2 text-sm text-gray-11">
+          {sk ? "Voľné miesta" : "Remaining slots"} · {remaining}
+        </p>
+      )}
       <p className="text-sm text-gray-11">
         JPEG, PNG, WebP, AVIF, HEIC · {sk ? "do 20 MB" : "up to 20 MB"}
       </p>

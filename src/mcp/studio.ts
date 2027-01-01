@@ -26,6 +26,8 @@ async function describe(id: string) {
     coverId,
     revision,
     shared: !!share,
+    delivery: gallery.delivery ?? "free",
+    selection: gallery.selection,
   };
 }
 export const studioTools = [
@@ -268,6 +270,7 @@ export const studioTools = [
       ...mutation,
       operation: z.enum(["share", "stop", "remove", "extend"]),
       photo: galleryId.optional(),
+      delivery: z.enum(["selection", "free"]).optional(),
       extra: days.optional(),
       deadline: z.int().optional(),
     },

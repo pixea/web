@@ -374,7 +374,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await assertHeading(modal, "Playfair Display");
   await captureIdeas("ai-compare");
   await modal.getByText("Amber hour").click();
-  await btn(modal, "Storefront").click();
+  await btn(modal, "Print order").click();
   assert.equal(
     await modal.locator("input[name=accent]").inputValue(),
     "#9d4c30",
@@ -526,7 +526,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   assert.equal(await form.locator("[name=accent]").inputValue(), "#32604d");
   assert.equal(await selected(form), "playfair-display");
   await both(pro, "suggestions");
-  await btn(form, "Storefront").click();
+  await btn(form, "Print order").click();
   await both(pro, "store-preview");
   await btn(form, "Save").click();
   await pro.getByText("Saved", { exact: true }).waitFor();
@@ -602,16 +602,13 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   client.on("request", (request) => {
     if (request.resourceType() === "font") clientFonts.push(request.url());
   });
-  await client.goto(studio + "/en");
+  await client.goto(studio + "/en/gallery");
   await client.getByText("Lipa Studio", { exact: true }).first().waitFor();
   assert.ok(!(await client.content()).includes(id));
   await assertHeading(client, "Playfair Display", ".studio-title");
-  await both(client, "storefront", false);
-  await client.goto(studio + "/en/order");
-  await client.locator("main input[type=file]").waitFor({ state: "attached" });
-  await both(client, "upload");
-  await client.goto(studio + "/sk/objednavka");
-  await client.locator("main input[type=file]").waitFor({ state: "attached" });
+  await both(client, "studio-home", false);
+  await client.getByText("Private galleries", { exact: true }).waitFor();
+  assert.equal(await client.locator("main input, main nav, aside").count(), 0);
   async function checkDelivery(sk = false) {
     await client
       .locator("header")
@@ -663,13 +660,18 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await both(client, "dark");
   await client.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await client.getByRole("button", { name: /Favourite Novak-01/ }).click();
-  await client.getByText(/Print favourites/).click();
+  await client
+    .locator("#delivery")
+    .getByRole("link", { name: "Print favourites" })
+    .click();
   await both(client, "select");
-  await btn(client, "Open editor").click();
-  await btn(client, "Continue").waitFor();
+  await btn(client, "Print favourites").click();
+  const frame = client.frameLocator("iframe");
+
+  await btn(frame, "Continue").waitFor();
   await both(client, "editor");
-  await btn(client, "Continue").click();
-  await client.locator("main input[name=phone]").waitFor();
+  await btn(frame, "Continue").click();
+  await frame.locator("main input[name=phone]").waitFor();
   await assertHeading(client, "Playfair Display", ".studio-title");
   await both(client, "checkout");
   await client.goto(invitation.replace("/en/gallery", "/sk/galeria"));

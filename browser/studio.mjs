@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
 
-test("the public shop carries only the current studio identity through ordering", async (t) => {
+test("studio hosts expose a private landing page and embedded gallery ordering", async (t) => {
   const { db, mf, origin, close } = await startShop({ checkout: true });
   t.after(close);
   const bucket = await mf.getR2Bucket("PHOTOS");
@@ -90,13 +90,11 @@ test("the public shop carries only the current studio identity through ordering"
       .digest("base64url");
     async function capture(label) {
       await page.getByText(name, { exact: true }).first().waitFor();
-      await page
-        .getByText(
-          sk
-            ? "Tlač a doručenie zabezpečuje Pixea"
-            : "Printed and delivered by Pixea",
-        )
-        .waitFor();
+      assert.equal(await page.locator("aside, header nav").count(), 0);
+      assert.equal(
+        await page.locator("footer a").getAttribute("href"),
+        "https://pixea.sk/" + locale,
+      );
       await page.evaluate(() => document.fonts.ready.then(() => {}));
       // A logo for the other theme is hidden, so it never loads. decode()
       // rejects when the browser swaps to another size, so check the result.
@@ -136,40 +134,44 @@ test("the public shop carries only the current studio identity through ordering"
     await page.setViewportSize({ width, height: 900 });
     await page.goto(shop);
     await capture("home");
-    assert.equal(await page.locator("aside img").count(), logoKey ? 1 : 0);
+    assert.equal(await page.locator("header img").count(), logoKey ? 1 : 0);
     assert.ok(!(await page.content()).includes(album));
     assert.ok(!(await page.content()).includes(invitation));
     assert.ok(!(await page.content()).includes("Private album"));
-    const order = shop + (sk ? "/objednavka" : "/order");
     await page
-      .locator('main a[href="' + new URL(order).pathname + '"]')
-      .first()
-      .click();
-    await page.waitForURL(order);
-    await page.locator("main input[type=file]").waitFor({ state: "attached" });
-    await capture("upload");
+      .getByText(sk ? "Súkromné galérie" : "Private galleries", { exact: true })
+      .waitFor();
+    assert.equal(await page.locator("main input").count(), 0);
     await page.goto(
       shop + (sk ? "/galeria" : "/gallery") + "#" + album + "." + invitation,
     );
     await page.getByText("Private album", { exact: true }).waitFor();
-    await page.getByText(sk ? /Objednať tlač/ : /Order prints/).click();
-    await page
-      .getByRole("button", {
-        name: sk ? "Upraviť" : "Open editor",
-        exact: true,
-      })
-      .click();
-    const review = page.getByRole("button", {
+    await page.locator("#prints button.btn-main").first().click();
+    const frame = page.frameLocator(".gallery-order iframe");
+    const review = frame.getByRole("button", {
       name: sk ? "Pokračovať" : "Continue",
       disabled: false,
       exact: true,
     });
     await review.waitFor();
     await page.locator("main img").first().waitFor();
+    assert.equal(
+      await frame.locator("header nav, aside img, footer a[href='/']").count(),
+      0,
+    );
+    assert.ok(await frame.locator(".studio-theme").count());
     await capture("editor");
     await review.click();
-    await page.locator("main input[name=phone]").waitFor();
+    await frame.locator("main input[name=phone]").waitFor();
     await capture("checkout");
+    await page
+      .getByRole("button", { name: sk ? "Späť do galérie" : "Back to gallery" })
+      .click();
+    await page
+      .getByRole("button", { name: sk ? "Späť k objednávke" : "Resume order" })
+      .click();
+    await frame.locator("main input[name=phone]").waitFor();
+    assert.ok(page.url().endsWith(album));
     const cookie = (await context.cookies(base)).find(
       (c) => c.name === "cartId",
     );

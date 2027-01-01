@@ -194,9 +194,21 @@ export default async function GalleriesPage({
                         radius="full"
                       >
                         {gallery.status === "shared"
-                          ? sk
-                            ? "Zdieľaná"
-                            : "Shared"
+                          ? gallery.delivery === "selection"
+                            ? gallery.submitted
+                              ? sk
+                                ? "Výber prijatý"
+                                : "Selected"
+                              : sk
+                                ? "Na výber"
+                                : "Proofs"
+                            : gallery.delivery === "delivered"
+                              ? sk
+                                ? "Odovzdané"
+                                : "Delivered"
+                              : sk
+                                ? "Zdieľaná"
+                                : "Shared"
                           : sk
                             ? "Súkromná"
                             : "Private"}

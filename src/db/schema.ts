@@ -480,6 +480,8 @@ export const galleries = sqliteTable(
     expiresAt: integer(),
     ownerLocale: text().notNull().default("sk"),
     coverId: text(),
+    delivery: text({ enum: ["free", "selection", "delivered"] }),
+    selection: text({ mode: "json" }).$type<string[]>(),
     share: text(),
     host: text(),
   },
@@ -499,6 +501,7 @@ export const galleryPhotos = sqliteTable(
     size: integer().notNull(),
     created: text().notNull().default(now),
     ready: integer({ mode: "boolean" }).notNull().default(false),
+    sourceId: text(),
   },
   (table) => [index("photo_by_gallery").on(table.galleryId, table.created)],
 );

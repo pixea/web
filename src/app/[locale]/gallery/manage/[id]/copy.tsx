@@ -8,15 +8,21 @@ export default function CopyLink({
   sk,
   link,
   deadline,
+  proof,
 }: {
   sk: boolean;
   link: string;
   deadline: string | null;
+  proof: boolean;
 }) {
   const [text, setText] = useState(
-    sk
-      ? "Vaše fotografie sú pripravené na stiahnutie."
-      : "Your photographs are ready to download.",
+    proof
+      ? sk
+        ? "Vyberte si v galérii zábery na spracovanie."
+        : "Choose the shots you would like me to edit."
+      : sk
+        ? "Vaše zábery sú pripravené na stiahnutie."
+        : "Your photographs are ready to download.",
   );
   const [includeDate, setIncludeDate] = useState(true);
   const { show } = useToast();

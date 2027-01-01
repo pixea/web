@@ -30,7 +30,11 @@ export async function storeGalleryPhoto(
   if (photo.ready) return 204;
 
   if (
-    current.gallery.share ||
+    (photo.sourceId
+      ? !current.gallery.share ||
+        current.gallery.delivery !== "selection" ||
+        !current.gallery.selection?.includes(photo.sourceId)
+      : current.gallery.share || current.gallery.selection) ||
     photo.size > maxBytes ||
     photo.size !== size ||
     !formats.includes(type)
@@ -86,9 +90,11 @@ export async function storeGalleryPhoto(
     d1
       .prepare(
         `UPDATE galleryPhoto SET ready=1 WHERE id=? AND galleryId=? AND ready=0 AND julianday(created)>julianday('now','-1 hour')
-      AND EXISTS(SELECT 1 FROM gallery JOIN photographer p ON p.userId=gallery.photographerId WHERE gallery.id=? AND share IS NULL AND ${studioAccess})`,
+      AND EXISTS(SELECT 1 FROM gallery JOIN photographer p ON p.userId=gallery.photographerId WHERE gallery.id=? AND ${studioAccess} AND
+        ((galleryPhoto.sourceId IS NULL AND share IS NULL AND selection IS NULL) OR
+         (galleryPhoto.sourceId IS NOT NULL AND delivery='selection' AND share=? AND galleryPhoto.sourceId IN (SELECT value FROM json_each(gallery.selection)))))`,
       )
-      .bind(photo.id, id, id),
+      .bind(photo.id, id, id, current.gallery.share),
     d1
       .prepare(
         "UPDATE gallery SET revision=revision+1 WHERE id=? AND changes()=1",

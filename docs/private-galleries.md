@@ -6,15 +6,25 @@ Apply migration 0025 and [backfill existing accounts](account-roles.md) before d
 
 A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
 
-The owner chooses 1–365 days when creating a gallery. The default is 90 days from first sharing. The owner and client see the deadline in Bratislava time. The photographer can include it in the copied message. Extending an active gallery leaves the link, open downloads and favourites intact. A replacement invitation starts a new selection and download history. For a signed-in verified recipient, a completed original or ZIP stream marks the current invitation as downloaded. Preview and anonymous requests leave that record untouched.
+The owner chooses 1–365 days when creating a gallery. The default is 90 days from first sharing. The owner and client see the deadline in Bratislava time. The photographer can include it in the copied message. Extending an active gallery leaves the link, open downloads and favourites intact. A replacement invitation resets download history. A submitted selection stays with its gallery. For a signed-in verified recipient, a completed original or ZIP stream marks the current invitation as downloaded. Preview and anonymous requests leave that record untouched.
 
 Gallery access requires the original host and a valid invitation. The secret travels in a URL fragment and is exchanged for a host-only HttpOnly session cookie. Images and ZIPs check the current grant and delivery revision again. Favourites live in session storage for one gallery revision. Stopping delivery cannot recall a downloaded file. A photo intentionally added to a private bag or accepted order remains available through that record's own authorization.
 
-An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name, logo, tagline and optional website are public there. A studio can set its accent, background tint and heading style in **My galleries → Studio settings** and preview the storefront and a gallery before saving. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local browser tests use disposable local bindings, with the branded host mapped to the test Worker.
+A studio address opens a private-gallery landing page. The name, logo, tagline and optional website are public there. A studio can set its accent, background tint and heading style in **My galleries → Studio settings** and preview the print form and a gallery before saving. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local browser tests use disposable local bindings, with the branded host mapped to the test Worker.
 
 ## Customer galleries
 
-Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. A small footer credits Pixea for printing and delivery. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. Clients enter the ordering interface when they open the print editor.
+Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. A small footer credits Pixea for printing and delivery. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. The gallery shows real print offers with a preview of the selected shot. Paper prints include all favourites or all shots if none are marked. Canvas and panel offers use the shot on display. The chosen size and the print settings used for the displayed price go into a private cart. Editing, delivery and checkout stay inside the gallery, with a way back to the photos.
+
+## Finished shots and proof selection
+
+Apply migration 0028 before enabling either flow. Existing galleries keep their download permissions. The photographer chooses the delivery mode before first sharing. Stopping and reissuing a link preserves that mode.
+
+- **Finished shots** enables free downloads, ZIP and print ordering.
+- **Choose for editing** serves small, watermarked JPEGs only. The client can review the hearts and submit one selection per gallery. A second browser cannot overwrite the selection. Anyone with the invitation can submit it, so create separate galleries for independent clients.
+- In **My galleries**, open **Selected**, upload an edited file beside each selected shot, review them and click **Deliver edited shots**. The private link stays the same. Invite the client to reopen it. The client can download or print only the edited files. The photographer can replace an edit until delivery.
+
+Run `node --test browser/proofing.mjs` after the Worker build to exercise access control, submission, editing, ZIP and printing.
 
 ## Studio styles
 
@@ -28,7 +38,7 @@ Pixea uses the existing Worker secret `OPENAI_API_KEY` with the OpenAI Responses
 
 Only the studio title and headings change. The Latin and Latin Extended subsets ship with Pixea via Fontsource. A client visiting the shop or a gallery loads only the subsets needed for the chosen family. No font service sees the visit. For a new family, update [the catalogue](../src/studios/fonts.ts), [the CSS imports](../src/studios/font-faces.ts) and [the licence notices](../public/studio-font-licenses.txt). Check its Slovak characters before adding it.
 
-Photographers can compare gallery and storefront previews, change each suggestion independently, reset the selected style, or cancel. **Apply to draft** copies only the studio name, tagline, colours and heading style. Only **Save** persists them. The permanent subdomain, website and logo are controlled separately. Suggestions stay in the tab until the source changes, another set replaces them or the page reloads.
+Photographers can compare gallery and print form previews, change each suggestion independently, reset the selected style, or cancel. **Apply to draft** copies only the studio name, tagline, colours and heading style. Only **Save** persists them. The permanent subdomain, website and logo are controlled separately. Suggestions stay in the tab until the source changes, another set replaces them or the page reloads.
 
 ## Local checks
 

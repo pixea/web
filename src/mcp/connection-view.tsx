@@ -204,7 +204,7 @@ const scopes = {
       "Nahrávať fotky, upravovať košík, zdieľať návrhy a výbery a pripraviť objednávku.",
     ],
     studio: [
-      "Zobraziť a spravovať štúdio, galérie a originály fotiek.",
+      "Zobraziť a spravovať štúdio, galérie a zábery.",
       "Meniť zdieľanie a prístup ku galériám.",
     ],
     admin: [

@@ -117,7 +117,7 @@ export async function sharedGallery(id: string, key?: string) {
 }
 
 export async function managedPhotos(id: string) {
-  const rows = await getDb()
+  const all = await getDb()
     .select()
     .from(galleryPhotos)
     .where(
@@ -127,9 +127,11 @@ export async function managedPhotos(id: string) {
       ),
     )
     .orderBy(galleryPhotos.created, galleryPhotos.id);
+  const edits = all.filter((row) => row.sourceId);
+  const rows = all.filter((row) => !row.sourceId);
   const photos = rows.filter((row) => row.ready);
   const pending = rows.filter((row) => !row.ready);
-  return { rows, photos, pending };
+  return { rows, photos, pending, edits };
 }
 
 export function originals(id: string) {
@@ -140,7 +142,13 @@ export function originals(id: string) {
       size: galleryPhotos.size,
     })
     .from(galleryPhotos)
-    .where(and(eq(galleryPhotos.galleryId, id), eq(galleryPhotos.ready, true)))
+    .where(
+      and(
+        eq(galleryPhotos.galleryId, id),
+        eq(galleryPhotos.ready, true),
+        sql`(${galleryPhotos.sourceId} is not null) = exists(select 1 from gallery g where g.id=${galleryPhotos.galleryId} and g.delivery='delivered')`,
+      ),
+    )
     .orderBy(asc(galleryPhotos.created), asc(galleryPhotos.id));
 }
 

@@ -62,7 +62,12 @@ async function shot(page, name, mask = []) {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(
-      [...document.querySelectorAll("main img")].map((image) => image.decode()),
+      [...document.querySelectorAll("main img")]
+        .filter((image) => image.offsetWidth)
+        .map((image) => {
+          image.loading = "eager";
+          return image.decode();
+        }),
     );
   });
   assert.ok(
@@ -325,7 +330,9 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await shot(owner, "share", [owner.locator("main input[readonly]")]);
   const open = async (page, invitation) => {
     await page.goto(invitation);
-    await page.getByText("High Tatras", { exact: true }).waitFor();
+    await page
+      .getByRole("heading", { name: "High Tatras", exact: true })
+      .waitFor();
     assert.ok(!page.url().includes("#"));
   };
   await open(outsider, link);
@@ -397,7 +404,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await shot(second, "viewer-1280");
   await second.keyboard.press("Escape");
   assert.ok(await opener.evaluate((el) => el === document.activeElement));
-  await second.getByText(/Order prints/).click();
+  await second.getByRole("link", { name: "Explore prints" }).click();
   await second.getByRole("link", { name: "Select 2–4 photos" }).click();
   const picks = second.locator("main li button[aria-pressed]");
   await picks.first().click();
@@ -408,12 +415,12 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.equal(await picks.count(), 5);
   await shot(second, "minimum-1280");
   await picks.nth(1).click();
-  await button(second, "Open editor").waitFor();
+  await button(second, "Print favourites").waitFor();
   await picks.nth(2).click();
   await picks.nth(3).click();
-  await button(second, "Open editor").waitFor();
+  await button(second, "Print favourites").waitFor();
   await db.prepare("UPDATE product SET files=json_set(files,'$.max',3)").run();
-  await button(second, "Open editor").click();
+  await button(second, "Print favourites").click();
   await second.getByRole("alert").waitFor();
   assert.ok(
     !(await second.context().cookies()).some(
@@ -422,9 +429,9 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   );
   await db.prepare("UPDATE product SET files=json_set(files,'$.max',4)").run();
   await second.reload();
-  await second.getByText(/Print favourites/).click();
+  await second.locator('#delivery a[href="#prints"]').click();
   await db.prepare("UPDATE product SET status='draft'").run();
-  await button(second, "Open editor").click();
+  await button(second, "Print favourites").click();
   await second.getByRole("alert").waitFor();
   await second.reload();
   await second.getByText("Favourites · 4", { exact: true }).waitFor();
@@ -474,8 +481,8 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await guest.getByRole("link", { name: "Slovenčina" }).click();
   await guest.getByText("Obľúbené · 2", { exact: true }).waitFor();
   await shot(guest, "favourites-390");
-  await guest.getByRole("link", { name: "Späť na sťahovanie" }).click();
-  await guest.getByText(/Vytlačiť výber/).click();
+  await guest.getByRole("link", { name: "Späť hore" }).click();
+  await guest.locator('#delivery a[href="#prints"]').click();
   await favourites.nth(3).click();
   await guest.getByText("Vyberte 2 až 4 fotografie").waitFor();
   await favourites.nth(3).click();
@@ -501,8 +508,9 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await guest
     .context()
     .addCookies([{ url: origin, name: "cartId", value: guestCookie }]);
-  await button(guest, "Upraviť").click();
-  await guest.waitForURL(/\/sk\/objednavka\/polozka\//);
+  await button(guest, "Vytlačiť výber").click();
+  await guest.locator('iframe[src*="/sk/objednavka/polozka/"]').waitFor();
+  assert.ok(guest.url().includes("/sk/galeria/"));
   const cartId = (await guest.context().cookies()).find(
     (c) => c.name === "cartId",
   ).value;
@@ -747,7 +755,10 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await second.getByText(/link is unavailable/).waitFor();
   await second.goto(privateUrl);
   await second.getByText("Mountain road", { exact: true }).waitFor();
-  await second.getByText("Blue Hill Studio", { exact: true }).waitFor();
+  await second
+    .locator("header")
+    .getByText("Blue Hill Studio", { exact: true })
+    .waitFor();
   await shot(second, "branded");
   assert.equal(await second.locator("main li img").count(), 2);
   const delivery = await second
