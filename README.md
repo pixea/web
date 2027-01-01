@@ -49,7 +49,11 @@ Next.js reads `.env.local`. Wrangler loads local environment files when `.dev.va
 
 Checkout requires `0001_accepted_orders.sql`. It adds nullable order fields, a revision counter, the mail queue and private feedback. Old Workers can continue to use existing orders. Keep the migration in place if rolling back the Worker.
 
-Set `PIXEA_SHIPPING` to JSON with one or both of `courier` and `zbox`. Each method needs an integer `fee` in euro cents. Add `collection` for the extra amount due for cash on delivery, including zero when free. Omit it to disallow collection. Z-BOX requires a `points` array of unique IDs and labels. Optional `suggestions` are Slovak street, postal code and city entries. See the synthetic fixture in [browser/local.mjs](browser/local.mjs). No method is offered without a valid payment option.
+Apply `0023_slovak_delivery.sql` and `0024_packeta_check.sql` before updating the Worker. Under **Shop details → Delivery in Slovakia** (`/sk/udaje-obchodu`), enter each pickup address on a separate line. Local pickup starts with “Po dohode” and is always free. Packeta starts at €3.69 and manual DPD home delivery at €4.92. Cash on delivery adds €2 to either carrier. Changing prices requires customers with open checkouts to review the new total.
+
+Set production Worker secrets `PACKETA_API_KEY` (Slovak point feeds) and `PACKETA_API_PASSWORD` (XML API). The sender defaults to `pixea`. Set `PACKETA_SENDER` only to override it. Only production submits packets. The existing minute schedule picks up settled transfers and unpaid COD orders once staff move them to processed or prepared. Packeta receives the order reference, recipient, contact details, point ID, declared value, COD and provisional weight (`PACKETA_WEIGHT_KG`, default 1 kg). Verify weight, size, COD and point before handover. Adjust or cancel any already registered packet in Packeta if the order changes. No collection, label printing or carrier handover is requested by Pixea.
+
+If credentials or feeds are unavailable, customers can still choose local pickup or DPD. The order page shows the Packeta barcode or a review warning. For uncertain submissions, first search Packeta by order reference and finish there manually. A unique database claim prevents duplicate submissions even after a timeout. Test fixtures can use `PIXEA_SHIPPING` with `PIXEA_DELIVERY_FIXTURE=1` for pre-migration scenarios. Never put production keys into a preview or a test fixture.
 
 For transfers set `PIXEA_IBAN` and `PIXEA_BENEFICIARY` together. Confirm the account and scan a test code with the shop before accepting orders. Use only approved rates and destinations. The fixture never contacts a carrier or bank.
 
@@ -130,3 +134,7 @@ See Cloudflare's [Worker Previews](https://developers.cloudflare.com/workers/pre
 The Worker handles requests on demand. No application server, database process or scheduled task has to stay running. D1 records and R2 photos persist when requests stop. Storage, operations, image transformations, builds, paid plan minimums and optional external services can still incur charges. Removing a branch preview leaves the shared data in place. Review usage and retention for test uploads.
 
 Pixea is licensed under [AGPL-3.0-only](LICENSE).
+
+### Packeta connection check
+
+In production D1, run `INSERT INTO packetaCheck(id,state) VALUES(1,'requested') ON CONFLICT(id) DO UPDATE SET state='requested'`. After the next minute job, query `SELECT * FROM packetaCheck`. Expect positive branch and box counts and state `valid`. The check calls `packetAttributesValid` with synthetic details. No parcel is created.

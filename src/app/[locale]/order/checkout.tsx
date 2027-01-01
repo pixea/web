@@ -1,9 +1,10 @@
+import { currentShipping } from "@/shop/current-shipping";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { SupportLinks } from "@/components/shop-info";
 import { termsVersion } from "@/lib/policies";
 import { digest, priceCart, type reviewCart } from "@/shop/orders";
-import { shipping, merchant } from "@/shop/delivery";
+import { merchant } from "@/shop/delivery";
 import { copy } from "@/shop/copy";
 import type { Locales } from "@/i18n/locales";
 import CheckoutForm from "@/components/shop/checkout-form";
@@ -41,7 +42,7 @@ export default async function Checkout({
   const t = copy[locale];
   const sample =
     process.env.PIXEA_ENVIRONMENT === "preview" && !process.env.PIXEA_SHIPPING;
-  const config = sample ? sampleDelivery : shipping();
+  const config = await currentShipping(sample ? sampleDelivery : undefined);
   const terms = await termsVersion(locale);
   if (!config || !terms)
     return waiting(

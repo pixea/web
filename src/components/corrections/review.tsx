@@ -124,7 +124,12 @@ export default function Review({
                 if (input === "") return "—";
                 if (field === "payment" || field === "delivery")
                   return labels[
-                    input as "transfer" | "collection" | "courier" | "zbox"
+                    input as
+                      | "transfer"
+                      | "collection"
+                      | "courier"
+                      | "zbox"
+                      | "personal"
                   ];
                 if (
                   field === "lineTotal" ||

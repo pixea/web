@@ -1168,6 +1168,10 @@ test(
     );
     const settings = await staff.call("shop_details");
     assert(settings.available);
+    assert.equal(settings.delivery.packeta, 369);
+    assert(staff.names.includes("save_delivery_settings"));
+    assert(!customer.names.includes("save_delivery_settings"));
+    assert(!studio.names.includes("save_delivery_settings"));
     const change = {
       revision: settings.revision,
       values: { ...settings.current, email: "shop@example.invalid" },

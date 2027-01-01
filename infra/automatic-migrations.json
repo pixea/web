@@ -20,5 +20,7 @@
   "0019_shop_details.sql": "21dc5b543d38514c2435fee828b4898b107846b9a5e8d1fdd1a0d6a12ebf3429",
   "0020_order_photos.sql": "8764d82ede99ef58f52e511ae88ae25a145d539c7bb14aa9d8cd286280be7036",
   "0021_mcp_connections.sql": "ec61232e474e74921e263dc31416d8da1c04bfc92ca90db3159c1e47f11726be",
-  "0022_mcp_drafts.sql": "0cd0cae09303ae149276cf837a21f1d92b04ef334ec77104274fe588abe88081"
+  "0022_mcp_drafts.sql": "0cd0cae09303ae149276cf837a21f1d92b04ef334ec77104274fe588abe88081",
+  "0023_slovak_delivery.sql": "4a9c3ab9ec70b9e003e01cbf5cb69869895a8b915fcb4347e906a5b7aea5f6cb",
+  "0024_packeta_check.sql": "5cde5a291dd73ee26820419100f903bd5e7c3ee9fabbf231ea9c37fed0ecff15"
 }
