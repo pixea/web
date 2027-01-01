@@ -16,6 +16,7 @@ const en = {
   products: {
     prints: ["Photo prints", "For albums, frames and fridges."],
     canvas: ["Canvas", "Stretched on a frame, ready to hang."],
+    magnet: ["Photo magnets", "Put your favourite moments on the fridge."],
     panel: ["Panels", "Rigid, flat and modern."],
   },
   finish: {
@@ -87,6 +88,7 @@ const sk: Copy = {
   products: {
     prints: ["Fotografie", "Do albumu, rámika aj na chladničku."],
     canvas: ["Obraz na plátne", "Napnutý na ráme, pripravený na zavesenie."],
+    magnet: ["Magnetky", "Obľúbené zábery aj na chladničke."],
     panel: ["Fotopanel", "Pevné, rovné a moderné."],
   },
   finish: {

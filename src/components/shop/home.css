@@ -137,78 +137,202 @@
   }
 }
 
-/* Separate product previews. Scale comparisons live on the product pages. */
+/* A wall piece gets a full row. Loose prints and magnets share the next row. */
+.product-stories {
+  display: grid;
+  gap: clamp(2.75rem, 6vw, 5rem) 2rem;
+  grid-template-columns: minmax(0, 1fr);
+}
 .range {
   display: grid;
-  overflow: clip;
-  gap: 1.75rem;
-  padding: 1.5rem;
-  border-radius: 1.5rem;
-  background: var(--surface);
+  min-width: 0;
+  gap: 1.5rem;
+  align-content: start;
+}
+.range-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+.range-copy .home-head {
+  max-width: 27rem;
 }
 .range-looks {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 19rem);
+  gap: 0.45rem;
 }
 .range-wall {
   position: relative;
   min-width: 0;
+  grid-row: 1;
+  overflow: clip;
+  border-radius: 1.5rem;
   container-type: inline-size;
+  background: linear-gradient(125deg, var(--wall-light), var(--wall));
 }
-/* Keep the edge visible even without a pointer. */
 .range-prints {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   isolation: isolate;
-  padding: clamp(1.75rem, 6cqw, 3rem) 0;
+  aspect-ratio: 1.6;
 }
 .range-prints .p3 {
-  flex: 0 0 31%;
+  position: absolute;
+  transform: perspective(1050px)
+    rotateY(calc(var(--turn, 0deg) + var(--px) * 11deg))
+    rotateX(calc(3deg - var(--py) * 6deg)) rotateZ(var(--angle, 0deg));
+}
+/* One wide view, with the white board edge facing the light. */
+.range[data-kind="panel"] .range-wall {
+  background: linear-gradient(
+    122deg,
+    #d6dfe7,
+    #f3f5f4 44%,
+    #e1e9ed 45%,
+    #c1cdd7
+  );
+}
+.range[data-kind="panel"] .p3 {
+  --turn: -22deg;
+  --depth: clamp(6px, 1.8cqw, 13px);
+  width: 77%;
+  aspect-ratio: 1.7;
+  top: 13%;
+  left: 10%;
+}
+/* Two wrapped canvases in warm light. */
+.range[data-kind="canvas"] .range-wall {
+  background: linear-gradient(60deg, #c8b29e, #f4e7d5 65%, #e2c9af);
+}
+.range[data-kind="canvas"] .p3 {
+  --depth: clamp(9px, 2.8cqw, 20px);
+  --turn: 23deg;
+  width: 38%;
+  aspect-ratio: 4 / 5;
+  top: 12%;
+  left: 10%;
+}
+.range[data-kind="canvas"] .p3 + .p3 {
+  width: 31%;
+  top: 19%;
+  left: 55%;
+}
+/* Small paper prints laid on top of each other. */
+.range[data-kind="paper"] .range-wall {
+  background: radial-gradient(ellipse at 30% 10%, #fff8f1, #efd8c8);
+}
+.range[data-kind="paper"] .p3 {
+  --angle: -13deg;
+  width: 32%;
   aspect-ratio: 3 / 4;
-  transform: perspective(950px) rotateY(calc(-26deg + var(--px) * 14deg))
-    rotateX(calc(5deg - var(--py) * 6deg)) rotateZ(var(--angle, 0deg));
+  top: 19%;
+  left: 8%;
 }
-.range-prints .p3:first-child {
-  --angle: -7deg;
-  margin-right: -2%;
-}
-.range-prints .p3:nth-child(2) {
-  flex-basis: 36%;
+.range[data-kind="paper"] .p3:nth-child(2) {
+  --angle: -3deg;
   z-index: 1;
-  translate: 0 -4%;
+  aspect-ratio: 3 / 2;
+  width: 43%;
+  left: 28%;
+  top: 41%;
 }
-.range-prints .p3:last-child {
-  --angle: 7deg;
-  margin-left: -2%;
+.range[data-kind="paper"] .p3:last-child {
+  --angle: 12deg;
+  top: 14%;
+  left: 59%;
 }
-.range-prints .p3[data-material="canvas"] {
-  --depth: clamp(7px, 2cqw, 14px);
+.range[data-kind="paper"] .p3-shadow::before {
+  box-shadow: 0 0.6rem 1rem 0.45rem #4629128a;
 }
-.range-prints .p3[data-material="panel"] {
-  --depth: clamp(4px, 1.3cqw, 9px);
+/* Magnets sit close to the enamel, with a seam and a recessed door pull. */
+.range[data-kind="magnet"] .range-wall {
+  background: linear-gradient(110deg, #96b5ae, #d8e9df 50%, #a4c5be);
 }
-.range-prints .p3[data-material="magnet"] {
+.range[data-kind="magnet"] .range-prints::before,
+.range[data-kind="magnet"] .range-prints::after {
+  content: "";
+  position: absolute;
+  height: 100%;
+  right: 9%;
+  width: 0.65%;
+  background: #435c56;
+  box-shadow:
+    1px 0 2px #fff,
+    -1px 0 3px #29463f8c;
+}
+.range[data-kind="magnet"] .range-prints::after {
+  top: 14%;
+  right: 13%;
+  width: 3.2%;
+  height: 72%;
+  background: linear-gradient(90deg, #e1e9ea, #fff 27%, #b1bdbc 73%, #889695);
+  border-radius: 1cqw;
+  box-shadow: 0.7cqw 1cqw 1.4cqw #233a3b73;
+}
+.range[data-kind="magnet"] .p3 {
   --depth: clamp(4px, 1cqw, 7px);
+  --angle: -7deg;
+  --turn: -10deg;
   aspect-ratio: 1;
+  width: 23%;
+  top: 18%;
+  left: 6%;
 }
-.range-prints .p3[data-material="magnet"] .p3-shadow::before {
-  box-shadow: 0 0.6rem 1rem #0b102090;
+.range[data-kind="magnet"] .p3:nth-child(2) {
+  --angle: 6deg;
+  width: 18%;
+  left: 34%;
+  top: 10%;
 }
-.range[data-kind="panel"] .p3:nth-child(2) {
-  aspect-ratio: 4 / 3;
-  flex-basis: 45%;
+.range[data-kind="magnet"] .p3:nth-child(3) {
+  --angle: 8deg;
+  width: 24%;
+  left: 55%;
+  top: 42%;
 }
-.range[data-kind="panel"] .p3:not(:nth-child(2)) {
-  flex-basis: 27%;
+.range[data-kind="magnet"] .p3:last-child {
+  --angle: -4deg;
+  width: 21%;
+  left: 32%;
+  top: 52%;
 }
-@media (min-width: 900px) {
-  .range {
-    grid-template-columns: 21rem 1fr;
+.range[data-kind="magnet"] .p3-shadow {
+  inset: -1px;
+  opacity: 0.75;
+}
+.range[data-kind="magnet"] .p3-shadow::before {
+  inset: 0;
+  background: #101413;
+  border-radius: 0;
+  box-shadow: 0.35cqw 0.7cqw 1.1cqw #19221e80;
+}
+.dark .range-wall {
+  background-blend-mode: multiply;
+  background-color: #9fa4ac;
+}
+@media (min-width: 800px) {
+  .product-stories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .range:is([data-kind="panel"], [data-kind="canvas"]) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: clamp(2rem, 6vw, 5rem);
     align-items: center;
-    gap: 3rem;
-    padding: 2.5rem;
+  }
+  .range[data-kind="panel"] .range-wall {
+    grid-column: 2;
+  }
+  .range[data-kind="canvas"] {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+  .range[data-kind="canvas"] .range-wall {
+    grid-column: 1;
+  }
+  .range[data-kind="panel"] .range-copy {
+    padding-left: 2vw;
   }
 }
 .size-try {

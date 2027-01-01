@@ -446,3 +446,64 @@ test("links to a section show its heading and closing a header menu keeps the pl
     await page.close();
   }
 });
+
+test("the homepage opens the listed magnet, keeping its own order ID and finishes", async (t) => {
+  const { db, origin, close } = await startShop({ preview: true });
+  t.after(close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  await db
+    .prepare(
+      `INSERT INTO product
+    (id, name, slug, size, status, files, pricing, image, configuration)
+    SELECT 'magnets', '{"sk":"Magnetky","en":"Photo magnets"}',
+      '{"sk":"magnetky","en":"photo-magnets"}', size, 'draft', files, pricing,
+      image, configuration FROM product WHERE id='sample'`,
+    )
+    .run();
+  const page = await browser.newPage({
+    baseURL: origin,
+    reducedMotion: "reduce",
+  });
+  const tile = page.locator('.range[data-kind="magnet"]');
+  await page.goto("/sk");
+  assert.equal(await tile.count(), 0);
+  await page.goto("/sk/produkt/magnetky");
+  await page.getByRole("heading", { name: "Stránka nebola nájdená" }).waitFor();
+  await db
+    .prepare("UPDATE product SET status = 'active' WHERE id = 'magnets'")
+    .run();
+  for (const [locale, width, path, title] of [
+    ["sk", 390, "/sk/produkt/magnetky", "Magnetky"],
+    ["en", 1360, "/en/product/photo-magnets", "Photo magnets"],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/" + locale);
+    assert.equal(await tile.count(), 1);
+    assert.equal(await page.locator('.range[data-kind="paper"]').count(), 1);
+    await tile.getByRole("link").click();
+    await page.waitForURL(path);
+    await page.getByRole("heading", { name: title, level: 1 }).waitFor();
+    assert.equal(
+      await page
+        .locator('.turn-print [data-material="magnet"] .p3-side')
+        .count(),
+      4,
+    );
+    assert.equal(
+      await page.locator('.finish-print [data-material="magnet"]').count(),
+      2,
+    );
+    await page.getByRole("slider").press("ArrowRight");
+    await page.locator('.room-print[data-product="magnet"]').waitFor();
+    const order = page.locator('.product-intro a[href$="?productId=magnets"]');
+    await order.click();
+    await page.waitForURL(/\?productId=magnets$/);
+    await page
+      .locator('main input[type="file"]')
+      .first()
+      .waitFor({ state: "attached" });
+  }
+});

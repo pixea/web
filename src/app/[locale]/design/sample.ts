@@ -2,7 +2,7 @@
 import type { Shipping } from "@/shop/model";
 import type { Size } from "@/components/shop/print";
 
-export type ProductId = "prints" | "canvas" | "panel";
+export type ProductId = "prints" | "canvas" | "panel" | "magnet";
 export type Photo = {
   id: string;
   name: string;
@@ -21,6 +21,7 @@ export type Line = {
 export const products: { id: ProductId; image: string; prices: number[] }[] = [
   { id: "prints", image: "/products/photo.jpg", prices: [2, 3, 12, 29] },
   { id: "canvas", image: "/products/canvas.jpg", prices: [15, 18, 35, 69] },
+  { id: "magnet", image: "/products/photo.jpg", prices: [2, 3, 12, 29] },
   { id: "panel", image: "/products/panel.jpg", prices: [12, 15, 29, 59] },
 ];
 
