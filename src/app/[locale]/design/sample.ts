@@ -32,8 +32,20 @@ export const sizes: Size[] = [
 ];
 
 export const samplePhotos: Photo[] = [
-  { id: "sample-butterfly", name: "butterfly.jpg", src: "/design/butterfly.jpg", width: 2040, height: 1360 },
-  { id: "sample-family", name: "family.jpg", src: "/family.jpg", width: 640, height: 427 },
+  {
+    id: "sample-butterfly",
+    name: "butterfly.jpg",
+    src: "/design/butterfly.jpg",
+    width: 2040,
+    height: 1360,
+  },
+  {
+    id: "sample-family",
+    name: "family.jpg",
+    src: "/family.jpg",
+    width: 640,
+    height: 427,
+  },
 ];
 
 export const sampleLine: Line = {
@@ -43,7 +55,8 @@ export const sampleLine: Line = {
   size: "10x15",
 };
 
-export const getSize = (id: string) => sizes.find((s) => s.id === id) ?? sizes[0];
+export const getSize = (id: string) =>
+  sizes.find((s) => s.id === id) ?? sizes[0];
 
 export function unitPrice(product: ProductId, size: string) {
   const index = sizes.findIndex((s) => s.id === size);
@@ -58,8 +71,11 @@ export const linePrice = (line: Omit<Line, "id">) =>
 
 // Prices are made up. The live shop reads the real ones from its settings.
 export const delivery: Shipping = {
-  zbox: { fee: 250 },
-  courier: { fee: 390, collection: 150 },
+  personal: { fee: 0, collection: 0 },
+  locations: [{ id: "Po dohode", label: "Po dohode" }],
+  recipientRequired: true,
+  zbox: { fee: 369, collection: 200 },
+  courier: { fee: 492, collection: 200 },
   points: [
     { id: "1", label: "Z-BOX Giraltovce, Dukelská" },
     { id: "2", label: "Z-BOX Prešov, Hlavná" },

@@ -156,9 +156,11 @@ export default async function Receipt({
   }
   const complete = !order.cancelledAt && status === "delivered";
   const method =
-    complete && checkout.payment === "collection" && locale === "en"
-      ? "Cash on delivery"
-      : t[checkout.payment];
+    checkout.delivery === "personal" && checkout.payment === "collection"
+      ? t.payAtPickup
+      : complete && checkout.payment === "collection" && locale === "en"
+        ? "Cash on delivery"
+        : t[checkout.payment];
   const corrections = enabled() ? await requests(id) : [];
   const pending =
     !order.cancelledAt &&

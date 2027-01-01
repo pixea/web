@@ -76,7 +76,7 @@ for (const locale of ["sk", "en"]) {
           });
       };
       await input.fill("Turany");
-      await main.getByText(sk ? /Nenašli sme/ : /No Z-BOX/).waitFor();
+      await main.getByText(sk ? /Nenašli sme/ : /No location/).waitFor();
       await review.click();
       assert.equal(await input.getAttribute("aria-invalid"), "true");
       assert.ok(await input.evaluate((el) => document.activeElement === el));
@@ -87,7 +87,7 @@ for (const locale of ["sk", "en"]) {
       await input.press("Enter");
       await main.getByText(points[1].label, { exact: true }).waitFor();
       const edit = main.getByRole("button", {
-        name: sk ? /Upraviť výber/ : /Edit Z-BOX/,
+        name: sk ? /Upraviť výber/ : /Edit pickup/,
       });
       const cancel = main.getByRole("button", {
         name: sk ? "Zrušiť" : "Cancel",
@@ -152,13 +152,13 @@ for (const locale of ["sk", "en"]) {
       assert.equal(draft, points[2].id);
       await page.reload();
       await main
-        .getByText(sk ? /už nie je dostupný/ : /is no longer available/)
+        .getByText(sk ? /už nie je dostupné/ : /is no longer available/)
         .waitFor();
       await input.fill("kosice 04001");
       await main.getByRole("button", { name: points[3].label }).click();
       assert.equal(
         await main
-          .getByText(sk ? /už nie je dostupný/ : /is no longer available/)
+          .getByText(sk ? /už nie je dostupné/ : /is no longer available/)
           .count(),
         0,
       );
@@ -186,3 +186,82 @@ for (const locale of ["sk", "en"]) {
     },
   );
 }
+
+test("admin delivery settings reach checkout and pickup has no COD charge", async (t) => {
+  const { db, admin, customer, errors } = await purchase(t, null, {
+    pricingTests: true,
+    points: [{ id: "123", label: "Test Packeta" }],
+  });
+  await admin.goto("/sk/udaje-obchodu");
+  const form = admin
+    .locator("form")
+    .filter({ has: admin.locator("textarea[name=locations]") });
+  for (const [field, price] of Object.entries({
+    packeta: "3.69",
+    dpd: "4.92",
+    cod: "2.00",
+  })) {
+    assert.equal(
+      await form.locator("[name=" + field + "]").inputValue(),
+      price,
+    );
+  }
+  await form.locator("[name=dpd]").fill("5,20");
+  await form.locator("textarea").fill("Testovacia 1\nPo dohode");
+  await form.getByRole("button").click();
+  await form.getByText("Uložené").waitFor();
+  const cart = {
+    id: crypto.randomUUID(),
+    saved: new Date().toISOString(),
+    items: [
+      {
+        id: "prints",
+        productId: "sample",
+        size: { dimensions: [100, 150] },
+        configuration: [],
+        files: {
+          items: [
+            {
+              id: "photo",
+              name: "Test.jpg",
+              s3Key: "test/summer",
+              pieces: 2,
+              size: 4,
+              hasThumbnail: false,
+            },
+          ],
+          pieces: 1,
+        },
+      },
+    ],
+  };
+  await db
+    .prepare("UPDATE user SET cart=? WHERE id='customer'")
+    .bind(JSON.stringify(cart))
+    .run();
+  for (const url of ["/sk/objednavka?bag=1", "/en/order?bag=1"]) {
+    await customer.goto(url);
+    const main = customer.locator("main");
+    const method = (value) => main.locator('input[value="' + value + '"]');
+    assert.match(await method("courier").locator("..").innerText(), /5[.,]20/);
+    await method("zbox").check();
+    await main.locator("select[name=point]").selectOption("123");
+    await method("collection").check();
+    assert.match(
+      await method("collection").locator("..").innerText(),
+      /2[.,]00/,
+    );
+    await method("personal").check();
+    assert.equal(await main.locator("select[name=point]").inputValue(), "");
+    await main
+      .locator("select[name=point]")
+      .selectOption({ label: "Po dohode" });
+    assert.match(
+      await method("collection").locator("..").innerText(),
+      /0[.,]00/,
+    );
+    await method("courier").check();
+    await main.locator("input[autocomplete=address-line1]").waitFor();
+  }
+  assert.deepEqual(errors, []);
+});

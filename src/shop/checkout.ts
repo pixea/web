@@ -1,3 +1,4 @@
+import { currentShipping } from "@/shop/current-shipping";
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
 import getDb from "@/db";
@@ -6,7 +7,7 @@ import { orders } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
 import { termsVersion } from "@/lib/policies";
 import { buyer, digest, originalsPresent, quoteCart } from "@/shop/orders";
-import { merchant, shipping, shippingQuote } from "@/shop/delivery";
+import { merchant, shippingQuote } from "@/shop/delivery";
 import { commitOrder } from "@/shop/submit";
 import { flush } from "@/shop/mail";
 import type { Details } from "@/shop/model";
@@ -50,7 +51,7 @@ export async function acceptCheckout(
   try {
     const existing = await previous();
     if (existing) return { id: existing };
-    const config = shipping();
+    const config = await currentShipping();
     if (!config || digest([config, merchant()]) !== reviewedShipping)
       return { error: "changed" } as const;
     const version = await termsVersion(locale);
