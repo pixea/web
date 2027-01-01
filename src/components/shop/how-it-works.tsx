@@ -35,7 +35,6 @@ const stepIds = ["files", "delivery", "check"] as const;
 
 export function HowItWorks() {
   const t = useTranslations("Home");
-  const print = useTranslations("Print");
   return (
     <ol className="grid gap-5 md:grid-cols-3">
       {stepIds.map((step, index) => (
@@ -54,8 +53,7 @@ export function HowItWorks() {
           />
           <div className="p-5 md:p-6">
             <h3 className="text-lg font-bold leading-snug">
-              {index + 1}.{" "}
-              {step === "files" ? t("filesAndPrint") : print(`steps.${step}`)}
+              {index + 1}. {t(`stepTitle.${step}`)}
             </h3>
             <p className="mt-1 text-pretty text-[var(--muted)]">
               {t(`stepText.${step}`)}

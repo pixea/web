@@ -803,10 +803,15 @@
     "try": "Pozrite si skutočnú veľkosť vopred",
     "tryText": "Vyberte rozmer a pozrite sa, aký veľký bude výtlačok. Môžete ho porovnať s hárkom A4 a vyskúšať aj vlastnú fotku.",
     "how": "Tri kroky a hotovo",
+    "stepTitle": {
+      "files": "Súbory a tlač",
+      "delivery": "Dodanie",
+      "check": "Kontrola a výroba"
+    },
     "stepText": {
-      "files": "Nahrajte fotky a vyberte si produkt, rozmer a povrch. Náhľad aj cenu uvidíte hneď.",
-      "delivery": "Osobný odber, Packeta alebo kuriér DPD v rámci Slovenska.",
-      "check": "Skontrolujte cenu a odošlite objednávku. Jej stav môžete sledovať online. O zmenách vám napíšeme e-mail."
+      "files": "Nahrajte súbory a opíšte, čo chcete vytlačiť. Trvá to len minútku.",
+      "delivery": "Vyberte si spôsob dodania a odošlite objednávku.",
+      "check": "Objednávku skontrolujeme a vyhotovíme. O jej stave vás budeme priebežne informovať."
     },
     "delivery": {
       "title": "Od našej tlačiarne až k vám",
@@ -862,8 +867,7 @@
       "title": "Vaša najkrajšia fotka je stále v mobile",
       "text": "Dajte jej miesto, kde ju uvidíte každý deň."
     },
-    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme",
-    "filesAndPrint": "Súbory a tlač"
+    "carriers": "Doručovacie spoločnosti, s ktorými spolupracujeme"
   },
   "Footer": {
     "home": "Domov",
