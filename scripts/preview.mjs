@@ -20,6 +20,8 @@ export function previewName(branch) {
   ) {
     throw new Error("Specify a non-production branch for the preview");
   }
+  // This demo branch serves the studio on its own Access-protected origin.
+  if (branch === "demo/lipa-dev") return "lipa-dev";
   const slug = branch
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -35,6 +37,12 @@ export function trustedPreviewName(branch) {
 
 export function previewConfig(config, databaseId, name) {
   const target = targetConfig(config, "preview", databaseId);
+  if (name === "lipa-dev") {
+    // Same test courier as dev. Keep scheduled retention on dev alone.
+    target.previews.vars.PIXEA_SHIPPING = JSON.stringify({
+      courier: { fee: 390, collection: 100 },
+    });
+  }
   if (name === "dev") {
     target.main = "retention/preview.mjs";
     // A test checkout with no bank account or external payment side effect.
@@ -105,7 +113,7 @@ export async function checkLogin(url, send = fetch) {
   const origin = new URL(url);
   if (
     origin.protocol !== "https:" ||
-    !/^(?:(?:dev|[a-z0-9-]+-[a-f0-9]{10})\.pixea\.sk|[-a-z0-9]+-pixea-production\.[a-z0-9-]+\.workers\.dev)$/.test(
+    !/^(?:(?:dev|lipa-dev|[a-z0-9-]+-[a-f0-9]{10})\.pixea\.sk|[-a-z0-9]+-pixea-production\.[a-z0-9-]+\.workers\.dev)$/.test(
       origin.hostname,
     ) ||
     origin.port ||
