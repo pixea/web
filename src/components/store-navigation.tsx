@@ -1,5 +1,6 @@
 "use client";
 
+import { can } from "@/lib/acl";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -111,13 +112,10 @@ export function LanguageMenu({ products }: Pick<NavigationProps, "products">) {
 }
 
 /** The way into the administration or the studio, last in the shop's header. */
-export function WorkspaceLink({
-  session,
-  accountRole,
-}: Pick<NavigationProps, "session" | "accountRole">) {
+export function WorkspaceLink({ session }: Pick<NavigationProps, "session">) {
   const t = useTranslations("Header");
-  const admin = session?.user.role === "admin";
-  const studio = accountRole.includes("photographer");
+  const admin = can(session?.user, "backOffice");
+  const studio = can(session?.user, "manageGalleries");
   // On a phone there is room for one. The administration links to the studio.
   return (
     <>
@@ -157,13 +155,9 @@ export function OrderLink({
   products,
   cartItemCount,
   session,
-  accountRole,
-}: Pick<
-  NavigationProps,
-  "products" | "cartItemCount" | "session" | "accountRole"
->) {
+}: Pick<NavigationProps, "products" | "cartItemCount" | "session">) {
   const t = useTranslations("Header");
-  const staff = session?.user.role === "admin";
+  const staff = can(session?.user, "backOffice");
   if (!products.length && !cartItemCount) return null;
   // Staff can still order, but their main place is the dashboard.
   return (
@@ -194,7 +188,7 @@ export function OrderLink({
             className={
               staff
                 ? "sr-only"
-                : accountRole.includes("photographer")
+                : can(session?.user, "manageGalleries")
                   ? "max-[419px]:sr-only"
                   : undefined
             }

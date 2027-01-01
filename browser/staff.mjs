@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,10 +60,11 @@ test("private print queue, original downloads and independent payment records", 
       const session = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,name,role) VALUES(?,?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,name) VALUES(?,?,?,?)",
         )
-        .bind(role, role + "@example.invalid", Date.now(), "Alex", role)
+        .bind(role, role + "@example.invalid", Date.now(), "Alex")
         .run();
+      await assignRole(db, role, role);
       await db
         .prepare(
           "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",

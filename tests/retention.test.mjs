@@ -56,7 +56,8 @@ function fixture(t) {
     },
   };
   sql.exec(`INSERT INTO user(id,email,emailVerified) VALUES('p','studio@example.invalid',1),('a','a@example.invalid',1),('b','b@example.invalid',1);
- INSERT INTO photographer(userId,enabled) VALUES('p',1);
+ UPDATE user SET roles=json_array('customer','photographer') WHERE id='p';
+ INSERT INTO photographer(userId) VALUES('p');
  INSERT INTO gallery(id,photographerId,title,share,expiresAt) VALUES('${g}','p','test','inv',${now + 14 * day});
  INSERT INTO galleryPhoto(id,galleryId,name,size,ready) VALUES('${photo}','${g}','test.jpg',5,1);
  INSERT INTO galleryRecipient VALUES('${g}','a','inv','en',NULL),('${g}','b','inv','en',1);`);

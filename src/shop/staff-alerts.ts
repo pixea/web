@@ -1,10 +1,12 @@
+import { adminAccess } from "../db/permissions.ts";
+
 /** Admins who switched on alerts, apart from the shop's own address. */
 export async function alertRecipients(db: D1Database, shop: string) {
   try {
     const { results } = await db
       .prepare(
         `SELECT u.email FROM staffAlert a JOIN user u ON u.id=a.userId
-        WHERE u.role='admin' AND u.emailVerified IS NOT NULL AND u.email IS NOT NULL
+        WHERE u.email IS NOT NULL AND ${adminAccess.replaceAll("user.", "u.")}
         ORDER BY u.email LIMIT 40`,
       )
       .all<{ email: string }>();
@@ -33,7 +35,7 @@ export async function setAlerts(db: D1Database, userId: string, on: boolean) {
     .prepare(
       on
         ? `INSERT INTO staffAlert(userId) SELECT id FROM user
-          WHERE id=? AND role='admin' AND emailVerified IS NOT NULL ON CONFLICT(userId) DO NOTHING`
+          WHERE id=? AND ${adminAccess} ON CONFLICT(userId) DO NOTHING`
         : "DELETE FROM staffAlert WHERE userId=?",
     )
     .bind(userId)

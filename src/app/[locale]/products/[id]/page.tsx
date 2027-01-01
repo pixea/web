@@ -1,5 +1,6 @@
 import { PageHeading, Status } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
+import { can } from "@/lib/acl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
@@ -17,7 +18,7 @@ const ProductEditPage = async ({
 }) => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
   }
 

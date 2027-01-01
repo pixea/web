@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -12,7 +13,7 @@ import type { Instruction } from "./model";
 
 async function staff() {
   const user = (await auth())?.user;
-  return user?.role === "admin" && enabled(process.env) && user.id;
+  return can(user, "backOffice") && enabled(process.env) && user.id;
 }
 
 async function refresh(orderId: string) {

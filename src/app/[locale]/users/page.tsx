@@ -1,17 +1,18 @@
 import { PageHeading } from "@/components/workspace-ui";
+import { can } from "@/lib/acl";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import UsersTable from "./table";
 import getDb from "@/db";
-import { users as usersSchema, photographers } from "@/db/schema";
+import { users as usersSchema } from "@/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 
 const UsersPage = async () => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/users`)}`);
   }
 
@@ -23,14 +24,12 @@ const UsersPage = async () => {
       name: usersSchema.name,
       company: usersSchema.company,
       email: usersSchema.email,
-      role: usersSchema.role,
+      roles: usersSchema.roles,
       created: usersSchema.created,
       updated: usersSchema.updated,
       verified: usersSchema.emailVerified,
-      photographer: photographers.enabled,
     })
     .from(usersSchema)
-    .leftJoin(photographers, eq(usersSchema.id, photographers.userId))
     .orderBy(desc(usersSchema.created));
 
   return (

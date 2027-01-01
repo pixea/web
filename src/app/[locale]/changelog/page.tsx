@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { PageHeading } from "@/components/workspace-ui";
 import { Container, Heading } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -32,7 +33,7 @@ export default async function ChangelogPage({
     const path = getPathname({ locale, href: "/changelog" });
     redirect("/" + locale + "/auth?" + new URLSearchParams({ redirect: path }));
   }
-  const admin = user.role === "admin";
+  const admin = can(user, "backOffice");
   if (!admin && !(await photographer())) notFound();
 
   const t = await getTranslations("Changelog");

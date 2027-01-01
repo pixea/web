@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { auth, signIn, signOut, unstable_update } from "@/auth";
 import { googleLinkCookie } from "@/db/google";
 import { error, success } from "@/lib/utils";
@@ -70,7 +71,7 @@ export const saveAccountAction = async (
 
 export const alertsAction = async (on: boolean) => {
   const user = (await auth())?.user;
-  if (user?.role !== "admin" || !user.id || typeof on !== "boolean")
+  if (!can(user, "backOffice") || !user.id || typeof on !== "boolean")
     return false;
   const db = getDb().$client;
   await setAlerts(db, user.id, on);

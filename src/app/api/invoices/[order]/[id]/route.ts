@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -21,12 +22,12 @@ export async function GET(
   const missing = () => new Response(null, { status: 404, headers });
   if (
     !user?.id ||
-    (user.role !== "admin" && !(await accountOrder(order, user)))
+    (!can(user, "backOffice") && !(await accountOrder(order, user)))
   )
     return missing();
   const doc = await documentById(getDb().$client, order, id);
   const print = new URL(request.url).searchParams.get("print") === "1";
-  if (!doc || (print && (user.role !== "admin" || doc.kind !== "supply")))
+  if (!doc || (print && (!can(user, "backOffice") || doc.kind !== "supply")))
     return missing();
   const { env } = getCloudflareContext();
   try {

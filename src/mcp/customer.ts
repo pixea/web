@@ -1,3 +1,4 @@
+import { studioAccess } from "../db/permissions.ts";
 import { currentShipping } from "@/shop/current-shipping";
 import { deliveryDraft, exchangeDraft, favourites } from "./drafts";
 import { orderDocuments } from "./documents";
@@ -877,7 +878,7 @@ export const customerTools = [
         galleries: (
           await db()
             .prepare(
-              "SELECT g.id,g.revision,g.title,g.expiresAt FROM gallery g JOIN galleryRecipient r ON g.id=r.galleryId AND g.share=r.invitation JOIN photographer p ON p.userId=g.photographerId WHERE r.userId=? AND p.enabled=1 AND g.host=? AND (g.expiresAt IS NULL OR g.expiresAt>?) ORDER BY g.id LIMIT 100 OFFSET ?",
+              `SELECT g.id,g.revision,g.title,g.expiresAt FROM gallery g JOIN galleryRecipient r ON g.id=r.galleryId AND g.share=r.invitation JOIN photographer p ON p.userId=g.photographerId WHERE r.userId=? AND ${studioAccess} AND g.host=? AND (g.expiresAt IS NULL OR g.expiresAt>?) ORDER BY g.id LIMIT 100 OFFSET ?`,
             )
             .bind(
               user.id,

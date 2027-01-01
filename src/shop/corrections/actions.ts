@@ -1,6 +1,7 @@
 "use server";
 import { currentShipping } from "@/shop/current-shipping";
 
+import { can } from "@/lib/acl";
 import { z } from "zod";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -32,7 +33,7 @@ export async function requestCorrection(
   const admin = (await auth())?.user;
   if (
     !order ||
-    admin?.role !== "admin" ||
+    !can(admin, "backOffice") ||
     !admin.id ||
     order.cancelledAt ||
     order.status === "delivered"

@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
@@ -30,17 +31,10 @@ export async function purchase(
   async function client(role) {
     const token = crypto.randomUUID();
     await db
-      .prepare(
-        "INSERT INTO user(id,email,emailVerified,role,phone) VALUES(?,?,?,?,?)",
-      )
-      .bind(
-        role,
-        role + "@example.invalid",
-        Date.now(),
-        role,
-        "+421 900 000 000",
-      )
+      .prepare("INSERT INTO user(id,email,emailVerified,phone) VALUES(?,?,?,?)")
+      .bind(role, role + "@example.invalid", Date.now(), "+421 900 000 000")
       .run();
+    await assignRole(db, role, role);
     await db
       .prepare("INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)")
       .bind(token, role, Date.now() + 300000)

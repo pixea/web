@@ -1,12 +1,13 @@
 "use client";
 
+import { assignedRoles } from "@/lib/acl";
 import { useActionState } from "react";
 import { Records, RecordActions, RecordDates } from "../orders/records";
+import { Status } from "@/components/workspace-ui";
 import { useTranslations } from "next-intl";
 
 import { User } from "@/db/schema";
-import { accountRoles } from "@/components/account-role";
-import { Status } from "@/components/workspace-ui";
+
 import { useActionToast } from "@/components/toast/toast";
 
 import { deleteUserAction } from "./actions";
@@ -14,12 +15,13 @@ import { ActionState } from "@/lib/utils";
 
 type Row = Pick<
   User,
-  "id" | "email" | "role" | "name" | "company" | "created" | "updated"
-> & { verified: Date | null; photographer: boolean | null };
+  "id" | "email" | "roles" | "name" | "company" | "created" | "updated"
+> & { verified: Date | null };
 
 const UsersTable = ({ users }: { users: Row[] }) => {
   const t = useTranslations("Users");
-  const header = useTranslations("Header.role");
+  const role = useTranslations("Header.role");
+  const roles = (user: Row) => assignedRoles(user.roles);
 
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteUserAction,
@@ -36,8 +38,7 @@ const UsersTable = ({ users }: { users: Row[] }) => {
             user.name,
             user.email,
             user.company,
-            t(user.role),
-            user.photographer ? t("professional") : "",
+            ...roles(user).map((key) => role(key)),
           ].join(" ")
         }
         columns={[t("name"), t("role"), t("updated"), t("actions")]}
@@ -55,14 +56,14 @@ const UsersTable = ({ users }: { users: Row[] }) => {
                 <span className="block text-gray-11">{user.company}</span>
               )}
             </td>
-            <td className="text-right sm:text-left">
+            <td className="col-span-2 sm:table-cell">
               <Status>
-                {accountRoles(user.role, !!user.photographer)
-                  .map((role) => header(role))
+                {roles(user)
+                  .map((key) => role(key))
                   .join(" · ")}
               </Status>
               {!user.verified && (
-                <span className="mt-1 block text-gray-11">
+                <span className="mt-1 block text-sm text-gray-11">
                   {t("unverified")}
                 </span>
               )}

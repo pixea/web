@@ -1,6 +1,6 @@
 # Customer prices
 
-In Users, give a verified customer the **Professional** role and save. Open the account again, choose a product and enter a whole percentage from 1 to 99. Staff can edit or remove that rate. It applies to all sizes and finishes of that product. Each other product keeps its own price.
+In Users, open a verified customer and choose a product and enter a whole percentage from 1 to 99. Staff can edit or remove that rate. It applies to all sizes and finishes of that product. Each other product keeps its own price.
 
 ## Calculation
 

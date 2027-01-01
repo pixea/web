@@ -4,20 +4,21 @@ import {
   ShoppingBagIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
-import type { AccountRole } from "@/components/account-role";
+import type { Session } from "next-auth";
+import { can } from "@/lib/acl";
 
 const items = [
   {
     name: "accountItems.dashboard",
     icon: HomeIcon,
     href: "/dashboard",
-    role: "admin",
+    permission: "backOffice",
   },
   {
     name: "accountItems.studio",
     icon: PhotoIcon,
     href: "/gallery/manage",
-    role: "photographer",
+    permission: "manageGalleries",
   },
   {
     name: "accountItems.orders",
@@ -32,6 +33,8 @@ const items = [
 ] as const;
 
 /** Workspaces have their own menu, so the shop only links to their start. */
-export default function useAccountItems(roles: AccountRole[]) {
-  return items.filter((item) => !("role" in item) || roles.includes(item.role));
+export default function useAccountItems(session: Session | null | undefined) {
+  return items.filter(
+    (item) => !("permission" in item) || can(session?.user, item.permission),
+  );
 }

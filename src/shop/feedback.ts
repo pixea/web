@@ -1,10 +1,11 @@
+import { adminAccess } from "../db/permissions.ts";
 import type { Locales } from "@/i18n/locales";
 import { publicationVersion } from "./rewards.ts";
 
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 const visible =
   "publishedAt IS NOT NULL AND withdrawnAt IS NULL AND hiddenAt IS NULL";
-const admin = "EXISTS (SELECT 1 FROM user WHERE id=? AND role='admin')";
+const admin = `EXISTS (SELECT 1 FROM user WHERE id=? AND ${adminAccess})`;
 
 export function feedbackStatus(
   db: D1Database,

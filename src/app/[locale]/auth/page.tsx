@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Container } from "@radix-ui/themes";
@@ -5,10 +6,9 @@ import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { auth } from "@/auth";
-import { accountRoles, RoleBadges } from "@/components/account-role";
+import { RoleBadges } from "@/components/account-role";
 import getDb from "@/db";
 import { subscribed } from "@/shop/consent";
-import { photographer } from "@/studios/server";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { googleClient } from "@/lib/google";
@@ -53,7 +53,11 @@ const AuthPage = async ({
   if (session?.user.verified && target === cart) redirect(cart);
 
   // Staff start at the dashboard. Their own account stays one click away.
-  if (session?.user.role === "admin" && tab !== "account" && tab !== "orders") {
+  if (
+    can(session?.user, "backOffice") &&
+    tab !== "account" &&
+    tab !== "orders"
+  ) {
     const path = destination(target, locale);
     redirect(
       path === `/${locale}/auth`
@@ -72,12 +76,11 @@ const AuthPage = async ({
       </Access>
     );
 
-  const { id, name, email, role } = session.user;
+  const { id, name, email, roles } = session.user;
   const reminders = !!(await getDb()
     .$client.prepare(`SELECT 1 FROM user WHERE id=? AND ${subscribed}`)
     .bind(id)
     .first());
-  const studio = !!(await photographer());
 
   return (
     <Container className="w-full">
@@ -86,10 +89,7 @@ const AuthPage = async ({
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <h1>
               {name || t("my") + " Pixea"}
-              <RoleBadges
-                roles={accountRoles(role, studio)}
-                className="ml-3 align-middle"
-              />
+              <RoleBadges roles={roles ?? []} className="ml-3 align-middle" />
             </h1>
             <p className="mt-1 text-[var(--muted)]">{email}</p>
           </div>
@@ -98,7 +98,7 @@ const AuthPage = async ({
           session={session}
           reminders={reminders}
           alerts={
-            role === "admin" &&
+            can(session.user, "backOffice") &&
             id &&
             email && (
               <Alerts

@@ -1,5 +1,6 @@
 "use server";
 
+import { can } from "@/lib/acl";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -20,7 +21,7 @@ export async function changeRefund(orderId: string, request: Request) {
   const bank = fioCredentials(process.env);
   if (
     !user?.id ||
-    user.role !== "admin" ||
+    !can(user, "backOffice") ||
     !enabled(process.env) ||
     process.env.PIXEA_FIO_MODE !== "match" ||
     !bank ||

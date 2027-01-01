@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "46ff342d-e7bc-439d-9c02-9dae4bb78125",
+  "id": "4468e912-f01b-464f-9eb8-fcdd1680406e",
   "prevId": "83ba0870-35b2-40d1-929f-aff041a46122",
   "tables": {
     "accountingReport": {
@@ -2989,6 +2989,34 @@
           "notNull": false,
           "autoincrement": false
         },
+        "background": {
+          "name": "background",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "typography": {
+          "name": "typography",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tagline": {
+          "name": "tagline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "logo": {
           "name": "logo",
           "type": "text",
@@ -3548,45 +3576,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "staffAlert": {
-      "name": "staffAlert",
-      "columns": {
-        "userId": {
-          "name": "userId",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created": {
-          "name": "created",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "staffAlert_userId_user_id_fk": {
-          "name": "staffAlert_userId_user_id_fk",
-          "tableFrom": "staffAlert",
-          "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "supportMessage": {
       "name": "supportMessage",
       "columns": {
@@ -3755,6 +3744,13 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "roles": {
+          "name": "roles",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -1,6 +1,9 @@
 import { Action, PageHeading, Status } from "@/components/workspace-ui";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Container } from "@radix-ui/themes";
+import { can } from "@/lib/acl";
+import { Link } from "@/i18n/navigation";
+import { inboxEnabled } from "@/shop/support-mail";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
@@ -8,14 +11,12 @@ import { auth } from "@/auth";
 import { LiveRefresh } from "@/components/live-refresh";
 import getDb from "@/db";
 import type { Locales } from "@/i18n/locales";
-import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import { copy } from "@/shop/copy";
 import { messageHistory } from "@/shop/message-history";
 import { lookup } from "@/shop/order-lookup";
 import { findOrder } from "@/shop/orders";
 import { queuedMail, type Queued } from "@/shop/outbox";
-import { inboxEnabled } from "@/shop/support-mail";
 import { openTickets, ticketPage, tickets } from "@/shop/tickets";
 import PendingMail from "../[id]/pending-mail";
 import OrderMessages from "../order-messages";
@@ -80,7 +81,7 @@ export default async function Messages({
   searchParams: Promise<Query>;
 }) {
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const target = getPathname({ locale, href: path });
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: target }));
   }

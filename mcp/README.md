@@ -6,11 +6,11 @@ The web app and MCP tools call the same TypeScript operations. The operations ow
 
 Only existing approved storefront testers can authorize a client. Sign in at [Pixea](https://pixea.sk/en/auth), then add a remote Streamable HTTP server with OAuth and dynamic registration. Select the connection you need.
 
-| Connection | Server | Who can approve |
-| --- | --- | --- |
-| Customer | `https://pixea.sk/mcp/customer` | A verified customer or the guest cart in this browser |
-| Professionals | `https://pixea.sk/mcp/professionals` | An approved photographer |
-| Back Office | `https://pixea.sk/mcp/staff` | An administrator |
+| Connection    | Server                               | Who can approve                                       |
+| ------------- | ------------------------------------ | ----------------------------------------------------- |
+| Customer      | `https://pixea.sk/mcp/customer`      | A verified customer or the guest cart in this browser |
+| Professionals | `https://pixea.sk/mcp/professionals` | A verified account with Photographer                  |
+| Back Office   | `https://pixea.sk/mcp/staff`         | A verified account with Admin                         |
 
 The connection page requires a valid signed Cloudflare Access assertion for the private storefront. Pixea checks the account and role separately. Tools read real production records. Treat messages, order changes and financial actions as live. Use dev for test data. Review the callback, audience and proposed changes in the protected browser. The production grant lasts up to 24 hours, with 15-minute bearer tokens and rotating refresh credentials. [Revoke a connection](https://pixea.sk/api/connections) in the same browser identity. Revoke active grants as part of removing tester access. Existing web feature switches, checkout requirements and staff permissions still apply.
 
@@ -18,10 +18,10 @@ The connection page requires a valid signed Cloudflare Access assertion for the 
 
 Use one remote Streamable HTTP connection per audience. Choose OAuth with dynamic registration. The dev issuer accepts ChatGPT and Google account-linking redirects. The browser step still requires Cloudflare Access. First sign in to [the dev site](https://dev.pixea.sk/en/auth) as the intended tester. Approve only the requested audience and expected callback. A customer can instead connect a guest cart from the same browser.
 
-| Audience | MCP URL | First test |
-| --- | --- | --- |
-| Back Office | `https://dev.pixea.sk/mcp/staff` | List new jobs and show the first one's crop and copies. |
-| Customer | `https://dev.pixea.sk/mcp/customer` | Quote four copies of one 10 × 15 cm print and three of another. |
+| Audience      | MCP URL                                  | First test                                                          |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+| Back Office   | `https://dev.pixea.sk/mcp/staff`         | List new jobs and show the first one's crop and copies.             |
+| Customer      | `https://dev.pixea.sk/mcp/customer`      | Quote four copies of one 10 × 15 cm print and three of another.     |
 | Professionals | `https://dev.pixea.sk/mcp/professionals` | Create a private gallery, upload a test photo and select its cover. |
 
 Use synthetic images and test details. Preview data persists. The persistent dev Worker provides a test courier and payment on collection. The regular restrictions on bank transfers, invoices and external messages remain. In ChatGPT add a custom MCP server. In Gemini use a custom connected app if your account and region support it.
@@ -79,20 +79,22 @@ flowchart TD
   API --> Mail["Mail queue"]
 ```
 
-The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. An approved photographer managing the same gallery uses the Professionals connection. Staff approve photographers through the private back office. A person with multiple roles can connect each independently.
+The Streamable HTTP routes on the existing Worker are `/mcp/customer`, `/mcp/professionals` and `/mcp/staff`. Resolve bindings in the request and call the shared operations directly. Keep each server's tool registration, instructions, OAuth resource and grants separate. An invitee choosing photos uses the customer connection. A photographer managing the same gallery uses the Professionals connection. Staff edit the complete `roles` list through `save_user`. Include `customer` plus either or both of `photographer` and `admin`. Both elevated roles require a verified address. Removing either role revokes the corresponding MCP grant. Removing Photographer permanently closes active invitations. See [account roles](../docs/account-roles.md). A person with multiple roles can connect each independently.
+
+The Professionals tool `suggest_brand` can read an optional public HTTPS homepage and suggest a name, tagline, colours and type style. By default this uses local parsing. Only with the photographer’s explicit request, set `ai` to true to send selected homepage details and/or the saved studio logo (`useSavedLogo`) to OpenAI for three draft styles. Each AI suggestion includes an open heading font. Review the suggestions before passing any to `save_studio`. Use the returned `typography` ID or another family from the tool schema. The original `modern`, `classic` and `minimal` presets remain valid. A saved website link is public.
 
 Both the hosted and offline servers import [shared read definitions](../src/mcp/reads.ts), including quote, pickup and shipping logic. Both accept a product ID or a localized slug for quotes. Supplying both requires them to identify the same product. The hosted response keeps fields used by the interactive editor. The SDK demo exposes a smaller read-only view.
 
 ## Offline demo reads
 
-| Server | Tool | Shared web operation |
-| --- | --- | --- |
-| Customer | `list_products` | [listPrintProducts](../src/shop/print-products.ts) supplies the order editor's localized, available products. The tool exposes sizes, limits and choices. |
-| Customer | `shop_information` | [contactDetails](../src/lib/shop-content.ts) and [deliveryFees](../src/shop/delivery.ts) supply public support and available delivery and payment pairs. |
-| Customer | `find_pickup_points` | [matchPoints](../src/shop/locations.ts) searches town, street and postcode. Results come in pages of 20. |
-| Customer | `quote_prints` | [quoteItem](../src/utils/pricing.ts) and deliveryFees calculate a single line in euro cents. A quote excludes other items, account prices and rewards. |
-| Professionals | `list_galleries` | [listGalleries](../src/studios/gallery-list.ts) checks photographer approval, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
-| Staff | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history. |
+| Server        | Tool                              | Shared web operation                                                                                                                                                                                                                  |
+| ------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customer      | `list_products`                   | [listPrintProducts](../src/shop/print-products.ts) supplies the order editor's localized, available products. The tool exposes sizes, limits and choices.                                                                             |
+| Customer      | `shop_information`                | [contactDetails](../src/lib/shop-content.ts) and [deliveryFees](../src/shop/delivery.ts) supply public support and available delivery and payment pairs.                                                                              |
+| Customer      | `find_pickup_points`              | [matchPoints](../src/shop/locations.ts) searches town, street and postcode. Results come in pages of 20.                                                                                                                              |
+| Customer      | `quote_prints`                    | [quoteItem](../src/utils/pricing.ts) and deliveryFees calculate a single line in euro cents. A quote excludes other items, account prices and rewards.                                                                                |
+| Professionals | `list_galleries`                  | [listGalleries](../src/studios/gallery-list.ts) checks the Photographer role, limits rows to the owner and derives sharing status. Expired entries omit the management ID. No invitation secret, photo or studio setting is returned. |
+| Staff         | `pending_orders`, `order_history` | [listStaffOrders](../src/shop/staff-orders.ts) enforces the web queue permission, ordering, stage filter and pagination. The tools expose references, stages, payment flags and cancellation state in history.                        |
 
 For individual prints use one copy count per photo. Four plus three yields seven prints. For a set, repeat the set count for each photo. Two photos with three copies each yield three sets. When checkout is paused, an item quote still works and there are no shipping options.
 
@@ -108,11 +110,11 @@ npm test --prefix mcp
 
 Connect a local MCP client over stdio with command `node` and the absolute path to [demo.mjs](demo.mjs) followed by exactly one audience argument. Each process starts its own disposable Miniflare D1 database using the current migrations. Demo permissions and records are synthetic. Shipping is disabled. No Pixea account, public listener or Cloudflare credentials are needed.
 
-| Argument | Try this request |
-| --- | --- |
-| `customer` | What would four copies of one 10 × 15 cm print and three of another cost? |
-| `professionals` | Which of my galleries are shared, private or expired? |
-| `staff` | Show processed jobs, then check cancelled orders in history. |
+| Argument        | Try this request                                                          |
+| --------------- | ------------------------------------------------------------------------- |
+| `customer`      | What would four copies of one 10 × 15 cm print and three of another cost? |
+| `professionals` | Which of my galleries are shared, private or expired?                     |
+| `staff`         | Show processed jobs, then check cancelled orders in history.              |
 
 To verify the same records across surfaces, run `npm run cf:check`, follow the [browser setup](../browser/README.md#local-development) and run `PIXEA_MCP_BROWSER=1 node --test --test-concurrency=1 mcp/remote.test.mjs mcp/journey.mjs` with local Chromium. These checks cover gallery edits in both directions, the staff inbox, stale reports and lost approval results. They use synthetic accounts and disposable D1 and R2 storage.
 

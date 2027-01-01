@@ -49,6 +49,18 @@ export const releases: readonly Release[] = [
       },
       {
         area: "galleries",
+        kind: "new",
+        sk: "V nastaveniach štúdia si zvolíte farby, písmo, popis a web. Náhľad vidíte hneď a tri štýly vie navrhnúť aj AI.",
+        en: "Set your studio's colours, font, tagline and website with a live preview. AI can suggest three styles.",
+      },
+      {
+        area: "users",
+        kind: "new",
+        sk: "Jeden účet môže byť naraz fotograf aj admin. Roly zmeníte v detaile používateľa.",
+        en: "One account can be a photographer and an admin at once. Change roles in the user's details.",
+      },
+      {
+        area: "galleries",
         kind: "improved",
         sk: "Stav galérie je hneď vedľa jej názvu a tlačidlá sú všade rovnaké.",
         en: "A gallery's state is right beside its name and buttons look the same everywhere.",
@@ -116,8 +128,8 @@ export const releases: readonly Release[] = [
       {
         area: "users",
         kind: "improved",
-        sk: "Profesionál je rola s galériami a vlastnými cenami.",
-        en: "Professional is a role with galleries and custom prices.",
+        sk: "Fotograf je rola so štúdiom a súkromnými galériami. Účet môže mať viac rolí naraz.",
+        en: "Photographer is a role with a studio and private galleries. An account can have several roles.",
       },
       {
         area: "galleries",

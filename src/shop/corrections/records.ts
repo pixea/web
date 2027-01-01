@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { desc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { editorPhoto } from "@/utils/photo-fit";
@@ -12,7 +13,7 @@ export const enabled = () => process.env.PIXEA_CORRECTIONS === "1";
 export async function correctionOrder(id: string, staff = false) {
   if (!enabled()) return;
   const user = (await auth())?.user;
-  if (staff) return user?.role === "admin" ? findOrder(id) : undefined;
+  if (staff) return can(user, "backOffice") ? findOrder(id) : undefined;
   if (user?.verified) return personalOrder(id);
 }
 

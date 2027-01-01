@@ -108,14 +108,14 @@ test("private gallery preparation, invitation, favourites and free delivery", as
       const token = crypto.randomUUID();
       await db
         .prepare(
-          "INSERT INTO user(id,email,emailVerified,name,role) VALUES(?,?,?,?,?)",
+          "INSERT INTO user(id,email,emailVerified,name,roles) VALUES(?,?,?,?,?)",
         )
         .bind(
           id,
           id + "@example.invalid",
           Date.now(),
           id,
-          id === "admin" ? "admin" : "customer",
+          JSON.stringify(id === "admin" ? ["customer", "admin"] : ["customer"]),
         )
         .run();
       await db
@@ -142,13 +142,6 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     page.getByRole("button", { name, exact: true });
   const access = (id) =>
     admin.getByRole("row").filter({ hasText: id + "@example.invalid" });
-  const role = async (id, value) => {
-    await admin.goto("/en/users");
-    await access(id).getByRole("link", { name: "Edit" }).click();
-    await admin.locator("select#role").selectOption(value);
-    await button(admin, "Save").click();
-    await button(admin, "Saved").waitFor();
-  };
   await db
     .prepare("UPDATE product SET files=?")
     .bind(JSON.stringify({ piecePerFile: true, min: 2, max: 4 }))
@@ -159,11 +152,23 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await admin.getByRole("link", { name: "Používatelia" }).click();
   await admin.waitForURL("/sk/pouzivatelia");
   await admin.goto("/en/users");
-  for (const id of ["Maya", "Lukas"]) {
-    await role(id, "professional");
+  async function setRole(id, grant) {
+    await access(id).getByRole("link", { name: "Edit" }).click();
+    const box = admin.getByRole("checkbox", {
+      name: "Photographer",
+      exact: true,
+    });
+    await box.setChecked(grant);
+    if (!grant) admin.once("dialog", (dialog) => dialog.accept());
+    await button(admin.locator("main form").first(), "Save").click();
+    await button(admin, "Saved").waitFor();
     await admin.goto("/en/users");
-    await access(id).getByText("Professional", { exact: true }).waitFor();
+    assert.equal(
+      await access(id).getByText("Photographer").count(),
+      Number(grant),
+    );
   }
+  for (const id of ["Maya", "Lukas"]) await setRole(id, true);
   await shot(admin, "approval");
   await owner.goto("/en/auth");
   await owner.getByRole("link", { name: /My galleries/ }).click();
@@ -325,6 +330,15 @@ test("private gallery preparation, invitation, favourites and free delivery", as
     assert.ok(!page.url().includes("#"));
   };
   await open(outsider, link);
+  assert.equal(
+    await outsider.locator("nav, aside, img[src*='/brand/']").count(),
+    0,
+  );
+  assert.match(
+    await outsider.locator("footer").innerText(),
+    /Powered by Pixea/,
+  );
+  assert.doesNotMatch(await outsider.locator("header").innerText(), /Pixea/i);
   const downloaded = () =>
     db
       .prepare(
@@ -556,8 +570,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await second.goto(link);
   await second.getByText(/link is unavailable/).waitFor();
   await open(second, newLink);
-  admin.once("dialog", (dialog) => dialog.accept());
-  await role("Maya", "customer");
+  await setRole("Maya", false);
   assert.equal(
     (
       await second.request.get(
@@ -667,7 +680,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.equal((await photos.list()).objects.length, 19);
   await other.goto("/en/gallery/manage");
   await other.getByText("Studio settings").click();
-  const form = other.locator("main details form");
+  const form = other.locator("main form#studio");
   await form.locator("input[name=name]").fill("Blue Hill");
   await form.locator("input[name=slug]").fill("admin");
   await button(form, "Save").click();
@@ -681,6 +694,13 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.equal(await form.locator("input[name=slug]").inputValue(), "admin");
   await form.locator("input[name=slug]").fill("blue-hill");
   await form.locator("input[name=logo]").setInputFiles(files[0]);
+  // This Worker has no OpenAI key. A failed suggestion keeps the manual draft usable.
+  await button(form, "Suggest 3 styles with AI").click();
+  await form.getByText(/AI styles are unavailable/).waitFor();
+  assert.equal(
+    await form.locator("input[name=name]").inputValue(),
+    "Blue Hill",
+  );
   await button(form, "Save").click();
   await other.getByText("Saved", { exact: true }).waitFor();
   const home = form.getByRole("link", { name: /blue-hill\.localhost/ });
@@ -697,13 +717,13 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await button(form, "Save").click();
   assert.ok((await savedBrand).ok());
   await other.reload();
-  await other.getByText("Studio settings").click();
   assert.equal(
     await form.locator("input[name=name]").inputValue(),
     "Blue Hill Studio",
   );
   assert.equal(await home.getAttribute("href"), studio);
   await shot(other, "studio");
+  await other.getByRole("link", { name: "Galleries", exact: true }).click();
   await other.locator("main input[name=title]").fill("Mountain road");
   await other.getByText("60 days", { exact: true }).click();
   await button(other, "Create gallery").click();

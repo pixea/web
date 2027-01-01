@@ -1,4 +1,5 @@
 import { Action, PageHeading } from "@/components/workspace-ui";
+import { can } from "@/lib/acl";
 import { DateTime } from "luxon";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
@@ -24,7 +25,7 @@ export default async function Accounting({
   searchParams: Promise<{ period?: string; version?: string }>;
 }) {
   const user = (await auth())?.user;
-  if (!user?.id || user.role !== "admin") notFound();
+  if (!user?.id || !can(user, "backOffice")) notFound();
   const query = await searchParams;
   const locale = (await getLocale()) === "sk" ? "sk" : "en";
   const sk = locale === "sk";

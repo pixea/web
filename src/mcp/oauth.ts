@@ -1,10 +1,11 @@
+import { can, assignedRoles } from "@/lib/acl";
 import { liveMcp } from "../../mcp/paths.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Session } from "next-auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
-import { approvedPhotographer } from "@/studios/gallery-list";
+import { photographerProfile } from "@/studios/gallery-list";
 
 export const servers = {
   customer: "Pixea Customer",
@@ -171,8 +172,8 @@ export async function allowed(server: Audience, user?: Session["user"]) {
   if (server === "customer") return !user || user.verified;
   if (!user?.verified || !user.id) return false;
   return server === "staff"
-    ? user.role === "admin"
-    : !!(await approvedPhotographer(getDb(), user));
+    ? can(user, "backOffice")
+    : !!(await photographerProfile(getDb(), user));
 }
 export async function identity(grant: Grant) {
   if (grant.expires <= Date.now()) return;
@@ -185,7 +186,7 @@ export async function identity(grant: Grant) {
   const user = await getDb().query.users.findFirst({
     columns: {
       id: true,
-      role: true,
+      roles: true,
       email: true,
       emailVerified: true,
       phone: true,
@@ -205,12 +206,18 @@ export async function identity(grant: Grant) {
     sign(user.email) !== grant.identity
   )
     return;
+  const roles = assignedRoles(user.roles);
   const session: Session = {
     expires: new Date(grant.expires).toISOString(),
     user: {
       ...user,
       verified: true,
-      role: grant.server === "staff" ? user.role : "customer",
+      roles: roles.filter(
+        (role) =>
+          role === "customer" ||
+          (grant.server === "staff" && role === "admin") ||
+          (grant.server === "professionals" && role === "photographer"),
+      ),
       company: user.company ?? undefined,
       companyId: user.companyId ?? undefined,
       phone: user.phone ?? undefined,

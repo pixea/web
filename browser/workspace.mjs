@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 import { startShop } from "./local.mjs";
+import { assignRole } from "./role-fixture.mjs";
 
 test("staff and professionals work outside the shop's navigation", async (t) => {
   const shop = await startShop();
@@ -10,24 +11,23 @@ test("staff and professionals work outside the shop's navigation", async (t) => 
   const expires = Date.now() + 1e7;
   for (const [id, role] of [
     ["admin", "admin"],
-    ["pro", "customer"],
+    ["pro", "photographer"],
     ["buyer", "customer"],
-  ])
+  ]) {
     await db.batch([
       db
         .prepare(
-          "INSERT INTO user(id,name,email,emailVerified,role) VALUES(?,?,?,1,?)",
+          "INSERT INTO user(id,name,email,emailVerified) VALUES(?,?,?,1)",
         )
-        .bind(id, id, id + "@example.invalid", role),
+        .bind(id, id, id + "@example.invalid"),
       db
         .prepare(
           "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",
         )
         .bind(id, id, expires),
     ]);
-  await db
-    .prepare("INSERT INTO photographer(userId,enabled) VALUES('pro',1)")
-    .run();
+    await assignRole(db, id, role);
+  }
   const browser = await chromium.launch();
   t.after(() => browser.close());
   async function visit(user, width) {

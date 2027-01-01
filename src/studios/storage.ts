@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { inventorySql } from "../../retention/storage.mjs";
 import { auth } from "@/auth";
 import getDb from "@/db";
@@ -5,7 +6,7 @@ import { inventoryState } from "@/studios/inventory";
 import { getPhotos } from "@/utils/s3";
 
 export async function photoInventory(cursor?: string) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const page = await getPhotos().list({ limit: 100, cursor });
   const now = Date.now();
   const keys = page.objects.map((file) => ({

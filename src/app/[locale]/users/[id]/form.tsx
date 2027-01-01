@@ -1,40 +1,41 @@
 "use client";
 
-import { Action } from "@/components/workspace-ui";
+import { accountRoles, type AccountRole } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
 import { startTransition, useActionState, useState } from "react";
+import { Action } from "@/components/workspace-ui";
 import { TextField } from "@radix-ui/themes";
 import { useTranslations } from "next-intl";
 import type { User } from "@/db/schema";
 import { saveUserAction } from "../actions";
 
-type Profile = Omit<User, "cart" | "created" | "emailVerified">;
+type Profile = Omit<
+  User,
+  "cart" | "created" | "emailVerified" | "role" | "roles"
+> & {
+  roles: AccountRole[];
+};
 
 export default function UserForm({
   user,
-  professional,
   verified,
 }: {
   user: Profile;
-  professional: boolean;
   verified: boolean;
 }) {
   const t = useTranslations("Users");
+  const role = useTranslations("Header.role");
+  const [selected, setSelected] = useState(user.roles);
+  const [email, setEmail] = useState(user.email);
+  const removing =
+    user.roles.includes("photographer") && !selected.includes("photographer");
+  const available = !!verified && user.email === email;
   const auth = useTranslations("Auth");
   const countries = auth.raw("address.country") as Record<string, string>;
   const [state, action, pending] = useActionState(saveUserAction, {
     message: "",
   });
   const [changed, setChanged] = useState(false);
-  const [role, setRole] = useState<"customer" | "professional" | "admin">(
-    user.role === "admin"
-      ? "admin"
-      : professional
-        ? "professional"
-        : "customer",
-  );
-  const [benefits, setBenefits] = useState(professional);
-  const access = role === "professional" || (role === "admin" && benefits);
   const saved = !changed && !pending && state.result === "success";
   const field = (
     name: string,
@@ -50,6 +51,11 @@ export default function UserForm({
         type={type}
         required={type === "email"}
         defaultValue={value ?? ""}
+        onChange={
+          type === "email"
+            ? (event) => setEmail(event.target.value.trim())
+            : undefined
+        }
       />
     </label>
   );
@@ -61,61 +67,70 @@ export default function UserForm({
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        // The account keeps being a customer or admin. The professional
-        // access travels next to it.
-        data.set("role", role === "admin" ? "admin" : "customer");
-        data.set("access", "1");
-        if (access) data.set("professional", "yes");
-        if (professional && !access && !window.confirm(t("downgrade"))) return;
         if (
           data.get("email") !== user.email &&
           !window.confirm(t("changeEmail"))
         )
           return;
+        if (removing && !window.confirm(t("revoke"))) return;
         setChanged(false);
         startTransition(() => action(data));
       }}
     >
       <input type="hidden" name="id" value={user.id} />
       <input type="hidden" name="updated" value={user.updated} />
+      <fieldset disabled={pending} className="card !gap-4">
+        <legend>{t("role")}</legend>
+        <input type="hidden" name="roles" value="customer" />
+        <div className="grid gap-3 md:grid-cols-3">
+          {accountRoles.map((key) => {
+            const active = selected.includes(key);
+            const locked = key === "customer" || (!available && !active);
+            return (
+              <label
+                key={key}
+                className={`rounded-2xl border p-4 has-[:focus-visible]:outline ${locked ? "" : "cursor-pointer"} ${active ? "border-blue-9 bg-[var(--tint)]" : "border-gray-6 hover:bg-gray-2"}`}
+              >
+                <span className="flex items-center gap-2 text-base font-semibold">
+                  {role(key)}
+                  <input
+                    type="checkbox"
+                    className="ml-auto size-5 accent-[var(--action)]"
+                    aria-label={role(key)}
+                    name="roles"
+                    value={key}
+                    disabled={locked}
+                    checked={active}
+                    onChange={() =>
+                      setSelected(
+                        active
+                          ? selected.filter((r) => r !== key)
+                          : [...selected, key],
+                      )
+                    }
+                  />
+                </span>
+                <span className="mt-2 block font-normal text-gray-11">
+                  {t("permissions." + key)}
+                </span>
+                {key !== "customer" && !available && (
+                  <span className="mt-1 block text-red-11">
+                    {t("verifiedRequired")}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+        {removing && (
+          <p role="alert" className="mt-3 text-red-11">
+            {t("revoke")}
+          </p>
+        )}
+      </fieldset>
       <fieldset disabled={pending} className="card !gap-4 xs:grid-cols-2">
         <legend>{auth("basic")}</legend>
         {field("name", auth("name"), user.name)}
-        <div className="grid content-start gap-1.5">
-          <label className="contents" htmlFor="role">
-            <FieldLabel required>{t("role")}</FieldLabel>
-          </label>
-          <select
-            id="role"
-            value={role}
-            onChange={(event) => setRole(event.target.value as typeof role)}
-            className="input font-normal"
-          >
-            <option value="customer">{t("customer")}</option>
-            <option value="professional" disabled={!verified && !professional}>
-              {t("professional")}
-            </option>
-            <option value="admin">{t("admin")}</option>
-          </select>
-          <span className="font-normal text-gray-11">
-            {!verified && !professional
-              ? t("professionalUnverified")
-              : role === "professional"
-                ? t("professionalHint")
-                : null}
-          </span>
-          {role === "admin" && (verified || professional) && (
-            <label className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                className="size-5"
-                checked={benefits}
-                onChange={(event) => setBenefits(event.target.checked)}
-              />
-              {t("alsoProfessional")}
-            </label>
-          )}
-        </div>
         {field("email", t("email"), user.email, "email")}
         {field("phone", auth("phone"), user.phone, "tel")}
       </fieldset>
@@ -166,14 +181,20 @@ export default function UserForm({
         </summary>
         {field("image", "URL", user.image)}
       </details>
-      <div className="flex items-center justify-between gap-4">
+      {/* Stays above the phone's bottom menu. */}
+      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-[1] flex items-center justify-between gap-4 border-t border-[var(--line)] bg-[var(--page)] py-3 lg:bottom-0">
         <span
           role={state.result === "error" ? "alert" : "status"}
           className="text-red-12"
         >
           {!changed && !pending && state.result === "error" && t(state.message)}
         </span>
-        <Action kind="main" type="submit" disabled={saved} loading={pending}>
+        <Action
+          kind="main"
+          type="submit"
+          disabled={saved || (!available && selected.length > 1)}
+          loading={pending}
+        >
           {t(saved ? "saved" : "save")}
         </Action>
       </div>

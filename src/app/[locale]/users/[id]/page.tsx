@@ -1,3 +1,4 @@
+import { can, assignedRoles } from "@/lib/acl";
 import { PageHeading, Status } from "@/components/workspace-ui";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -5,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import getDb from "@/db";
-import { users, customerPrices, photographers } from "@/db/schema";
+import { users, customerPrices } from "@/db/schema";
 import UserForm from "./form";
 import Prices from "./prices";
 
@@ -16,16 +17,17 @@ const UserEditPage = async ({
 }) => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/users`)}`);
   }
 
   const t = await getTranslations("Users");
+  const role = await getTranslations("Header.role");
 
   const { id } = await params;
   const account = await getDb().query.users.findFirst({
     where: eq(users.id, id),
-    columns: { cart: false, created: false },
+    columns: { cart: false, created: false, role: false },
   });
 
   if (!account) {
@@ -33,12 +35,6 @@ const UserEditPage = async ({
   }
 
   const { emailVerified, ...user } = account;
-  const professional = !!(
-    await getDb().query.photographers.findFirst({
-      where: eq(photographers.userId, id),
-      columns: { enabled: true },
-    })
-  )?.enabled;
   const prices = await getDb()
     .select({
       productId: customerPrices.productId,
@@ -60,31 +56,24 @@ const UserEditPage = async ({
         back={{ href: "/users", label: t("title") }}
         status={
           <Status>
-            {t(
-              user.role === "admin"
-                ? "admin"
-                : professional
-                  ? "professional"
-                  : "customer",
-            )}
+            {assignedRoles(user.roles)
+              .map((key) => role(key))
+              .join(" · ")}
           </Status>
         }
       />
       <UserForm
         key={id}
-        user={user}
-        professional={professional}
+        user={{ ...user, roles: assignedRoles(user.roles) }}
         verified={!!emailVerified}
       />
-      {(professional || prices.length > 0) && (
-        <Prices
-          key={"prices" + id}
-          user={id}
-          products={active}
-          prices={prices}
-          verified={!!emailVerified}
-        />
-      )}
+      <Prices
+        key={"prices" + id}
+        user={id}
+        products={active}
+        prices={prices}
+        verified={!!emailVerified}
+      />
     </Container>
   );
 };

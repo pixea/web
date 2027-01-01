@@ -180,8 +180,15 @@
     {
       "idx": 25,
       "version": "6",
-      "when": 1798822254616,
-      "tag": "0025_staff_alerts",
+      "when": 1798822820172,
+      "tag": "0025_account_roles_studio_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798824929218,
+      "tag": "0026_staff_alerts",
       "breakpoints": true
     }
   ]

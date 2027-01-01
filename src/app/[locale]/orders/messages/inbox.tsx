@@ -1,5 +1,6 @@
 import { Action } from "@/components/workspace-ui";
 import { threadRows } from "@/shop/support-reads";
+import { can } from "@/lib/acl";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -18,7 +19,7 @@ import { Compose } from "./mailbox";
 
 async function resolve(id: string) {
   "use server";
-  if (!inboxEnabled() || (await auth())?.user.role !== "admin") return;
+  if (!inboxEnabled() || !can((await auth())?.user, "backOffice")) return;
   await markHandled(getDb().$client, id).run();
   revalidatePath("/[locale]/orders", "layout");
 }
@@ -137,7 +138,7 @@ export async function DirectMail({
 
 async function reviewed(id: string) {
   "use server";
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const db = getDb().$client;
   await db
     .prepare(

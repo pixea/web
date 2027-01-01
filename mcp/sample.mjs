@@ -22,7 +22,16 @@ export function sampleGrant(audience, id = audience) {
   return {
     connectionId: "demo-" + id,
     audience,
-    user: { id, verified: true, role: id === "staff" ? "admin" : "customer" },
+    user: {
+      id,
+      verified: true,
+      roles:
+        audience === "staff"
+          ? ["customer", "admin"]
+          : audience === "professionals"
+            ? ["customer", "photographer"]
+            : ["customer"],
+    },
     scopes: {
       customer: [],
       professionals: ["galleries:read"],
@@ -62,14 +71,14 @@ export async function sampleShop() {
     await db.insert(schema.users).values(
       ["professionals", "other", "staff"].map((id) => ({
         id,
-        role: id === "staff" ? "admin" : "customer",
+        roles:
+          id === "staff" ? ["customer", "admin"] : ["customer", "photographer"],
         emailVerified: new Date(),
       })),
     );
     await db.insert(schema.photographers).values(
       ["professionals", "other"].map((userId) => ({
         userId,
-        enabled: true,
         logo: "private-logo",
       })),
     );

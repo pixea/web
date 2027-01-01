@@ -1,4 +1,5 @@
 import { PageHeading } from "@/components/workspace-ui";
+import { can } from "@/lib/acl";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
@@ -13,7 +14,7 @@ import PolicyForm from "./form";
 export default async function RewardsPage() {
   if (!rewardTestsEnabled()) notFound();
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({ locale, href: "/rewards" });
     redirect("/" + locale + "/auth?" + new URLSearchParams({ redirect: path }));
   }

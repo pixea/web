@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import { leaveFiles } from "./files.mjs";
 import { onlyLogo } from "../tests/letter.mjs";
 import { sweep } from "../retention/storage.mjs";
@@ -54,16 +55,16 @@ for (const locale of ["en", "sk"]) {
           const token = crypto.randomUUID();
           await db
             .prepare(
-              "INSERT INTO user(id,email,emailVerified,role,phone) VALUES(?,?,?,?,?)",
+              "INSERT INTO user(id,email,emailVerified,phone) VALUES(?,?,?,?)",
             )
             .bind(
               role,
               role + "@example.invalid",
               Date.now(),
-              role,
               "+421 900 000 000",
             )
             .run();
+          await assignRole(db, role, role);
           await db
             .prepare(
               "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",

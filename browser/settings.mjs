@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import { leaveFiles } from "./files.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -44,9 +45,10 @@ test("staff settings persist for one print and feed the customer editor", async 
   for (const role of ["admin", "customer"]) {
     sessions[role] = crypto.randomUUID();
     await db
-      .prepare("INSERT INTO user(id,email,name,role) VALUES(?,?,?,?)")
-      .bind(role, role + "@example.invalid", role, role)
+      .prepare("INSERT INTO user(id,email,name,emailVerified) VALUES(?,?,?,1)")
+      .bind(role, role + "@example.invalid", role)
       .run();
+    await assignRole(db, role, role);
     await db
       .prepare("INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)")
       .bind(sessions[role], role, Date.now() + 300000)
@@ -316,6 +318,15 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
     1,
   );
   await admin.goto("/sk/pouzivatelia");
+  const access = main
+    .getByRole("row")
+    .filter({ hasText: "customer@example.invalid" });
+  await access.getByRole("link", { name: "Upraviť" }).click();
+  await main.getByRole("checkbox", { name: "Fotograf", exact: true }).check();
+  await main.getByRole("button", { name: "Uložiť", exact: true }).click();
+  await main.getByRole("button", { name: "Uložené", exact: true }).waitFor();
+  await admin.goto("/sk/pouzivatelia");
+  await access.getByText("Fotograf").waitFor();
   await capture("users-sk");
   await admin.setViewportSize({ width: 320, height: 780 });
   assert.equal(
@@ -343,6 +354,10 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
   });
   assert.equal(after.cart, before.cart);
   assert.equal(after.emailVerified, before.emailVerified);
+  await main.getByRole("checkbox", { name: "Photographer" }).uncheck();
+  admin.once("dialog", (dialog) => dialog.accept());
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  await saved.waitFor();
   await main.locator('[name="email"]').fill("maya@example.invalid");
   admin.once("dialog", (dialog) => dialog.accept());
   await main.getByRole("button", { name: "Save", exact: true }).click();
@@ -373,6 +388,6 @@ test("staff find, edit and remove records on narrow and wide layouts", async (t)
     2,
   );
   await customer.goto("/en/users/admin");
-  assert.equal(await customer.locator('select[name="role"]').count(), 0);
+  assert.equal(await customer.locator('input[name="roles"]').count(), 0);
   assert.deepEqual(errors, []);
 });

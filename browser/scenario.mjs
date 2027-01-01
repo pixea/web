@@ -158,27 +158,35 @@ export async function scenario({ page, context, browser }, options) {
       await visit("/en/products");
       await page.locator('main input[type="email"]').waitFor();
       passed.push(step);
-      for (const role of ["customer", "admin"]) {
+      for (const [role, heading] of [
+        ["customer", /^Pixea test customer\s*Customer$/],
+        ["admin", /^Pixea test admin\s*Customer\s*Admin$/],
+        ["photographer", /^Pixea test photographer\s*Customer\s*Photographer$/],
+        ["both", /^Pixea test both\s*Customer\s*Photographer\s*Admin$/],
+      ]) {
         step = role + " profile";
         await cookie("__Secure-authjs.session-token", sessions[role]);
         await visit("/en/auth");
         await page
           .getByRole("heading", {
-            name:
-              role === "admin"
-                ? /^Pixea test admin\s*Admin$/
-                : /^Pixea test customer\s*Customer$/,
+            name: heading,
             level: 1,
           })
           .waitFor();
         passed.push(step);
         step = role + " permissions";
         await visit("/en/products");
-        if (role === "admin")
+        if (role === "admin" || role === "both")
           await page
             .getByRole("heading", { name: "Product administration" })
             .waitFor();
         else check(new URL(page.url()).pathname.endsWith("/auth"));
+        if (role === "photographer" || role === "both") {
+          await visit("/en/gallery/manage");
+          await page
+            .getByRole("heading", { name: "My galleries", exact: true })
+            .waitFor();
+        }
         passed.push(step);
       }
     } else {

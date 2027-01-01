@@ -1,4 +1,5 @@
 "use server";
+import { can } from "@/lib/acl";
 import { sequence } from "./sequence";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -57,7 +58,7 @@ export async function undo(id: string, mailId: string) {
 }
 
 export async function verify(id: string) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const db = getDb().$client;
   const pending = await pendingMail(db, id);
   for (const item of pending) {
@@ -80,7 +81,7 @@ export async function sendNow(id: string) {
 }
 
 async function deliverQueue(id: string, force: boolean) {
-  if ((await auth())?.user.role !== "admin") return "forbidden";
+  if (!can((await auth())?.user, "backOffice")) return "forbidden";
   await flush(id, undefined, force);
   const left = await pendingMail(getDb().$client, id);
   revalidatePath("/[locale]/orders", "layout");
@@ -93,7 +94,7 @@ export async function resolve(
   message: Pick<Pending, "id" | "staff" | "tried">,
   form: FormData,
 ) {
-  if ((await auth())?.user.role !== "admin") return;
+  if (!can((await auth())?.user, "backOffice")) return;
   const result = form.get("provider");
   if (result !== "accepted" && result !== "rejected") return;
   const db = getDb().$client;

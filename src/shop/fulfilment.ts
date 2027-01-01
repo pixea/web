@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { findOrder } from "./orders";
@@ -10,7 +11,7 @@ import {
 } from "./lifecycle";
 import { statusMailId, type Status } from "./sequence";
 
-const staff = async () => (await auth())?.user.role === "admin";
+const staff = async () => can((await auth())?.user, "backOffice");
 
 export async function cancelJob(id: string, revision: number, message: string) {
   if (!(await staff())) return false;

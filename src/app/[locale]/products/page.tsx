@@ -1,4 +1,5 @@
 import { Action, PageHeading } from "@/components/workspace-ui";
+import { can } from "@/lib/acl";
 import { Link } from "@/i18n/navigation";
 import { productImage } from "@/lib/catalog";
 import { Container } from "@radix-ui/themes";
@@ -13,7 +14,7 @@ import { desc } from "drizzle-orm";
 const ProductsPage = async () => {
   const locale = await getLocale();
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
   }
 

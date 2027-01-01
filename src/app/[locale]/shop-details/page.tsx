@@ -1,4 +1,5 @@
 import { Card, PageHeading } from "@/components/workspace-ui";
+import { can } from "@/lib/acl";
 import DeliveryForm from "./delivery";
 import { defaults, savedDelivery } from "@/shop/current-shipping";
 import { Container } from "@radix-ui/themes";
@@ -14,7 +15,7 @@ import DetailsForm from "./form";
 
 export default async function ShopDetailsPage() {
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({ locale, href: "/shop-details" });
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }

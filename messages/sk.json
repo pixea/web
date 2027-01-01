@@ -25,7 +25,7 @@
     "signedIn": "Prihlásený",
     "role": {
       "admin": "Admin",
-      "photographer": "Profesionál",
+      "photographer": "Fotograf",
       "customer": "Zákazník"
     },
     "guestAccount": "Nie ste prihlásený.",
@@ -37,7 +37,8 @@
       "users": "Používatelia",
       "shop": "Údaje obchodu",
       "dashboard": "Administrácia",
-      "studio": "Štúdio"
+      "studio": "Štúdio",
+      "galleries": "Moje galérie"
     },
     "logout": "Odhlásiť sa",
     "skip": "Prejsť na obsah",
@@ -352,7 +353,7 @@
     "name": "Meno",
     "company": "Právnická osoba",
     "email": "E-mail",
-    "role": "Rola",
+    "role": "Roly",
     "created": "Vytvorené",
     "updated": "Upravené",
     "actions": "Akcie",
@@ -369,11 +370,13 @@
     "invalid": "Skontrolujte e-mail a údaje účtu.",
     "failure": "Údaje sa nepodarilo uložiť. Skontrolujte, či sa e-mail už nepoužíva.",
     "stale": "Údaje účtu sa zmenili. Pred uložením obnovte stránku.",
-    "professional": "Profesionál",
-    "professionalHint": "Môže mať vlastné ceny a vytvárať galérie pre klientov.",
-    "alsoProfessional": "Aj výhody profesionála",
-    "downgrade": "Odobrať rolu Profesionál? Všetky zdieľané odkazy na galérie prestanú fungovať.",
-    "professionalUnverified": "Rolu Profesionál možno prideliť až po overení e-mailu."
+    "permissions": {
+      "customer": "Môže objednávať a sledovať svoje objednávky. Platí pre každý účet.",
+      "admin": "Spravuje obchod, objednávky, používateľov a ich roly.",
+      "photographer": "Môže nastaviť svoje štúdio a zdieľať súkromné galérie s klientmi."
+    },
+    "revoke": "Odobrať rolu fotografa a natrvalo zrušiť všetky odkazy na galérie?",
+    "verifiedRequired": "Táto rola vyžaduje overený e-mail. Pri zmene adresy ju najprv odoberte."
   },
   "Auth": {
     "emails": "E-maily od nás",

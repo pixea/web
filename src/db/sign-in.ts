@@ -15,7 +15,11 @@ export async function createUser(user: AdapterUser) {
   const locale = (await cookies()).get(localeCookie)?.value;
   return (await getDb()
     .insert(users)
-    .values({ ...user, reminderLocale: locale === "en" ? "en" : "sk" })
+    .values({
+      ...user,
+      roles: ["customer"],
+      reminderLocale: locale === "en" ? "en" : "sk",
+    })
     .returning()
     .get()) as AdapterUser;
 }

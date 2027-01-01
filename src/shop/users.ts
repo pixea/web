@@ -1,9 +1,9 @@
+import { assignedRoles, can } from "@/lib/acl";
 import { auth } from "@/auth";
 import getDb from "@/db";
 import { users } from "@/db/schema";
 import { userSchema } from "@/db/validation";
 import { withdraw } from "@/shop/consent";
-import { setPhotographer } from "@/studios/actions";
 import { error, success } from "@/lib/utils";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -14,7 +14,7 @@ export const saveUserAction = async (
 ) => {
   const session = await auth();
 
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     return error("forbidden");
   }
 
@@ -30,7 +30,7 @@ export const saveUserAction = async (
   );
   const parsed = userSchema.omit({ emailVerified: true }).safeParse({
     name: read("name"),
-    role: read("role"),
+    roles: formData.getAll("roles"),
     email: read("email"),
     phone: read("phone"),
     company: read("company"),
@@ -41,35 +41,76 @@ export const saveUserAction = async (
     address,
   });
   if (!parsed.success) return error("invalid");
-  // "Professional" is a customer who may have galleries and custom prices.
-  // Staff can have the same benefits next to their admin role.
-  const wanted = formData.has("access")
-    ? formData.get("professional") === "yes"
-    : undefined;
   try {
-    const saved = await getDb()
+    const db = getDb();
+    const roles = assignedRoles(parsed.data.roles);
+    const marker = crypto.randomUUID();
+    const save = db
       .update(users)
       .set({
         ...parsed.data,
+        roles,
+        updated: marker,
         address: Object.keys(address).length ? parsed.data.address : null,
         emailVerified: sql`case when ${users.email}=${parsed.data.email} then ${users.emailVerified} end`,
       })
-      .where(and(eq(users.id, id), eq(users.updated, updated)))
-      .returning({ id: users.id, verified: users.emailVerified });
-    if (!saved.length) return error("stale");
-    // Consent belongs to the address it was given for.
-    if (!saved[0].verified) await withdraw(getDb().$client, id);
-    if (wanted !== undefined) {
-      const db = getDb().$client;
-      const had = !!(await db
-        .prepare("SELECT 1 FROM photographer WHERE userId=? AND enabled=1")
-        .bind(id)
-        .first());
-      if (wanted !== had && !(await setPhotographer(id, wanted)) && wanted) {
-        revalidatePath("/[locale]/users", "layout");
-        return error("professionalUnverified");
+      .where(
+        and(
+          eq(users.id, id),
+          eq(users.updated, updated),
+          roles.length > 1
+            ? sql`${users.emailVerified} is not null and ${users.email}=${parsed.data.email}`
+            : undefined,
+        ),
+      )
+      .returning({ emailVerified: users.emailVerified })
+      .toSQL();
+    // A unique marker is visible only within this atomic batch. Every
+    // side effect is conditional on the optimistic account update succeeding.
+    const d1 = db.$client;
+    const target = "SELECT id FROM user WHERE id=? AND updated=?";
+    const statements = [d1.prepare(save.sql).bind(...save.params)];
+    statements.push(
+      d1
+        .prepare(
+          roles.includes("photographer")
+            ? `INSERT INTO photographer(userId) ${target} ON CONFLICT DO NOTHING`
+            : `UPDATE gallery SET share=NULL,host=NULL,revision=revision+1
+           WHERE photographerId IN (${target}) AND (share IS NOT NULL OR host IS NOT NULL)`,
+        )
+        .bind(id, marker),
+    );
+    // Reassigning a role must not revive an old connection or invitation.
+    for (const [role, server] of [
+      ["admin", "staff"],
+      ["photographer", "professionals"],
+    ] as const) {
+      if (!roles.includes(role)) {
+        statements.push(
+          d1
+            .prepare(
+              `DELETE FROM mcpGrant WHERE principal IN (
+             SELECT 'u:'||id FROM user WHERE id=? AND updated=?
+           ) AND server=?`,
+            )
+            .bind(id, marker, server),
+        );
       }
     }
+    statements.push(
+      d1
+        .prepare(
+          `UPDATE user SET updated=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+       WHERE id=? AND updated=?`,
+        )
+        .bind(id, marker),
+    );
+    const [saved] = await d1.batch<{ emailVerified: number | null }>(
+      statements,
+    );
+    if (!saved.results.length) return error("stale");
+    // Consent belongs to the address it was given for.
+    if (!saved.results[0].emailVerified) await withdraw(getDb().$client, id);
   } catch {
     return error("failure");
   }
@@ -83,7 +124,7 @@ export const deleteUserAction = async (
   formData: FormData,
 ) => {
   const session = await auth();
-  if (session?.user.role !== "admin") {
+  if (!can(session?.user, "backOffice")) {
     return error("forbidden");
   }
 

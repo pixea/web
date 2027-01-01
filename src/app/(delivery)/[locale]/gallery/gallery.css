@@ -1,0 +1,32 @@
+/* Standalone invitation pages use the shared colour and button tokens,
+   without the storefront, editor or Radix component stylesheets. */
+@import "tailwindcss/base";
+@import "@pixea/brand/dist/brand.css";
+@import "../../../../components/shop/shop.css";
+
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: var(--font-body);
+}
+
+:where(h1, h2) {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+:where(main) :where(a, button, summary, [tabindex]) {
+  scroll-margin-block: 6rem 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+}

@@ -121,16 +121,25 @@ test("alerts go only to verified admins who asked for them", async (t) => {
     ["buyer", "customer", 1],
   ]) {
     await db
-      .prepare("INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)")
-      .bind(id, id + "@example.invalid", verified, role)
+      .prepare("INSERT INTO user(id,email,emailVerified,roles) VALUES(?,?,?,?)")
+      .bind(
+        id,
+        id + "@example.invalid",
+        verified,
+        JSON.stringify(["customer", role]),
+      )
       .run();
     await setAlerts(db, id, true);
   }
   const recipients = () => alertRecipients(db, "Shop@example.invalid");
   assert.deepEqual(await recipients(), ["staff@example.invalid"]);
-  await db.prepare("UPDATE user SET role='customer' WHERE id='staff'").run();
+  await db
+    .prepare(`UPDATE user SET roles='["customer"]' WHERE id='staff'`)
+    .run();
   assert.deepEqual(await recipients(), []);
-  await db.prepare("UPDATE user SET role='admin' WHERE id='staff'").run();
+  await db
+    .prepare(`UPDATE user SET roles='["customer","admin"]' WHERE id='staff'`)
+    .run();
   await setAlerts(db, "staff", false);
   assert.deepEqual(await recipients(), []);
 });

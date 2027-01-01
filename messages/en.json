@@ -25,7 +25,7 @@
     "signedIn": "Signed in",
     "role": {
       "admin": "Admin",
-      "photographer": "Professional",
+      "photographer": "Photographer",
       "customer": "Customer"
     },
     "guestAccount": "You are not signed in.",
@@ -37,7 +37,8 @@
       "users": "Users",
       "shop": "Shop details",
       "dashboard": "Administration",
-      "studio": "Studio"
+      "studio": "Studio",
+      "galleries": "My galleries"
     },
     "logout": "Log out",
     "skip": "Skip to content",
@@ -352,7 +353,7 @@
     "name": "Name",
     "company": "Company",
     "email": "Email",
-    "role": "Role",
+    "role": "Roles",
     "created": "Created",
     "updated": "Updated",
     "actions": "Actions",
@@ -369,11 +370,13 @@
     "invalid": "Check the email and account details.",
     "failure": "Couldn’t save. Check whether the email is already in use.",
     "stale": "This account changed since you opened it. Reload before saving.",
-    "professional": "Professional",
-    "professionalHint": "Can have custom prices and create client galleries.",
-    "alsoProfessional": "Professional benefits too",
-    "downgrade": "Remove the Professional role? Every shared gallery link will stop working.",
-    "professionalUnverified": "The email must be verified before you can assign the Professional role."
+    "permissions": {
+      "customer": "Place orders and track purchases. Included with every account.",
+      "admin": "Manage the shop, orders, users and their roles.",
+      "photographer": "Brand a studio and share private galleries with clients."
+    },
+    "revoke": "Remove Photographer and permanently disable all shared gallery links?",
+    "verifiedRequired": "This role requires a verified email. Remove it before changing the address."
   },
   "Auth": {
     "emails": "Emails from us",

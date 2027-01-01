@@ -1,3 +1,4 @@
+import { assignRole } from "./role-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -21,11 +22,10 @@ test("staff action list separates missing checks and removes only resolved items
     if (role) {
       const session = crypto.randomUUID();
       await db
-        .prepare(
-          "INSERT INTO user(id,email,emailVerified,role) VALUES(?,?,?,?)",
-        )
-        .bind(role, role + "@example.invalid", Date.now(), role)
+        .prepare("INSERT INTO user(id,email,emailVerified) VALUES(?,?,?)")
+        .bind(role, role + "@example.invalid", Date.now())
         .run();
+      await assignRole(db, role, role);
       await db
         .prepare(
           "INSERT INTO session(sessionToken,userId,expires) VALUES(?,?,?)",

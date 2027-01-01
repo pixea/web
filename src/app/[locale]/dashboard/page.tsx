@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import { Card, PageHeading } from "@/components/workspace-ui";
 import {
   ArrowRightIcon,
@@ -67,7 +68,7 @@ function Section({
 
 export default async function DashboardPage() {
   const locale = (await getLocale()) as Locales;
-  if ((await auth())?.user.role !== "admin") {
+  if (!can((await auth())?.user, "backOffice")) {
     const path = getPathname({ locale, href: "/dashboard" });
     redirect(`/${locale}/auth?` + new URLSearchParams({ redirect: path }));
   }

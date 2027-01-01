@@ -25,7 +25,7 @@ const Personalized = ({
   compact?: boolean;
 }) => {
   const t = useTranslations("Header");
-  const items = useAccountItems(role);
+  const items = useAccountItems(session);
   const authUrl = useAuthUrl();
   const labelClass = compact ? "sr-only" : "hidden lg:inline";
 

@@ -1,5 +1,6 @@
 import { onlyLogo } from "../tests/letter.mjs";
 import { createHash, randomBytes } from "node:crypto";
+import { assignRole } from "./role-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -1246,20 +1247,10 @@ test("the account's role sits beside the name in the menus and on the account pa
   };
   for (const [role, sk, en] of [
     ["customer", "Zákazník", "Customer"],
-    ["photographer", "Profesionál", "Professional"],
+    ["photographer", "Fotograf", "Photographer"],
     ["admin", "Admin", "Admin"],
   ]) {
-    if (role === "photographer")
-      await shop.db
-        .prepare("INSERT INTO photographer (userId,enabled) VALUES (?,1)")
-        .bind(id)
-        .run();
-    // Staff who also have photographer access are still shown as staff.
-    if (role === "admin")
-      await shop.db
-        .prepare("UPDATE user SET role='admin' WHERE id=?")
-        .bind(id)
-        .run();
+    await assignRole(shop.db, id, role);
     for (const [locale, label] of [
       ["sk", sk],
       ["en", en],

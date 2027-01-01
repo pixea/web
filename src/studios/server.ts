@@ -1,22 +1,22 @@
+import { studioSite } from "./hosts";
 import { caller } from "@/lib/request-actor";
 import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { auth } from "@/auth";
+import { activeStudio } from "@/db/roles";
 import getDb from "@/db";
 import { galleries, galleryPhotos, photographers } from "@/db/schema";
-import { approvedPhotographer } from "./gallery-list";
+import { photographerProfile } from "./gallery-list";
 import { uuidV4 } from "@/utils/uuid";
 
 export async function site() {
   const host = (await headers()).get("host")?.toLowerCase();
-  const local = host?.match(/^(?:[a-z0-9-]+\.)?(localhost(?::\d+)?)$/);
-  const root =
-    local?.[1] ??
-    (process.env.PIXEA_ENVIRONMENT === "preview" && host === "dev.pixea.sk"
-      ? host
-      : new URL(process.env.PIXEA_MAIL_ORIGIN ?? "https://pixea.sk").host);
-  return { host, root, protocol: local ? "http://" : "https://" };
+  return studioSite(
+    host,
+    process.env.PIXEA_ENVIRONMENT,
+    process.env.PIXEA_MAIL_ORIGIN,
+  );
 }
 
 export async function studioUser() {
@@ -26,7 +26,7 @@ export async function studioUser() {
 }
 
 export async function photographer() {
-  return approvedPhotographer(getDb(), await studioUser());
+  return photographerProfile(getDb(), await studioUser());
 }
 
 export async function managedGallery(id: string) {
@@ -106,10 +106,7 @@ export async function sharedGallery(id: string, key?: string) {
       return;
   } else if (invitation(gallery) !== secret) return;
   const owner = await getDb().query.photographers.findFirst({
-    where: and(
-      eq(photographers.userId, gallery.photographerId),
-      eq(photographers.enabled, true),
-    ),
+    where: and(eq(photographers.userId, gallery.photographerId), activeStudio),
   });
   if (
     owner &&
@@ -153,7 +150,15 @@ export async function publicStudio() {
   const slug = host.slice(0, -root.length - 1);
   if (!/^[a-z][a-z0-9-]{1,28}[a-z0-9]$/.test(slug)) return;
   return getDb().query.photographers.findFirst({
-    columns: { name: true, accent: true, logo: true },
-    where: and(eq(photographers.slug, slug), eq(photographers.enabled, true)),
+    columns: {
+      name: true,
+      accent: true,
+      background: true,
+      typography: true,
+      tagline: true,
+      website: true,
+      logo: true,
+    },
+    where: and(eq(photographers.slug, slug), activeStudio),
   });
 }

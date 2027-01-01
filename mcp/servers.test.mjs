@@ -150,7 +150,11 @@ test("discovery and direct calls stay on the correct server, and CI detects drif
     recursive: true,
   })
     .filter((p) => p.endsWith("/page.tsx") && !p.includes("[...missing]"))
-    .map((p) => p.replace(/^\[locale\]\//, "").replace(/\/?page\.tsx$/, ""));
+    .map((p) =>
+      p
+        .replace(/^(?:\([^)]+\)\/)*\[locale\]\//, "")
+        .replace(/\/?page\.tsx$/, ""),
+    );
   const clients = {
     customer: await connect(t, customerServer({ db })),
     professionals: await connect(
@@ -446,11 +450,11 @@ test("an invalid grant or a change during the read withholds private data", asyn
       { ...valid, scopes: [] },
       {
         ...valid,
-        user: { id: "unapproved", role: "customer", verified: true },
+        user: { id: "unapproved", roles: ["customer"], verified: true },
       },
       {
         ...valid,
-        user: { id: "professionals", role: "customer", verified: false },
+        user: { id: "professionals", roles: ["customer"], verified: false },
       },
     ]) {
       resolve = () => grant;
@@ -460,7 +464,10 @@ test("an invalid grant or a change during the read withholds private data", asyn
       null,
       { ...valid, connectionId: "changed" },
       { ...valid, user: { ...valid.user, id: "other" } },
-      { ...valid, user: { ...valid.user, role: "customer", verified: false } },
+      {
+        ...valid,
+        user: { ...valid.user, roles: ["customer"], verified: false },
+      },
     ]) {
       let checks = 0;
       resolve = () => (++checks === 1 ? valid : replacement);
@@ -490,7 +497,9 @@ test("gallery pages are bounded and access ends when approval is withdrawn mid-r
   const connection = async () => {
     if (revoke && ++checks === 2) {
       await db.$client
-        .prepare("UPDATE photographer SET enabled=0 WHERE userId='other'")
+        .prepare(
+          "UPDATE user SET roles=json_array('customer') WHERE id='other'",
+        )
         .run();
     }
     return grant;

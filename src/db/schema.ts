@@ -1,3 +1,5 @@
+import { fonts } from "../studios/fonts.ts";
+import type { AccountRole } from "@/lib/acl";
 import { sequence } from "../shop/sequence.ts";
 import type { Reply, RequestItem } from "@/shop/corrections/compare";
 import type { MaterialRule, MaterialRecord } from "@/shop/materials";
@@ -42,14 +44,16 @@ const timestamps = () => ({
 const translatedColumn = () =>
   json().$type<Record<Locales, string>>().notNull().default({ en: "", sk: "" });
 
-const roles = ["customer", "admin"] as const;
+const legacyRoles = ["customer", "admin"] as const;
 const productStatuses = ["active", "draft"] as const;
 export const users = sqliteTable(
   "user",
   {
     id: id(),
     name: text(),
-    role: text({ enum: roles }).notNull().default("customer"),
+    roles: json().$type<AccountRole[]>(),
+    // Pre-0025 storage only. Authorization uses roles exclusively.
+    role: text({ enum: legacyRoles }).notNull().default("customer"),
     company: text(),
     companyId: text(),
     taxId: text(),
@@ -452,10 +456,15 @@ export const photographers = sqliteTable("photographer", {
   userId: text()
     .primaryKey()
     .references(() => users.id),
+  // Retained for the one-time backfill. This profile confers no permissions.
   enabled: integer({ mode: "boolean" }).notNull().default(false),
   slug: text().unique(),
   name: text(),
   accent: text(),
+  background: text(),
+  typography: text({ enum: fonts }),
+  tagline: text(),
+  website: text(),
   logo: text(),
 });
 
