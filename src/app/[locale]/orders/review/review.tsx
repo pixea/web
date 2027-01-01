@@ -493,12 +493,12 @@ export default function Review({
           ) : decision ? (
             <>
               {decision === true ? (
-                <Status tone="ok" className="justify-self-start">
+                <Status tone="ok">
                   {sk ? "Fotka je v poriadku" : "The photo is fine"}
                 </Status>
               ) : (
                 <>
-                  <Status tone="info" className="justify-self-start">
+                  <Status tone="info">
                     {sk ? "Požiadame o opravu" : "We’ll ask for a correction"}
                   </Status>
                   <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">

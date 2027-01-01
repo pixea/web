@@ -50,6 +50,7 @@
 }
 
 .status {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   font-size: 0.9375rem;
