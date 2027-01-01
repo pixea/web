@@ -26,6 +26,30 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.8.0",
+    date: "2027-01-01",
+    changes: [
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Výroba ukazuje, čo treba vytlačiť. Jedným tlačidlom stiahnete fotky a začnete, druhým označíte položku za hotovú. Keď je hotové všetko, objednávka sa sama presunie na odoslanie.",
+        en: "Production shows what needs printing. One button downloads the photos and starts an item, another marks it as done. Once everything is done, the order moves to dispatch on its own.",
+      },
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Chybný výtlačok nahlásite vo Výrobe. Objednávka počká, kým ho nevytlačíte znova.",
+        en: "Report a spoiled print in Production. The order waits until you print it again.",
+      },
+      {
+        area: "orders",
+        kind: "fixed",
+        sk: "Výroba sťahuje fotky, ktoré zákazník opravil, nie pôvodné.",
+        en: "Production downloads the photos the customer corrected instead of the original ones.",
+      },
+    ],
+  },
+  {
     version: "0.7.0",
     date: "2027-01-01",
     changes: [

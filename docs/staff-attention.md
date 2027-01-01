@@ -27,13 +27,21 @@ The page never sends mail, restarts a job or changes a balance. Use the linked o
 
 Decisions stay in the browser until the order is finished. Another device starts from the beginning. Marked photos go out as one correction request. Otherwise the order moves to production with the usual five-minute undo.
 
+## Production
+
+**Výroba** (`/orders/production`) lists every item of the orders in production. An item is waiting, being printed or done, kept in `printJob`. Starting it checks that all originals exist and downloads them in one ZIP. If the customer sent corrections, the ZIP holds the corrected photos, and prints started before the correction no longer count.
+
+Finishing the last item moves the order to **Ready for dispatch** with the usual five-minute undo. A spoiled print (`misprint`) keeps the order back until it is printed again. It can also be reported after the order has moved on. Unpaid transfers need an extra click, and an order with an open correction cannot be started.
+
+Material still to be used adds up the estimates of the unfinished items. There is no stock yet, so the page cannot say whether the material will last.
+
 ## Status changes and emails
 
 A new status asks for confirmation. Its email waits five minutes, so staff can undo the change or send the email right away. The email leaves on time while the order is open in a browser. Otherwise the five-minute mail recovery picks it up. Once the email has left, the change can no longer be undone. Changes made through the staff MCP server send their email immediately.
 
 **Messages → To send** lists every email that has not left yet, with its recipient and the reason it waits. Persistent dev and branch previews never send, so everything there stays in the queue and the page says so.
 
-In the side panel only **Problems** has a red badge. Orders to check, messages to answer and reviews to decide on show a plain number.
+In the side panel only **Problems** has a red badge. Orders to check, orders in production, messages to answer and reviews to decide on show a plain number.
 
 Each verified administrator can switch on **Shop alerts** under My account. They then get a blind copy of every email Pixea sends to `PIXEA_STAFF_EMAIL`, such as new orders and customer messages.
 

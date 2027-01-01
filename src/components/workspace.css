@@ -1,6 +1,8 @@
 /* The shared look of the admin and the studio. See workspace-ui.tsx. The text
    pairs are listed in contrast.ts and have to reach 7:1. */
 :root {
+  --busy: #85103c;
+  --busy-tint: #ffe3ec;
   --warn: #7d2c00;
   --warn-tint: #ffe8dc;
   --task: #eef3ff;
@@ -11,6 +13,8 @@
   --note-line: #efe0a6;
 }
 .dark {
+  --busy: #ffb8cd;
+  --busy-tint: #3f1023;
   --warn: #ffc4a3;
   --warn-tint: #3d1f10;
   --task: #141d33;
@@ -61,13 +65,22 @@
 .status[data-tone="ok"] {
   color: var(--ok);
 }
-.status:is([data-tone="info"], [data-tone="warn"], [data-tone="danger"]) {
+.status:is(
+  [data-tone="info"],
+  [data-tone="busy"],
+  [data-tone="warn"],
+  [data-tone="danger"]
+) {
   padding-inline: 0.625rem;
   border-radius: 999px;
 }
 .status[data-tone="info"] {
   background: var(--tint);
   color: var(--link);
+}
+.status[data-tone="busy"] {
+  background: var(--busy-tint);
+  color: var(--busy);
 }
 .status[data-tone="warn"] {
   background: var(--warn-tint);

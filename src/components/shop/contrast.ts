@@ -16,6 +16,7 @@ export const pairs = [
 
 /** The pairs the admin and the studio add, see workspace.css. */
 export const workspacePairs = [
+  ["busy", "busy-tint"],
   ["warn", "page"],
   ["warn", "warn-tint"],
   ["link", "tint"],

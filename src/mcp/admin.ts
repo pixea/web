@@ -52,6 +52,16 @@ import {
   resolveThrough,
   setHold,
 } from "@/shop/fulfilment";
+import {
+  finishPrinting,
+  finishReprint,
+  movePrinted,
+  reopenPrinting,
+  reportSpoiled,
+  startPrinting,
+} from "@/shop/print-progress";
+import { archiveUrl } from "@/shop/print-archive";
+import { printOrder, printQueue } from "@/shop/print-queue";
 import { monthly, saved, editions } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
 import { groupAttention } from "@/shop/attention";
@@ -429,6 +439,90 @@ export const adminTools = [
       advanceJob(a.orderId, a.revision, a.status, a.note ?? "", {
         messageId: c.operationId,
       }),
+    confirm,
+  ),
+  tool(
+    "production_queue",
+    "Orders in production with each item's state (waiting, printing, done), copies, holds and spoiled prints. Downloads contain the corrected photos if the customer sent any.",
+    { page },
+    "read",
+    async ({ page }, c) => {
+      const size = 20;
+      // Nothing finished counts as recent here, only what is still open.
+      const all = await printQueue(db(), Date.now());
+      return {
+        orders: all.slice((page - 1) * size, page * size).map((o) => ({
+          orderId: o.id,
+          reference: o.reference,
+          status: o.status,
+          revision: o.revision,
+          since: o.since,
+          hold: o.hold ?? null,
+          corrected: o.corrected,
+          misprints: o.misprints,
+          items: o.jobs.map(({ itemId, line, state, finished }) => ({
+            itemId,
+            state,
+            finished,
+            product: line.name[c.locale],
+            options: line.options[c.locale],
+            dimensions: line.item.size.dimensions,
+            quantity: line.quantity,
+            comment: line.item.comment,
+            photos: line.item.files.items.length,
+            download:
+              c.origin + archiveUrl([{ orderId: o.id, itemId }], c.locale),
+          })),
+        })),
+        nextPage: all.length > page * size ? page + 1 : null,
+      };
+    },
+  ),
+  tool(
+    "update_production",
+    "Start, finish or reopen an item in production, report a spoiled print, mark it reprinted, or move a fully printed order on. Finishing the last item marks the order ready for dispatch and emails the customer right away.",
+    {
+      ...order,
+      operation: z.enum([
+        "start",
+        "finish",
+        "reopen",
+        "report_misprint",
+        "reprinted",
+        "move",
+      ]),
+      itemId: id.optional().describe("For start, finish, reopen and report"),
+      misprintId: id.optional().describe("For reprinted"),
+      photoId: id.optional().describe("One photo of the item. All if omitted"),
+      copies: z.number().int().min(1).max(999).optional(),
+      reason: z.string().max(200).optional(),
+    },
+    "review",
+    async (a, c) => {
+      const { orderId } = a;
+      if (a.operation === "move") return movePrinted(orderId, false);
+      if (a.operation === "reprinted") {
+        const known = (await printOrder(db(), orderId))?.misprints;
+        if (!a.misprintId || !known?.some((m) => m.id === a.misprintId))
+          return false;
+        return finishReprint(a.misprintId, false);
+      }
+      if (!a.itemId) return false;
+      const key = { orderId, itemId: a.itemId };
+      if (a.operation === "finish") return finishPrinting(key, false);
+      if (a.operation === "reopen") return reopenPrinting(key);
+      if (a.operation === "report_misprint")
+        return reportSpoiled({
+          ...key,
+          photo: a.photoId ?? null,
+          copies: a.copies ?? 1,
+          reason: a.reason ?? "",
+        });
+      const started = await startPrinting([key], c.locale);
+      if ("error" in started)
+        throw new Problem("Could not start: " + started.error);
+      return { download: c.origin + started.url };
+    },
     confirm,
   ),
   tool(

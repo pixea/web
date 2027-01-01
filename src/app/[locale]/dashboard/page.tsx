@@ -104,7 +104,9 @@ export default async function DashboardPage() {
               href={
                 stage === "new"
                   ? "/orders/review"
-                  : { pathname: "/orders", query: { stage } }
+                  : stage === "processed"
+                    ? "/orders/production"
+                    : { pathname: "/orders", query: { stage } }
               }
               prefetch={false}
               className="panel flex h-full flex-col justify-between gap-2 !p-4 hover:bg-[var(--tint)] sm:!p-5"

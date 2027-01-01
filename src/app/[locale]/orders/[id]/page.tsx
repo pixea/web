@@ -166,6 +166,13 @@ export default async function OrderPage({
         }
       >
         {!corrections.length && archive}
+        {order.status === "processed" && (
+          <Action asChild>
+            <Link prefetch={false} href="/orders/production">
+              {sk ? "Otvoriť výrobu" : "Open production"}
+            </Link>
+          </Action>
+        )}
         {reviewing && (
           <Action kind="main" asChild>
             <Link

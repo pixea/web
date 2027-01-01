@@ -53,12 +53,12 @@ export function IconAction({
 }
 
 /** The state of a thing. It gets a filled colour only when somebody has to
- *  act. Everything else is quiet text. */
+ *  act, or `busy` while work is under way. Everything else is quiet text. */
 export function Status({
   tone = "quiet",
   children,
 }: {
-  tone?: "quiet" | "ok" | "info" | "warn" | "danger";
+  tone?: "quiet" | "ok" | "info" | "busy" | "warn" | "danger";
   children: ReactNode;
 }) {
   return (

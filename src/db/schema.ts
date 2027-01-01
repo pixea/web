@@ -476,6 +476,42 @@ export const staffAlerts = sqliteTable("staffAlert", {
   created: text().notNull().default(now),
 });
 
+/** How far printing of one line of an order is. No row means not started. */
+export const printJobs = sqliteTable(
+  "printJob",
+  {
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    itemId: text().notNull(),
+    started: text().notNull(),
+    finished: text(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orderId, table.itemId] }),
+    index("print_jobs_by_finished").on(table.finished),
+  ],
+);
+
+/** A spoiled print that has to be made again. */
+export const misprints = sqliteTable(
+  "misprint",
+  {
+    id: id(),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    itemId: text().notNull(),
+    /** The id of one photo, or nothing for the whole line. */
+    photo: text(),
+    copies: integer().notNull(),
+    reason: text().notNull(),
+    created: text().notNull(),
+    finished: text(),
+  },
+  (table) => [index("misprints_by_finished").on(table.finished, table.orderId)],
+);
+
 export const galleries = sqliteTable(
   "gallery",
   {

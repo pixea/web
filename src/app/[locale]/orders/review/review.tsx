@@ -26,6 +26,7 @@ import { requestCorrection } from "@/shop/corrections/actions";
 import type { Concern } from "@/shop/photo-review";
 import { update } from "@/shop/production";
 import type { Crop } from "@/utils/photo-fit";
+import { plural } from "@/utils/plural";
 import { useDecisions, type Decision } from "./decisions";
 import Viewer from "./viewer";
 
@@ -51,12 +52,8 @@ export type ReviewPhoto = {
   details: ReactNode;
 };
 
-const plural = (n: number, one: string, few: string, many: string) =>
-  `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
 const photosText = (n: number, sk: boolean) =>
-  sk
-    ? plural(n, "fotka", "fotky", "fotiek")
-    : `${n} ${n === 1 ? "photo" : "photos"}`;
+  sk ? plural(n, "fotka", "fotky", "fotiek") : plural(n, "photo", "photos");
 
 /** What we suggest to write, in the customer's language. */
 function suggestion(photo: ReviewPhoto, sk: boolean) {

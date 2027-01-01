@@ -48,6 +48,7 @@ Refresh tools in the client after updating dev. The SDK on dev advertises 54 Adm
 
 ## Web-only behaviour
 
+- Staff use `production_queue` to see what is left to print and `update_production` to start, finish or reopen an item, report a spoiled print or mark it reprinted. The [same rules](../src/shop/print-queue.ts) apply on the website. Finishing the last item moves the order to dispatch and emails the customer immediately.
 - On the website a new order status waits five minutes before its email leaves, so staff can undo it. Both use [the same fulfilment operation](../src/shop/fulfilment.ts). `update_order` is already approved on Pixea, so its email leaves immediately and has no undo. There is no tool to undo or release a change made on the website.
 - An administrator switches their own [shop alerts](../src/shop/staff-alerts.ts) on or off under My account. There is no tool for this.
 

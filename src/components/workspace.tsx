@@ -13,6 +13,7 @@ import {
   GiftIcon,
   HomeIcon,
   MagnifyingGlassIcon,
+  PrinterIcon,
   PhotoIcon,
   ShoppingBagIcon,
   Squares2X2Icon,
@@ -45,6 +46,7 @@ const items = {
   orders: { href: "/orders", icon: ShoppingBagIcon },
   attention: { href: "/orders/attention", icon: ExclamationCircleIcon },
   review: { href: "/orders/review", icon: MagnifyingGlassIcon },
+  production: { href: "/orders/production", icon: PrinterIcon },
   messages: { href: "/orders/messages", icon: EnvelopeIcon },
   feedback: { href: "/orders/feedback", icon: ChatBubbleBottomCenterTextIcon },
   products: { href: "/products", icon: Squares2X2Icon },
@@ -62,7 +64,10 @@ type Item = keyof typeof items;
 const groups: Record<Area, { title?: string; items: Item[] }[]> = {
   admin: [
     { items: ["dashboard", "attention"] },
-    { title: "work", items: ["orders", "review", "messages", "feedback"] },
+    {
+      title: "work",
+      items: ["orders", "review", "production", "messages", "feedback"],
+    },
     { title: "store", items: ["products", "users", "rewards", "shop"] },
     { title: "finance", items: ["accounting", "margin"] },
   ],
@@ -76,6 +81,7 @@ const quick: Record<Area, Item[]> = {
 /** A step of the work on an order has a colour of its own. */
 const steps: Partial<Record<Item, string>> = {
   review: "bg-[var(--action)] text-[var(--on-action)]",
+  production: "bg-[var(--brand-pink)] text-white",
 };
 const home = { admin: "/dashboard", studio: "/gallery/manage" } as const;
 
@@ -148,6 +154,7 @@ function Count({
   const value =
     name === "attention" ||
     name === "review" ||
+    name === "production" ||
     name === "messages" ||
     name === "feedback"
       ? counts[name]
