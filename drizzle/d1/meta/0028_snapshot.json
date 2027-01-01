@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "184f5d49-e23e-4cc1-9af4-cb8f3b8e07ca",
-  "prevId": "353fa08a-0626-459b-b684-ee783ac0b714",
+  "id": "353fa08a-0626-459b-b684-ee783ac0b714",
+  "prevId": "be532032-f9b5-4c7a-abe2-b44faaaf5769",
   "tables": {
     "account": {
       "name": "account",
@@ -2208,95 +2208,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "misprint": {
-      "name": "misprint",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "orderId": {
-          "name": "orderId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "itemId": {
-          "name": "itemId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "photo": {
-          "name": "photo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "copies": {
-          "name": "copies",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created": {
-          "name": "created",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "finished": {
-          "name": "finished",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "misprints_by_finished": {
-          "name": "misprints_by_finished",
-          "columns": [
-            "finished",
-            "orderId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "misprint_orderId_order_id_fk": {
-          "name": "misprint_orderId_order_id_fk",
-          "tableFrom": "misprint",
-          "tableTo": "order",
-          "columnsFrom": [
-            "orderId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "order": {
       "name": "order",
       "columns": {
@@ -3161,14 +3072,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "enabled": {
-          "name": "enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "slug": {
           "name": "slug",
           "type": "text",
@@ -3251,74 +3154,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "printJob": {
-      "name": "printJob",
-      "columns": {
-        "orderId": {
-          "name": "orderId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "itemId": {
-          "name": "itemId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "started": {
-          "name": "started",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "finished": {
-          "name": "finished",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "print_jobs_by_finished": {
-          "name": "print_jobs_by_finished",
-          "columns": [
-            "finished"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "printJob_orderId_order_id_fk": {
-          "name": "printJob_orderId_order_id_fk",
-          "tableFrom": "printJob",
-          "tableTo": "order",
-          "columnsFrom": [
-            "orderId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "printJob_orderId_itemId_pk": {
-          "columns": [
-            "orderId",
-            "itemId"
-          ],
-          "name": "printJob_orderId_itemId_pk"
-        }
-      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

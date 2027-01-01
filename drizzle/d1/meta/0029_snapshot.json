@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e16d6ecc-ae8f-4e02-88ac-945ef2d182d6",
-  "prevId": "184f5d49-e23e-4cc1-9af4-cb8f3b8e07ca",
+  "id": "184f5d49-e23e-4cc1-9af4-cb8f3b8e07ca",
+  "prevId": "353fa08a-0626-459b-b684-ee783ac0b714",
   "tables": {
     "account": {
       "name": "account",
@@ -3151,51 +3151,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "parcel": {
-      "name": "parcel",
-      "columns": {
-        "orderId": {
-          "name": "orderId",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "packed": {
-          "name": "packed",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tracking": {
-          "name": "tracking",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "parcel_orderId_order_id_fk": {
-          "name": "parcel_orderId_order_id_fk",
-          "tableFrom": "parcel",
-          "tableTo": "order",
-          "columnsFrom": [
-            "orderId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "photographer": {
       "name": "photographer",
       "columns": {
@@ -3205,14 +3160,6 @@
           "primaryKey": true,
           "notNull": true,
           "autoincrement": false
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "slug": {
           "name": "slug",

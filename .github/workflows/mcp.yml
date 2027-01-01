@@ -19,4 +19,5 @@ jobs:
             mcp/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix mcp --ignore-scripts
+      - run: node --test tests/account-roles.test.mjs
       - run: npm test --prefix mcp

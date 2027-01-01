@@ -427,13 +427,13 @@ test("home previews separate products without a size comparison", async (t) => {
       "/en",
       ["Glossy photo", "Matte photo"],
       "Products and sizes",
-      "Three steps and you’re done",
+      "How it works",
     ],
     [
       "/sk",
       ["Lesklá fotka", "Matná fotka"],
       "Rôzne produkty a rozmery",
-      "Tri kroky a hotovo",
+      "Ako to funguje",
     ],
   ]) {
     const page = await browser.newPage();

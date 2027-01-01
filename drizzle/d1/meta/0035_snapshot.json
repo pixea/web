@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8ef4989f-87d5-497a-8b94-0041b9cdbc01",
-  "prevId": "d316fb88-373d-4411-9039-0e689c589e86",
+  "id": "d316fb88-373d-4411-9039-0e689c589e86",
+  "prevId": "0af96e2c-a6e9-47af-97d9-17a2c6941aeb",
   "tables": {
     "accountingReport": {
       "name": "accountingReport",
@@ -1163,43 +1163,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "client": {
-          "name": "client",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "allowDownload": {
-          "name": "allowDownload",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "allowPrint": {
-          "name": "allowPrint",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "opened": {
-          "name": "opened",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "downloaded": {
-          "name": "downloaded",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -1277,13 +1240,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "section": {
-          "name": "section",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -1392,81 +1348,6 @@
           "name": "galleryRecipient_galleryId_userId_pk"
         }
       },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "gallerySelection": {
-      "name": "gallerySelection",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "galleryId": {
-          "name": "galleryId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "photos": {
-          "name": "photos",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "sent": {
-          "name": "sent",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "seen": {
-          "name": "seen",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "selection_by_gallery": {
-          "name": "selection_by_gallery",
-          "columns": [
-            "galleryId",
-            "sent"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "gallerySelection_galleryId_gallery_id_fk": {
-          "name": "gallerySelection_galleryId_gallery_id_fk",
-          "tableFrom": "gallerySelection",
-          "tableTo": "gallery",
-          "columnsFrom": [
-            "galleryId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -3330,14 +3211,6 @@
           "primaryKey": true,
           "notNull": true,
           "autoincrement": false
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "slug": {
           "name": "slug",
