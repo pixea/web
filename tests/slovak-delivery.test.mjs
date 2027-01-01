@@ -151,3 +151,40 @@ test("operator check validates fresh feeds and credentials without registering a
     { state: "valid", branches: 1, boxes: 1 },
   );
 });
+
+test("the deployed Worker runtime accepts Packeta requests and refuses redirects", async (t) => {
+  const { Miniflare, convertV4MiniflareOptions, Response } =
+    await import("miniflare");
+  const { build } = await import("esbuild");
+  const { readFileSync } = await import("node:fs");
+  const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
+  const bundle = await build({
+    stdin: {
+      contents: `import {packetaPoints} from "./src/shop/packeta.ts";
+ export default {async fetch(){return Response.json(await packetaPoints("synthetic"))}}`,
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    format: "esm",
+    write: false,
+  });
+  const urls = [];
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: bundle.outputFiles[0].text,
+      compatibilityDate: config.compatibility_date,
+      compatibilityFlags: config.compatibility_flags,
+      outboundService: async (request) => {
+        urls.push(request.url);
+        return request.url.includes("/box/")
+          ? Response.redirect("https://redirect.invalid/")
+          : Response.json([{ ...point, country: "SK" }]);
+      },
+    }),
+  );
+  t.after(() => mf.dispose());
+  const response = await mf.dispatchFetch("https://test.invalid/");
+  assert.equal((await response.json()).length, 1);
+  assert.equal(urls.length, 2);
+});
