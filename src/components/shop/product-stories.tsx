@@ -12,9 +12,7 @@ export function ProductStories({ products }: { products: Tile[] }) {
   const t = useTranslations("Range");
   const magnets = products.find(({ name }) => /magnet/i.test(name));
   const stories = featured.flatMap((image) =>
-    products
-      .filter((p) => p !== magnets && p.image === image && p.sizes?.length)
-      .slice(0, 1),
+    products.filter((p) => p !== magnets && p.image === image).slice(0, 1),
   );
   const prints = stories.find(({ image }) => image === "/products/photo.jpg");
   const rest = products.filter(
@@ -36,7 +34,6 @@ export function ProductStories({ products }: { products: Tile[] }) {
               id: "pixea-photo-magnets",
               name: t("magnets"),
               description: t("magnetText"),
-              sizes: prints.sizes,
               image: prints.image,
               href: "/contact",
             }}

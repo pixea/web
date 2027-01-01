@@ -2,7 +2,7 @@
 
 import { HomeView } from "@/components/shop/home-view";
 import type { ShopDetails } from "@/lib/shop-details";
-import { products, sizes } from "../sample";
+import { products } from "../sample";
 import { useCopy, useDesign } from "../state";
 
 export default function HomeScreen({ details }: { details: ShopDetails }) {
@@ -14,7 +14,6 @@ export default function HomeScreen({ details }: { details: ShopDetails }) {
       start="/design/photos"
       products={products.map(({ id, image, prices }) => ({
         id,
-        sizes,
         image,
         name: t.products[id][0],
         description: t.products[id][1],

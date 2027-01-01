@@ -1,5 +1,4 @@
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { toSize } from "@/components/shop/print";
 import type { Tile } from "@/components/shop/product-tiles";
 import type { Locales } from "@/i18n/locales";
 import { getCatalog, productImage, productLink } from "@/lib/catalog";
@@ -29,7 +28,6 @@ export async function getTiles(): Promise<Tile[]> {
   return Promise.all(
     (await getCatalog()).map(async (product) => ({
       id: product.id,
-      sizes: product.size.options.map(({ dimensions }) => toSize(dimensions)),
       name: product.name[locale],
       description: product.description[locale]?.trim() || undefined,
       image: productImage(product.image),

@@ -47,13 +47,14 @@ export function ProductView({
   const shop = useTranslations("Shop");
   const home = useTranslations("Home");
   const locale = useLocale();
-  const material = materialOf(image);
+  const material = materialOf(image, name);
+  const example = material === "magnet" ? "/design/dog.jpg" : butterfly;
   // Only these pictures show a material up close, so only they get its show.
   const closeUp = closeUps.some((file) => image?.endsWith(`/${file}.jpg`));
   const visibleOptions = options.filter((option) => {
     if (
       !closeUp ||
-      material !== "paper" ||
+      (material !== "paper" && material !== "magnet") ||
       !/^(finish|povrch)$/i.test(option.name.trim())
     )
       return true;
@@ -66,7 +67,7 @@ export function ProductView({
       finishes.some((name) => /^(glossy|gloss|lesk|lesklý|lesklá)$/.test(name))
     );
   });
-  const custom = !!image && !closeUp;
+  const custom = !!image && !closeUp && material !== "magnet";
   const sorted = [...sizes].sort((a, b) => a.short * a.long - b.short * b.long);
   const middle = sorted[Math.floor(sorted.length / 2)];
   // The print has the shape of a size people can really order.
@@ -101,7 +102,7 @@ export function ProductView({
       <article className="product-hero">
         <Photo
           aria-hidden
-          src={custom ? image : butterfly}
+          src={custom ? image : example}
           alt=""
           sizes="64px"
           skeleton={false}
@@ -149,13 +150,18 @@ export function ProductView({
                 </div>
               </>
             )}
-            {print(custom ? image : butterfly, custom ? name : t("example"))}
+            {print(custom ? image : example, custom ? name : t("example"))}
           </div>
         </TurnPrint>
       </article>
 
       <div className="product-body">
-        <MaterialShow material={closeUp ? material : undefined} image={image} />
+        {material !== "magnet" && (
+          <MaterialShow
+            material={closeUp ? material : undefined}
+            image={image}
+          />
+        )}
 
         {sorted.length > 0 && (
           <section className="reveal">

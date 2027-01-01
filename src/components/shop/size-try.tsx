@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { printed, quality, sizeLabel, type Size } from "./print";
 import { PrintRoom } from "./print-room";
 
-const example = { src: "/design/butterfly.jpg", width: 2040, height: 1360 };
+const butterfly = { src: "/design/butterfly.jpg", width: 2040, height: 1360 };
+const dog = { src: "/design/dog.jpg", width: 1100, height: 733 };
 
 /** Any photo at its real printed size. The visitor's own never leaves the
  *  device: it is only shown from memory. */
@@ -23,6 +24,7 @@ export function SizeTry({
   const input = useRef<HTMLInputElement>(null);
   const status = useId();
   const [picked, setPicked] = useState<string>();
+  const example = material === "magnet" ? dog : butterfly;
   const [photo, setPhoto] = useState(example);
   const [failed, setFailed] = useState(false);
   const shown =

@@ -137,7 +137,7 @@
   }
 }
 
-/* Sizes share one scale within each product. */
+/* Separate product previews. Scale comparisons live on the product pages. */
 .range {
   display: grid;
   overflow: clip;
@@ -156,38 +156,52 @@
   min-width: 0;
   container-type: inline-size;
 }
-/* --u is one centimetre. It fits the widest screen and keeps labels apart. */
+/* Keep the edge visible even without a pointer. */
 .range-prints {
-  --u: min(
-    (100cqw - var(--small) * 3.1rem - var(--count) * 0.5rem) / var(--across),
-    21rem / var(--tallest)
-  );
   display: flex;
-  align-items: flex-end;
-  justify-content: space-evenly;
-  gap: 0.5rem;
-  padding-top: 1rem;
-}
-.range-prints > li {
-  display: grid;
-  min-width: 3.1rem;
-  justify-items: center;
-  gap: 1.25rem;
-  text-align: center;
-  /* Each print has its own space, stacked so no shadow falls on a label. */
-  z-index: calc(var(--count) - var(--i));
-  perspective: 1100px;
-}
-.range-prints > li > :last-child {
-  position: relative;
-  z-index: 1;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  padding: clamp(1.75rem, 6cqw, 3rem) 0;
 }
 .range-prints .p3 {
-  --round: clamp(1.5px, var(--u) * 1.4, 7px);
-  width: calc(var(--u) * var(--short));
-  height: calc(var(--u) * var(--long));
-  transform: rotateY(calc(-22deg + var(--px) * 16deg))
-    rotateX(calc(4deg - var(--py) * 5deg));
+  flex: 0 0 31%;
+  aspect-ratio: 3 / 4;
+  transform: perspective(950px) rotateY(calc(-26deg + var(--px) * 14deg))
+    rotateX(calc(5deg - var(--py) * 6deg)) rotateZ(var(--angle, 0deg));
+}
+.range-prints .p3:first-child {
+  --angle: -7deg;
+  margin-right: -2%;
+}
+.range-prints .p3:nth-child(2) {
+  flex-basis: 36%;
+  z-index: 1;
+  translate: 0 -4%;
+}
+.range-prints .p3:last-child {
+  --angle: 7deg;
+  margin-left: -2%;
+}
+.range-prints .p3[data-material="canvas"] {
+  --depth: clamp(7px, 2cqw, 14px);
+}
+.range-prints .p3[data-material="panel"] {
+  --depth: clamp(4px, 1.3cqw, 9px);
+}
+.range-prints .p3[data-material="magnet"] {
+  --depth: clamp(4px, 1cqw, 7px);
+  aspect-ratio: 1;
+}
+.range-prints .p3[data-material="magnet"] .p3-shadow::before {
+  box-shadow: 0 0.6rem 1rem #0b102090;
+}
+.range[data-kind="panel"] .p3:nth-child(2) {
+  aspect-ratio: 4 / 3;
+  flex-basis: 45%;
+}
+.range[data-kind="panel"] .p3:not(:nth-child(2)) {
+  flex-basis: 27%;
 }
 @media (min-width: 900px) {
   .range {
@@ -197,18 +211,6 @@
     padding: 2.5rem;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .range-prints .p3 {
-    animation: turn-in 0.6s calc(var(--i) * 60ms)
-      cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
-  }
-}
-@keyframes turn-in {
-  from {
-    transform: rotateY(-88deg);
-  }
-}
-
 .size-try {
   display: grid;
   gap: 1rem;

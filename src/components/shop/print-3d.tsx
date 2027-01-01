@@ -2,16 +2,18 @@ import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { Photo } from "./photo";
 
-export type Material = "paper" | "canvas" | "panel";
+export type Material = "paper" | "canvas" | "panel" | "magnet";
 export type Finish = "glossy" | "matte";
 
-/** What the product's catalogue picture shows it is made of. */
-export const materialOf = (image: string | null): Material =>
-  image?.endsWith("/canvas.jpg")
-    ? "canvas"
-    : image?.endsWith("/panel.jpg")
-      ? "panel"
-      : "paper";
+/** Magnets can share the catalogue image of a paper print. */
+export const materialOf = (image: string | null, name?: string): Material =>
+  name && /magnet/i.test(name)
+    ? "magnet"
+    : image?.endsWith("/canvas.jpg")
+      ? "canvas"
+      : image?.endsWith("/panel.jpg")
+        ? "panel"
+        : "paper";
 
 /** A print with real edges. Canvas is woven, soft and carries the photo around
  *  its sides, a panel shows its board and paper has a white border. Turn it
@@ -43,7 +45,9 @@ export function Print3D({
     <span
       className={cn("p3", className)}
       data-material={material}
-      data-finish={material === "paper" ? finish : undefined}
+      data-finish={
+        material === "paper" || material === "magnet" ? finish : undefined
+      }
       style={style}
     >
       <span aria-hidden className="p3-shadow" />

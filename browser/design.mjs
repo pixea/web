@@ -415,7 +415,7 @@ test("a product turns by dragging, on touch and from the keyboard", async (t) =>
   }
 });
 
-test("home groups the sizes and finishes of each product before the three steps", async (t) => {
+test("home previews separate products without a size comparison", async (t) => {
   const { origin, close } = await startShop({ preview: true });
   t.after(close);
   const browser = await chromium.launch({
@@ -443,20 +443,33 @@ test("home groups the sizes and finishes of each product before the three steps"
     assert.equal(await ranges.count(), 4);
     for (const [i, material] of ["panel", "canvas"].entries()) {
       const row = ranges.nth(i);
-      assert.equal(await row.locator(`[data-material=${material}]`).count(), 4);
+      assert.equal(await row.locator(`[data-material=${material}]`).count(), 3);
       await row.getByRole("button").last().click();
       await row.locator(".range-wall > .photo").waitFor();
     }
     const magnets = ranges.last();
     assert.equal(
-      await magnets.locator("h3").textContent(),
+      await magnets.locator("h2").textContent(),
       path === "/sk" ? "Magnetky" : "Photo magnets",
     );
     assert.doesNotMatch(await magnets.innerText(), /Pripravujeme|Coming soon/);
-    assert.deepEqual(
-      await magnets.locator("li").allTextContents(),
-      await ranges.nth(2).locator("li").allTextContents(),
+    const magnet = magnets.locator('[data-material="magnet"]').first();
+    assert.equal(await magnet.locator(".p3-side").count(), 4);
+    assert.ok(
+      await magnet
+        .locator(".p3-side")
+        .first()
+        .evaluate((el) => el.offsetWidth > 0),
     );
+    assert.equal(
+      await magnet
+        .locator(".p3-front")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(23, 24, 26)",
+    );
+    await magnets.getByRole("button").last().click();
+    assert.equal(await magnet.getAttribute("data-finish"), "matte");
+    assert.equal(await page.locator('#sizes, a[href$="#sizes"]').count(), 0);
     const range = ranges.nth(2);
     for (const [index, look] of looks.entries()) {
       const button = range.getByRole("button", { name: look, exact: true });
@@ -468,18 +481,13 @@ test("home groups the sizes and finishes of each product before the three steps"
           "[data-material=paper][data-finish=matte]",
         ][index],
       );
-      assert.equal(await prints.count(), 4);
-      const [small, large] = [
-        await prints.first().evaluate((el) => el.offsetHeight),
-        await prints.last().evaluate((el) => el.offsetHeight),
-      ];
-      // 15 and 90 cm, at the same scale.
-      assert.ok(Math.abs(large / small - 6) < 0.3, `${large} / ${small}`);
+      assert.equal(await prints.count(), 3);
     }
     const headings = await page
       .getByRole("heading", { level: 2 })
       .allInnerTexts();
-    assert.deepEqual(headings.slice(0, 2), [title, steps]);
+    assert.ok(!headings.includes(title));
+    assert.ok(headings.includes(steps));
     await page.close();
   }
 });
