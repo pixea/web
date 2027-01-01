@@ -146,6 +146,15 @@ test("studio hosts expose a private landing page and embedded gallery ordering",
       shop + (sk ? "/galeria" : "/gallery") + "#" + album + "." + invitation,
     );
     await page.getByText("Private album", { exact: true }).waitFor();
+    const delivery = page.locator("#delivery");
+    assert.equal(await delivery.locator(".btn-main").count(), 1);
+    assert.ok(await delivery.locator("a[download].btn-main").isVisible());
+    const explore = delivery.getByRole("link", {
+      name: sk ? "Pozrieť možnosti tlače" : "Explore prints",
+    });
+    assert.match(await explore.getAttribute("class"), /\bbtn-quiet\b/);
+    await explore.click();
+    await page.waitForURL("**/" + album + "#prints");
     await page.locator("#prints button.btn-main").first().click();
     const frame = page.frameLocator(".gallery-order iframe");
     const review = frame.getByRole("button", {
@@ -171,7 +180,7 @@ test("studio hosts expose a private landing page and embedded gallery ordering",
       .getByRole("button", { name: sk ? "Späť k objednávke" : "Resume order" })
       .click();
     await frame.locator("main input[name=phone]").waitFor();
-    assert.ok(page.url().endsWith(album));
+    assert.ok(new URL(page.url()).pathname.endsWith(album));
     const cookie = (await context.cookies(base)).find(
       (c) => c.name === "cartId",
     );

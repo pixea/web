@@ -255,23 +255,10 @@ export default function View({
           ) : (
             <>
               <div className="mt-5 flex flex-wrap gap-2">
-                {!!products.length && (
-                  <a href="#prints" className="btn btn-main">
-                    {chosen.length
-                      ? sk
-                        ? "Vytlačiť výber"
-                        : "Print favourites"
-                      : sk
-                        ? "Pozrieť možnosti tlače"
-                        : "Explore prints"}
-                  </a>
-                )}
                 {parts.map((part, i) => (
                   <a
                     key={i}
-                    className={
-                      i || products.length ? "btn btn-quiet" : "btn btn-main"
-                    }
+                    className={i ? "btn btn-quiet" : "btn btn-main"}
                     download
                     href={
                       selected.length === 1
@@ -301,6 +288,17 @@ export default function View({
                     {formatFileSize(part.size)}
                   </a>
                 ))}
+                {!!products.length && (
+                  <a href="#prints" className="btn btn-quiet">
+                    {chosen.length
+                      ? sk
+                        ? "Vytlačiť výber"
+                        : "Print favourites"
+                      : sk
+                        ? "Pozrieť možnosti tlače"
+                        : "Explore prints"}
+                  </a>
+                )}
               </div>
               <p className="mt-2 text-sm text-gray-11">
                 {!delivered &&
