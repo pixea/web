@@ -82,8 +82,8 @@ export const saveUserAction = async (
     );
     // Reassigning a role must not revive an old connection or invitation.
     for (const [role, server] of [
-      ["admin", "staff"],
-      ["photographer", "professionals"],
+      ["admin", "admin"],
+      ["photographer", "studio"],
     ] as const) {
       if (!roles.includes(role)) {
         statements.push(

@@ -90,7 +90,7 @@ function entries(file, body) {
 }
 const actual = new Set(files.flatMap((f) => entries(f, source(f))));
 const inventory = Object.fromEntries(
-  ["customer", "professionals", "staff"].map((role) => [
+  ["customer", "studio", "admin"].map((role) => [
     role,
     [
       ...new Set(
@@ -167,7 +167,7 @@ test("a new action on an existing page, missing tools and wrong audiences fail",
     /Unmapped web actions/,
   );
   const missing = structuredClone(actions);
-  delete missing.staff["shop/settings/actions"].saveDetails;
+  delete missing.admin["shop/settings/actions"].saveDetails;
   assert.throws(
     () => check(actual, missing, inventory),
     /Unmapped web actions/,
@@ -176,9 +176,9 @@ test("a new action on an existing page, missing tools and wrong audiences fail",
     () =>
       check(actual, actions, {
         ...inventory,
-        staff: inventory.staff.filter((t) => t !== "save_shop_details"),
+        admin: inventory.admin.filter((t) => t !== "save_shop_details"),
       }),
-    /Missing staff.save_shop_details/,
+    /Missing admin.save_shop_details/,
   );
   assert.throws(
     () =>
@@ -195,7 +195,7 @@ test("a new action on an existing page, missing tools and wrong audiences fail",
   assert.throws(
     () =>
       verifyOperations({
-        professionals: [
+        studio: [
           {
             name: "edit_gallery",
             inputSchema: { properties: { operation: { enum: ["rename"] } } },

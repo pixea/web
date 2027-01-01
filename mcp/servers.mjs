@@ -1,3 +1,4 @@
+import { servers } from "../src/mcp/identity.ts";
 import { toolError as unavailable } from "../src/mcp/outcome.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -27,7 +28,7 @@ const result = (data) => ({
 export function customerServer({ db, loadShipping = shopShipping }) {
   const catalog = (locale) => listPrintProducts(db, locale);
   const server = new McpServer(
-    { name: "pixea-customer", version: "0.2.0" },
+    { ...servers.customer, version: "0.2.0" },
     {
       instructions:
         "Help customers explore Pixea prints and estimate a price. Quotes do not save or submit an order.",
@@ -148,11 +149,10 @@ async function privateRead(connection, audience, scope, read, stillAllowed) {
   }
 }
 
-export function professionalsServer({ db, connection }) {
+export function studioServer({ db, connection }) {
   const server = new McpServer(
     {
-      name: "pixea-professionals",
-      title: "Pixea Professionals",
+      ...servers.studio,
       version: "0.1.0",
     },
     {
@@ -180,7 +180,7 @@ export function professionalsServer({ db, connection }) {
     ({ locale = "en", page }) =>
       privateRead(
         connection,
-        "professionals",
+        "studio",
         "galleries:read",
         async (user) => {
           const list = await listGalleries(db, user, page);
@@ -206,9 +206,9 @@ export function professionalsServer({ db, connection }) {
   return server;
 }
 
-export function staffServer({ db, connection }) {
+export function adminServer({ db, connection }) {
   const server = new McpServer(
-    { name: "pixea-staff", version: "0.2.0" },
+    { ...servers.admin, version: "0.2.0" },
     {
       instructions:
         "Help authorized Pixea staff review the print queue and completed or cancelled orders.",
@@ -235,7 +235,7 @@ export function staffServer({ db, connection }) {
       ({ page, stage }) =>
         privateRead(
           connection,
-          "staff",
+          "admin",
           "orders:read",
           async (user) => {
             const list = await listStaffOrders(db.$client, user, {
