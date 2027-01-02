@@ -58,7 +58,8 @@ const AuthPage = async ({
   if (
     can(session?.user, "backOffice") &&
     tab !== "account" &&
-    tab !== "orders"
+    tab !== "orders" &&
+    tab !== "mcp"
   ) {
     const path = destination(target, locale);
     redirect(

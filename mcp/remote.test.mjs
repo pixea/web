@@ -643,9 +643,9 @@ test(
     if (pageFor) {
       const page = await pageFor("editor", "/en/gallery/manage/" + gallery.id);
       await page.getByRole("heading", { name: "Demo", exact: true }).waitFor();
-      await page.getByText("Rename", { exact: true }).click();
+      await page.getByRole("link", { name: "Sharing", exact: true }).click();
       await page.locator("main input[name=title]").fill("Winter in the Tatras");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("button", { name: "Rename", exact: true }).click();
       await page
         .getByRole("heading", { name: "Winter in the Tatras" })
         .waitFor();

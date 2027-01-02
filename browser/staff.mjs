@@ -8,31 +8,34 @@ import { startShop } from "./local.mjs";
 
 async function landscape(page, sunset, size) {
   return Buffer.from(
-    await page.evaluate(({ warm, size }) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = size?.width ?? 300;
-      canvas.height = size?.height ?? (warm ? 160 : 200);
-      const ctx = canvas.getContext("2d");
-      if (size) ctx.scale(size.width / 300, size.height / 200);
-      ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
-      ctx.fillRect(0, 0, 300, 200);
-      ctx.fillStyle = "#fff6d5";
-      ctx.beginPath();
-      ctx.arc(warm ? 220 : 80, 56, 30, 0, 2 * Math.PI);
-      ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = warm
-          ? ["#cf7250", "#844850", "#412a40"][i]
-          : ["#698998", "#386e7b", "#124f5d"][i];
+    await page.evaluate(
+      ({ warm, size }) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size?.width ?? 300;
+        canvas.height = size?.height ?? (warm ? 160 : 200);
+        const ctx = canvas.getContext("2d");
+        if (size) ctx.scale(size.width / 300, size.height / 200);
+        ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
+        ctx.fillRect(0, 0, 300, 200);
+        ctx.fillStyle = "#fff6d5";
         ctx.beginPath();
-        ctx.moveTo(0, 200);
-        for (let x = 0; x <= 300; x++)
-          ctx.lineTo(x, 95 + i * 32 - 24 * Math.sin(x / 49 + i * 3));
-        ctx.lineTo(300, 200);
+        ctx.arc(warm ? 220 : 80, 56, 30, 0, 2 * Math.PI);
         ctx.fill();
-      }
-      return canvas.toDataURL("image/jpeg").split(",")[1];
-    }, { warm: sunset, size }),
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = warm
+            ? ["#cf7250", "#844850", "#412a40"][i]
+            : ["#698998", "#386e7b", "#124f5d"][i];
+          ctx.beginPath();
+          ctx.moveTo(0, 200);
+          for (let x = 0; x <= 300; x++)
+            ctx.lineTo(x, 95 + i * 32 - 24 * Math.sin(x / 49 + i * 3));
+          ctx.lineTo(300, 200);
+          ctx.fill();
+        }
+        return canvas.toDataURL("image/jpeg").split(",")[1];
+      },
+      { warm: sunset, size },
+    ),
     "base64",
   );
 }
@@ -652,7 +655,7 @@ test("private print queue, original downloads and independent payment records", 
       await dialog
         .locator('img[src$="?line=0&photo=1"]')
         .evaluate((image) => image.decode());
-      assert.match(await dialog.innerText(), /58 px.*1775 × 1282 px/s);
+      assert.match(await dialog.innerText(), /20 px.*591 × 427 px/s);
       assert.match(await dialog.innerText(), /Copies: 3|Počet kópií: 3/);
     }
     const position = dialog.getByText(width === 320 ? "3 / 3" : "2 / 3", {

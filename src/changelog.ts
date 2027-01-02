@@ -72,6 +72,12 @@ export const releases: readonly Release[] = [
         sk: "Klient v galérii vidí, že tlač a doručenie zabezpečuje Pixea a kto ju prevádzkuje.",
         en: "Clients see in the gallery that Pixea prints and delivers, and which company runs it.",
       },
+      {
+        area: "users",
+        kind: "fixed",
+        sk: "Admin sa v účte dostane na svoje pripojenia aplikácií. Predtým ho stránka poslala na prehľad.",
+        en: "Admins can open their app connections in their account. The page used to send them to the dashboard.",
+      },
     ],
   },
   {
