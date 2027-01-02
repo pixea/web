@@ -11,3 +11,10 @@ export const idleDays = {
   studio: 90,
   admin: 30,
 } as const satisfies Record<keyof typeof servers, number>;
+
+// A successful refresh restarts only the idle window. Consent never moves.
+export const reviewDays = {
+  customer: 365,
+  studio: 180,
+  admin: 90,
+} as const satisfies Record<keyof typeof servers, number>;

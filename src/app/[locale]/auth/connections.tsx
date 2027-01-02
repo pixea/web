@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ClipboardDocumentIcon, CheckIcon } from "@heroicons/react/24/outline";
-import { idleDays, servers } from "@/mcp/identity";
+import { idleDays, reviewDays, servers } from "@/mcp/identity";
 
 export type Endpoint = { server: keyof typeof servers; url: string };
 
@@ -104,7 +104,9 @@ export default function Connections({ endpoints }: { endpoints: Endpoint[] }) {
         <h3 className="text-lg font-bold">3. {t("allow")}</h3>
         <p>{t("check")}</p>
         <p className="font-semibold">{t(live ? "live" : "dev")}</p>
-        <p>{t("renewal", { days: idleDays[server] })}</p>
+        <p>
+          {t("renewal", { days: idleDays[server], review: reviewDays[server] })}
+        </p>
         <form action="/api/connections" method="get">
           <button type="submit" className="text-link">
             {t("manage")} →

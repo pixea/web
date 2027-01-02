@@ -4,6 +4,11 @@ import {
   remoteCoverage,
 } from "./coverage.mjs";
 import { createRequire } from "node:module";
+import {
+  activeUntil,
+  exchangeDeadline,
+  reviewAt,
+} from "../src/mcp/lifetime.ts";
 import { reads } from "../src/mcp/reads.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -118,7 +123,79 @@ async function browserConsent(page, challenge, callback, decision) {
 }
 
 const idleDays = { customer: 180, studio: 90, admin: 30 };
+const reviewDays = { customer: 365, studio: 180, admin: 90 };
 const day = 86400000;
+
+for (const server of Object.keys(reviewDays)) {
+  test(
+    server + " refresh slides the idle deadline up to the original review date",
+    () => {
+      const created = Date.UTC(2026, 0, 1);
+      const review = created + reviewDays[server] * day;
+      for (const id of ["v2.offline.test", "v2.test"]) {
+        const grant = { id, server, created, expires: created + 120000 };
+        assert.equal(reviewAt(grant), review);
+        assert.equal(
+          exchangeDeadline(grant, created, true, true),
+          created + idleDays[server] * day,
+        );
+        assert.equal(
+          exchangeDeadline(grant, grant.expires, true, true),
+          undefined,
+        );
+        let now = created;
+        grant.expires = created + idleDays[server] * day;
+        while (now < review) {
+          assert.equal(
+            exchangeDeadline(grant, grant.expires, false, true),
+            undefined,
+          );
+          now = Math.min(review, now + (idleDays[server] - 1) * day);
+          if (now === review) break;
+          grant.expires = exchangeDeadline(grant, now, false, true);
+          assert.equal(
+            grant.expires,
+            Math.min(review, now + idleDays[server] * day),
+          );
+        }
+        assert.equal(grant.expires, review);
+        // A token issued by a previous Worker can still carry a later idle timeout.
+        grant.expires = review + day;
+        assert.equal(activeUntil(grant), review);
+        assert.equal(
+          exchangeDeadline(grant, review - 1000, false, false),
+          review,
+        );
+        assert.equal(exchangeDeadline(grant, review, false, false), undefined);
+        assert.equal(
+          exchangeDeadline(grant, review + 1, false, true),
+          undefined,
+        );
+      }
+    },
+  );
+}
+test("a legacy authorization keeps its fixed term across refreshes", () => {
+  const created = Date.UTC(2026, 0, 1);
+  const grant = {
+    id: "old",
+    server: "customer",
+    created,
+    expires: created + 120000,
+  };
+  assert.equal(reviewAt(grant), undefined);
+  assert.equal(
+    exchangeDeadline(grant, created, true, false),
+    created + 7 * day,
+  );
+  grant.expires = exchangeDeadline(grant, created, true, true);
+  assert.equal(grant.expires, created + day);
+  assert.equal(
+    exchangeDeadline(grant, created + day - 1000, false, true),
+    grant.expires,
+  );
+  assert.equal(exchangeDeadline(grant, created + day, false, true), undefined);
+});
 const digest = (token) =>
   createHash("sha256").update(token).digest("base64url");
 async function checkLifetime(db, server, token) {
@@ -369,7 +446,8 @@ test(
       assert.match(consentHtml, /aria-label="Pixea"><span class="light"><svg/);
       assert.match(consentHtml, /DEV · TEST DATA/);
       assert.ok(consentHtml.includes(idleDays[server] + " days"));
-      assert.match(consentHtml, /Each renewal restarts this period/);
+      assert.match(consentHtml, /Each renewal restarts the idle period/);
+      assert.ok(consentHtml.includes(reviewDays[server] + " days"));
       assert.ok(
         consentHtml.includes(
           server === "admin" ? "Gemini (Google)" : "ChatGPT",
@@ -383,6 +461,7 @@ test(
       const sk = await slovak.text();
       assert.match(sk, /Povoliť prepojenie/);
       assert.ok(sk.includes(idleDays[server] + " dní"));
+      assert.ok(sk.includes(reviewDays[server] + " dní"));
       assert.match(
         form.headers.get("content-security-policy"),
         /form-action 'self'(?:;|$)/,
@@ -492,7 +571,9 @@ test(
           headers: { cookie: tokens[id] },
         });
         assert.equal(apps.status, 200);
-        assert.ok((await apps.text()).includes(expectedTitle + " · "));
+        const page = await apps.text();
+        assert.ok(page.includes(expectedTitle + " · "));
+        assert.match(page, /Reconnect by/);
       }
       const discovery = await fetch(base, {
         method: "POST",
@@ -2028,6 +2109,51 @@ test(
     const next = await rotated.json();
     await checkLifetime(db, "customer", next);
     assert.equal(await requestTools(next.access_token), 200);
+
+    // A client renewing minutes before review gets only the remaining time.
+    // Use a separate grant so the normal beta revocation scenario stays intact.
+    const shortId = "v2.offline." + randomBytes(32).toString("base64url");
+    const shortRefresh = randomBytes(32).toString("base64url");
+    const review = Date.now() + 300000;
+    await db
+      .prepare(
+        "INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,refresh,created,expires,betaUserId) SELECT ?,server,origin,client,callback,challenge,principal,identity,?,?,?,betaUserId FROM mcpGrant WHERE access=?",
+      )
+      .bind(
+        shortId,
+        digest(shortRefresh),
+        review - reviewDays.customer * day,
+        review + day,
+        digest(next.access_token),
+      )
+      .run();
+    const capped = await refresh(shortRefresh);
+    assert.equal(capped.status, 200);
+    const short = await capped.json();
+    assert(short.expires_in > 0 && short.expires_in <= 300);
+    const stored = await db
+      .prepare("SELECT until,expires FROM mcpGrant WHERE id=?")
+      .bind(shortId)
+      .first();
+    assert.equal(stored.expires, review);
+    assert(stored.until <= review);
+    assert.equal(await requestTools(short.access_token), 200);
+    const apps = await send("/api/connections", { headers: browser });
+    assert.match(await apps.text(), /reconnect now in your app/);
+    // Simulate an existing grant past review whose access and idle timers
+    // are both still in the future. Reads and renewal must fail together.
+    await db
+      .prepare("UPDATE mcpGrant SET created=created-? WHERE id=?")
+      .bind(day, shortId)
+      .run();
+    assert.equal(await requestTools(short.access_token), 401);
+    const refused = await refresh(short.refresh_token);
+    assert.equal(refused.status, 400);
+    assert.equal((await refused.json()).error, "invalid_grant");
+    assert.doesNotMatch(
+      await (await send("/api/connections", { headers: browser })).text(),
+      /reconnect now in your app/,
+    );
 
     // Reproduce an existing fixed-term consent near its original deadline.
     const legacy = randomBytes(32).toString("base64url");

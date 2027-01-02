@@ -113,19 +113,7 @@ test("manual studio migration preserves roles, profiles, galleries and photos", 
       .get().n,
     0,
   );
-  await assert.rejects(run(undefined, files), /Coordinate.*0028/);
-  db.exec(
-    "INSERT INTO session(sessionToken,userId,expires) VALUES('prior','owner',9999999999999)",
-  );
-  apply(files[drop + 1]);
-  assert.deepEqual(data(), original);
-  const old = db
-    .prepare(
-      "SELECT signedInAt,mfaAt,mfaMethod FROM session WHERE sessionToken='prior'",
-    )
-    .get();
-  assert.deepEqual(Object.values(old), [null, null, null]);
-  await run(() => files.slice(drop + 2).forEach(apply), files);
+  await run(() => files.slice(drop + 1).forEach(apply), files);
   await run(undefined, files);
 });
 
@@ -237,4 +225,45 @@ test("production beta removal clears only its grants, reviews and drafts on upgr
     ["old"],
   );
   assert.equal(db.prepare("SELECT count(*) n FROM user").get().n, 1);
+});
+
+test("MFA storage leaves existing logins and connections unchanged for the current Worker", async (t) => {
+  const { db, apply, run } = setup(t);
+  const position = files.findIndex(
+    (file) => file.name === "0028_account_mfa.sql",
+  );
+  assert(position > drop);
+  files.slice(1, position).forEach(apply);
+  db.exec(`INSERT INTO user(id,email,emailVerified,roles) VALUES ('owner','test@example.invalid',1,json_array('customer','admin'));
+    INSERT INTO session(sessionToken,userId,expires) VALUES ('prior','owner',9999999999999);
+    INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,created,expires)
+      VALUES ('v2.prior','admin','https://dev.pixea.sk','fixture','fixture','fixture','u:owner','digest',1,9999999999999)`);
+  const throughMfa = files.slice(0, position + 1);
+  await run(() => apply(files[position]), throughMfa);
+  await run(undefined, throughMfa);
+  assert.deepEqual(
+    Object.values(
+      db
+        .prepare(
+          "SELECT userId,expires,signedInAt,mfaAt,mfaMethod FROM session WHERE sessionToken='prior'",
+        )
+        .get(),
+    ),
+    ["owner", 9999999999999, null, null, null],
+  );
+  assert.deepEqual(
+    Object.values(
+      db
+        .prepare(
+          "SELECT principal,created,expires,mfaMethod FROM mcpGrant WHERE id='v2.prior'",
+        )
+        .get(),
+    ),
+    ["u:owner", 1, 9999999999999, null],
+  );
+  assert.equal(db.prepare("SELECT count(*) n FROM mfaFactor").get().n, 0);
+  db.exec(
+    "INSERT INTO session(sessionToken,userId,expires) VALUES ('another','owner',9999999999999)",
+  );
+  assert.equal(db.prepare("SELECT count(*) n FROM session").get().n, 2);
 });
