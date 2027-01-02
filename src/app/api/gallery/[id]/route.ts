@@ -1,4 +1,4 @@
-import { storeGalleryPhoto } from "@/studios/upload";
+import { storeGalleryPhoto, storeMarked } from "@/studios/upload";
 import { download } from "@/shop/download";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
@@ -7,7 +7,13 @@ import getDb from "@/db";
 import { galleryPhotos } from "@/db/schema";
 import { fitsZip, photoFilename, streamArchive } from "@/shop/archive";
 import { managedGallery, originals, sharedGallery } from "@/studios/server";
-import { keyFor, selectPhotos, splitDelivery } from "@/studios/delivery";
+import {
+  clientMay,
+  keyFor,
+  markedKey,
+  selectPhotos,
+  splitDelivery,
+} from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
 
 type Context = { params: Promise<{ id: string }> };
@@ -30,7 +36,7 @@ export async function POST(request: Request, { params }: Context) {
   )
     return denied();
   const key: unknown = await request.json().catch(() => null);
-  if (typeof key !== "string" || !(await sharedGallery(id, key)))
+  if (typeof key !== "string" || !(await sharedGallery(id, key, true)))
     return denied();
   await getDb()
     .$client.prepare(
@@ -56,7 +62,10 @@ export async function PUT(request: Request, { params }: Context) {
   const url = new URL(request.url);
   const photoId = url.searchParams.get("photo");
   if (!photoId || request.headers.get("origin") !== url.origin) return denied();
-  const status = await storeGalleryPhoto(
+  const store = url.searchParams.has("marked")
+    ? storeMarked
+    : storeGalleryPhoto;
+  const status = await store(
     id,
     photoId,
     request.headers.get("content-type") ?? "",
@@ -75,7 +84,12 @@ export async function GET(request: Request, { params }: Context) {
   const query = new URL(request.url).searchParams;
   const managing = query.get("owner") === "1";
   const current = managing ? await managedGallery(id) : await sharedGallery(id);
-  if (!current || String(current.gallery.revision) !== query.get("v"))
+  if (
+    !current ||
+    // Owners look at single photos while uploads still move the revision.
+    (String(current.gallery.revision) !== query.get("v") &&
+      !(managing && query.has("preview")))
+  )
     return denied();
   const sk = query.get("locale") === "sk";
   const missing = () =>
@@ -136,7 +150,9 @@ export async function GET(request: Request, { params }: Context) {
   }
   const photoId = query.get("photo");
   const preview = query.has("preview");
-  if (!managing && !preview && !current.gallery.allowDownload) return denied();
+  const marked = !managing && current.gallery.watermark;
+  if (!managing && !preview && !clientMay(current.gallery).download)
+    return denied();
   if (photoId) {
     const photo = await getDb().query.galleryPhotos.findFirst({
       where: and(
@@ -147,7 +163,10 @@ export async function GET(request: Request, { params }: Context) {
     });
     if (!photo) return denied();
     const object = await bucket.get(
-      (preview ? "thumbnail/" : "original/") + keyFor(id, photo.id),
+      // Without its mark a preview stays hidden from clients.
+      marked
+        ? markedKey(id, photo.id)
+        : (preview ? "thumbnail/" : "original/") + keyFor(id, photo.id),
     );
     if (!object || (!preview && object.size !== photo.size))
       return preview ? denied() : missing();

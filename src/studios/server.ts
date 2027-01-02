@@ -60,11 +60,40 @@ export function guestInvitation(
   gallery: typeof galleries.$inferSelect,
 ) {
   return createHmac("sha256", process.env.AUTH_SECRET!)
-    .update("guest-gallery:" + grantId + ":" + gallery.id + ":" + gallery.share)
+    .update(
+      "guest-gallery:" +
+        [grantId, gallery.id, gallery.share, gallery.password]
+          .filter((part) => part !== null)
+          .join(":"),
+    )
     .digest("base64url");
 }
 
-export async function sharedGallery(id: string, key?: string) {
+/** Proof in a client's browser that they typed the password. It stops
+ *  working when the password or the link changes. */
+export function unlocked(
+  gallery: Pick<typeof galleries.$inferSelect, "id" | "share" | "password">,
+) {
+  return createHmac("sha256", process.env.AUTH_SECRET!)
+    .update(
+      JSON.stringify([
+        "gallery-pass",
+        gallery.id,
+        gallery.share,
+        gallery.password,
+      ]),
+    )
+    .digest("base64url");
+}
+
+export function passwordDigest(id: string, password: string) {
+  return createHmac("sha256", process.env.AUTH_SECRET!)
+    .update(JSON.stringify(["gallery-password", id, password.trim()]))
+    .digest("base64url");
+}
+
+/** With `locked`, a gallery still waiting for its password comes back too. */
+export async function sharedGallery(id: string, key?: string, locked = false) {
   if (!uuidV4.test(id)) return;
   const actor = caller.getStore();
   if (actor && !actor.session?.user.id && !actor.guestConnection) return;
@@ -105,6 +134,12 @@ export async function sharedGallery(id: string, key?: string) {
     )
       return;
   } else if (invitation(gallery) !== secret) return;
+  else if (
+    gallery.password &&
+    !locked &&
+    (await cookies()).get("gallery-pass-" + id)?.value !== unlocked(gallery)
+  )
+    return;
   const owner = await getDb().query.photographers.findFirst({
     where: and(eq(photographers.userId, gallery.photographerId), activeStudio),
   });
@@ -159,6 +194,7 @@ export async function publicStudio() {
       tagline: true,
       website: true,
       logo: true,
+      phone: true,
     },
     where: and(eq(photographers.slug, slug), activeStudio),
   });

@@ -69,6 +69,13 @@ JOIN user u ON u.id=r.userId
 WHERE ${studioAccess} AND u.emailVerified IS NOT NULL AND r.downloaded IS NULL AND g.expiresAt<=? AND g.expiresAt>?
 `;
 
+/** Clients a photographer wants reminded, unless the photos are downloaded. */
+export const reminderSql = `
+SELECT g.id,g.title,g.clientEmail email,g.expiresAt,g.ownerLocale locale,g.host,g.share,g.password IS NOT NULL password,p.name studio
+FROM gallery g JOIN photographer p ON p.userId=g.photographerId
+WHERE ${studioAccess} AND g.remind=1 AND g.clientEmail IS NOT NULL AND g.share IS NOT NULL AND g.host IS NOT NULL
+  AND g.downloaded IS NULL AND g.expiresAt>? AND g.expiresAt<=?`;
+
 function mailKey(id) {
   return (
     "mail:" + createHash("sha256").update(JSON.stringify(id)).digest("hex")
@@ -268,6 +275,79 @@ export async function notify(env, now, send) {
               ") WHERE id=? AND recipient=? AND email=? AND expiresAt=? AND kind=?",
           )
           .bind(horizon, horizon, now, id, recipient, email, expiresAt, kind)
+          .first(),
+    );
+  }
+  const ending = await db
+    .prepare(reminderSql)
+    .bind(now, now + 7 * day)
+    .all();
+  for (const row of ending.results) {
+    const { id, email, title, studio, locale, expiresAt, host, share } = row;
+    const sk = locale === "sk";
+    const until = deadline(expiresAt, locale);
+    const from = studio || (sk ? "Váš fotograf" : "Your photographer");
+    const subject = sk
+      ? "Galéria " + title + " čoskoro skončí"
+      : "Gallery " + title + " ends soon";
+    const detail = sk
+      ? `${from}: vaše fotky v galérii ${title} sú dostupné do ${until}.`
+      : `${from}: your photos in ${title} are available until ${until}.`;
+    const secret = row.password
+      ? sk
+        ? "Heslo vám dal fotograf."
+        : "Your photographer gave you the password."
+      : "";
+    const why = sk
+      ? "Píšeme vám raz, lebo nás o to fotograf požiadal."
+      : "We write once, because your photographer asked us to.";
+    const link =
+      "https://" +
+      host +
+      (sk ? "/sk/galeria#" : "/en/gallery#") +
+      id +
+      "." +
+      createHmac("sha256", env.AUTH_SECRET)
+        .update(id + "." + host + "." + share)
+        .digest("base64url");
+    const label = sk ? "Otvoriť galériu" : "Open gallery";
+    const help = contactLinks(shop, locale);
+    await once(
+      ["gallery-client", id, expiresAt],
+      email,
+      () => ({
+        subject,
+        text: [
+          detail,
+          secret,
+          label + "\n" + link,
+          why,
+          contactLine(help),
+          imprint(locale, shop).join("\n"),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+        html: letter({
+          locale,
+          shop,
+          title: subject,
+          preview: detail,
+          content:
+            text(detail) +
+            (secret && text(secret)) +
+            button(label, link) +
+            text(why),
+          links: help,
+        }),
+      }),
+      () =>
+        db
+          .prepare(
+            "SELECT 1 FROM (" +
+              reminderSql +
+              ") WHERE id=? AND email=? AND expiresAt=? AND share=?",
+          )
+          .bind(now, now + 7 * day, id, email, expiresAt, share)
           .first(),
     );
   }

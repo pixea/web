@@ -233,6 +233,12 @@ export const protectedSteps = {
   "studios/selection-actions": {
     orderPrints: "puts own gallery photos into this browser's cart",
   },
+  "app/(delivery)/[locale]/gallery/[id]/unlock": {
+    unlockGallery: "the client types the password in their own browser",
+  },
+  "studios/order-actions": {
+    repeatOrder: "puts own earlier prints into this browser's cart",
+  },
   "shop/cart/sharing": {
     leaveSharedCartAction: "return from a reminder email",
   },

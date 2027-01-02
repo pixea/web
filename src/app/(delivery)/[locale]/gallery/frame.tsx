@@ -75,6 +75,14 @@ export default async function GalleryFrame({
                 <ArrowUpRightIcon aria-hidden className="size-4 shrink-0" />
               </a>
             )}
+            {studio?.phone && (
+              <a
+                className="py-2 text-[var(--link)] hover:underline"
+                href={"tel:" + studio.phone.replace(/[^+\d]/g, "")}
+              >
+                {studio.phone}
+              </a>
+            )}
             {delivery && (
               <a
                 className="flex items-center gap-1.5 py-2 text-gray-11 hover:underline"

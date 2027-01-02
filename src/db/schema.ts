@@ -507,6 +507,10 @@ export const photographers = sqliteTable("photographer", {
   tagline: text(),
   website: text(),
   logo: text(),
+  /** Shown to clients in galleries. */
+  phone: text(),
+  /** Ends the message that goes with a link. */
+  signature: text(),
 });
 
 /** Staff who asked to get shop alerts at their own address too. */
@@ -576,6 +580,17 @@ export const galleries = sqliteTable(
     /** When the current link was first opened and first downloaded from. */
     opened: integer(),
     downloaded: integer(),
+    /** How many photos the client is meant to pick. */
+    agreed: integer(),
+    /** Only the photographer reads this. */
+    note: text(),
+    /** Digest of the password a client has to type as well. */
+    password: text(),
+    /** Clients only get previews with the studio's name across them. */
+    watermark: integer({ mode: "boolean" }).notNull().default(false),
+    /** Gets one reminder a week before the gallery ends, if asked for. */
+    clientEmail: text(),
+    remind: integer({ mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     index("gallery_by_owner").on(table.photographerId, table.created),

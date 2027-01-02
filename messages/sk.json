@@ -583,7 +583,9 @@
       "companyId": "IČO má 8 číslic.",
       "taxId": "DIČ má 10 číslic.",
       "vatId": "IČ DPH má tvar SK a 10 číslic."
-    }
+    },
+    "direct": "Poslať priamo klientovi",
+    "directHint": "V balíku nebude faktúra ani cena. Ako príjemcu napíšte klienta, platíte vy prevodom."
   },
   "404": {
     "title": "Stránka nebola nájdená",

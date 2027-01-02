@@ -40,6 +40,8 @@ export type CheckoutProps = {
   email: string;
   reminder?: boolean;
   phone: string;
+  /** Photographers may send prints straight to their clients. */
+  studio?: boolean;
   saved?: Partial<Address>;
   items: ReactNode;
   /** The exact terms and privacy texts the customer agrees to. */
@@ -536,6 +538,30 @@ function Fields(props: CheckoutProps) {
                   />
                 )}
               </fieldset>
+              {props.studio && !personal && (
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    name="unpriced"
+                    className="mt-1 size-5 shrink-0 accent-[var(--action)]"
+                    checked={!!values.unpriced}
+                    onChange={({ target }) =>
+                      update({
+                        unpriced: target.checked || undefined,
+                        ...(target.checked && { payment: "transfer" as const }),
+                      })
+                    }
+                  />
+                  <span>
+                    <strong className="block font-semibold">
+                      {labels("direct")}
+                    </strong>
+                    <span className="text-sm text-[var(--muted)]">
+                      {labels("directHint")}
+                    </span>
+                  </span>
+                </label>
+              )}
               {config.billing && (
                 <BillingFields
                   locale={locale}
@@ -553,6 +579,7 @@ function Fields(props: CheckoutProps) {
                       update({ payment: "transfer" }),
                     )}
                   {!point?.noCod &&
+                    !(values.unpriced && !personal) &&
                     rate.collection !== undefined &&
                     choice("payment", "collection", rate.collection, () =>
                       update({ payment: "collection" }),

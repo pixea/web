@@ -20,6 +20,7 @@ export default function ClientSelection({
   selection,
   photos,
   products,
+  agreed,
   sk,
 }: {
   id: string;
@@ -28,6 +29,7 @@ export default function ClientSelection({
   selection: Selection;
   photos: Photo[];
   products: Printable[];
+  agreed: number | null;
   sk: boolean;
 }) {
   const { show } = useToast();
@@ -78,6 +80,8 @@ export default function ClientSelection({
         {sk
           ? plural(indexes.length, "fotka", "fotky", "fotiek")
           : plural(indexes.length, "photo", "photos")}
+        {agreed !== null &&
+          (sk ? ` z ${agreed} dohodnutých` : ` of ${agreed} agreed`)}
         {noted > 0 &&
           (sk ? `, z toho ${noted} s poznámkou` : `, ${noted} with a note`)}
         <span className="text-[var(--muted)]">

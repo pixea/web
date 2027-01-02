@@ -7,12 +7,14 @@ import { FieldLabel } from "@/components/field-label";
 import { TimeAgo } from "@/components/time-ago";
 import { Action, Card, PageHeading, Status } from "@/components/workspace-ui";
 import getDb from "@/db";
+import { getPhotos } from "@/utils/s3";
 import { Link } from "@/i18n/navigation";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
 import { deadlineLabel } from "@/studios/deadline";
-import { capacity } from "@/studios/delivery";
+import { capacity, markedKey } from "@/studios/delivery";
+import { studioOrders } from "@/studios/orders";
 import { studioPrices } from "@/studios/prices";
 import { readSelections } from "@/studios/selections";
 import {
@@ -24,13 +26,14 @@ import {
 import { manage } from "../../actions";
 import Confirm from "./confirm";
 import CopyLink from "./copy";
-import Details from "./details";
+import { Client, Permissions } from "./details";
 import Photos from "./photos";
 import type { Printable } from "./prints";
+import StudioOrders from "../../../studio/orders/list";
 import ClientSelection from "./selection";
 import Upload from "./upload";
 
-const tabs = ["photos", "selection", "sharing"] as const;
+const tabs = ["photos", "selection", "sharing", "orders"] as const;
 
 /** What can be printed, at the lowest price this photographer pays. */
 async function printable(locale: Locales, owner: string) {
@@ -71,13 +74,16 @@ export default async function Manager({
     size,
     section,
   }));
-  const [selections, products] = await Promise.all([
+  const [selections, products, orders] = await Promise.all([
     readSelections(
       getDb().$client,
       id,
       new Set(photos.map((photo) => photo.id)),
     ),
-    tab === "sharing" ? [] : printable(locale, owner.userId),
+    tab === "sharing" || tab === "orders"
+      ? []
+      : printable(locale, owner.userId),
+    studioOrders(getDb().$client, owner.userId, id),
   ]);
   const change = manage.bind(null, id, gallery.revision);
   const link =
@@ -96,6 +102,33 @@ export default async function Manager({
       (sk ? "Výber klienta" : "Client’s selection") +
       (fresh ? " " + fresh : ""),
     sharing: sk ? "Zdieľanie" : "Sharing",
+    orders:
+      (sk ? "Objednávky" : "Orders") +
+      (orders.length ? " " + orders.length : ""),
+  };
+  const marked =
+    gallery.watermark && tab === "sharing"
+      ? new Set(
+          (await getPhotos().list({ prefix: markedKey(id, "") })).objects.map(
+            ({ key }) => key,
+          ),
+        )
+      : undefined;
+  const unmarked = marked
+    ? photos
+        .filter((photo) => !marked.has(markedKey(id, photo.id)))
+        .map((photo) => photo.id)
+    : [];
+  const studio = owner.name?.trim() || (sk ? "Náhľad" : "Preview");
+  const details = {
+    client: gallery.client ?? "",
+    clientEmail: gallery.clientEmail ?? "",
+    remind: gallery.remind,
+    agreed: gallery.agreed,
+    note: gallery.note ?? "",
+    allowDownload: gallery.allowDownload,
+    allowPrint: gallery.allowPrint,
+    watermark: gallery.watermark,
   };
   const steps = [
     [sk ? "Galéria otvorená" : "Gallery opened", gallery.opened],
@@ -146,43 +179,42 @@ export default async function Manager({
       <div className="my-5 grid gap-5">
         {tab === "photos" && (
           <>
-            {key ? (
-              <p className="text-[var(--muted)]">
-                {sk
-                  ? "Kým je galéria zdieľaná, fotky sa nedajú pridať ani odobrať. Klientovi by sa tým stratil rozpracovaný výber."
-                  : "Photos can’t be added or removed while the gallery is shared. The client would lose a selection in progress."}
-              </p>
-            ) : (
-              <section className="card">
-                <Upload
-                  id={id}
-                  remaining={capacity - rows.length}
-                  first={!photos.length}
-                  pending={pending.map((photo) => photo.id)}
-                  sk={sk}
-                />
-                {!!pending.length && (
-                  <div>
-                    <p>
-                      {sk ? "Nedokončené nahrávania" : "Unfinished uploads"}
-                    </p>
-                    {pending.map((photo) => (
-                      <form
-                        action={change}
-                        key={photo.id}
-                        className="mt-2 flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <input type="hidden" name="photo" value={photo.id} />
-                        <span className="break-all text-sm">{photo.name}</span>
-                        <Action kind="danger" name="operation" value="remove">
-                          {sk ? "Zrušiť" : "Cancel"}
-                        </Action>
-                      </form>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
+            <section className="card">
+              <Upload
+                id={id}
+                remaining={capacity - rows.length}
+                first={!photos.length}
+                known={rows.map(({ name, size }) => name + "/" + size)}
+                watermark={gallery.watermark ? studio : null}
+                pending={pending.map((photo) => photo.id)}
+                sk={sk}
+              />
+              {!!pending.length && (
+                <div>
+                  <p>{sk ? "Nedokončené nahrávania" : "Unfinished uploads"}</p>
+                  {pending.map((photo) => (
+                    <form
+                      action={change}
+                      key={photo.id}
+                      className="mt-2 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <input type="hidden" name="photo" value={photo.id} />
+                      <span className="break-all text-sm">{photo.name}</span>
+                      <Action kind="danger" name="operation" value="remove">
+                        {sk ? "Zrušiť" : "Cancel"}
+                      </Action>
+                    </form>
+                  ))}
+                </div>
+              )}
+              {key && (
+                <p className="text-sm text-[var(--muted)]">
+                  {sk
+                    ? "Galéria je zdieľaná. Nové fotky klient uvidí hneď, na konci galérie. Odobrať sa dajú až po ukončení zdieľania."
+                    : "The gallery is shared. Clients see new photos right away, at the end. To remove photos, stop sharing first."}
+                </p>
+              )}
+            </section>
             {photos.length > 0 && (
               <Photos
                 id={id}
@@ -210,6 +242,7 @@ export default async function Manager({
                 selection={selection}
                 photos={originals}
                 products={products}
+                agreed={gallery.agreed}
                 sk={sk}
               />
             ))
@@ -225,12 +258,33 @@ export default async function Manager({
               </p>
             </Card>
           ))}
+        {tab === "orders" && (
+          <Card title={sk ? "Vaše objednávky" : "Your orders"}>
+            {orders.length ? (
+              <StudioOrders orders={orders} locale={locale} />
+            ) : (
+              <p>
+                {sk
+                  ? "Z tejto galérie ste ešte nič neobjednali. Vyberte fotky a objednajte ich tlač."
+                  : "You haven’t ordered from this gallery yet. Tick photos and order prints."}
+              </p>
+            )}
+          </Card>
+        )}
         {tab === "sharing" && (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <div className="grid min-w-0 gap-5">
               {link ? (
                 <section className="card">
-                  <CopyLink sk={sk} deadline={deadline} link={link} />
+                  <CopyLink
+                    sk={sk}
+                    deadline={deadline}
+                    link={link}
+                    title={gallery.title}
+                    email={gallery.clientEmail}
+                    signature={owner.signature}
+                    agreed={gallery.agreed}
+                  />
                   <details>
                     <summary className="disclose btn btn-quiet">
                       {sk ? "QR kód na kartičku" : "QR code for a card"}
@@ -310,14 +364,16 @@ export default async function Manager({
               )}
             </div>
             <div className="grid min-w-0 gap-5">
-              <Details
+              <Client id={id} sk={sk} value={details} />
+              <Permissions
+                key={String(!!gallery.password) + gallery.watermark}
                 id={id}
                 sk={sk}
-                value={{
-                  client: gallery.client ?? "",
-                  allowDownload: gallery.allowDownload,
-                  allowPrint: gallery.allowPrint,
-                }}
+                value={details}
+                photos={photos.map((photo) => photo.id)}
+                unmarked={unmarked}
+                studio={studio}
+                hasPassword={!!gallery.password}
               />
               <Card title={sk ? "Platnosť" : "Validity"}>
                 {gallery.expiresAt ? (

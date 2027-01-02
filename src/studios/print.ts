@@ -3,7 +3,12 @@ import { readCart, startCart, editCart } from "@/db/cart";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { managedGallery, sharedGallery, originals } from "@/studios/server";
-import { keyFor, printLimit, selectPhotos } from "@/studios/delivery";
+import {
+  clientMay,
+  keyFor,
+  printLimit,
+  selectPhotos,
+} from "@/studios/delivery";
 import { getPhotos } from "@/utils/s3";
 import { photoIdentity, storedCamera } from "@/utils/camera";
 import { resolveOptions } from "@/utils/pricing";
@@ -23,7 +28,7 @@ export async function printSelection(
   const current = await open();
   if (
     !current ||
-    (!own && !current.gallery.allowPrint) ||
+    (!own && !clientMay(current.gallery).print) ||
     current.gallery.revision !== revision ||
     (only !== null && typeof only !== "string")
   )

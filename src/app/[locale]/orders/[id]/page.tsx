@@ -488,6 +488,13 @@ export default async function OrderPage({
           </section>
           <section className="card !block">
             <h2>{labels[checkout.delivery]}</h2>
+            {checkout.unpriced && (
+              <p className="font-semibold">
+                {locale === "sk"
+                  ? "Ide priamo klientovi fotografa, bez faktúry a cien v balíku."
+                  : "Goes straight to the photographer’s client, no invoice or prices in the parcel."}
+              </p>
+            )}
             <p className="mt-2 break-words">{destination}</p>
             {checkout.delivery === "zbox" && checkout.recipient && (
               <p className="mt-2 font-semibold">

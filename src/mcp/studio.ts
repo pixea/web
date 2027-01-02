@@ -12,6 +12,7 @@ import {
   movePhotos,
   saveDetails,
 } from "@/studios/actions";
+import { studioOrders } from "@/studios/orders";
 import { studioPrices } from "@/studios/prices";
 import {
   byClient,
@@ -43,6 +44,12 @@ async function describe(id: string) {
     coverId,
     revision,
     share,
+    agreed,
+    note,
+    clientEmail,
+    remind,
+    watermark,
+    password,
   } = gallery;
   return {
     galleryId: id,
@@ -57,6 +64,12 @@ async function describe(id: string) {
     coverId,
     revision,
     shared: !!share,
+    agreed,
+    note,
+    clientEmail,
+    remind,
+    watermark,
+    hasPassword: !!password,
   };
 }
 export const studioTools = [
@@ -158,6 +171,16 @@ export const studioTools = [
       typography: z.enum(fonts).optional(),
       tagline: z.string().max(100).optional(),
       website: z.string().max(255).optional(),
+      phone: z
+        .string()
+        .max(32)
+        .optional()
+        .describe("Shown to clients in galleries."),
+      signature: z
+        .string()
+        .max(300)
+        .optional()
+        .describe("Ends messages with a gallery link."),
       file: attachment.optional(),
       removeLogo: z.boolean().optional(),
       pickLogo: z.boolean().optional(),
@@ -174,6 +197,8 @@ export const studioTools = [
           typography: a.typography,
           tagline: a.tagline,
           website: a.website,
+          phone: a.phone,
+          signature: a.signature,
           remove: a.removeLogo ? "yes" : null,
           logo: a.pickLogo
             ? required(c.logo)
@@ -193,6 +218,8 @@ export const studioTools = [
           typography,
           tagline,
           website,
+          phone,
+          signature,
           logo,
         } = required(await photographer());
         return {
@@ -204,6 +231,8 @@ export const studioTools = [
             typography,
             tagline,
             website,
+            phone,
+            signature,
             hasLogo: !!logo,
           },
           ...a,
@@ -293,7 +322,7 @@ export const studioTools = [
   ),
   tool(
     "edit_gallery",
-    "Rename or set the cover of a private gallery. In any gallery, set who it is for and whether the client can download or print (details), or put photos into a named part (section, empty to take them out).",
+    "Rename or set the cover of a private gallery. In any gallery, set who it is for, whether the client can download or print, how many photos to pick, your own note, a reminder by email and a password (details, an empty password removes it), or put photos into a named part (section, empty to take them out).",
     {
       ...mutation,
       operation: z.enum(["rename", "cover", "details", "section"]),
@@ -302,6 +331,13 @@ export const studioTools = [
       client: z.string().trim().max(100).optional(),
       allowDownload: z.boolean().optional(),
       allowPrint: z.boolean().optional(),
+      agreed: z.int().min(1).max(capacity).nullable().optional(),
+      note: z.string().trim().max(1000).optional(),
+      clientEmail: z.union([z.literal(""), z.email().max(254)]).optional(),
+      remind: z.boolean().optional(),
+      password: z
+        .union([z.literal(""), z.string().trim().min(4).max(60)])
+        .optional(),
       photos: z.array(galleryId).min(1).max(capacity).optional(),
       section: z.string().trim().max(60).optional(),
     },
@@ -315,6 +351,11 @@ export const studioTools = [
               client: a.client ?? now.client ?? "",
               allowDownload: a.allowDownload ?? now.allowDownload,
               allowPrint: a.allowPrint ?? now.allowPrint,
+              agreed: a.agreed,
+              note: a.note,
+              clientEmail: a.clientEmail,
+              remind: a.remind,
+              password: a.password,
             })
           : a.operation === "section"
             ? !!a.photos &&
@@ -389,6 +430,28 @@ export const studioTools = [
             ...card,
             shared: !!card.shared,
             next: nextStep(card),
+          })),
+        })),
+      };
+    },
+  ),
+  tool(
+    "studio_orders",
+    "Read this photographer's own print orders, newest first, optionally only those printed from one gallery. Amounts are in euro cents. Ordering one again happens in Pixea.",
+    { galleryId: galleryId.optional() },
+    "read",
+    async (a) => {
+      const owner = required(await photographer());
+      if (a.galleryId) required(await managedGallery(a.galleryId));
+      return {
+        orders: (
+          await studioOrders(getDb().$client, owner.userId, a.galleryId)
+        ).map(({ lines, ...order }) => ({
+          ...order,
+          items: lines.map((line) => ({
+            product: line.name,
+            size: line.item.size.dimensions,
+            quantity: line.quantity,
           })),
         })),
       };

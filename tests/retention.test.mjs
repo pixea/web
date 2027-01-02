@@ -525,3 +525,39 @@ test("extra pages advance the cursor and measure a full pass without repeating m
   await sweep(env, now + 600000, true, false);
   assert.equal(pages, 2);
 });
+
+test("a client is reminded once in the last week, only when asked and not downloaded", async (t) => {
+  const { env, sql } = fixture(t);
+  sql.exec(
+    "DELETE FROM galleryRecipient;UPDATE gallery SET host='example.invalid',clientEmail='client@example.invalid',note='private note',password='digest',agreed=3",
+  );
+  const sent = [];
+  const run = (days) =>
+    notify(env, now + days * day, (...args) => {
+      if (args[1] === "client@example.invalid") sent.push(args);
+    });
+  await run(8);
+  assert.equal(sent.length, 0);
+  sql.exec("UPDATE gallery SET remind=1");
+  await run(6);
+  assert.equal(sent.length, 0);
+  sql.exec("UPDATE gallery SET downloaded=1");
+  await run(8);
+  assert.equal(sent.length, 0);
+  sql.exec("UPDATE gallery SET downloaded=NULL");
+  await run(8);
+  await run(9);
+  assert.equal(sent.length, 1);
+  const body = sent[0].slice(2).filter((part) => typeof part === "string");
+  assert.ok(body.some((part) => part.includes("/sk/galeria#" + g + ".")));
+  assert.ok(!body.join().includes("private note"));
+  await sweep(env, now + 15 * day, true);
+  assert.deepEqual(
+    {
+      ...sql
+        .prepare("SELECT clientEmail,note,password,remind FROM gallery")
+        .get(),
+    },
+    { clientEmail: null, note: null, password: null, remind: 0 },
+  );
+});

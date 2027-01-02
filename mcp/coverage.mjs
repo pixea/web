@@ -37,9 +37,9 @@ export const coverage = [
   ],
   [
     "studio",
-    ["studio/clients", "studio/prices", "studio/brand"],
+    ["studio/clients", "studio/orders", "studio/prices", "studio/brand"],
     [],
-    "Clients, own price list and studio branding",
+    "Clients, own orders, own price list and studio branding",
   ],
   [
     "studio",
@@ -145,6 +145,7 @@ const remote = {
     changelog: "changelog",
     "gallery/manage": "list_galleries create_gallery review_status",
     "studio/clients": "studio_clients",
+    "studio/orders": "studio_orders",
     "studio/prices": "studio_prices",
     "studio/brand": "studio save_studio suggest_brand",
     "gallery/manage/[id]":
@@ -205,7 +206,13 @@ export const operations = {
       allowPrint: null,
       photos: null,
       section: null,
+      agreed: null,
+      note: null,
+      clientEmail: null,
+      remind: null,
+      password: null,
     },
+    studio_orders: { galleryId: null },
     finish_selection: { done: null },
     manage_gallery: {
       operation: ["share", "stop", "remove", "extend"],
@@ -222,6 +229,8 @@ export const operations = {
       typography: null,
       tagline: null,
       website: null,
+      phone: null,
+      signature: null,
       removeLogo: null,
       pickLogo: null,
       file: null,

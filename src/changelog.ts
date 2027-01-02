@@ -27,6 +27,66 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.19.0",
+    date: "2027-01-02",
+    changes: [
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Náhľady pre klienta môžu mať cez seba názov vášho štúdia. Kým ho majú, klient fotky nestiahne ani neobjedná tlač.",
+        en: "Client previews can carry your studio’s name. While they do, clients can’t download photos or order prints.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Galériu môžete chrániť heslom.",
+        en: "You can protect a gallery with a password.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Klientovi určíte, koľko fotiek má vybrať. V galérii vidí, koľko mu ešte zostáva.",
+        en: "Set how many photos a client should pick. The gallery shows them how many are left.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Klient môže týždeň pred koncom galérie dostať pripomienku e-mailom, ak si fotky ešte nestiahol.",
+        en: "A client can get an email reminder a week before the gallery ends if the photos aren’t downloaded yet.",
+      },
+      {
+        area: "galleries",
+        kind: "improved",
+        sk: "Fotky pridáte aj do zdieľanej galérie. Nahrávanie pozastavíte a fotky, ktoré tam už sú, preskočíte.",
+        en: "You can add photos to a shared gallery, pause an upload and skip photos that are already there.",
+      },
+      {
+        area: "galleries",
+        kind: "new",
+        sk: "Ku galérii si napíšete poznámku, ktorú vidíte iba vy. V Mojej značke pridáte telefón pre klientov a podpis do správ.",
+        en: "Write a note on a gallery that only you can see. In My brand, add a phone number for clients and a signature for messages.",
+      },
+      {
+        area: "shop",
+        kind: "new",
+        sk: "Objednávky štúdia majú vlastnú stránku s útratou a úsporou za mesiac, faktúrami a tlačidlom Objednať znova. Nájdete ich aj v galérii, z ktorej sú.",
+        en: "Studio orders have their own page with the month’s spending and savings, invoices and an Order again button. You also find them in the gallery they came from.",
+      },
+      {
+        area: "shop",
+        kind: "new",
+        sk: "Tlač môžete poslať priamo klientovi. V balíku nebude faktúra ani cena.",
+        en: "You can send prints straight to your client, with no invoice or price in the parcel.",
+      },
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Expedícia a detail objednávky upozornia na balík, ktorý ide priamo klientovi fotografa a nesmie v ňom byť cena.",
+        en: "Dispatch and the order page point out parcels that go straight to a photographer’s client and must not show a price.",
+      },
+    ],
+  },
+  {
     version: "0.18.0",
     date: "2027-01-01",
     changes: [

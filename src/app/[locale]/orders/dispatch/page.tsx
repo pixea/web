@@ -247,6 +247,13 @@ export default async function DispatchPage({
             </li>
           ))}
         </ul>
+        {order.snapshot.checkout.unpriced && (
+          <p className="rounded-lg bg-[var(--warn-tint)] p-3 font-semibold">
+            {sk
+              ? "Ide priamo klientovi fotografa. Nevkladajte faktúru ani nič s cenou."
+              : "Goes straight to the photographer’s client. Don’t put in an invoice or any price."}
+          </p>
+        )}
         {stuck && (
           <p role="status" className="rounded-lg bg-[var(--warn-tint)] p-3">
             {sk

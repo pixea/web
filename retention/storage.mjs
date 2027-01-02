@@ -2,7 +2,7 @@ export const day = 86400000;
 const uuid =
   "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const known = new RegExp(
-  "^(original|thumbnail)/((?:[a-f0-9]{64}|(?:gallery|corrections)/" +
+  "^(original|thumbnail|marked)/((?:[a-f0-9]{64}|(?:gallery|corrections)/" +
     uuid +
     ")/" +
     uuid +
@@ -197,6 +197,11 @@ export async function sweep(
       db
         .prepare(
           "DELETE FROM gallerySelection WHERE galleryId IN (SELECT id FROM gallery WHERE expiresAt<=?)",
+        )
+        .bind(now),
+      db
+        .prepare(
+          "UPDATE gallery SET clientEmail=NULL,note=NULL,password=NULL,remind=0 WHERE expiresAt<=? AND coalesce(clientEmail,note,password) IS NOT NULL",
         )
         .bind(now),
       db

@@ -35,6 +35,8 @@ type Props = Identity & {
   preview: boolean;
   name: string | null;
   logo: boolean;
+  phone: string | null;
+  signature: string | null;
 };
 
 function samples(image: HTMLImageElement) {
@@ -189,6 +191,41 @@ export default function Studio(props: Props) {
             }
             onChange={(e) => setTagline(e.target.value)}
           />
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          {sk
+            ? "Telefón pre klientov (nepovinné)"
+            : "Phone for clients (optional)"}
+          <TextField.Root
+            size="3"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            maxLength={32}
+            pattern="\+?[\d \(\)\/\-]{6,32}"
+            defaultValue={props.phone ?? ""}
+          />
+          <span className="text-sm font-normal text-gray-11">
+            {sk
+              ? "Uvidia ho hore v galérii."
+              : "Shown at the top of galleries."}
+          </span>
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          {sk
+            ? "Podpis v správach (nepovinné)"
+            : "Message signature (optional)"}
+          <textarea
+            className="input min-h-20 font-normal"
+            name="signature"
+            maxLength={300}
+            defaultValue={props.signature ?? ""}
+          />
+          <span className="text-sm font-normal text-gray-11">
+            {sk
+              ? "Pridá sa na koniec správy s odkazom na galériu."
+              : "Added to the end of the message with a gallery link."}
+          </span>
         </label>
         {slug ? (
           <div>

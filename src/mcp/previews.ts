@@ -3,7 +3,7 @@ import { getPhotos } from "@/utils/s3";
 import { readCart } from "@/db/cart";
 import { findOrder } from "@/shop/orders";
 import { managedGallery, sharedGallery, originals } from "@/studios/server";
-import { keyFor } from "@/studios/delivery";
+import { keyFor, markedKey } from "@/studios/delivery";
 import { cropArea, photoFit, type Crop } from "@/utils/photo-fit";
 import { id, tool, card, required, revision, Problem } from "./tools";
 
@@ -15,8 +15,12 @@ export class Preview {
     readonly thumbnail?: string,
   ) {}
 }
-async function preview(key: string, summary: Record<string, unknown>) {
-  const o = await getPhotos().get("thumbnail/" + key);
+async function preview(
+  key: string,
+  summary: Record<string, unknown>,
+  path = "thumbnail/" + key,
+) {
+  const o = await getPhotos().get(path);
   if (!o || o.size > 600000) {
     await o?.body.cancel();
     return new Preview({ ...summary, available: false });
@@ -86,7 +90,7 @@ export function galleryPreview(studio: boolean) {
     { galleryId: z.uuid(), photoId: z.uuid() },
     "read",
     async (a) => {
-      required(
+      const { gallery } = required(
         await (studio
           ? managedGallery(a.galleryId)
           : sharedGallery(a.galleryId)),
@@ -94,7 +98,14 @@ export function galleryPreview(studio: boolean) {
       const photo = required(
         (await originals(a.galleryId)).find((f) => f.id === a.photoId),
       );
-      return preview(keyFor(a.galleryId, photo.id), { label: photo.name });
+      const key = keyFor(a.galleryId, photo.id);
+      return preview(
+        key,
+        { label: photo.name },
+        !studio && gallery.watermark
+          ? markedKey(a.galleryId, photo.id)
+          : undefined,
+      );
     },
     card,
   );

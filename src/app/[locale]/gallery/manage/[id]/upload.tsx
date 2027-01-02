@@ -1,9 +1,11 @@
 "use client";
 import { Action } from "@/components/workspace-ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formats, maxBytes } from "@/studios/delivery";
 import { reservePhotos } from "@/studios/actions";
+import { markPreviews } from "@/studios/watermark";
+import { plural } from "@/utils/plural";
 
 /** Photos from a folder keep the name of the folder they were in. */
 function sectionOf(file: File, all: File[]) {
@@ -25,6 +27,8 @@ export default function Upload({
   id,
   remaining,
   first,
+  known,
+  watermark,
   pending,
   sk,
 }: {
@@ -32,6 +36,10 @@ export default function Upload({
   remaining: number;
   /** Nothing to share yet, so adding photos is the main step. */
   first: boolean;
+  /** Name and size of every photo already here. */
+  known: string[];
+  /** The studio's name when clients only get marked previews. */
+  watermark: string | null;
   pending: string[];
   sk: boolean;
 }) {
@@ -39,6 +47,22 @@ export default function Upload({
   const [errors, setFailed] = useState<Task[]>([]);
   const failed = errors.filter((task) => pending.includes(task.id));
   const [error, setError] = useState("");
+  const [twice, setTwice] = useState<{ files: File[]; fresh: File[] }>();
+  const [paused, setPaused] = useState(false);
+  const wait = useRef<{ done: Promise<void>; go: () => void }>(undefined);
+  function pause() {
+    let go = () => {};
+    const done = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    wait.current = { done, go };
+    setPaused(true);
+  }
+  function resume() {
+    wait.current?.go();
+    wait.current = undefined;
+    setPaused(false);
+  }
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   async function send(batch: Task[]) {
     const queue = [...batch];
@@ -47,6 +71,8 @@ export default function Upload({
     setFailed([]);
     async function next() {
       while (queue.length) {
+        await wait.current?.done;
+        if (!queue.length) return;
         const task = queue.shift()!;
         try {
           const result = await fetch(
@@ -54,6 +80,9 @@ export default function Upload({
             { method: "PUT", body: task.file },
           );
           if (!result.ok) retry.push(task);
+          // Until it is marked clients don't see it. A failed one can be
+          // finished under Sharing.
+          else if (watermark) await markPreviews(id, [task.id], watermark);
         } catch {
           retry.push(task);
         }
@@ -63,10 +92,21 @@ export default function Upload({
     await Promise.all([next(), next()]);
     setFailed(retry);
     setProgress(undefined);
+    resume();
     router.refresh();
+  }
+  /** Asks first when some of the photos are already in the gallery. */
+  function add(files: File[]) {
+    const seen = new Set(known);
+    const fresh = files.filter(
+      (file) => !seen.has(file.name + "/" + file.size),
+    );
+    if (fresh.length === files.length) void reserve(files);
+    else setTwice({ files, fresh });
   }
   async function reserve(files: File[]) {
     setError("");
+    setTwice(undefined);
     if (!files.length) return;
     if (files.length > remaining) {
       setError(
@@ -130,7 +170,7 @@ export default function Upload({
               onChange={(event) => {
                 const batch = Array.from(event.currentTarget.files ?? []);
                 event.currentTarget.value = "";
-                void reserve(batch);
+                add(batch);
               }}
             />
           </label>
@@ -150,7 +190,7 @@ export default function Upload({
                   event.currentTarget.files ?? [],
                 ).filter((file) => formats.includes(file.type));
                 event.currentTarget.value = "";
-                void reserve(batch);
+                add(batch);
               }}
             />
           </label>
@@ -171,6 +211,51 @@ export default function Upload({
         <p role="status" className="mt-2 font-medium tabular-nums">
           {sk ? "Nahrávam" : "Uploading"} {progress.done} / {progress.total}
         </p>
+      )}
+      {progress && progress.total > 2 && (
+        <Action type="button" onClick={paused ? resume : pause}>
+          {paused
+            ? sk
+              ? "Pokračovať"
+              : "Resume"
+            : sk
+              ? "Pozastaviť"
+              : "Pause"}
+        </Action>
+      )}
+      {twice && (
+        <div role="alert" className="mt-3 grid gap-3">
+          <p>
+            {sk
+              ? "Už v galérii: " +
+                plural(
+                  twice.files.length - twice.fresh.length,
+                  "fotka",
+                  "fotky",
+                  "fotiek",
+                ) +
+                "."
+              : "Already in the gallery: " +
+                plural(
+                  twice.files.length - twice.fresh.length,
+                  "photo",
+                  "photos",
+                ) +
+                "."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Action type="button" onClick={() => reserve(twice.files)}>
+              {sk ? "Nahrať aj tak" : "Upload anyway"}
+            </Action>
+            <Action
+              type="button"
+              kind="main"
+              onClick={() => reserve(twice.fresh)}
+            >
+              {sk ? "Preskočiť ich" : "Skip them"}
+            </Action>
+          </div>
+        </div>
       )}
       {error && (
         <p role="alert" className="mt-2 text-red-11 break-all">

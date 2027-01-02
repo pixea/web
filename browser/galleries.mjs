@@ -238,6 +238,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   await owner.getByText("Private · 6 / 500").waitFor();
   offline = true;
   await fileInput.setInputFiles([files[0]]);
+  await button(owner, "Upload anyway").click();
   await button(owner, "Retry").waitFor();
   await button(owner, "Cancel").click();
   await fileInput.waitFor({ state: "attached" });
@@ -317,7 +318,7 @@ test("private gallery preparation, invitation, favourites and free delivery", as
   assert.ok(link.startsWith(origin + "/en/gallery#"));
   await owner.getByText("Add a message").click();
   await owner
-    .locator("main textarea")
+    .locator("main textarea:not([name])")
     .fill("Your mountain photographs are ready.");
   await owner
     .context()

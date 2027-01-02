@@ -4,11 +4,17 @@ In **Users → Roles**, staff can assign Photographer and Admin independently to
 
 Apply migration 0025 and [backfill existing accounts](account-roles.md) before deploying the Worker. Only the account role list controls access. Use the role editor so revocations and studio provisioning happen in the same transaction.
 
-A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
+A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Photos can be added while a gallery is shared. They go to the end, so open pages, favourites and download links keep working. Stop sharing before removing or reordering photos. A new link replaces the old one.
 
 Photos can sit in named parts of a gallery. Uploading a folder makes a part from each subfolder. Ticked photos can be moved to a part, downloaded, ordered as prints or removed while the gallery is private.
 
 **Sharing** sets who the gallery is for and whether a client may download originals or order prints. Both rules are checked on the server and apply at once. The page shows when the current link was first opened, when a selection arrived and when photos were first downloaded. Guests count too, without being identified, and the client is told. Visits by the signed-in owner don't count. On a studio subdomain the owner isn't signed in, so opening one's own link there counts as a visit.
+
+**Studio name across previews** is for choosing before editing. The photographer's browser draws the name on each preview and stores it under `marked/` in the private bucket. While it is on, the server gives clients only those copies and refuses downloads and prints. A photo without its marked copy is refused, never shown clean. Retention deletes the copies with their photo.
+
+**Ask for a password** adds a second check to the private link. The server keeps only a keyed digest. A correct password sets a session cookie for that link and password, tries are limited per gallery, and a new password closes the gallery for everyone who opened it before. Connected apps need it typed in the browser first.
+
+**Remind a week before the end** sends one email to the address the photographer wrote down, unless something was downloaded from the gallery by then. The address, the photographer's private note and the password digest are deleted when the gallery expires. A client's email is personal data, so the privacy policy has to cover it.
 
 ## Client selections
 

@@ -46,7 +46,7 @@ import { feedbackStatus, withdraw } from "@/shop/feedback";
 import { enabled, requests, previewSnapshot } from "@/shop/corrections/records";
 import { reviewCorrection } from "@/shop/corrections/actions";
 import { draft } from "@/shop/corrections/compare";
-import { selectPhotos, splitDelivery } from "@/studios/delivery";
+import { clientMay, selectPhotos, splitDelivery } from "@/studios/delivery";
 import { originals, sharedGallery } from "@/studios/server";
 import en from "../../content/en.json";
 import sk from "../../content/sk.json";
@@ -79,6 +79,10 @@ const choice = {
 const details = z.object({
   ...choice,
   recipient: id.optional(),
+  unpriced: z
+    .boolean()
+    .optional()
+    .describe("A photographer's parcel for their client, no prices inside."),
   email: z.email(),
   phone: id,
   address: address.optional(),
@@ -923,7 +927,7 @@ export const customerTools = [
           ...p,
           index: (a.page - 1) * 40 + i,
           download:
-            gallery.allowDownload &&
+            clientMay(gallery).download &&
             c.origin +
               "/api/gallery/" +
               gallery.id +
@@ -948,7 +952,7 @@ export const customerTools = [
       const { gallery } = required(await sharedGallery(a.galleryId));
       if (gallery.revision !== a.revision)
         throw new Problem("Gallery changed.");
-      if (!gallery.allowDownload)
+      if (!clientMay(gallery).download)
         throw new Problem("The photographer has turned downloads off.");
       const selected = required(
         selectPhotos(

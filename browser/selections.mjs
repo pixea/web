@@ -132,7 +132,7 @@ test("a client sends a selection and the photographer works with it", async (t) 
   const allow = (name) => pro.getByRole("checkbox", { name, exact: true });
   await allow("Stiahnuť originály").uncheck();
   await allow("Objednať tlač v Pixea").uncheck();
-  await button(pro.locator("#details"), "Uložiť").click();
+  await button(pro.locator("#permissions"), "Uložiť").click();
   await pro.getByText("Uložené", { exact: true }).waitFor();
 
   const context = await browser.newContext({ baseURL: origin });
@@ -160,7 +160,7 @@ test("a client sends a selection and the photographer works with it", async (t) 
   // The permission counts at once in an open gallery.
   await allow("Stiahnuť originály").check();
   await allow("Objednať tlač v Pixea").check();
-  await button(pro.locator("#details"), "Uložiť").click();
+  await button(pro.locator("#permissions"), "Uložiť").click();
   await pro.waitForTimeout(500);
   await client.reload();
   await client.locator("main a[download]").first().waitFor();
@@ -280,7 +280,7 @@ test("a client sends a selection and the photographer works with it", async (t) 
 
   // Nobody else gets in.
   const buyer = await visit("customer");
-  for (const page of ["klienti", "cennik", "znacka"])
+  for (const page of ["klienti", "objednavky", "cennik", "znacka"])
     assert.equal((await buyer.request.get("/sk/studio/" + page)).status(), 404);
   assert.ok(
     !(await (await buyer.request.get(path + "?tab=selection")).text()).includes(

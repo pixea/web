@@ -9,18 +9,38 @@ export default function CopyLink({
   sk,
   link,
   deadline,
+  title,
+  email,
+  signature,
+  agreed,
 }: {
   sk: boolean;
   link: string;
   deadline: string | null;
+  title: string;
+  email: string | null;
+  signature: string | null;
+  agreed: number | null;
 }) {
   const [text, setText] = useState(
-    sk
-      ? "Vaše fotografie sú pripravené na stiahnutie."
-      : "Your photographs are ready to download.",
+    agreed === null
+      ? sk
+        ? "Vaše fotografie sú pripravené na stiahnutie."
+        : "Your photographs are ready to download."
+      : sk
+        ? "Vaše fotografie sú pripravené. Označte srdcom tie, ktoré chcete, a pošlite mi výber. Počet: " +
+          agreed +
+          "."
+        : "Your photographs are ready. Mark the ones you want with a heart and send me your selection. How many: " +
+          agreed +
+          ".",
   );
   const [includeDate, setIncludeDate] = useState(true);
   const { show } = useToast();
+  const message = () =>
+    [text.trim(), includeDate && deadline, link, signature && "\n" + signature]
+      .filter(Boolean)
+      .join("\n");
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -77,16 +97,22 @@ export default function CopyLink({
             {sk ? "Pridať dátum skončenia platnosti" : "Include expiry date"}
           </label>
         )}
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
           <Action
-            onClick={() =>
-              copy(
-                [text.trim(), includeDate && deadline, link]
-                  .filter(Boolean)
-                  .join("\n"),
-              )
-            }
+            type="button"
+            onClick={() => {
+              location.href =
+                "mailto:" +
+                encodeURIComponent(email ?? "") +
+                "?subject=" +
+                encodeURIComponent(title) +
+                "&body=" +
+                encodeURIComponent(message());
+            }}
           >
+            {sk ? "Otvoriť v e-maile" : "Open in email"}
+          </Action>
+          <Action onClick={() => copy(message())}>
             {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
           </Action>
         </div>

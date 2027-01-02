@@ -1,6 +1,7 @@
 import { currentShipping } from "@/shop/current-shipping";
 import { getLocale } from "next-intl/server";
 import { auth } from "@/auth";
+import { can } from "@/lib/acl";
 import { SupportLinks } from "@/components/shop-info";
 import { termsVersion } from "@/lib/policies";
 import { digest, priceCart, type reviewCart } from "@/shop/orders";
@@ -78,6 +79,7 @@ export default async function Checkout({
       storageKey={cart.access ? "pixea.checkout.resume" : undefined}
       email={user?.email ?? ""}
       phone={user?.phone ?? ""}
+      studio={config.transfer && !cart.access && can(user, "manageGalleries")}
       saved={!country || country === "sk" ? user?.address : undefined}
       terms={terms}
     />

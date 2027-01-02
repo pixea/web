@@ -12,6 +12,7 @@ import {
 } from "@heroicons/react/24/outline";
 import type { Locales } from "@/i18n/locales";
 import { PixeaLogo } from "../pixea";
+import { plural } from "@/utils/plural";
 import { formatFileSize } from "@/utils/file";
 import { printLimit, splitDelivery, type Photo } from "@/studios/delivery";
 import { printSelection } from "./print";
@@ -27,6 +28,10 @@ type Props = {
   };
   photos: Photo[];
   download: boolean;
+  /** How many photos the photographer asked for. */
+  agreed: number | null;
+  /** Previews carry the studio's name. */
+  marked: boolean;
   photographer: string | null;
   products: {
     id: string;
@@ -58,6 +63,8 @@ export default function View({
   gallery,
   photos,
   download,
+  agreed,
+  marked,
   photographer,
   products,
   locale,
@@ -181,6 +188,31 @@ export default function View({
           />
           {gallery.deadline && (
             <p className="mt-1 text-sm text-gray-11">{gallery.deadline}</p>
+          )}
+          {agreed !== null && (
+            <p className="mt-3 font-medium" aria-live="polite">
+              {sk
+                ? `Fotograf čaká na výber ${agreed} ${agreed === 1 ? "fotky" : "fotiek"}. `
+                : `Your photographer asked you to pick ${plural(agreed, "photo", "photos")}. `}
+              {chosen.length === agreed
+                ? sk
+                  ? "Máte ich všetky."
+                  : "You have them all."
+                : chosen.length < agreed
+                  ? (sk ? "Zostáva " : "Still to pick: ") +
+                    (agreed - chosen.length) +
+                    "."
+                  : sk
+                    ? `Máte o ${chosen.length - agreed} viac.`
+                    : `You have ${chosen.length - agreed} too many.`}
+            </p>
+          )}
+          {marked && (
+            <p className="mt-3 text-gray-11">
+              {sk
+                ? "Toto sú náhľady na výber. Fotky bez nápisu dostanete od fotografa."
+                : "These are previews to choose from. Your photographer will give you the photos without the writing."}
+            </p>
           )}
           {download && (
             <>

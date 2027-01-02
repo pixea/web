@@ -71,7 +71,7 @@ const items = {
   clients: { href: "/studio/clients", icon: UserGroupIcon },
   prices: { href: "/studio/prices", icon: TagIcon },
   brand: { href: "/studio/brand", icon: SwatchIcon },
-  purchases: { href: account("orders"), icon: ShoppingBagIcon },
+  purchases: { href: "/studio/orders", icon: ShoppingBagIcon },
   account: { href: account("account"), icon: UserCircleIcon },
 } as const;
 type Item = keyof typeof items;

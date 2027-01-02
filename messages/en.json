@@ -583,7 +583,9 @@
       "companyId": "The company ID (IČO) has 8 digits.",
       "taxId": "The tax ID (DIČ) has 10 digits.",
       "vatId": "The VAT ID is SK followed by 10 digits."
-    }
+    },
+    "direct": "Send it straight to my client",
+    "directHint": "No invoice or price in the parcel. Name your client as the recipient, you pay by transfer."
   },
   "404": {
     "title": "Page not found",

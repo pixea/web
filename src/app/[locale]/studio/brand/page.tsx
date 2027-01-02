@@ -33,6 +33,8 @@ export default async function BrandPage() {
           website={owner.website}
           typography={owner.typography}
           logo={!!owner.logo}
+          phone={owner.phone}
+          signature={owner.signature}
         />
       </div>
     </Container>
