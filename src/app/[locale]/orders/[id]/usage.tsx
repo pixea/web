@@ -1,7 +1,7 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { useState, useTransition } from "react";
-import { Button } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import MaterialFields, {
   blankMaterial,
@@ -102,27 +102,25 @@ export default function Usage({
           />
         ))}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button
+          <Action
             type="button"
-            size="3"
-            variant="soft"
             disabled={drafts.length >= 100}
             onClick={() => change([...drafts, blankMaterial])}
           >
             {t("add")}
-          </Button>
+          </Action>
           <div className="flex flex-wrap items-center gap-3">
             <strong aria-live="polite" className="tabular-nums">
               {preview && money(preview.cents, locale)}
             </strong>
-            <Button
+            <Action
+              kind="main"
               type="submit"
-              size="3"
               disabled={saved || !drafts.length}
               loading={pending}
             >
               {t(saved ? "saved" : confirm ? "confirm" : "save")}
-            </Button>
+            </Action>
           </div>
         </div>
       </fieldset>

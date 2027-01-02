@@ -111,6 +111,13 @@ export const productSchema = z.object({
             .boolean()
             .optional()
             .describe("Marks frequently selected dimensions in UI."),
+          price: z
+            .number()
+            .nonnegative()
+            .optional()
+            .describe(
+              "Price of one piece in this size in euros. The pricing formula reads it as size.price.",
+            ),
         }),
       )
       .min(1)

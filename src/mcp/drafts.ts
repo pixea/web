@@ -22,6 +22,7 @@ export const deliveryDraft = z.strictObject({
   point: line.default(""),
   address: z.strictObject(address),
   separate: z.boolean().optional(),
+  unpriced: z.boolean().optional(),
   billing: z
     .strictObject({
       ...address,

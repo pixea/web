@@ -1,4 +1,9 @@
-export type Photo = { id: string; name: string; size: number };
+export type Photo = {
+  id: string;
+  name: string;
+  size: number;
+  section?: string | null;
+};
 export const capacity = 500;
 export const maxBytes = 20_000_000;
 export const formats = [
@@ -11,6 +16,9 @@ export const formats = [
 ];
 export const keyFor = (gallery: string, id: string) =>
   "gallery/" + gallery + "/" + id;
+/** The preview with a watermark. It is cleaned up with its photo. */
+export const markedKey = (gallery: string, id: string) =>
+  "marked/" + keyFor(gallery, id);
 
 export function printLimit(
   count: number,
@@ -48,4 +56,21 @@ export function splitDelivery(photos: Photo[]) {
     part.size += photo.size;
   }
   return parts;
+}
+
+/** What a client may do. A watermark would be pointless next to originals or
+ *  prints without one. */
+export function clientMay({
+  allowDownload,
+  allowPrint,
+  watermark,
+}: {
+  allowDownload: boolean;
+  allowPrint: boolean;
+  watermark: boolean;
+}) {
+  return {
+    download: allowDownload && !watermark,
+    print: allowPrint && !watermark,
+  };
 }

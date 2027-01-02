@@ -151,7 +151,7 @@ test("invoice review links, filters and resolution preserve other staff work", a
       });
     }
   }
-  const list = page.locator("main li");
+  const list = page.locator("main li.card");
   const sentCount = mock.calls.length;
   for (const [href, width, scheme] of [
     ["/en/orders/attention", 1280, "light"],
@@ -162,6 +162,7 @@ test("invoice review links, filters and resolution preserve other staff work", a
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(href);
     if (scheme === "dark") await page.locator("html.dark").waitFor();
+    await page.locator("main details summary").last().click();
     const body = await page.locator("main").innerText();
     assert.match(body, /Peppol (and|a) C5( receipts)?\s+6 h/);
     assert.match(body, /€15\.00|15,00\s+€/);

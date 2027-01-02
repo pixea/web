@@ -33,7 +33,13 @@ export const coverage = [
     "studio",
     ["gallery/manage"],
     ["list_galleries"],
-    "Studio settings and creating galleries",
+    "Gallery overview and creating galleries",
+  ],
+  [
+    "studio",
+    ["studio/clients", "studio/orders", "studio/prices", "studio/brand"],
+    [],
+    "Clients, own orders, own price list and studio branding",
   ],
   [
     "studio",
@@ -41,19 +47,26 @@ export const coverage = [
     [],
     "Uploads, delivery, sharing, expiry changes and revocation",
   ],
+  ["admin", ["dashboard"], [], "Overview of open orders, issues and messages"],
   ["admin", ["orders"], ["pending_orders", "order_history"], "Order search"],
+  ["admin", ["materials"], [], "Material stock"],
   [
     "admin",
     [
       "orders/[id]",
       "orders/accounting",
+      "orders/payments",
       "orders/attention",
+      "orders/review",
+      "orders/production",
+      "orders/dispatch",
       "orders/messages",
       "orders/transfers",
     ],
     [],
     "Production including correction and delivery checks, communications, downloads and payments",
   ],
+  ["admin", ["changelog"], [], "App version and what changed"],
   ["admin", ["orders/feedback"], [], "Anonymous feedback moderation"],
   [
     "admin",
@@ -62,7 +75,7 @@ export const coverage = [
     "Reports, promotions and product settings",
   ],
   ["admin", ["users", "users/[id]"], [], "Access administration"],
-  ["admin", ["shop-details"], [], "Contact and company details"],
+  ["admin", ["settings", "shop-details"], [], "Shop settings"],
   [
     "reviewer",
     [
@@ -126,34 +139,50 @@ const remote = {
       "receipt recover_order reply_to_shop reorder feedback withdraw_feedback correction_draft correction_upload respond_to_correction",
     gallery: "open_invitation shared_galleries",
     "gallery/[id]":
-      "shared_photos save_favourites print_selection download_selection gallery_preview",
+      "shared_photos save_favourites print_selection download_selection send_selection gallery_preview",
   },
   studio: {
-    "gallery/manage":
-      "studio save_studio suggest_brand list_galleries create_gallery review_status",
+    changelog: "changelog",
+    "gallery/manage": "list_galleries create_gallery review_status",
+    "studio/clients": "studio_clients",
+    "studio/orders": "studio_orders",
+    "studio/prices": "studio_prices",
+    "studio/brand": "studio save_studio suggest_brand",
     "gallery/manage/[id]":
-      "gallery upload_photo gallery_preview edit_gallery manage_gallery",
+      "gallery upload_photo gallery_preview edit_gallery manage_gallery client_selections finish_selection",
   },
   admin: {
+    dashboard:
+      "pending_orders attention order_history support_inbox search_shop",
     orders:
       "pending_orders order_history search_orders attention review_status",
     "orders/[id]":
-      "order_details print_files print_preview photo_inventory update_order cancel_order set_photo_hold record_materials request_correction order_messages resolve_replies outbox record_payment invoices order_documents issue_invoice invoice_delivery refund",
-    "orders/accounting": "accounting_month accounting_versions export_month",
-    "orders/attention": "attention resolve_inbound",
+      "order_details print_files print_preview photo_inventory update_order cancel_order set_photo_hold record_materials request_correction order_messages resolve_replies outbox team_note save_team_note record_payment invoices order_documents issue_invoice invoice_delivery refund",
+    "orders/review":
+      "pending_orders order_details photo_inventory print_preview update_order request_correction",
+    "orders/production": "production_queue update_production",
+    "orders/dispatch": "dispatch_queue update_dispatch",
+    "orders/payments": "payments remind_payment",
+    "orders/accounting":
+      "accounting_month accounting_versions export_month mark_month_sent",
+    "orders/attention": "attention postpone_problems resolve_inbound",
     "orders/messages":
       "message_history support_inbox resolve_support send_message outbox",
     "orders/transfers": "bank_transfer review_transfer link_transfer",
-    "orders/feedback": "feedback_queue moderate_feedback",
+    changelog: "changelog",
+    "orders/feedback":
+      "feedback_queue feedback_report label_feedback moderate_feedback save_shop_setting",
     margin: "margin_report",
     rewards: "reward_policy save_reward_policy",
     products: "manage_products",
     "products/[id]":
-      "manage_products save_product product_draft_schema draft_product delete_product",
-    users: "users",
+      "manage_products save_product product_draft_schema draft_product arrange_products show_product delete_product",
+    users: "users add_customer",
     "users/[id]": "users save_user delete_user customer_price",
-    "shop-details":
-      "shop_details check_shop_details save_shop_details save_delivery_settings shop_capabilities",
+    materials: "stock_report change_stock",
+    "shop-details": "shop_details",
+    settings:
+      "shop_settings save_shop_setting shop_details check_shop_details save_shop_details save_delivery_settings shop_capabilities",
   },
 };
 export const remoteCoverage = [
@@ -171,7 +200,21 @@ export const remoteCoverage = [
 // after a supported action or a required UI input has been removed.
 export const operations = {
   studio: {
-    edit_gallery: { operation: ["rename", "cover"] },
+    edit_gallery: {
+      operation: ["rename", "cover", "details", "section"],
+      client: null,
+      allowDownload: null,
+      allowPrint: null,
+      photos: null,
+      section: null,
+      agreed: null,
+      note: null,
+      clientEmail: null,
+      remind: null,
+      password: null,
+    },
+    studio_orders: { galleryId: null },
+    finish_selection: { done: null },
     manage_gallery: {
       operation: ["share", "stop", "remove", "extend"],
       photo: null,
@@ -187,6 +230,8 @@ export const operations = {
       typography: null,
       tagline: null,
       website: null,
+      phone: null,
+      signature: null,
       removeLogo: null,
       pickLogo: null,
       file: null,
@@ -199,11 +244,50 @@ export const operations = {
     moderate_feedback: { action: ["publish", "hide"] },
     review_transfer: { kind: ["note", "close"] },
     record_payment: { method: ["collection", "transfer"] },
+    save_shop_setting: {
+      key: [
+        "hours",
+        "limits",
+        "margin",
+        "payments",
+        "mails",
+        "replies",
+        "reward",
+      ],
+      value: null,
+      revision: null,
+    },
+    postpone_problems: { keys: null, on: null },
+    change_stock: { change: null },
+    update_dispatch: {
+      operation: ["pack", "unpack", "hand_over", "delivered"],
+      tracking: null,
+    },
+    update_production: {
+      operation: [
+        "start",
+        "finish",
+        "reopen",
+        "report_misprint",
+        "reprinted",
+        "move",
+      ],
+      itemId: null,
+      misprintId: null,
+      photoId: null,
+      copies: null,
+      reason: null,
+    },
     update_order: {
       status: ["new", "processed", "prepared", "delivery", "delivered"],
     },
     draft_product: { mode: ["create", "update"] },
-    save_delivery_settings: { packeta: null, dpd: null, cod: null, locations: null },
+    save_delivery_settings: {
+      packeta: null,
+      dpd: null,
+      cod: null,
+      locations: null,
+    },
     save_shop_details: { values: null, revision: null },
     save_user: { roles: ["customer", "photographer", "admin"] },
   },

@@ -53,14 +53,10 @@ export default async function Documents({
   return (
     <section
       id="documents"
-      className={
-        staff
-          ? "grid scroll-mt-24 gap-3 border-t border-gray-6 pt-5"
-          : "scroll-mt-24 space-y-3"
-      }
+      className={staff ? "card scroll-mt-24" : "scroll-mt-24 space-y-3"}
     >
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        <DocumentTextIcon aria-hidden className="size-5" />
+        {!staff && <DocumentTextIcon aria-hidden className="size-5" />}
         {sk ? "Doklady" : "Documents"}
       </h2>
       {active && billing && <BillingSummary buy={billing} locale={locale} />}

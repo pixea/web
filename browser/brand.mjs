@@ -242,7 +242,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   await box.check();
   await both(admin, "roles", false);
   async function saveRoles() {
-    await btn(admin.locator("main form").first(), "Save").click();
+    await btn(admin.locator("#profile form"), "Save").click();
     await btn(admin, "Saved").waitFor();
   }
   await saveRoles();
@@ -261,22 +261,25 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   ]);
   await admin.goto("/en/users");
   await both(admin, "users");
-  await pro.goto("/en/auth");
+  await pro.goto("/en/auth?tab=account");
   await pro
     .locator("main h1")
     .getByText("Photographer", { exact: true })
     .waitFor();
   await both(pro, "account", false);
-  if (process.env.BRAND_SHOTS)
+  if (process.env.BRAND_SHOTS) {
+    // The shop header is only outside the admin.
+    await pro.goto("/en");
     for (const width of [1360, 390]) {
       await pro.setViewportSize({ width, height: width === 390 ? 844 : 940 });
       await pro.locator('header button[data-signed-in="true"]:visible').click();
-      await pro.getByRole("menuitem", { name: "My galleries" }).waitFor();
+      await pro.getByRole("menuitem", { name: "Studio" }).waitFor();
       await shot(pro, "menu", false);
       await pro.keyboard.press("Escape");
     }
+  }
   await pro.setViewportSize({ width: 1360, height: 940 });
-  await pro.goto("/en/gallery/manage?view=studio");
+  await pro.goto("/en/studio/brand");
   const form = pro.locator("#studio");
   await form.locator("[name=slug]").waitFor();
   await both(pro, "new-studio");
@@ -538,7 +541,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
   );
   assert.equal(await selected(form), "playfair-display");
   await both(pro, "studio");
-  await pro.goto("/sk/galeria/sprava?view=studio");
+  await pro.goto("/sk/studio/znacka");
   await form.locator("[name=name]").waitFor();
   await both(pro, "studio-sk");
   await btn(form, "Navrhnúť 3 štýly s AI").click();
@@ -625,7 +628,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     assert.equal(await client.locator(".radix-themes").count(), 0);
     assert.equal(
       await client
-        .locator("nav, aside, header a[href='/'], img[src*='/brand/']")
+        .locator("nav, aside, header a[href='/'], header img[src*='/brand/']")
         .count(),
       0,
     );
@@ -633,7 +636,7 @@ test("combined roles, studio suggestions and branded private delivery", async (t
     assert.doesNotMatch(await client.locator("main").innerText(), /pixea/i);
     assert.match(
       await client.locator("footer").innerText(),
-      sk ? /tlač a doručenie.*Pixea/ : /Powered by Pixea.*prints and delivers/,
+      sk ? /Pixea tlačí.*doručí/ : /Powered by Pixea.*print.*deliver/,
     );
     assert.equal(
       await client.locator("header a[href='https://lipa.studio']").count(),

@@ -14,6 +14,22 @@ export const pairs = [
   ["page", "ink"],
 ] as const;
 
+/** The pairs the admin and the studio add, see workspace.css. */
+export const workspacePairs = [
+  ["busy", "busy-tint"],
+  ["warn", "page"],
+  ["warn", "warn-tint"],
+  ["link", "tint"],
+  ...(["task", "waste", "note", "danger-tint"] as const).flatMap(
+    (ground) =>
+      [
+        ["ink", ground],
+        ["muted", ground],
+        ["link", ground],
+      ] as const,
+  ),
+] as const;
+
 function luminance(color: string) {
   // Builds shorten #ffffff to #fff.
   const hex = color.length === 4 ? color.replace(/[^#]/g, "$&$&") : color;

@@ -1,5 +1,6 @@
 import getDb from "@/db";
 import { flush } from "./mail";
+import type { Status } from "./sequence";
 
 export type Entry = {
   id: string;
@@ -21,6 +22,36 @@ export async function conversation(orderId: string) {
     .bind(orderId, orderId)
     .all<Entry>();
   return results;
+}
+
+/** Automatic emails about an order, which carry no message of our own. */
+export async function orderMail(orderId: string) {
+  const { results } = await getDb()
+    .$client.prepare(
+      `SELECT q.id,q.status,q.revision,q.subject,q.sent,coalesce(q.sent,q.created,o.created) created
+      FROM outbox q JOIN "order" o ON o.id=q.orderId
+      WHERE q.orderId=? AND q.staff=0 AND length(trim(coalesce(q.note,'')))=0 ORDER BY created`,
+    )
+    .bind(orderId)
+    .all<{
+      id: string;
+      status: Status;
+      revision: number;
+      subject: string | null;
+      sent: string | null;
+      created: string;
+    }>();
+  return results;
+}
+
+/** The newest reply nobody has dealt with yet. */
+export async function latestReply(orderId: string) {
+  return getDb()
+    .$client.prepare(
+      "SELECT id FROM orderReply WHERE orderId=? AND body IS NOT NULL AND reviewed IS NULL ORDER BY created DESC,rowid DESC LIMIT 1",
+    )
+    .bind(orderId)
+    .first<string>("id");
 }
 
 export async function recordReply(orderId: string, id: string, text: string) {

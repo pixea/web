@@ -31,12 +31,14 @@
     "guestAccount": "You are not signed in.",
     "guestAccountHint": "An account is optional. Sign in to see orders and saved details here.",
     "accountItems": {
-      "galleries": "My galleries",
       "account": "Account",
       "orders": "Orders",
       "products": "Products",
-      "users": "Users",
-      "shop": "Shop details"
+      "users": "Customers",
+      "settings": "Settings",
+      "dashboard": "Administration",
+      "studio": "Studio",
+      "galleries": "My galleries"
     },
     "logout": "Log out",
     "skip": "Skip to content",
@@ -320,16 +322,16 @@
     "cancel": "Cancel"
   },
   "Products": {
-    "title": "Product administration",
+    "title": "Products",
     "name": "Name",
     "description": "Description",
     "status": "Status",
     "created": "Created",
     "updated": "Updated",
     "actions": "Actions",
-    "active": "Active",
-    "draft": "Draft",
-    "add": "Add",
+    "active": "Customers see it",
+    "draft": "Hidden",
+    "add": "New product",
     "edit": "Edit",
     "delete": "Delete",
     "back": "Back",
@@ -348,7 +350,7 @@
     "plain": "Use plain text"
   },
   "Users": {
-    "title": "User administration",
+    "title": "Customers",
     "name": "Name",
     "company": "Company",
     "email": "Email",
@@ -574,7 +576,16 @@
     "agreeFirst": "Please tick this box to send your order.",
     "custom": "We make prints to order from your photos, so the 14-day right to withdraw without giving a reason doesn’t apply. You can still complain about a defect.",
     "where": "Where should we deliver it?",
-    "review": "Check your order"
+    "review": "Check your order",
+    "errors": {
+      "required": "Fill in this field.",
+      "zip": "Enter a postcode like 811 01.",
+      "companyId": "The company ID (IČO) has 8 digits.",
+      "taxId": "The tax ID (DIČ) has 10 digits.",
+      "vatId": "The VAT ID is SK followed by 10 digits."
+    },
+    "direct": "Send it straight to my client",
+    "directHint": "No invoice or price in the parcel. Name your client as the recipient, you pay by transfer."
   },
   "404": {
     "title": "Page not found",
@@ -644,8 +655,6 @@
     "size": "Size",
     "width": "Width",
     "height": "Height",
-    "up": "Move up",
-    "down": "Move down",
     "remove": "Remove",
     "default": "Default",
     "addSize": "Add size",
@@ -672,7 +681,6 @@
     "title": "Estimated usage",
     "matching": "Costs from all matching rows add up. Enter zero for a free material.",
     "checkRows": "A material has missing or outdated settings.",
-    "legacy": "This order predates material estimates.",
     "unpriced": "Missing material costs block pricing for {count, plural, one {# combination} other {# combinations}}.",
     "review": "Review costs",
     "paged": "Check each page for missing costs. There are too many combinations to check at once.",
@@ -708,15 +716,18 @@
     "saved": "Saved",
     "save": "Save usage",
     "split": "For shared materials, enter only the amount used for each item.",
-    "partial": "Incomplete ({count}/{total})",
     "invalid": "Enter a name, unit, quantity and unit cost. Use non-negative values with up to four decimal places.",
     "stale": "Usage changed. Reload this order before saving.",
     "forbidden": "Only staff can record usage.",
-    "retry": "Couldn’t save usage. Try again."
+    "retry": "Couldn’t save usage. Try again.",
+    "summary": "Materials",
+    "auto": "We’ll record the estimated usage automatically once the order goes into production.",
+    "written": "Usage is recorded. Change it only if the real amount differed.",
+    "norules": "This product has no materials set, so no usage is recorded.",
+    "setrules": "Set product materials"
   },
   "Margin": {
-    "title": "Margin after materials",
-    "total": "Total",
+    "title": "Margin",
     "sales": "Product sales",
     "product": "Product",
     "scope": "By supply date in Bratislava. Product sales include VAT, discounts and credits, excluding fees and delivery. Material costs use the amounts entered, without VAT adjustments.",
@@ -1032,13 +1043,14 @@
   },
   "Feedback": {
     "permission": "I allow Pixea to review my feedback and post an anonymous excerpt on the Contact page.",
-    "offer": "Give permission to get 5% off your next prints, whatever your feedback.",
+    "offer": "Give permission to get {percent}% off your next prints, whatever your feedback.",
     "optional": "You can withdraw permission at any time.",
     "terms": "Terms",
     "withdraw": "Withdraw permission to publish",
     "withdrawn": "Permission withdrawn. Your feedback is private.",
     "private": "Your feedback stays private.",
-    "disclosure": "Verified purchase · We offered 5% off for permission to quote.",
+    "disclosure": "Verified purchase · We offered {percent}% off for permission to quote.",
+    "purchase": "Verified purchase",
     "title": "Feedback",
     "instructions": "Keep one exact excerpt without names or personal details. Preserve the original meaning. It replaces the current quote in this language on the Contact page.",
     "published": "On the Contact page",
@@ -1052,6 +1064,7 @@
     "empty": "No feedback waiting for review."
   },
   "CustomerPrice": {
+    "change": "Change",
     "verification": "You can set a discount once the customer verifies their email.",
     "title": "Customer prices",
     "product": "Product",
@@ -1081,7 +1094,6 @@
     "store": "Shop",
     "company": "Company",
     "email": "Email",
-    "emailHint": "Customers reply to this address. First check that the mailbox works. Messages in the admin still come only from info@pixea.sk.",
     "phone": "Phone",
     "street": "Street and number",
     "zip": "Postcode",
@@ -1118,5 +1130,73 @@
     "history": "Change history",
     "someone": "Unknown user",
     "original": "Original details"
+  },
+  "Workspace": {
+    "search": "Search",
+    "dashboard": "Dashboard",
+    "orders": "Orders",
+    "review": "Photo review",
+    "production": "Production",
+    "dispatch": "Dispatch",
+    "attention": "Problems",
+    "messages": "Messages",
+    "feedback": "Feedback",
+    "materials": "Materials",
+    "products": "Products",
+    "users": "Customers",
+    "payments": "Payments",
+    "accounting": "Accounting",
+    "margin": "Margin",
+    "rewards": "Rewards",
+    "settings": "Settings",
+    "admin": "Administration",
+    "studio": "Studio",
+    "work": "Work",
+    "store": "Shop",
+    "finance": "Finance",
+    "galleries": "My galleries",
+    "clients": "Clients",
+    "prices": "My price list",
+    "brand": "My brand",
+    "own": "My business",
+    "purchases": "Orders",
+    "account": "My account",
+    "logout": "Log out",
+    "back": "Back to pixea.sk",
+    "menu": "Menu",
+    "close": "Close menu",
+    "quick": "Quick navigation",
+    "version": "Version {version}"
+  },
+  "Alerts": {
+    "title": "Shop alerts",
+    "text": "We’ll email {email} about every new order, customer message and correction.",
+    "on": "Alerts are on.",
+    "off": "Alerts are off.",
+    "failed": "Couldn’t change the alerts. Try again."
+  },
+  "Changelog": {
+    "title": "What’s new",
+    "all": "Whole app",
+    "sections": "App sections",
+    "hint": "Each section shows the version that last changed it.",
+    "areas": {
+      "app": "Admin",
+      "orders": "Orders",
+      "delivery": "Delivery",
+      "messages": "Messages and emails",
+      "feedback": "Feedback",
+      "products": "Products",
+      "users": "Customers",
+      "finance": "Finance",
+      "settings": "Settings",
+      "galleries": "Galleries",
+      "shop": "Shop"
+    },
+    "kinds": {
+      "new": "New",
+      "improved": "Improved",
+      "fixed": "Fixed"
+    }
   }
 }

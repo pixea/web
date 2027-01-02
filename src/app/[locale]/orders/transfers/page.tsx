@@ -1,9 +1,9 @@
+import { PageHeading } from "@/components/workspace-ui";
 import { can } from "@/lib/acl";
 import { eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { history } from "@/shop/transfer-review";
 import { notFound } from "next/navigation";
-import StaffHeading from "../heading";
 import { ArrowRightIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import LinkPayment from "./link-payment";
 import ReviewForm from "./review-form";
@@ -43,10 +43,10 @@ export default async function TransferReview({
   });
   return (
     <section className="my-5 w-full max-w-[1136px]">
-      <StaffHeading
+      <PageHeading
         back={{
-          href: "/orders/attention",
-          label: sk ? "Na riešenie" : "Needs attention",
+          href: "/orders/payments",
+          label: sk ? "Platby" : "Payments",
         }}
         title={
           record.reason === "matched"
@@ -56,7 +56,7 @@ export default async function TransferReview({
             : reason(record.reason, sk)
         }
       />
-      <dl className="mt-6 mb-3 divide-y divide-gray-6 border-y border-gray-6 tabular-nums">
+      <dl className="card mb-3 mt-6 !gap-0 divide-y divide-gray-6 !py-2 tabular-nums">
         {[
           [sk ? "Suma" : "Amount", number.format(cents / 100)],
           [sk ? "Dátum zaúčtovania" : "Booked", date.format(new Date(booked))],
@@ -75,7 +75,7 @@ export default async function TransferReview({
       {orderId && (
         <Link
           href={{ pathname: "/orders/[id]", params: { id: orderId } }}
-          className="inline-flex items-center gap-1 py-1 font-medium text-blue-11 hover:underline"
+          className="text-link gap-1"
         >
           {sk ? "Otvoriť objednávku" : "Open order"}{" "}
           <ArrowRightIcon className="size-4" />

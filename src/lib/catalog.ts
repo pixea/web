@@ -1,8 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { cache } from "react";
 import getDb from "@/db";
 import { products } from "@/db/schema";
+import { shopOrder } from "@/shop/products/order";
 import type { Locales } from "@/i18n/locales";
 import {
   storefrontName,
@@ -29,7 +30,7 @@ const activeProducts = cache(async () => {
     })
     .from(products)
     .where(eq(products.status, "active"))
-    .orderBy(desc(products.created), products.id);
+    .orderBy(...shopOrder);
 
   return rows
     .map((row) => ({ ...row, name: storefrontName(row.name) }))

@@ -1,4 +1,5 @@
-import { Field } from "@/components/shop/field";
+import { useTranslations } from "next-intl";
+import { CheckedField } from "@/components/shop/field";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
 import type { Details } from "@/shop/model";
@@ -68,6 +69,7 @@ export default function BillingFields({
 }) {
   const sk = locale === "sk";
   const t = copy[locale];
+  const errors = useTranslations("Checkout.errors");
   const buyer = values.billing ?? blank;
   const company = buyer.type === "business";
   const courier = values.delivery === "courier";
@@ -119,7 +121,7 @@ export default function BillingFields({
         )}
       </div>
       <div className="grid gap-4">
-        <Field
+        <CheckedField
           name="buyer"
           label={
             company
@@ -141,9 +143,10 @@ export default function BillingFields({
         />
         {company && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Field
+            <CheckedField
               label="IČO"
               name="companyId"
+              wrong={errors("companyId")}
               required
               value={buyer.companyId}
               inputMode="numeric"
@@ -153,9 +156,10 @@ export default function BillingFields({
                 update({ billing: { ...buyer, companyId: event.target.value } })
               }
             />
-            <Field
+            <CheckedField
               label="DIČ"
               name="taxId"
+              wrong={errors("taxId")}
               required
               value={buyer.taxId}
               inputMode="numeric"
@@ -165,9 +169,10 @@ export default function BillingFields({
                 update({ billing: { ...buyer, taxId: event.target.value } })
               }
             />
-            <Field
+            <CheckedField
               label={sk ? "IČ DPH" : "VAT ID"}
               name="vatId"
+              wrong={errors("vatId")}
               value={buyer.vatId ?? ""}
               pattern="SK[0-9]{10}"
               maxLength={12}
@@ -184,7 +189,7 @@ export default function BillingFields({
         )}
         {(!courier || values.separate) && (
           <>
-            <Field
+            <CheckedField
               label={t.street}
               name="billingStreet"
               required
@@ -197,9 +202,10 @@ export default function BillingFields({
               }
             />
             <div className="grid grid-cols-[7rem_1fr] gap-3">
-              <Field
+              <CheckedField
                 label={t.zip}
                 name="billingZip"
+                wrong={errors("zip")}
                 required
                 autoComplete="billing postal-code"
                 pattern={POSTCODE}
@@ -210,7 +216,7 @@ export default function BillingFields({
                   update({ billing: { ...buyer, zip: event.target.value } })
                 }
               />
-              <Field
+              <CheckedField
                 label={t.city}
                 name="billingCity"
                 required

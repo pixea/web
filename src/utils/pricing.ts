@@ -130,10 +130,22 @@ const getSelectedRadioOption = (
   return definition.options.find((option) => option.id === selectedId);
 };
 
-function priceSize(dimensions?: number[]) {
+function priceSize(
+  dimensions?: number[],
+  options: Product["size"]["options"] = [],
+) {
   const width = toFiniteNumber(dimensions?.[0]);
   const height = toFiniteNumber(dimensions?.[1]);
-  return { width, height, area: (width * height) / 10000 };
+  const price = options.find(
+    (size) => size.dimensions[0] === width && size.dimensions[1] === height,
+  )?.price;
+  return {
+    width,
+    height,
+    area: (width * height) / 10000,
+    // A formula that needs a price nobody has set has to fail, not give zero.
+    ...(price !== undefined && { price }),
+  };
 }
 
 export const buildPriceContext = (
@@ -182,7 +194,7 @@ export const buildPriceContext = (
   return {
     product: { ...product, materialRules: undefined },
     item,
-    size: priceSize(item.size?.dimensions),
+    size: priceSize(item.size?.dimensions, product.size.options),
     files: { count: filesCount, pieces, totalPieces },
     config,
     configTotals,
@@ -386,14 +398,14 @@ export function startingPrice(
     return null;
 
   const increasingFormula =
-    /^(?:[\d.()+*\s]|size\.(?:width|height|area)\b|files\.(?:count|pieces|totalPieces)\b)+$/;
+    /^(?:[\d.()+*\s]|size\.(?:width|height|area|price)\b|files\.(?:count|pieces|totalPieces)\b)+$/;
   if (!increasingFormula.test(formula)) return null;
 
   let minimum = Infinity;
   try {
     for (const { dimensions } of product.size.options) {
       const price = evaluatePriceFormula(formula, {
-        size: priceSize(dimensions),
+        size: priceSize(dimensions, product.size.options),
         files: { count: 1, pieces: 1, totalPieces: 1 },
       });
       if (!Number.isFinite(price) || price < 0.005) return null;

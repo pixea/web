@@ -126,9 +126,12 @@ test("staff action list separates missing checks and removes only resolved items
     await admin.setViewportSize({ width, height: 900 });
     await admin.goto(queue);
     await shot("attention-queue-" + width);
-    await admin.locator('main a[href="' + href + '"]').click();
+    await admin
+      .locator('nav a[href="' + href + '"]:visible')
+      .first()
+      .click();
     await admin.waitForURL(origin + href);
-    const jobs = admin.locator("main li");
+    const jobs = admin.locator("main li.card");
     assert.equal(await jobs.count(), 4);
     assert.equal(await jobs.first().locator("time").count(), 2);
     assert.deepEqual(
@@ -139,15 +142,19 @@ test("staff action list separates missing checks and removes only resolved items
         (id) => queue + "/" + id,
       ),
     );
+    assert.match(
+      await admin.locator("main").innerText(),
+      width === 390
+        ? /Otvorené do 16:00, ešte|Zatvorené, otvárame .*o 8:00/
+        : /Open until 16:00, .* left|Closed, opens .*at 0?8:00/,
+    );
+    await admin.locator("main details summary").last().click();
     const text = await admin.locator("main").innerText();
     assert.match(text, /Fio/);
     assert.match(text, /8:00.*16:00/);
     assert.match(text, /6 h/);
     assert.match(text, /24 h/);
-    assert.match(
-      text,
-      width === 390 ? /dní pracovného pokoja/ : /Slovak holidays/,
-    );
+    assert.match(text, width === 390 ? /okrem sviatkov/ : /Slovak holidays/);
     assert.match(text, /Verteco/);
     assert.ok(
       !text.includes("private@example.invalid") &&
@@ -203,7 +210,7 @@ test("staff action list separates missing checks and removes only resolved items
     .bind(hoursAgo(24))
     .run();
   await admin.reload();
-  assert.equal(await admin.locator("main li").count(), 2);
+  assert.equal(await admin.locator("main li.card").count(), 2);
   await shot("elapsed-390");
   await db
     .prepare(`UPDATE "order" SET cancelledAt=? WHERE id='A'`)

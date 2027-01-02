@@ -78,6 +78,10 @@ export const routing = defineRouting({
     },
     "/gallery": { en: "/gallery", sk: "/galeria" },
     "/gallery/[id]": { en: "/gallery/[id]", sk: "/galeria/[id]" },
+    "/studio/orders": { en: "/studio/orders", sk: "/studio/objednavky" },
+    "/studio/clients": { en: "/studio/clients", sk: "/studio/klienti" },
+    "/studio/prices": { en: "/studio/prices", sk: "/studio/cennik" },
+    "/studio/brand": { en: "/studio/brand", sk: "/studio/znacka" },
     "/gallery/manage": { en: "/gallery/manage", sk: "/galeria/sprava" },
     "/gallery/manage/[id]": {
       en: "/gallery/manage/[id]",
@@ -90,17 +94,34 @@ export const routing = defineRouting({
       sk: "/objednavky/hodnotenia",
     },
     "/orders/messages": { en: "/orders/messages", sk: "/objednavky/spravy" },
-    "/orders/accounting": { en: "/orders/accounting", sk: "/objednavky/uctovnictvo" },
+    "/orders/payments": { en: "/orders/payments", sk: "/objednavky/platby" },
+    "/orders/accounting": {
+      en: "/orders/accounting",
+      sk: "/objednavky/uctovnictvo",
+    },
     "/orders/transfers": { en: "/orders/transfers", sk: "/objednavky/prevody" },
     "/orders/attention": {
       en: "/orders/attention",
       sk: "/objednavky/pozornost",
     },
+    "/orders/dispatch": {
+      en: "/orders/dispatch",
+      sk: "/objednavky/expedicia",
+    },
+    "/orders/production": {
+      en: "/orders/production",
+      sk: "/objednavky/vyroba",
+    },
+    "/orders/review": { en: "/orders/review", sk: "/objednavky/kontrola" },
     "/orders/[id]": { en: "/orders/[id]", sk: "/objednavky/[id]" },
+    "/changelog": { en: "/changelog", sk: "/co-je-nove" },
+    "/dashboard": { en: "/dashboard", sk: "/prehlad" },
     "/orders": {
       en: "/orders",
       sk: "/objednavky",
     },
+    "/materials": { en: "/materials", sk: "/material" },
+    "/settings": { en: "/settings", sk: "/nastavenia" },
     "/shop-details": { en: "/shop-details", sk: "/udaje-obchodu" },
     "/users/[id]": { en: "/users/[id]", sk: "/pouzivatelia/[id]" },
     "/users": {

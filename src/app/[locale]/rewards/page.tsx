@@ -1,5 +1,5 @@
+import { PageHeading } from "@/components/workspace-ui";
 import { can } from "@/lib/acl";
-import StaffHeading from "../orders/heading";
 import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
@@ -7,7 +7,6 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
-import { staff } from "@/shop/staff-labels";
 import { rewardTestsEnabled } from "@/shop/rewards";
 import Calculator from "./calculator";
 import PolicyForm from "./form";
@@ -23,10 +22,7 @@ export default async function RewardsPage() {
   const t = await getTranslations("Rewards");
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading
-        back={{ href: "/orders", label: staff[locale].title }}
-        title={t("title")}
-      />
+      <PageHeading title={t("title")} />
       <PolicyForm
         revision={policy?.revision ?? 0}
         rates={policy?.rates ?? []}

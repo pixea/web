@@ -13,6 +13,8 @@ export async function startShop({
   invoices = false,
   verteco,
   fio,
+  /** What the bank answers when it is asked for movements. */
+  statement,
   rejectMail,
   attachment,
   studioSite,
@@ -127,7 +129,7 @@ export async function startShop({
             : "https://shop.example.invalid",
           PIXEA_STAFF_EMAIL: "staff@example.invalid",
         }),
-        ...(fio && {
+        ...((fio || statement) && {
           PIXEA_IBAN: "SK5983300000000000000001",
           PIXEA_FIO_MODE: "match",
           PIXEA_FIO_TOKEN: "t".repeat(64),
@@ -160,6 +162,13 @@ export async function startShop({
             headers: { "Content-Type": "application/json" },
           });
         }
+        if (
+          statement &&
+          request.url.startsWith(
+            `https://fioapi.fio.cz/v1/rest/periods/${"t".repeat(64)}/`,
+          )
+        )
+          return Response.json(statement());
         if (
           fio &&
           request.url === "https://fioapi.fio.cz/v1/rest/import/" &&

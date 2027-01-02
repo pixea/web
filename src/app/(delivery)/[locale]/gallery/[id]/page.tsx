@@ -6,6 +6,8 @@ import { activeProducts } from "@/shop/cart/editor";
 import type { Locales } from "@/i18n/locales";
 import { originals, sharedGallery } from "@/studios/server";
 import { deadlineLabel } from "@/studios/deadline";
+import { clientMay } from "@/studios/delivery";
+import Password from "./password";
 import View from "./view";
 import GalleryFrame from "../frame";
 
@@ -15,10 +17,19 @@ export default async function GalleryPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const current = await sharedGallery(id);
-  if (!current) notFound();
-  const { gallery, owner } = current;
   const locale = (await getLocale()) as Locales;
+  const current = await sharedGallery(id);
+  if (!current) {
+    const waiting = await sharedGallery(id, undefined, true);
+    if (!waiting) notFound();
+    return (
+      <GalleryFrame locale={locale} studio={waiting.owner}>
+        <Password id={id} sk={locale === "sk"} />
+      </GalleryFrame>
+    );
+  }
+  const { gallery, owner } = current;
+  const may = clientMay(gallery);
   const [photos, products] = await Promise.all([
     originals(id),
     activeProducts(locale).catch(() => []),
@@ -44,8 +55,12 @@ export default async function GalleryPage({
           deadline: deadlineLabel(gallery.expiresAt, locale),
         }}
         photos={photos}
+        download={may.download}
+        agreed={gallery.agreed}
+        marked={gallery.watermark}
+        photographer={owner.name}
         locale={locale}
-        products={products
+        products={(may.print ? products : [])
           .filter(({ files }) => (files.min ?? 1) <= photos.length)
           .map(({ id, name, files, updated }) => ({
             id,

@@ -177,9 +177,7 @@ export async function scenario({ page, context, browser }, options) {
         step = role + " permissions";
         await visit("/en/products");
         if (role === "admin" || role === "both")
-          await page
-            .getByRole("heading", { name: "Product administration" })
-            .waitFor();
+          await page.getByRole("heading", { name: "Products" }).waitFor();
         else check(new URL(page.url()).pathname.endsWith("/auth"));
         if (role === "photographer" || role === "both") {
           await visit("/en/gallery/manage");

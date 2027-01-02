@@ -1,65 +1,40 @@
 "use client";
 
-import { AlertDialog, Button } from "@radix-ui/themes";
+import { AlertDialog } from "@radix-ui/themes";
+import { Action } from "@/components/workspace-ui";
 
-export default function Confirm({
-  sk,
-  form,
-  photo,
-}: {
-  sk: boolean;
-  form: string;
-  photo?: string;
-}) {
-  const remove = photo !== undefined;
-  const action = remove
-    ? sk
-      ? "Odobrať"
-      : "Remove"
-    : sk
-      ? "Ukončiť zdieľanie"
-      : "Stop sharing";
+export default function Confirm({ sk }: { sk: boolean }) {
+  const action = sk ? "Ukončiť zdieľanie" : "Stop sharing";
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger>
-        <Button type="button" color="red" variant={remove ? "ghost" : "soft"}>
+        <Action kind="danger" type="button">
           {action}
-        </Button>
+        </Action>
       </AlertDialog.Trigger>
       <AlertDialog.Content maxWidth="26rem">
         <AlertDialog.Title>
-          {remove
-            ? sk
-              ? "Odobrať fotografiu z galérie?"
-              : "Remove this photo from the gallery?"
-            : sk
-              ? "Ukončiť zdieľanie galérie?"
-              : "Stop sharing this gallery?"}
+          {sk ? "Ukončiť zdieľanie galérie?" : "Stop sharing this gallery?"}
         </AlertDialog.Title>
         <AlertDialog.Description className="break-words">
-          {remove
-            ? photo
-            : sk
-              ? "Odkaz prestane fungovať. Stiahnuté súbory zostanú klientom."
-              : "The link will stop working. Clients keep files already downloaded."}
+          {sk
+            ? "Odkaz prestane fungovať. Stiahnuté súbory zostanú klientom."
+            : "The link will stop working. Clients keep files already downloaded."}
         </AlertDialog.Description>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <AlertDialog.Cancel>
-            <Button color="gray" variant="soft">
-              {sk ? "Zrušiť" : "Cancel"}
-            </Button>
+            <Action>{sk ? "Zrušiť" : "Cancel"}</Action>
           </AlertDialog.Cancel>
           <AlertDialog.Action>
-            <Button
+            <Action
+              kind="danger"
               type="submit"
-              form={form}
+              form="stop-sharing"
               name="operation"
-              value={remove ? "remove" : "stop"}
-              color="red"
-              highContrast
+              value="stop"
             >
               {action}
-            </Button>
+            </Action>
           </AlertDialog.Action>
         </div>
       </AlertDialog.Content>

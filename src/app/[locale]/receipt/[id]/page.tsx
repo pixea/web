@@ -28,6 +28,7 @@ import { OrderSummary, SummaryRow } from "@/components/shop/order-summary";
 import { sizeLabel, toSize } from "@/components/shop/print";
 import RewardLine from "@/components/reward-line";
 import { LinePrice } from "@/components/shop/line-price";
+import { readPreferences } from "@/shop/settings/preferences";
 import {
   consentVersion,
   rewardTestsEnabled,
@@ -60,7 +61,6 @@ async function respond(id: string, form: FormData) {
   const order = await personalOrder(id);
   if (order?.status !== "delivered" || order.cancelledAt) return;
   const version = form.get("publish");
-  if (version !== null && version !== consentVersion()) return;
   const locale = (await getLocale()) as Locales;
   await saveResponse(
     getDb().$client,
@@ -174,6 +174,9 @@ export default async function Receipt({
   const composer = !order.cancelledAt && (
     <Reply id={id} nonce={crypto.randomUUID()} sk={sk} />
   );
+  const offer = complete
+    ? (await readPreferences(getDb().$client)).reward.percent
+    : 0;
   const answered =
     complete &&
     verified &&
@@ -213,8 +216,7 @@ export default async function Receipt({
           (answered ? (
             <div role="status" className="space-y-2">
               <p className="font-semibold">{t.thanks}</p>
-              {answered.percent &&
-              answered.permissionVersion === consentVersion() ? (
+              {answered.percent && answered.permissionVersion ? (
                 <p>
                   {rewards(answered.redeemed ? "redeemed" : "earned", {
                     percent: answered.percent,
@@ -260,14 +262,16 @@ export default async function Receipt({
                   type="checkbox"
                   className="mt-0.5 size-5 shrink-0 accent-[var(--link)]"
                   name="publish"
-                  value={consentVersion()}
+                  value={consentVersion(offer)}
                 />
                 <span>
                   <FieldLabel required={false}>
                     {feedback("permission")}
                   </FieldLabel>
                   <span className="mt-1 block text-sm text-[var(--muted)]">
-                    {!rewardTestsEnabled() && <>{feedback("offer")} </>}
+                    {!rewardTestsEnabled() && offer > 0 && (
+                      <>{feedback("offer", { percent: offer })} </>
+                    )}
                     {feedback("optional")}{" "}
                     <Link
                       href="/terms"

@@ -1,14 +1,27 @@
 import type { Locales } from "@/i18n/locales";
-import type { AcceptedOrder } from "@/shop/orders";
+import type { OrderItemFilePayload } from "@/db/validation";
+import type { Line, Snapshot } from "@/shop/model";
 import { printCrop } from "@/utils/photo-fit";
 import { printFile } from "@/shop/archive";
 import { getPhotos } from "@/utils/s3";
 import { staff } from "@/shop/staff-labels";
 
-export function printJob(order: AcceptedOrder, locale: Locales) {
+type Printable = {
+  reference: string;
+  snapshot: Pick<Snapshot, "lines">;
+};
+
+/** Numbers stay those of the whole order, even for a part of it. */
+export function printJob(
+  order: Printable,
+  locale: Locales,
+  only: (line: Line, file: OrderItemFilePayload) => boolean = () => true,
+) {
   const t = staff[locale];
   const instructions = ["Pixea #" + order.reference];
   const originals = order.snapshot.lines.flatMap((line, i) => {
+    const wanted = line.item.files.items.map((file) => only(line, file));
+    if (!wanted.includes(true)) return [];
     const size = line.item.size.dimensions.join(" × ") + " mm";
     instructions.push(
       "",
@@ -24,19 +37,22 @@ export function printJob(order: AcceptedOrder, locale: Locales) {
           .map((text) => "> " + text),
       );
     }
-    return line.item.files.items.map((file, j) => {
+    return line.item.files.items.flatMap((file, j) => {
+      if (!wanted[j]) return [];
       const { name, copies } = printFile(line, i, j);
       instructions.push(name);
       const crop = printCrop(file, line.item.size.dimensions, locale);
       if (crop) instructions.push("  " + crop);
-      return {
-        name,
-        key: file.s3Key,
-        size: file.size,
-        copies,
-        line: i,
-        photo: j,
-      };
+      return [
+        {
+          name,
+          key: file.s3Key,
+          size: file.size,
+          copies,
+          line: i,
+          photo: j,
+        },
+      ];
     });
   });
   const entries = [

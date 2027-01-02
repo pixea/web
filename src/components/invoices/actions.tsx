@@ -1,8 +1,9 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useState, useTransition } from "react";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import type { Locales } from "@/i18n/locales";
 import { money } from "@/shop/copy";
@@ -27,8 +28,7 @@ export function Resend({
   if (queued) return null;
   return (
     <div className="flex items-center justify-between gap-2">
-      <button
-        className="min-h-11 cursor-pointer text-sm font-medium text-blue-11 hover:underline disabled:opacity-60"
+      <Action
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -59,7 +59,7 @@ export function Resend({
           : sk
             ? "Poslať znova"
             : "Resend"}
-      </button>
+      </Action>
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function Issue({
         : "Confirm supply";
   return (
     <details className="group">
-      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 font-medium text-blue-11 hover:underline">
+      <summary className="disclose btn btn-quiet">
         {title}
         <ChevronDownIcon aria-hidden className="size-4 group-open:rotate-180" />
       </summary>
@@ -227,8 +227,8 @@ export function Issue({
             <strong>{money(total, locale)}</strong>
           </p>
         )}
-        <Button
-          size="3"
+        <Action
+          kind="main"
           type="submit"
           className="!h-auto !whitespace-normal py-2"
           loading={pending}
@@ -245,7 +245,7 @@ export function Issue({
               : (sk ? "Vystaviť faktúru" : "Issue invoice") +
                 " · " +
                 money(total, locale)}
-        </Button>
+        </Action>
         {error && (
           <p role="alert" className="text-sm text-red-11">
             {error}

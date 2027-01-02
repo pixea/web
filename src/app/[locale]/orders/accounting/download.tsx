@@ -1,8 +1,7 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
-import { Button } from "@radix-ui/themes";
 import { csvFiles } from "@/shop/accounting/csv";
 import { exportMonth } from "./actions";
 
@@ -97,19 +96,18 @@ export default function Download({
   }
   return (
     <>
-      <Button
-        size="3"
+      <Action
+        kind="main"
         onClick={download}
         disabled={pending}
         aria-busy={pending}
       >
-        <ArrowDownTrayIcon className="size-5" aria-hidden />
         {pending
           ? (sk ? "Pripravujem " : "Preparing ") + progress
           : sk
-            ? "Stiahnuť ZIP"
-            : "Download ZIP"}
-      </Button>
+            ? "Stiahnuť balík pre účtovníka"
+            : "Download for the accountant"}
+      </Action>
       {error && (
         <p role="alert" className="mt-2 text-red-11">
           {error}

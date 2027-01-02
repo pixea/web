@@ -745,6 +745,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
 
   await main.locator("input[name=token]").fill(code);
   await page.keyboard.press("Enter");
+  await main.getByRole("tab", { name: "My account" }).click();
   const save = main.getByRole("button", { name: "Save changes" });
   await save.waitFor();
   assert.equal(await main.getByRole("alert").count(), 0);
@@ -755,7 +756,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.locator("input[name=company]").fill("Print Studio");
   await save.click();
   await page.getByText("Changes saved.", { exact: true }).waitFor();
-  await page.reload();
+  await page.goto("/en/auth?tab=account");
   await main.getByRole("heading", { name: "Alex Example" }).waitFor();
   assert.equal(
     await main.locator("input[name=company]").inputValue(),
@@ -764,7 +765,7 @@ test("code email, account edits and keyboard tabs work at phone width", async (t
   await main.getByRole("switch").click();
   await save.click();
   await page.getByText("Changes saved.", { exact: true }).waitFor();
-  await page.goto("/sk/auth");
+  await page.goto("/sk/auth?tab=account");
   assert.equal(await main.locator("select[name=country]").inputValue(), "at");
   assert.ok(await main.locator("input[name=company]").isDisabled());
   for (const width of [320, 390, 1280]) {
@@ -834,7 +835,7 @@ test("reminders and offers start on, leave no consent and stay off after an opt-
     }
     await code.fill(lastCode(shop.mail));
     await page.keyboard.press("Enter");
-    await main.getByRole("tab", { name: /Môj účet|My account/ }).waitFor();
+    await main.getByRole("tab", { name: /Môj účet|My account/ }).click();
     const box = main.getByRole("checkbox", {
       name: /pripomienky a ponuky|reminders and offers/,
     });
@@ -1266,8 +1267,10 @@ test("the account's role sits beside the name in the menus and on the account pa
           });
       };
       await page.setViewportSize({ width: 1280, height: 844 });
-      await page.goto(`/${locale}/auth`);
+      await page.goto(`/${locale}/auth?tab=account`);
       await page.locator("main h1").getByText(label, { exact: true }).waitFor();
+      // The account page of staff and professionals has its own side menu.
+      await page.goto(`/${locale}`);
       await page
         .locator('header button[data-signed-in="true"]:visible')
         .click();

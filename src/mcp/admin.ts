@@ -2,7 +2,21 @@ import {
   defaults as deliveryDefaults,
   savedDelivery,
 } from "@/shop/current-shipping";
+import {
+  materialKey,
+  stockChange,
+  stockHistory,
+  stockReport,
+} from "@/shop/stock";
+import { changeStockAction } from "@/shop/stock-actions";
 import { saveDelivery } from "@/shop/settings/delivery";
+import { savePreferenceAction } from "@/shop/settings/preference-actions";
+import {
+  preferenceHistory,
+  preferenceKeys,
+  readPreferences,
+  revisionOf,
+} from "@/shop/settings/preferences";
 import { checkDetails, saveDetails } from "@/shop/settings/actions";
 import { readSettings } from "@/shop/settings/read";
 import { fields, type Values } from "@/shop/settings/fields";
@@ -28,7 +42,7 @@ import {
 } from "@/db/schema";
 import { checks } from "@/shop/attention-checks";
 import { findOrders } from "@/shop/search-orders";
-import { review } from "@/shop/moderation";
+import { labelFeedback, review } from "@/shop/moderation";
 import { history, send, resolveInbound } from "@/shop/messages";
 import { inboxRows, threadRows } from "@/shop/support-reads";
 import { markHandled, inboxEnabled } from "@/shop/support-mail";
@@ -37,28 +51,61 @@ import { recordMaterials } from "@/shop/record-materials";
 import { printJob, missingPhotos } from "@/shop/print-job";
 import { accountRoles, assignedRoles } from "@/lib/acl";
 import { saveCustomerPrice } from "@/shop/save-price";
-import { saveUserAction, deleteUserAction } from "@/shop/users";
+import { addCustomer, saveUserAction, deleteUserAction } from "@/shop/users";
 import {
   saveProduct,
+  arrangeProducts,
   deleteProductAction,
+  showProduct,
   generateProductDraftAction,
 } from "@/shop/products/actions";
 import { saveFeedbackPolicy } from "@/shop/reward-policy";
 import * as transfers from "@/shop/transfer-actions";
-import { exportEdition } from "@/shop/accounting/export";
+import { exportEdition, sendEdition } from "@/shop/accounting/export";
 import {
   advanceJob,
   cancelJob,
   resolveThrough,
   setHold,
 } from "@/shop/fulfilment";
+import {
+  finishPrinting,
+  finishReprint,
+  movePrinted,
+  reopenPrinting,
+  reportSpoiled,
+  startPrinting,
+} from "@/shop/print-progress";
+import { archiveUrl } from "@/shop/print-archive";
+import { printOrder, printQueue } from "@/shop/print-queue";
+import { dispatchQueue, type Parcel } from "@/shop/dispatch-queue";
+import {
+  handOver,
+  markDelivered,
+  packOrder,
+  unpackOrder,
+} from "@/shop/dispatch";
 import { monthly, saved, editions } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
-import { groupAttention } from "@/shop/attention";
+import { paymentOverview, reminderFor } from "@/shop/payments";
+import { remindPayment } from "@/shop/payment-actions";
+import { attentionKey, groupAttention } from "@/shop/attention";
+import { postponeProblems } from "@/shop/postpone-actions";
 import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
 import { reviewQueue } from "@/shop/feedback";
+import { customerDetail } from "@/shop/customers";
+import { readNote } from "@/shop/staff-note";
+import { saveNote } from "@/shop/staff-note-actions";
+import { staffSearch } from "@/shop/staff-search";
+import {
+  deliveredSince,
+  feedbackEntries,
+  rewardResult,
+  summarize,
+  topics,
+} from "@/shop/feedback-insights";
 import { pendingMail } from "@/shop/outbox";
 import { entriesSchema, rulesSchema } from "@/shop/materials";
 import { target } from "@/shop/transfer-link";
@@ -68,6 +115,7 @@ import { requestCorrection } from "@/shop/corrections/actions";
 import { enabled, requests } from "@/shop/corrections/records";
 import { changeRefund } from "@/shop/refunds/actions";
 import * as production from "@/shop/production";
+import { version, visibleReleases } from "@/changelog";
 import { auth } from "@/auth";
 import { betaMember, db } from "./oauth";
 import { mcpMember } from "@/db/permissions";
@@ -83,6 +131,10 @@ import {
   Problem,
 } from "./tools";
 
+const noteSubject = z.union([
+  z.strictObject({ order: z.string().min(1).max(100) }),
+  z.strictObject({ user: z.string().min(1).max(100) }),
+]);
 const order = { orderId: id };
 const versioned = { ...order, revision };
 const optional = z.string().max(254).optional();
@@ -177,6 +229,54 @@ export const adminTools = [
     },
   ),
   tool(
+    "shop_settings",
+    "Read opening hours (minutes after midnight, extra days off), order time limits in opening hours, margin limits in percent, payment methods, email texts and the discount for quotable feedback, each with the revision needed to save it.",
+    {},
+    "read",
+    async () => {
+      const [values, changes] = await Promise.all([
+        readPreferences(db()),
+        preferenceHistory(db()),
+      ]);
+      return {
+        settings: preferenceKeys.map((key) => ({
+          key,
+          value: values[key],
+          revision: revisionOf(changes, key),
+        })),
+        history: changes.slice(0, 20),
+      };
+    },
+  ),
+  tool(
+    "save_shop_setting",
+    "Replace one whole setting from shop_settings after administrator review. Payment methods, opening hours and email texts affect customers right away.",
+    {
+      key: z.enum([
+        "hours",
+        "limits",
+        "margin",
+        "payments",
+        "mails",
+        "replies",
+        "reward",
+      ]),
+      value: z.union([record, z.array(record).max(20)]),
+      revision: z.int().min(0),
+    },
+    "review",
+    async (a) => {
+      const result = await savePreferenceAction(a.key, a.value, a.revision);
+      if (result !== "saved")
+        throw new Problem(
+          result === "invalid"
+            ? "Invalid value. Read shop_settings for its form."
+            : "The setting changed or could not be saved. Read shop_settings again.",
+        );
+      return { saved: true };
+    },
+  ),
+  tool(
     "save_delivery_settings",
     "Replace Slovak shipping prices in euro cents and all free pickup locations after administrator review.",
     {
@@ -229,6 +329,13 @@ export const adminTools = [
         return { revision: a.revision, changes: result.changes };
       },
     },
+  ),
+  tool(
+    "changelog",
+    "Read the current Pixea version and what changed in each section.",
+    {},
+    "read",
+    async () => ({ version, releases: visibleReleases(true) }),
   ),
   tool(
     "shop_capabilities",
@@ -342,14 +449,40 @@ export const adminTools = [
     { reason: optional, hours: z.int().min(0).max(168).default(0), page },
     "read",
     async (a, c) => {
-      const { now, sources, limits } = await checks(c.locale);
-      const rows = groupAttention(sources, a.reason || "", a.hours, now);
+      const { now, sources, postponed, limits, calendar } = await checks(
+        c.locale,
+      );
+      const rows = groupAttention(
+        sources,
+        a.reason || "",
+        a.hours,
+        now,
+        calendar,
+      );
       return {
         limits,
-        items: rows.slice((a.page - 1) * 40, a.page * 40),
+        items: rows
+          .slice((a.page - 1) * 40, a.page * 40)
+          .map((items) =>
+            items.map((item) => ({ ...item, key: attentionKey(item) })),
+          ),
         count: rows.length,
+        postponed: postponed.map((item) => ({
+          ...item,
+          key: attentionKey(item),
+        })),
       };
     },
+  ),
+  tool(
+    "postpone_problems",
+    "Put problems off until the shop opens tomorrow, or bring them back. Use the keys from attention.",
+    {
+      keys: z.array(z.string().min(1).max(300)).min(1).max(40),
+      on: z.boolean(),
+    },
+    "edit",
+    async (a) => ({ saved: await postponeProblems(a.keys, a.on) }),
   ),
   tool(
     "order_details",
@@ -426,6 +559,163 @@ export const adminTools = [
       advanceJob(a.orderId, a.revision, a.status, a.note ?? "", {
         messageId: c.operationId,
       }),
+    confirm,
+  ),
+  tool(
+    "production_queue",
+    "Orders in production with each item's state (waiting, printing, done), copies, holds and spoiled prints. Downloads contain the corrected photos if the customer sent any.",
+    { page },
+    "read",
+    async ({ page }, c) => {
+      const size = 20;
+      // Nothing finished counts as recent here, only what is still open.
+      const all = await printQueue(db(), Date.now());
+      return {
+        orders: all.slice((page - 1) * size, page * size).map((o) => ({
+          orderId: o.id,
+          reference: o.reference,
+          status: o.status,
+          revision: o.revision,
+          since: o.since,
+          hold: o.hold ?? null,
+          corrected: o.corrected,
+          misprints: o.misprints,
+          items: o.jobs.map(({ itemId, line, state, finished }) => ({
+            itemId,
+            state,
+            finished,
+            product: line.name[c.locale],
+            options: line.options[c.locale],
+            dimensions: line.item.size.dimensions,
+            quantity: line.quantity,
+            comment: line.item.comment,
+            photos: line.item.files.items.length,
+            download:
+              c.origin + archiveUrl([{ orderId: o.id, itemId }], c.locale),
+          })),
+        })),
+        nextPage: all.length > page * size ? page + 1 : null,
+      };
+    },
+  ),
+  tool(
+    "dispatch_queue",
+    "Orders ready to pack, packed and on their way, with the delivery method, parcel number, payment due and anything that keeps them back.",
+    {},
+    "read",
+    async () => {
+      const queue = await dispatchQueue(db());
+      const view = ({ order: o, ...parcel }: Parcel) => ({
+        orderId: o.id,
+        reference: o.reference,
+        status: o.status,
+        since: parcel.since,
+        packed: parcel.packed,
+        tracking: parcel.tracking,
+        blocked: parcel.blocked ?? null,
+        delivery: o.snapshot.checkout.delivery,
+        destination: o.snapshot.destination,
+        recipient: o.recipient ?? null,
+        payment: o.snapshot.checkout.payment,
+        paid: o.paid,
+        totalCents: o.total,
+      });
+      return {
+        toPack: queue.toPack.map(view),
+        packed: queue.packed.map(view),
+        onTheWay: queue.away.map(view),
+        onTheWayTotal: queue.awayTotal,
+      };
+    },
+  ),
+  tool(
+    "stock_report",
+    "Materials with what is left since the last count, what accepted orders still need, weekly use, how long it lasts and how much to order, plus the latest counts and deliveries.",
+    {},
+    "read",
+    async () => ({
+      materials: await stockReport(db()),
+      history: await stockHistory(db()),
+    }),
+  ),
+  tool(
+    "change_stock",
+    "Record a stock count, add a delivery, mark materials as ordered (zero takes it back) or save a supplier with its delivery time and package size. Use names and units exactly as stock_report gives them, and a new request id for each count or delivery.",
+    { change: record },
+    "review",
+    async (a) => {
+      const change = stockChange.safeParse(a.change);
+      if (!change.success)
+        throw new Problem("Invalid change: " + z.prettifyError(change.error));
+      const known = new Set((await stockReport(db())).map(materialKey));
+      const items = "items" in change.data ? change.data.items : [change.data];
+      if (!items.every((item) => known.has(materialKey(item))))
+        throw new Problem("Unknown material. Read stock_report first.");
+      return { saved: await changeStockAction(change.data) };
+    },
+  ),
+  tool(
+    "update_dispatch",
+    "Mark an order as packed (optionally with a parcel number), unpack it, hand a packed order over to the carrier, or mark it delivered. Handing over and delivery email the customer right away. Check dispatch_queue first: an unpaid transfer is not refused.",
+    {
+      ...order,
+      operation: z.enum(["pack", "unpack", "hand_over", "delivered"]),
+      tracking: z.string().max(40).optional().describe("For pack"),
+    },
+    "review",
+    async ({ orderId, operation, tracking }) => {
+      if (operation === "pack") return packOrder(orderId, tracking);
+      if (operation === "unpack") return unpackOrder(orderId);
+      if (operation === "delivered") return markDelivered(orderId, false);
+      return (await handOver([orderId], false)) === 1;
+    },
+    confirm,
+  ),
+  tool(
+    "update_production",
+    "Start, finish or reopen an item in production, report a spoiled print, mark it reprinted, or move a fully printed order on. Finishing the last item marks the order ready for dispatch and emails the customer right away.",
+    {
+      ...order,
+      operation: z.enum([
+        "start",
+        "finish",
+        "reopen",
+        "report_misprint",
+        "reprinted",
+        "move",
+      ]),
+      itemId: id.optional().describe("For start, finish, reopen and report"),
+      misprintId: id.optional().describe("For reprinted"),
+      photoId: id.optional().describe("One photo of the item. All if omitted"),
+      copies: z.number().int().min(1).max(999).optional(),
+      reason: z.string().max(200).optional(),
+    },
+    "review",
+    async (a, c) => {
+      const { orderId } = a;
+      if (a.operation === "move") return movePrinted(orderId, false);
+      if (a.operation === "reprinted") {
+        const known = (await printOrder(db(), orderId))?.misprints;
+        if (!a.misprintId || !known?.some((m) => m.id === a.misprintId))
+          return false;
+        return finishReprint(a.misprintId, false);
+      }
+      if (!a.itemId) return false;
+      const key = { orderId, itemId: a.itemId };
+      if (a.operation === "finish") return finishPrinting(key, false);
+      if (a.operation === "reopen") return reopenPrinting(key);
+      if (a.operation === "report_misprint")
+        return reportSpoiled({
+          ...key,
+          photo: a.photoId ?? null,
+          copies: a.copies ?? 1,
+          reason: a.reason ?? "",
+        });
+      const started = await startPrinting([key], c.locale);
+      if ("error" in started)
+        throw new Problem("Could not start: " + started.error);
+      return { download: c.origin + started.url };
+    },
     confirm,
   ),
   tool(
@@ -582,6 +872,76 @@ export const adminTools = [
     async (a, c) => (await reviewQueue(db(), c.userId, a.page)).results,
   ),
   tool(
+    "team_note",
+    "Read the note only the team sees on an order or a customer account.",
+    { subject: noteSubject },
+    "read",
+    async (a) => ({ note: (await readNote(db(), a.subject)) ?? null }),
+  ),
+  tool(
+    "save_team_note",
+    "Replace the team note on an order or a customer account. Pass changedAt from team_note as seen, or 0 for a first note.",
+    {
+      subject: noteSubject,
+      body: z.string().max(4000),
+      seen: z.int().min(0),
+    },
+    "edit",
+    async (a) => ({ changedAt: await saveNote(a.subject, a.body, a.seen) }),
+  ),
+  tool(
+    "search_shop",
+    "Search recent orders, accounts, messages and products at once by name, email, phone, order number or words in a message. Accents don't matter.",
+    { query: z.string().min(2).max(254) },
+    "read",
+    (a) => staffSearch(db(), a.query, "sk", inboxEnabled()),
+  ),
+  tool(
+    "feedback_report",
+    "What customers praise and criticise by topic and product, criticism nobody answered, published quotes with the revision to hide them, and what feedback discounts bring and cost since a date.",
+    { since: z.iso.date().default("2020-01-01") },
+    "read",
+    async (a) => {
+      const entries = await feedbackEntries(db(), a.since);
+      const { unanswered, ...summary } = summarize(entries);
+      return {
+        ...summary,
+        unanswered: unanswered.map(({ orderId, reference, response }) => ({
+          orderId,
+          reference,
+          response,
+        })),
+        published: entries
+          .filter(({ state }) => state === "published")
+          .map(({ orderId, revision, language, excerpt }) => ({
+            orderId,
+            revision,
+            language,
+            excerpt,
+          })),
+        delivered: await deliveredSince(db(), a.since),
+        rewards: await rewardResult(db(), a.since),
+      };
+    },
+  ),
+  tool(
+    "label_feedback",
+    "Correct what a response praises or criticises. Replaces all its topics.",
+    {
+      ...order,
+      labels: z
+        .array(
+          z.object({
+            topic: z.enum(topics),
+            mood: z.enum(["praise", "criticism"]),
+          }),
+        )
+        .max(topics.length),
+    },
+    "edit",
+    async (a) => ({ saved: await labelFeedback(a.orderId, a.labels) }),
+  ),
+  tool(
     "moderate_feedback",
     "Publish an anonymous excerpt or hide a quote.",
     {
@@ -681,6 +1041,21 @@ export const adminTools = [
     confirm,
   ),
   tool(
+    "payments",
+    "Transfers waiting for an order, unpaid orders, the total owed and the latest bank movements.",
+    {},
+    "read",
+    async () => paymentOverview(db()),
+  ),
+  tool(
+    "remind_payment",
+    "Email a customer who chose a bank transfer and has not paid. At most once in three days.",
+    { orderId: id },
+    "review",
+    async (a) => ({ result: await remindPayment(a.orderId) }),
+    { review: async (a) => reminderFor(db(), a.orderId, Date.now()) },
+  ),
+  tool(
     "accounting_month",
     "Review a monthly report (YYYY-MM) or an archived version.",
     { period, revision: id.optional() },
@@ -701,6 +1076,13 @@ export const adminTools = [
     },
   ),
   tool(
+    "mark_month_sent",
+    "Note which reviewed version of a month the accountant has. Without a revision the note is removed. Sends nothing.",
+    { period, revision: id.optional() },
+    "edit",
+    async (a) => ({ saved: await sendEdition(a.period, a.revision ?? null) }),
+  ),
+  tool(
     "margin_report",
     "Revenue, cost, margin and waste by product or date range.",
     {
@@ -717,13 +1099,14 @@ export const adminTools = [
   ),
   tool(
     "users",
-    "List accounts or inspect a specific user with roles, MCP beta membership, studio and agreed prices.",
+    "List accounts or inspect a specific user with roles, MCP beta membership, studio, agreed prices, orders, what they paid and still owe.",
     { userId: id.optional(), page, search: optional },
     "read",
     async (a) => {
       if (a.userId)
         return {
           profile: await getUser(a.userId),
+          summary: await customerDetail(db(), a.userId),
           studio: await getDb().query.photographers.findFirst({
             columns: { logo: false },
             where: eq(photographers.userId, a.userId),
@@ -745,6 +1128,20 @@ export const adminTools = [
         ...account,
         roles: assignedRoles(roles ? JSON.parse(roles) : null),
       }));
+    },
+  ),
+  tool(
+    "add_customer",
+    "Create an account for a customer who orders by phone or in person. Sends nothing.",
+    {
+      name: z.string().trim().min(1).max(160),
+      email: z.string().trim().max(254),
+      phone: z.string().trim().max(32).default(""),
+    },
+    "review",
+    async (a) => {
+      const result = await addCustomer(a);
+      return typeof result === "object" ? result : { error: result };
     },
   ),
   tool(
@@ -867,6 +1264,23 @@ export const adminTools = [
         {},
         form({ ...a, currentValues: JSON.stringify(a.currentValues) }),
       ),
+  ),
+  tool(
+    "arrange_products",
+    "Set the order customers see products in. Pass every product id in the new order.",
+    { productIds: z.array(id).min(1).max(500) },
+    "edit",
+    async (a) => ({ saved: await arrangeProducts(a.productIds) }),
+  ),
+  tool(
+    "show_product",
+    "Show a product to customers or hide it. Pass updated from the product. Returns saved, stale, or what is missing before it can be shown.",
+    { productId: id, updated: id, visible: z.boolean() },
+    "review",
+    async (a) => ({
+      result: await showProduct(a.productId, a.updated, a.visible),
+    }),
+    { review: async (a) => getProduct(a.productId) },
   ),
   tool(
     "delete_product",

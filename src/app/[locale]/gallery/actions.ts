@@ -18,6 +18,17 @@ export async function createGallery(form: FormData) {
 }
 
 export async function manage(id: string, revision: number, form: FormData) {
-  await edit(id, revision, form);
+  const saved = await edit(id, revision, form);
   revalidatePath("/[locale]/gallery/manage/[id]", "page");
+  if (saved && form.get("operation") === "share")
+    redirect(
+      getPathname({
+        locale: (await getLocale()) as Locales,
+        href: {
+          pathname: "/gallery/manage/[id]",
+          params: { id },
+          query: { tab: "sharing" },
+        },
+      }),
+    );
 }

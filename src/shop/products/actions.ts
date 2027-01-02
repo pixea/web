@@ -17,7 +17,10 @@ import { and, eq } from "drizzle-orm";
 import { getPathname } from "@/i18n/routing";
 import type { Locales } from "@/i18n/locales";
 import { rulesSchema, validRules } from "@/shop/materials";
+import { arrange } from "./order";
+import { blocking, productGaps, type Gap } from "./prices";
 import { parseProduct } from "./validation";
+import { keepVersion, versionValue } from "./versions";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 
@@ -53,12 +56,20 @@ export const saveProduct = async (_prevState: unknown, formData: FormData) => {
         formData.get("settingsOnly") === "true"
           ? { size, configuration }
           : result.product;
-      const saved = await db
+      const before = await db.query.products.findFirst({
+        where: and(eq(products.id, id), eq(products.updated, updated)),
+      });
+      if (!before) return error("stale");
+      const save = db
         .update(products)
         .set({ ...changes, materialRules })
         .where(and(eq(products.id, id), eq(products.updated, updated)))
-        .returning({ updated: products.updated });
-      if (!saved.length) return error("stale");
+        .toSQL();
+      const [, saved] = await db.$client.batch([
+        keepVersion(db.$client, before, session!.user.id!),
+        db.$client.prepare(save.sql).bind(...save.params),
+      ]);
+      if (!saved.meta.changes) return error("stale");
       revalidatePath("/[locale]", "layout");
       return success();
     }
@@ -233,3 +244,88 @@ export const deleteProductAction = async (
 
   return success();
 };
+
+/** Saves the order customers see the products in. */
+export async function arrangeProducts(ids: string[]) {
+  if (!can((await auth())?.user, "backOffice")) return false;
+  if (
+    !Array.isArray(ids) ||
+    ids.length > 500 ||
+    ids.some((id) => typeof id !== "string") ||
+    new Set(ids).size !== ids.length
+  )
+    return false;
+  const saved = await arrange(getDb().$client, ids);
+  revalidatePath("/[locale]", "layout");
+  return saved;
+}
+
+/** Shows a product to customers or hides it. A product they could not order
+ *  stays hidden, and what it lacks comes back. */
+export async function showProduct(
+  id: string,
+  updated: string,
+  visible: boolean,
+): Promise<"saved" | "stale" | Gap[]> {
+  if (
+    !can((await auth())?.user, "backOffice") ||
+    typeof id !== "string" ||
+    typeof updated !== "string"
+  )
+    return "stale";
+  const db = getDb();
+  const product = await db.query.products.findFirst({
+    where: and(eq(products.id, id), eq(products.updated, updated)),
+  });
+  if (!product) return "stale";
+  if (visible) {
+    const missing = blocking(productGaps(product));
+    if (missing.length) return missing;
+  }
+  const saved = await db
+    .update(products)
+    .set({ status: visible ? "active" : "draft" })
+    .where(and(eq(products.id, id), eq(products.updated, updated)))
+    .returning({ id: products.id });
+  revalidatePath("/[locale]", "layout");
+  return saved.length ? "saved" : "stale";
+}
+
+/** Brings back an earlier version. Whether customers see it does not change,
+ *  and the version it replaces stays in the history. */
+export async function restoreProduct(
+  id: string,
+  version: number,
+  updated: string,
+) {
+  if (
+    !can((await auth())?.user, "backOffice") ||
+    typeof id !== "string" ||
+    typeof updated !== "string" ||
+    !Number.isSafeInteger(version)
+  )
+    return false;
+  const db = getDb();
+  const [value, current] = await Promise.all([
+    versionValue(db.$client, id, version),
+    db.query.products.findFirst({
+      where: eq(products.id, id),
+      columns: { status: true },
+    }),
+  ]);
+  if (!value || !current) return false;
+  const { materialRules, image, ...rest } = value;
+  const form = new FormData();
+  form.set("id", id);
+  form.set("updated", updated);
+  form.set(
+    "values",
+    JSON.stringify({
+      ...rest,
+      image: image ?? undefined,
+      status: current.status,
+    }),
+  );
+  form.set("materialRules", JSON.stringify(materialRules ?? []));
+  return (await saveProduct(undefined, form)).result === "success";
+}

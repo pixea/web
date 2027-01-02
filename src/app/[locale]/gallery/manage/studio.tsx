@@ -1,5 +1,6 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import {
   useActionState,
   useEffect,
@@ -8,7 +9,7 @@ import {
   useTransition,
 } from "react";
 import Image from "next/image";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import {
   ArrowUpTrayIcon,
   ArrowUpRightIcon,
@@ -34,6 +35,8 @@ type Props = Identity & {
   preview: boolean;
   name: string | null;
   logo: boolean;
+  phone: string | null;
+  signature: string | null;
 };
 
 function samples(image: HTMLImageElement) {
@@ -162,7 +165,7 @@ export default function Studio(props: Props) {
       className="grid gap-8 md:grid-cols-2 md:gap-10"
     >
       <fieldset disabled={pending || generating} className="min-w-0 space-y-5">
-        <legend className="mb-4 text-xl font-bold">
+        <legend className="mb-4 text-lg font-semibold">
           {sk ? "Značka štúdia" : "Studio identity"}
         </legend>
         <label className="grid gap-1.5 font-medium">
@@ -188,6 +191,41 @@ export default function Studio(props: Props) {
             }
             onChange={(e) => setTagline(e.target.value)}
           />
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          {sk
+            ? "Telefón pre klientov (nepovinné)"
+            : "Phone for clients (optional)"}
+          <TextField.Root
+            size="3"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            maxLength={32}
+            pattern="\+?[\d \(\)\/\-]{6,32}"
+            defaultValue={props.phone ?? ""}
+          />
+          <span className="text-sm font-normal text-gray-11">
+            {sk
+              ? "Uvidia ho hore v galérii."
+              : "Shown at the top of galleries."}
+          </span>
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          {sk
+            ? "Podpis v správach (nepovinné)"
+            : "Message signature (optional)"}
+          <textarea
+            className="input min-h-20 font-normal"
+            name="signature"
+            maxLength={300}
+            defaultValue={props.signature ?? ""}
+          />
+          <span className="text-sm font-normal text-gray-11">
+            {sk
+              ? "Pridá sa na koniec správy s odkazom na galériu."
+              : "Added to the end of the message with a gallery link."}
+          </span>
         </label>
         {slug ? (
           <div>
@@ -351,15 +389,14 @@ export default function Studio(props: Props) {
                 <GlobeAltIcon className="size-5" aria-hidden />
               </TextField.Slot>
             </TextField.Root>
-            <Button
+            <Action
               type="button"
-              variant="soft"
               disabled={!url}
               loading={reading}
               onClick={inspect}
             >
               {sk ? "Načítať údaje" : "Read site details"}
-            </Button>
+            </Action>
           </div>
           <p className="mt-1.5 text-sm text-gray-11">
             {sk
@@ -399,9 +436,8 @@ export default function Studio(props: Props) {
                     {typeName(suggestions.typography, sk)}
                   </span>
                 )}
-                <Button
+                <Action
                   className="justify-self-start"
-                  variant="outline"
                   type="button"
                   onClick={() => {
                     if (suggestions.name) setStudio(suggestions.name);
@@ -414,7 +450,7 @@ export default function Studio(props: Props) {
                   }}
                 >
                   {sk ? "Použiť návrhy" : "Apply suggestions"}
-                </Button>
+                </Action>
               </div>
             )}
           </div>
@@ -446,14 +482,15 @@ export default function Studio(props: Props) {
                 : "Style applied to your draft. Save to publish it."}
             </p>
           )}
-          <Button
-            size="3"
+          <Action
+            kind="main"
+            className="justify-self-end"
             type="submit"
             loading={pending}
             disabled={generating || reading || badLogo || !!(website && !url)}
           >
             {sk ? "Uložiť" : "Save"}
-          </Button>
+          </Action>
         </div>
       </div>
     </form>

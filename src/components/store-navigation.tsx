@@ -1,9 +1,12 @@
 "use client";
 
+import { can } from "@/lib/acl";
 import {
   CheckIcon,
   ChevronDownIcon,
   GlobeAltIcon,
+  HomeIcon,
+  PhotoIcon,
   ShoppingBagIcon,
 } from "@heroicons/react/24/outline";
 import { Button, DropdownMenu } from "@radix-ui/themes";
@@ -108,17 +111,65 @@ export function LanguageMenu({ products }: Pick<NavigationProps, "products">) {
   );
 }
 
+/** The way into the administration or the studio, last in the shop's header. */
+export function WorkspaceLink({ session }: Pick<NavigationProps, "session">) {
+  const t = useTranslations("Header");
+  const admin = can(session?.user, "backOffice");
+  const studio = can(session?.user, "manageGalleries");
+  // On a phone there is room for one. The administration links to the studio.
+  return (
+    <>
+      {studio && (
+        <Button
+          variant="soft"
+          size="3"
+          className={
+            "font-semibold max-[499px]:!px-2.5" +
+            (admin ? " max-lg:!hidden" : "")
+          }
+          asChild
+        >
+          <Link href="/gallery/manage" prefetch={false}>
+            <PhotoIcon aria-hidden className="size-5" />
+            <span className="max-[499px]:sr-only">
+              {t("accountItems.studio")}
+            </span>
+          </Link>
+        </Button>
+      )}
+      {admin && (
+        <Button size="3" className="font-semibold max-[499px]:!px-2.5" asChild>
+          <Link href="/dashboard" prefetch={false}>
+            <HomeIcon aria-hidden className="size-5" />
+            <span className="max-[499px]:sr-only">
+              {t("accountItems.dashboard")}
+            </span>
+          </Link>
+        </Button>
+      )}
+    </>
+  );
+}
+
 export function OrderLink({
   products,
   cartItemCount,
-}: Pick<NavigationProps, "products" | "cartItemCount">) {
+  session,
+}: Pick<NavigationProps, "products" | "cartItemCount" | "session">) {
   const t = useTranslations("Header");
+  const staff = can(session?.user, "backOffice");
   if (!products.length && !cartItemCount) return null;
+  // Staff can still order, but their main place is the dashboard.
   return (
     <Button
+      {...(staff && { color: "gray" as const })}
       variant="soft"
       size="3"
-      className="font-semibold max-[499px]:!px-2 max-[499px]:!gap-1"
+      className={
+        staff
+          ? "!bg-transparent !px-2 hover:!bg-[var(--surface)]"
+          : "font-semibold max-[499px]:!px-2 max-[499px]:!gap-1"
+      }
       asChild
     >
       <Link
@@ -129,9 +180,21 @@ export function OrderLink({
       >
         <ShoppingBagIcon aria-hidden className="size-5" />
         {cartItemCount ? (
-          <span className="max-[499px]:sr-only">{t("openOrder")}</span>
+          <span className={staff ? "sr-only" : "max-[499px]:sr-only"}>
+            {t("openOrder")}
+          </span>
         ) : (
-          t("order")
+          <span
+            className={
+              staff
+                ? "sr-only"
+                : can(session?.user, "manageGalleries")
+                  ? "max-[419px]:sr-only"
+                  : undefined
+            }
+          >
+            {t("order")}
+          </span>
         )}
         {cartItemCount > 0 && (
           <span className="count" data-long={cartItemCount > 99 || undefined}>

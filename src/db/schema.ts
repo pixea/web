@@ -12,6 +12,7 @@ import {
   sqliteTable,
   text,
   integer,
+  real,
   primaryKey,
   uniqueIndex,
   check,
@@ -173,6 +174,8 @@ export const products = sqliteTable(
       .$type<ProductPayload["configuration"]>(),
 
     materialRules: json().$type<MaterialRule[]>(),
+    /** Order in the shop. Products without one come first. */
+    position: integer(),
     pricing: json().notNull().default({}).$type<ProductPayload["pricing"]>(),
 
     ...timestamps(),
@@ -444,6 +447,43 @@ export const feedbackPublication = sqliteTable(
   ],
 );
 
+/** What a response praises and criticises, once staff have checked the
+ *  suggestion. No row means the suggestion still counts. */
+export const feedbackLabels = sqliteTable("feedbackLabel", {
+  orderId: text()
+    .primaryKey()
+    .references(() => feedback.orderId, { onDelete: "cascade" }),
+  labels: json()
+    .$type<{ topic: string; mood: "praise" | "criticism" }[]>()
+    .notNull(),
+  changedBy: text(),
+  changedAt: integer().notNull(),
+});
+
+/** What the team needs to remember about an order or a customer. Customers
+ *  never see it. */
+export const staffNotes = sqliteTable(
+  "staffNote",
+  {
+    id: text().primaryKey(),
+    orderId: text()
+      .unique()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    userId: text()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text().notNull(),
+    changedBy: text(),
+    changedAt: integer().notNull(),
+  },
+  (table) => [
+    check(
+      "staff_note_subject",
+      sql`(${table.orderId} is null) <> (${table.userId} is null)`,
+    ),
+  ],
+);
+
 export const feedbackPolicy = sqliteTable(
   "feedbackPolicy",
   {
@@ -467,7 +507,55 @@ export const photographers = sqliteTable("photographer", {
   tagline: text(),
   website: text(),
   logo: text(),
+  /** Shown to clients in galleries. */
+  phone: text(),
+  /** Ends the message that goes with a link. */
+  signature: text(),
 });
+
+/** Staff who asked to get shop alerts at their own address too. */
+export const staffAlerts = sqliteTable("staffAlert", {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  created: text().notNull().default(now),
+});
+
+/** How far printing of one line of an order is. No row means not started. */
+export const printJobs = sqliteTable(
+  "printJob",
+  {
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    itemId: text().notNull(),
+    started: text().notNull(),
+    finished: text(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orderId, table.itemId] }),
+    index("print_jobs_by_finished").on(table.finished),
+  ],
+);
+
+/** A spoiled print that has to be made again. */
+export const misprints = sqliteTable(
+  "misprint",
+  {
+    id: id(),
+    orderId: text()
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    itemId: text().notNull(),
+    /** The id of one photo, or nothing for the whole line. */
+    photo: text(),
+    copies: integer().notNull(),
+    reason: text().notNull(),
+    created: text().notNull(),
+    finished: text(),
+  },
+  (table) => [index("misprints_by_finished").on(table.finished, table.orderId)],
+);
 
 export const galleries = sqliteTable(
   "gallery",
@@ -485,6 +573,24 @@ export const galleries = sqliteTable(
     coverId: text(),
     share: text(),
     host: text(),
+    /** Whoever the photographer made it for, in their own words. */
+    client: text(),
+    allowDownload: integer({ mode: "boolean" }).notNull().default(true),
+    allowPrint: integer({ mode: "boolean" }).notNull().default(true),
+    /** When the current link was first opened and first downloaded from. */
+    opened: integer(),
+    downloaded: integer(),
+    /** How many photos the client is meant to pick. */
+    agreed: integer(),
+    /** Only the photographer reads this. */
+    note: text(),
+    /** Digest of the password a client has to type as well. */
+    password: text(),
+    /** Clients only get previews with the studio's name across them. */
+    watermark: integer({ mode: "boolean" }).notNull().default(false),
+    /** Gets one reminder a week before the gallery ends, if asked for. */
+    clientEmail: text(),
+    remind: integer({ mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     index("gallery_by_owner").on(table.photographerId, table.created),
@@ -502,8 +608,26 @@ export const galleryPhotos = sqliteTable(
     size: integer().notNull(),
     created: text().notNull().default(now),
     ready: integer({ mode: "boolean" }).notNull().default(false),
+    /** A named part of the gallery, such as the ceremony. */
+    section: text(),
   },
   (table) => [index("photo_by_gallery").on(table.galleryId, table.created)],
+);
+
+/** Photos a client picked and sent to the photographer, with notes. */
+export const gallerySelections = sqliteTable(
+  "gallerySelection",
+  {
+    id: id(),
+    galleryId: text()
+      .notNull()
+      .references(() => galleries.id, { onDelete: "cascade" }),
+    name: text(),
+    photos: json().$type<{ id: string; note?: string }[]>().notNull(),
+    sent: integer().notNull(),
+    seen: integer(),
+  },
+  (table) => [index("selection_by_gallery").on(table.galleryId, table.sent)],
 );
 
 export const bankSync = sqliteTable("bankSync", {
@@ -527,6 +651,8 @@ export const bankMovements = sqliteTable(
     reviewed: text(),
     reviewer: text(),
     decision: text(),
+    /** Who sent it, as the bank wrote it. */
+    sender: text(),
   },
   (t) => [
     index("unreviewed_transfers").on(t.reviewed, t.booked),
@@ -743,6 +869,36 @@ export const accountingReports = sqliteTable(
   ],
 );
 
+/** The version of a month the accountant has received. */
+export const accountingSent = sqliteTable("accountingSent", {
+  period: text().primaryKey(),
+  revision: text().notNull(),
+  sentAt: integer().notNull(),
+  sentBy: text().notNull(),
+});
+
+/** Problems somebody has put off. They come back by themselves. */
+export const postponed = sqliteTable("postponed", {
+  key: text().primaryKey(),
+  until: integer().notNull(),
+  changedBy: text().notNull(),
+});
+
+/** What a product looked like before each change. */
+export const productVersions = sqliteTable(
+  "productVersion",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    value: text().notNull(),
+    changedBy: text().notNull(),
+    changedAt: integer().notNull(),
+  },
+  (t) => [index("version_by_product").on(t.productId, t.id)],
+);
+
 export const invoiceFailures = sqliteTable(
   "invoiceFailure",
   {
@@ -842,6 +998,20 @@ export const mcpDrafts = sqliteTable(
   ],
 );
 
+/** What admins set up themselves. The newest row of a key is in force and the
+ *  older ones are its history. */
+export const settingVersions = sqliteTable(
+  "settingVersion",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    key: text().notNull(),
+    value: json().notNull(),
+    changedBy: text().references(() => users.id, { onDelete: "set null" }),
+    changedAt: integer().notNull(),
+  },
+  (table) => [index("settingVersion_key").on(table.key, table.id)],
+);
+
 export const deliverySettings = sqliteTable("deliverySettings", {
   id: integer().primaryKey(),
   packeta: integer().notNull(),
@@ -858,6 +1028,60 @@ export const packetaDraft = sqliteTable("packetaDraft", {
   barcode: text(),
   created: integer().notNull(),
 });
+
+/** A packed order that has not been handed over, or how it was sent. */
+export const parcels = sqliteTable("parcel", {
+  orderId: text()
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  packed: text().notNull(),
+  /** Typed in by staff. Packeta keeps its own in packetaDraft. */
+  tracking: text(),
+});
+
+/** What staff know about a material besides its price in the products. Products
+ *  name it, so the name and the unit are its key. */
+export const supplies = sqliteTable(
+  "supply",
+  {
+    name: text().notNull(),
+    unit: text().notNull(),
+    supplier: text().notNull().default(""),
+    /** Calendar days from ordering to delivery. */
+    leadDays: integer().notNull().default(7),
+    /** How much one package holds. */
+    pack: real(),
+    /** On its way from the supplier. */
+    ordered: real(),
+    orderedAt: integer(),
+  },
+  (table) => [primaryKey({ columns: [table.name, table.unit] })],
+);
+
+/** Counts and deliveries. What was used comes from the orders. */
+export const stockMoves = sqliteTable(
+  "stockMove",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    /** Sending the same form twice changes nothing. */
+    request: text().notNull(),
+    name: text().notNull(),
+    unit: text().notNull(),
+    kind: text().$type<"count" | "delivery">().notNull(),
+    quantity: real().notNull(),
+    unitCost: real(),
+    at: text().notNull(),
+    changedBy: text(),
+  },
+  (table) => [
+    uniqueIndex("stock_moves_by_request").on(
+      table.request,
+      table.name,
+      table.unit,
+    ),
+    index("stock_moves_by_material").on(table.name, table.unit, table.kind),
+  ],
+);
 
 export const packetaCheck = sqliteTable("packetaCheck", {
   id: integer().primaryKey(),

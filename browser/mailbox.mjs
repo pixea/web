@@ -13,6 +13,7 @@ for (const locale of ["sk", "en"]) {
       const support = "info@pixea.sk";
       const staff = sk ? "/sk/objednavky" : "/en/orders";
       const route = staff + (sk ? "/spravy" : "/messages");
+      const outbox = route + "?sent=1";
       const email = "ema@example.invalid";
       const others = "martin@example.invalid";
       const subject = sk ? "Výber papiera" : "Paper finish";
@@ -168,10 +169,19 @@ for (const locale of ["sk", "en"]) {
       assert.equal(await page.locator("main ol a").count(), 1);
       await page.locator("main ol a").click();
       await page.waitForURL(origin + staff + "/today");
+      // The order page shows its own messages. The inbox has the same thread.
       await page
-        .getByRole("link", { name: sk ? "Správy" : "Messages", exact: true })
-        .click();
-      await page.waitForURL(origin + route + "?order=" + reference);
+        .locator("main")
+        .getByRole("heading", { name: sk ? "Správy" : "Messages" })
+        .first()
+        .waitFor();
+      await page.goto(route + "?ticket=today");
+      await page
+        .getByRole("heading", { name: "#" + reference })
+        .first()
+        .waitFor();
+      await shot("ticket");
+      await page.goto(route + "?order=" + reference);
       const create = button(sk ? "Nová správa" : "New message");
       const next = button(sk ? "Skontrolovať" : "Review email");
       const deliver = button(sk ? "Odoslať e-mail" : "Send email");
@@ -230,7 +240,7 @@ for (const locale of ["sk", "en"]) {
           .first(),
         { paid: 0, status: "new", revision: 0 },
       );
-      await page.goto(route);
+      await page.goto(outbox);
       await create.click();
       await button(email).first().waitFor();
       await shot("picker");
@@ -262,7 +272,7 @@ for (const locale of ["sk", "en"]) {
       await letter.emulateMedia({ colorScheme: sk ? "light" : "dark" });
       await letter.setContent(mail[1].html);
       await shot("direct-email", letter.locator("body"));
-      await page.goto(route);
+      await page.goto(outbox);
       await shot("sent");
       if (sk) {
         await page.setViewportSize({ width: 320, height: 820 });
@@ -273,7 +283,7 @@ for (const locale of ["sk", "en"]) {
       await page
         .getByText(others, { exact: true })
         .waitFor({ state: "hidden" });
-      assert.equal(page.url(), origin + route);
+      assert.equal(page.url(), origin + outbox);
       assert.equal(await page.locator("main ol li").count(), 2);
       await create.click();
       await button(email).first().click();
@@ -307,9 +317,9 @@ for (const locale of ["sk", "en"]) {
       async function reviewPending() {
         retrieved.clear();
         const verified = page.waitForResponse(
-          (r) => r.request().method() === "POST" && r.url() === origin + route,
+          (r) => r.request().method() === "POST" && r.url() === origin + outbox,
         );
-        await page.goto(route);
+        await page.goto(outbox);
         const response = await verified;
         assert.equal(response.status(), 200);
         await t.waitFor(() => assert.equal(retrieved.size, sent.length), {

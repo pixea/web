@@ -1,7 +1,8 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { saveFeedbackPolicy } from "@/shop/reward-policy";
@@ -52,7 +53,7 @@ export default function PolicyForm({
         <label className="grid min-w-0 content-start gap-2 font-medium">
           <FieldLabel required>{t("mode")}</FieldLabel>
           <select
-            className="h-10 min-w-0 rounded-3 border border-gray-7 bg-panel-solid px-2 font-normal"
+            className="input font-normal"
             name="mode"
             value={mode}
             onChange={(event) => setMode(event.target.value)}
@@ -108,15 +109,15 @@ export default function PolicyForm({
         )}
       </fieldset>
       <p className="text-sm text-gray-11">{t("terms")}</p>
-      <Button
+      <Action
+        kind="main"
         type="submit"
-        className="justify-self-start"
-        size="3"
+        className="justify-self-end"
         loading={pending}
         disabled={result === "saved"}
       >
         {t(result === "saved" ? "saved" : "save")}
-      </Button>
+      </Action>
     </form>
   );
 }

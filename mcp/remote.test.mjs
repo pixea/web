@@ -681,6 +681,14 @@ test(
       ).contents[0].text,
       /tools\/call/,
     );
+    assert(!customer.names.includes("changelog"));
+    const staffLog = await staff.call("changelog");
+    const studioLog = await studio.call("changelog");
+    assert.equal(staffLog.version, studioLog.version);
+    const sections = (log) =>
+      new Set(log.releases.flatMap((r) => r.changes.map((c) => c.area)));
+    assert(sections(staffLog).has("finance"));
+    assert.deepEqual([...sections(studioLog)].sort(), ["galleries", "shop"]);
     await staff.call("pending_orders");
     await staff.call("users");
     await staff.call("attention");
@@ -716,9 +724,9 @@ test(
     if (pageFor) {
       const page = await pageFor("editor", "/en/gallery/manage/" + gallery.id);
       await page.getByRole("heading", { name: "Demo", exact: true }).waitFor();
-      await page.getByText("Rename", { exact: true }).click();
+      await page.getByRole("link", { name: "Sharing", exact: true }).click();
       await page.locator("main input[name=title]").fill("Winter in the Tatras");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("button", { name: "Rename", exact: true }).click();
       await page
         .getByRole("heading", { name: "Winter in the Tatras" })
         .waitFor();
@@ -1134,9 +1142,12 @@ test(
     assert.equal(extended.revision, shared.revision);
     assert.equal(extended.expiresAt, shared.expiresAt + 2 * 86400000);
     const manager = await (
-      await fetch(origin + "/en/gallery/manage/" + gallery.id, {
-        headers: { cookie: tokens.editor },
-      })
+      await fetch(
+        origin + "/en/gallery/manage/" + gallery.id + "?tab=sharing",
+        {
+          headers: { cookie: tokens.editor },
+        },
+      )
     ).text();
     const secret = manager.match(
       new RegExp("#" + gallery.id + "[.]([a-zA-Z0-9_-]{43})"),

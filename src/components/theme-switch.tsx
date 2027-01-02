@@ -17,7 +17,7 @@ const options = [
 const subscribe = () => () => {};
 
 /** Follows the device until someone picks light or dark. */
-export function ThemeSwitch() {
+export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const id = useId();
   const t = useTranslations("Theme");
   const { theme, setTheme } = useTheme();
@@ -31,7 +31,7 @@ export function ThemeSwitch() {
   return (
     <fieldset className="flex max-w-full flex-wrap items-center text-[0.8125rem] text-[var(--muted)]">
       <legend className="sr-only">{t("label")}</legend>
-      <span aria-hidden className="mr-1.5">
+      <span aria-hidden className={compact ? "hidden" : "mr-1.5"}>
         {t("label")}:
       </span>
       {options.map(([value, Icon]) => (
@@ -49,7 +49,7 @@ export function ThemeSwitch() {
           />
           <span className="flex h-7 items-center gap-1 rounded-full px-2 font-medium group-hover/theme:text-[var(--ink)] peer-checked:bg-[var(--tint)] peer-checked:text-[var(--link)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-[var(--link)]">
             <Icon aria-hidden className="size-4 shrink-0" />
-            {t(value)}
+            <span className={compact ? "sr-only" : undefined}>{t(value)}</span>
           </span>
         </label>
       ))}

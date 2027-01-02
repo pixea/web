@@ -27,6 +27,8 @@ export type Details = {
   billing?: Billing;
   email: string;
   recipient?: string;
+  /** Goes straight to a photographer's client, with no prices inside. */
+  unpriced?: boolean;
   phone: string;
   delivery: Delivery;
   payment: Payment;

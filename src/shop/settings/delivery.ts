@@ -40,6 +40,6 @@ export async function saveDelivery(_state: string, data: FormData) {
     .insert(deliverySettings)
     .values({ id: 1, ...result.data })
     .onConflictDoUpdate({ target: deliverySettings.id, set: result.data });
-  revalidatePath("/[locale]/shop-details", "page");
+  revalidatePath("/[locale]/settings", "page");
   return "saved";
 }

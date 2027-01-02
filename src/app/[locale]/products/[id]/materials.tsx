@@ -1,6 +1,7 @@
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useEffect, useRef, useState } from "react";
-import { Button, TextField } from "@radix-ui/themes";
+import { TextField } from "@radix-ui/themes";
 import { useLocale, useTranslations } from "next-intl";
 import MaterialFields, {
   blankMaterial,
@@ -22,7 +23,7 @@ import type { Product } from "@/db/schema";
 
 type Draft = MaterialDraft & Pick<MaterialRule, "dimensions" | "choices">;
 const selectClass =
-  "h-10 min-w-0 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base font-normal aria-[invalid=true]:border-red-9 aria-[invalid=true]:text-red-11";
+  "input font-normal aria-[invalid=true]:border-red-9 aria-[invalid=true]:text-red-11";
 
 export function materialPreview(value: string, drafts: Draft[]) {
   const parsed = parseProduct(value);
@@ -34,6 +35,7 @@ export function materialPreview(value: string, drafts: Draft[]) {
     id: "sample",
     status: "active",
     image: null,
+    position: null,
     created: "",
     updated: "",
     materialRules: valid ? rules.data : null,
@@ -73,7 +75,7 @@ export default function Materials({
   return (
     <div className="max-w-3xl space-y-4 [&_input]:scroll-mt-32 [&_select]:scroll-mt-32">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{t("title")}</h2>
+        <h2>{t("title")}</h2>
         <a
           href="#price-preview"
           className="py-2 text-sm font-medium text-blue-11 hover:underline"
@@ -90,10 +92,7 @@ export default function Materials({
             )
           : null;
         return (
-          <fieldset
-            key={i}
-            className="min-w-0 space-y-4 rounded-4 border border-gray-6 p-4"
-          >
+          <fieldset key={i} className="card">
             <legend className="sr-only">
               {t("name")} {i + 1}
             </legend>
@@ -192,11 +191,9 @@ export default function Materials({
               })}
             </div>
             {draft.choices.some((c) => !fields.some((f) => f.id === c.id)) && (
-              <Button
+              <Action
+                kind="danger"
                 type="button"
-                variant="outline"
-                color="red"
-                highContrast
                 onClick={() =>
                   edit({
                     ...draft,
@@ -207,20 +204,18 @@ export default function Materials({
                 }
               >
                 {t("clean")}
-              </Button>
+              </Action>
             )}
           </fieldset>
         );
       })}
-      <Button
+      <Action
         type="button"
-        variant="soft"
         onClick={() => add({ choices: [] })}
-        size="3"
         disabled={drafts.length >= 100}
       >
         {t("add")}
-      </Button>
+      </Action>
       <Preview
         product={product}
         variants={variants}
@@ -314,9 +309,8 @@ function Preview({
             {estimate ? (
               money(estimate.cents, locale)
             ) : add && !variants.covered(item) ? (
-              <button
+              <Action
                 type="button"
-                className="min-h-11 whitespace-nowrap font-medium text-blue-11 hover:underline"
                 aria-label={t("fill", { variant: labels })}
                 onClick={() => {
                   setOnlyMissing(false);
@@ -324,10 +318,10 @@ function Preview({
                   add({ dimensions: size.dimensions, choices });
                 }}
               >
-                {t("missing")} +
-              </button>
+                {t("missing")}
+              </Action>
             ) : (
-              <span className="text-yellow-11">{t("missing")}</span>
+              <span className="text-[var(--warn)]">{t("missing")}</span>
             )}
           </td>
           <td>
@@ -345,10 +339,10 @@ function Preview({
       id="price-preview"
       ref={section}
       tabIndex={-1}
-      className="scroll-mt-32 space-y-4 border-t border-gray-6 pt-5 focus:outline-none"
+      className="card scroll-mt-32 focus:outline-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{t("preview")}</h2>
+        <h2>{t("preview")}</h2>
         <label className="flex items-center gap-2 text-sm">
           {t(product.files.piecePerFile ? "copies" : "sets")}
           <TextField.Root
@@ -401,25 +395,23 @@ function Preview({
       )}
       {rows && total > limit && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
+          <Action
             type="button"
-            variant="soft"
             disabled={!offset}
             onClick={() => setPage(offset / limit - 1)}
           >
             {t("previous")}
-          </Button>
+          </Action>
           <span>
             {offset + 1}–{offset + rows.length} / {total}
           </span>
-          <Button
+          <Action
             type="button"
-            variant="soft"
             disabled={offset + limit >= total}
             onClick={() => setPage(offset / limit + 1)}
           >
             {t("next")}
-          </Button>
+          </Action>
         </div>
       )}
     </section>

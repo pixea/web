@@ -1,6 +1,5 @@
+import { Container } from "@radix-ui/themes";
 import { can } from "@/lib/acl";
-import StaffHeading from "../../orders/heading";
-import { Badge, Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
@@ -8,13 +7,18 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { products } from "@/db/schema";
 import { productSchema } from "@/db/validation";
+import { productHistory } from "@/shop/products/versions";
+import { productSales } from "@/shop/products/order";
+import { readPreferences } from "@/shop/settings/preferences";
 import ProductForm from "./form";
 import { Locales } from "@/i18n/locales";
 
 const ProductEditPage = async ({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) => {
   const locale = await getLocale();
   const session = await auth();
@@ -41,6 +45,7 @@ const ProductEditPage = async ({
           id: undefined,
           created: undefined,
           updated: undefined,
+          position: undefined,
         }
       : {
           status: "draft",
@@ -56,30 +61,29 @@ const ProductEditPage = async ({
     2,
   );
 
+  const db = getDb().$client;
+  const [sales, { margin }, versions] = await Promise.all([
+    productSales(db),
+    readPreferences(db),
+    product ? productHistory(db, product) : [],
+  ]);
+
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading
-        title={product?.name?.[locale as Locales] || t("new")}
-        back={{ href: "/products", label: t("title") }}
-      >
-        {product && (
-          <Badge
-            highContrast
-            size="2"
-            color={product.status === "active" ? "green" : "gray"}
-          >
-            {t(product.status)}
-          </Badge>
-        )}
-      </StaffHeading>
-
       <ProductForm
         enableDrafts={Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY)}
         id={id}
+        title={product?.name?.[locale as Locales] || t("new")}
+        visible={product ? product.status === "active" : undefined}
+        slug={product?.slug?.[locale as Locales]}
+        start={(await searchParams).tab}
+        sales={sales[id]}
+        limits={margin}
         key={id}
         value={value}
         rules={product?.materialRules ?? []}
         updated={product?.updated}
+        versions={versions}
         schema={JSON.parse(JSON.stringify(productSchema.toJSONSchema()))}
       />
     </Container>

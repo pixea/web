@@ -163,6 +163,10 @@ export async function saveStudio(_: string, form: FormData) {
   ) as Typography;
   const tagline =
     String(form.get("tagline") ?? owner.tagline ?? "").trim() || null;
+  const line = (key: "phone" | "signature") =>
+    String(form.get(key) ?? owner[key] ?? "").trim() || null;
+  const phone = line("phone");
+  const signature = line("signature");
   const input = String(form.get("website") ?? owner.website ?? "").trim();
   const website = input ? homepage(input) : null;
   if (
@@ -172,6 +176,8 @@ export async function saveStudio(_: string, form: FormData) {
     (background && !colour.test(background)) ||
     !fonts.includes(typography) ||
     (tagline && tagline.length > 100) ||
+    (phone && !/^\+?[\d ()/-]{6,32}$/.test(phone)) ||
+    (signature && signature.length > 300) ||
     (input && !website)
   )
     return "invalid";
@@ -204,6 +210,8 @@ export async function saveStudio(_: string, form: FormData) {
         tagline,
         website,
         logo: key,
+        phone,
+        signature,
       })
       .where(
         and(

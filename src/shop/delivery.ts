@@ -21,6 +21,7 @@ const settings = z.object({
 });
 const contact = z.object({
   recipient: text.optional(),
+  unpriced: z.boolean().optional(),
   billing: billing.optional(),
   email: z
     .email({ pattern: whole(EMAIL) })
@@ -31,7 +32,7 @@ const contact = z.object({
 });
 const input = z.discriminatedUnion("delivery", [
   contact
-    .omit({ recipient: true })
+    .omit({ recipient: true, unpriced: true })
     .extend({ delivery: z.literal("personal"), point: text }),
   contact.extend({ delivery: z.literal("zbox"), point: text }),
   contact.extend({ delivery: z.literal("courier"), address }),
@@ -92,6 +93,9 @@ export function shippingQuote(config: Shipping, raw: unknown) {
     d.delivery !== "personal" &&
     !/^\S+\s+\S+/u.test(d.recipient ?? "")
   )
+    return;
+  // The courier would ask the client for the money.
+  if (d.delivery !== "personal" && d.unpriced && d.payment === "collection")
     return;
   const fees = deliveryFees(config, d.delivery, d.payment);
   if (!fees) return;

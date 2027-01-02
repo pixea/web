@@ -1,5 +1,6 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { useState, useTransition } from "react";
 import {
   ArrowPathIcon,
@@ -156,13 +157,13 @@ export default function DeliveryStatus({
         </details>
       )}
       {canReview && send && (
-        <button
-          className="min-h-11 w-fit cursor-pointer font-medium text-blue-11 hover:underline"
+        <Action
+          className="w-fit"
           disabled={pending}
           onClick={() => submit(true)}
         >
           {sk ? "Odoslať cez Verteco" : "Send via Verteco"}
-        </button>
+        </Action>
       )}
       {(state === "failed" || (send && !today)) && (
         <p className="text-gray-11">

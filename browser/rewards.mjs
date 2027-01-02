@@ -40,7 +40,7 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   };
   await admin.goto("/en/orders");
   await shot(admin, "queue");
-  await staff.getByRole("link", { name: "Feedback rewards" }).click();
+  await admin.getByRole("link", { name: "Rewards", exact: true }).click();
   assert.equal(await mode.inputValue(), "off");
   await shot(admin, "off");
   assert.equal(await settings(), null);
@@ -67,7 +67,8 @@ test("verified feedback and reward checkout survive changed offers and lost resp
   assert.match(await attempt(origin, admin, 0, policy), /stale/);
   await admin.goto("/sk/objednavky");
   await shot(admin, "queue-sk", 390);
-  await staff.getByRole("link", { name: "Odmeny za hodnotenie" }).click();
+  await admin.getByRole("button", { name: "Menu", exact: true }).click();
+  await admin.getByRole("link", { name: "Odmeny", exact: true }).click();
   await mode.waitFor();
   await shot(admin, "random-sk", 390);
   await staff.locator("summary").click();
@@ -473,6 +474,8 @@ test("optional permission earns one reward, only staff can publish and the custo
     await input.fill(text);
     await shot(admin, lang + "-review", sk ? 390 : 1280);
     await publish.click();
+    await input.waitFor({ state: "detached" });
+    await admin.goto(queue + "?view=website");
     await staff.locator("blockquote").getByText(text).waitFor();
     await shot(admin, lang + "-published", sk ? 390 : 1280);
     await contact.reload();
@@ -498,9 +501,11 @@ test("optional permission earns one reward, only staff can publish and the custo
         .click();
       await main.getByText(/Súhlas ste odvolali/).waitFor();
       await shot(customer, "sk-withdrawn", 390);
-      await admin.reload();
-    } else
+    } else {
       await staff.getByRole("button", { name: "Hide", exact: true }).click();
+      await staff.locator("blockquote").waitFor({ state: "detached" });
+    }
+    await admin.goto(queue);
     await staff
       .getByText(sk ? /Na kontrolu nečakajú/ : /No feedback waiting/)
       .waitFor();

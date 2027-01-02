@@ -8,23 +8,10 @@ import {
   type RequestItem,
 } from "@/shop/corrections/compare";
 import { copy, money } from "@/shop/copy";
+import { photoUrl } from "@/shop/corrections/photo-url";
 import type { Snapshot } from "@/shop/model";
 import type { Locales } from "@/i18n/locales";
 import type { OrderItemFilePayload } from "@/db/validation";
-
-export function photoUrl(
-  orderId: string,
-  file: OrderItemFilePayload,
-  full = false,
-) {
-  return (
-    "/api/corrections/" +
-    orderId +
-    "?key=" +
-    encodeURIComponent(file.s3Key) +
-    (full ? "" : "&preview=1")
-  );
-}
 
 export function Thumbnail({
   orderId,

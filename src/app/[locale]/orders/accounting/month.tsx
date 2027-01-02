@@ -30,7 +30,7 @@ export default function Month({
           });
       }}
       aria-label={sk ? "Mesiac" : "Month"}
-      className="h-11 min-w-0 flex-1 rounded-3 border border-gray-7 px-3 text-center font-semibold"
+      className="input min-w-0 flex-1 text-center font-semibold"
     />
   );
 }

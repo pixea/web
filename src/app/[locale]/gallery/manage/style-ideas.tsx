@@ -1,12 +1,13 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { useRef, useState, type RefObject } from "react";
 import {
   CheckIcon,
   SparklesIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { Button, Dialog, TextField } from "@radix-ui/themes";
+import { Dialog, TextField } from "@radix-ui/themes";
 import { suggestStyles } from "@/studios/brand";
 import { colour, theme } from "@/studios/identity";
 import type { StyleOption, StyleResult } from "@/studios/style-options";
@@ -110,16 +111,13 @@ export default function StyleIdeas({
   return (
     <div className="grid min-w-0 gap-3 rounded-2xl border border-gray-6 bg-gray-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button
+        <Action
           ref={trigger}
           type="button"
-          size="3"
-          variant="outline"
           disabled={disabled || (!website && !image)}
           loading={busy}
           onClick={() => (original ? setOpen(true) : generate())}
         >
-          <SparklesIcon className="size-5" aria-hidden />
           {original
             ? sk
               ? "Porovnať štýly"
@@ -127,16 +125,11 @@ export default function StyleIdeas({
             : sk
               ? "Navrhnúť 3 štýly s AI"
               : "Suggest 3 styles with AI"}
-        </Button>
+        </Action>
         {original && (
-          <Button
-            type="button"
-            disabled={busy || disabled}
-            variant="soft"
-            onClick={generate}
-          >
+          <Action type="button" disabled={busy || disabled} onClick={generate}>
             {sk ? "Nové návrhy" : "New ideas"}
-          </Button>
+          </Action>
         )}
       </div>
       <p className="text-sm text-gray-11">
@@ -291,13 +284,11 @@ export default function StyleIdeas({
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Dialog.Close>
-                  <Button type="button" variant="soft" color="gray" size="3">
-                    {sk ? "Zrušiť" : "Cancel"}
-                  </Button>
+                  <Action type="button">{sk ? "Zrušiť" : "Cancel"}</Action>
                 </Dialog.Close>
-                <Button
+                <Action
+                  kind="main"
                   type="button"
-                  size="3"
                   disabled={
                     !colour.test(current.accent) ||
                     !colour.test(current.background)
@@ -308,7 +299,7 @@ export default function StyleIdeas({
                   }}
                 >
                   {sk ? "Použiť v návrhu" : "Apply to draft"}
-                </Button>
+                </Action>
               </div>
             </div>
           </Dialog.Content>

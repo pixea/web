@@ -7,6 +7,8 @@ import { withdraw } from "@/shop/consent";
 import { error, success } from "@/lib/utils";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { EMAIL, PHONE, whole } from "@/shop/contact";
 
 export const saveUserAction = async (
   _prevState: unknown,
@@ -167,3 +169,32 @@ export const deleteUserAction = async (
 
   return success();
 };
+
+/** An account for somebody who orders by phone or in person. It becomes theirs
+ *  once they sign in with a code sent to the same address. */
+export async function addCustomer(input: {
+  name: string;
+  email: string;
+  phone: string;
+}): Promise<{ id: string } | "invalid" | "exists"> {
+  if (!can((await auth())?.user, "backOffice")) return "invalid";
+  const parsed = z
+    .object({
+      name: z.string().trim().min(1).max(160),
+      email: z.string().trim().max(254).regex(whole(EMAIL)).toLowerCase(),
+      phone: z.union([
+        z.literal(""),
+        z.string().trim().max(32).regex(whole(PHONE)),
+      ]),
+    })
+    .safeParse(input);
+  if (!parsed.success) return "invalid";
+  const { name, email, phone } = parsed.data;
+  const [created] = await getDb()
+    .insert(users)
+    .values({ name, email, phone: phone || null, roles: ["customer"] })
+    .onConflictDoNothing()
+    .returning({ id: users.id });
+  revalidatePath("/[locale]/users", "page");
+  return created ?? "exists";
+}

@@ -1,29 +1,30 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { Button, TextField, TextArea } from "@radix-ui/themes";
-import {
-  PaperAirplaneIcon,
-  PencilSquareIcon,
-} from "@heroicons/react/24/outline";
+import { TextField, TextArea } from "@radix-ui/themes";
 import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
-import { copy } from "@/shop/copy";
+import { mailTitle } from "@/shop/mail-title";
 import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
 import { history, send } from "@/shop/messages";
 import { useToast } from "@/components/toast/toast";
+import type { Preferences } from "@/shop/settings/preferences";
+import ReadyAnswers from "../ready-answers";
 
 type Reply = { id: string; email: string; subject: string };
 type Props = {
   reply?: Reply;
   write?: boolean;
-  tabbed?: boolean;
+  /** Who the new message is for, when that is already known. */
+  to?: Recipient;
   locale: Locales;
   query: string;
   items: Awaited<ReturnType<typeof history>>;
   matches: Match[];
   preview: boolean;
+  answers: Preferences["replies"];
   children: ReactNode;
 };
 
@@ -36,11 +37,12 @@ export default function Mailbox({
   preview,
   reply,
   write,
-  tabbed,
+  to,
+  answers,
 }: Props) {
   const sk = locale === "sk";
   const { show } = useToast();
-  const [target, setTarget] = useState<Recipient>();
+  const [target, setTarget] = useState<Recipient | undefined>(to);
   const [compose, setCompose] = useState(!!write);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -120,9 +122,12 @@ export default function Mailbox({
   if (reply && !compose)
     return (
       <div className="flex flex-wrap items-center gap-3 border-t border-gray-6 pt-4">
-        <Button size="3" onClick={() => create({ email: reply.email, locale })}>
+        <Action
+          kind="main"
+          onClick={() => create({ email: reply.email, locale })}
+        >
           {sk ? "Odpovedať" : "Reply"}
-        </Button>
+        </Action>
         {children}
       </div>
     );
@@ -133,13 +138,9 @@ export default function Mailbox({
       <section className="mt-4">
         <div className="flex items-center justify-between border-b border-gray-6 pb-3">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <Button
-            variant="ghost"
-            onClick={() => setCompose(false)}
-            disabled={busy}
-          >
+          <Action onClick={() => setCompose(false)} disabled={busy}>
             {sk ? "Zrušiť" : "Cancel"}
-          </Button>
+          </Action>
         </div>
         {!target ? (
           <OrderSearch locale={locale} recent={matches} pick={setTarget} />
@@ -162,17 +163,13 @@ export default function Mailbox({
                 </p>
               </div>
               {!review && !reply && (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  onClick={() => setTarget(undefined)}
-                >
+                <Action type="button" onClick={() => setTarget(undefined)}>
                   {sk ? "Zmeniť" : "Change"}
-                </Button>
+                </Action>
               )}
             </div>
             {review ? (
-              <div className="space-y-3 rounded-4 border border-gray-6 p-4 [overflow-wrap:anywhere]">
+              <div className="card [overflow-wrap:anywhere]">
                 <div className="text-sm font-medium text-gray-11">
                   Pixea · {target.locale === "sk" ? "Slovenčina" : "English"}
                 </div>
@@ -198,7 +195,7 @@ export default function Mailbox({
                   <label className="grid gap-1.5 text-sm font-medium">
                     <FieldLabel required>{language}</FieldLabel>
                     <select
-                      className="h-11 rounded-3 border border-gray-7 bg-panel-solid px-2 text-base"
+                      className="input font-normal"
                       value={target.locale}
                       onChange={(e) =>
                         setTarget({
@@ -212,6 +209,13 @@ export default function Mailbox({
                     </select>
                   </label>
                 </div>
+                <ReadyAnswers
+                  answers={answers}
+                  language={target.locale}
+                  text={body}
+                  onText={setBody}
+                  sk={sk}
+                />
                 <label className="grid gap-1.5 text-sm font-medium">
                   <FieldLabel required>{sk ? "Správa" : "Message"}</FieldLabel>
                   <TextArea
@@ -242,33 +246,31 @@ export default function Mailbox({
             <div className="flex flex-wrap items-center justify-end gap-4">
               {review ? (
                 <>
-                  <Button
+                  <Action
                     type="button"
-                    variant="ghost"
                     onClick={() => setReview(false)}
                     disabled={busy}
                   >
                     {sk ? "Upraviť" : "Edit"}
-                  </Button>
-                  <Button
-                    size="3"
+                  </Action>
+                  <Action
+                    kind="main"
                     type="button"
                     loading={busy}
                     disabled={preview}
                     onClick={submit}
                   >
-                    <PaperAirplaneIcon className="size-4" />
                     {sk ? "Odoslať e-mail" : "Send email"}
-                  </Button>
+                  </Action>
                 </>
               ) : (
-                <Button
-                  size="3"
+                <Action
+                  kind="main"
                   type="submit"
                   disabled={!subject.trim() || !body.trim()}
                 >
                   {sk ? "Skontrolovať" : "Review email"}
-                </Button>
+                </Action>
               )}
             </div>
             {review && preview && (
@@ -284,29 +286,7 @@ export default function Mailbox({
     );
   return (
     <section className="mt-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className={tabbed ? "sr-only" : "text-lg font-semibold"}>
-          {sk ? "Odoslané" : "Sent"}
-        </h2>
-        <Button
-          size="3"
-          className="ml-auto"
-          onClick={() =>
-            create(
-              selected
-                ? {
-                    email: selected.email,
-                    locale: selected.locale,
-                    order: selected.cancelledAt ? undefined : selected,
-                  }
-                : undefined,
-            )
-          }
-        >
-          <PencilSquareIcon className="size-5" />
-          {title}
-        </Button>
-      </div>
+      <h2 className="sr-only">{sk ? "Odoslané" : "Sent"}</h2>
       {status === "pending" && !accepted && (
         <p role="status" className="mt-3">
           {sk
@@ -331,8 +311,26 @@ export default function Mailbox({
         </p>
       )}
       {children}
-      <div className="my-4">
-        <SearchBox sk={sk} value={list.query} run={find} busy={busy} />
+      <div className="my-4 flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 max-sm:basis-full">
+          <SearchBox sk={sk} value={list.query} run={find} busy={busy} />
+        </div>
+        <Action
+          kind="main"
+          onClick={() =>
+            create(
+              selected
+                ? {
+                    email: selected.email,
+                    locale: selected.locale,
+                    order: selected.cancelledAt ? undefined : selected,
+                  }
+                : undefined,
+            )
+          }
+        >
+          {title}
+        </Action>
       </div>
       {!visible.length && (
         <p role="status" className="text-gray-11">
@@ -359,14 +357,7 @@ export default function Mailbox({
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-semibold">
-                {item.subject ??
-                  (item.cancelled
-                    ? copy[locale].cancelled
-                    : item.status
-                      ? copy[locale].status[item.status]
-                      : sk
-                        ? "E-mail"
-                        : "Email")}
+                {mailTitle({ ...item, staff: 0 }, locale)}
               </h3>
               {item.threadId && (
                 <Link
@@ -405,25 +396,19 @@ export default function Mailbox({
       </ol>
       <div className="flex flex-wrap justify-between gap-4 py-4">
         {list.page > 0 && (
-          <Button
-            variant="ghost"
-            onClick={() => find(list.query, list.page - 1)}
-          >
+          <Action onClick={() => find(list.query, list.page - 1)}>
             {sk ? "Predchádzajúce" : "Previous"}
-          </Button>
+          </Action>
         )}
         {list.query && (
-          <Button variant="ghost" onClick={() => find("")}>
+          <Action onClick={() => find("")}>
             {sk ? "Zrušiť hľadanie" : "Clear search"}
-          </Button>
+          </Action>
         )}
         {visible.length > 20 && (
-          <Button
-            variant="ghost"
-            onClick={() => find(list.query, list.page + 1)}
-          >
+          <Action onClick={() => find(list.query, list.page + 1)}>
             {sk ? "Ďalšie" : "Next"}
-          </Button>
+          </Action>
         )}
       </div>
     </section>
@@ -432,9 +417,10 @@ export default function Mailbox({
 
 export function Compose({
   locale,
+  answers,
   children,
   ...reply
-}: Reply & { locale: Locales; children: ReactNode }) {
+}: Reply & Pick<Props, "locale" | "answers" | "children">) {
   return (
     <Mailbox
       key={reply.id}
@@ -444,6 +430,7 @@ export function Compose({
       items={[]}
       preview={false}
       reply={reply}
+      answers={answers}
     >
       {children}
     </Mailbox>

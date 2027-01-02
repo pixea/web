@@ -30,10 +30,17 @@ export function parsePolicy(input: unknown) {
   return { minimum, rates: values.map(Number) };
 }
 
-export const publicationVersion = "pixea-quote-5-v1";
+/** The permission names the discount it was given for, so a later change of
+ *  the offer never touches it. */
+export const consentFor = (percent: number) => `pixea-quote-${percent}-v1`;
+export const publicationVersion = consentFor(5);
 const syntheticVersion = "feedback-policy-test";
-export const consentVersion = () =>
-  rewardTestsEnabled() ? syntheticVersion : publicationVersion;
+export const consentVersion = (percent = 5) =>
+  rewardTestsEnabled() ? syntheticVersion : consentFor(percent);
+/** Permission `p` given for exactly the discount feedback `f` got. */
+export const permitted = "p.permissionVersion='pixea-quote-'||f.percent||'-v1'";
+const offered = `coalesce((SELECT json_extract(value,'$.percent') FROM settingVersion
+  WHERE key='reward' ORDER BY id DESC LIMIT 1),5)`;
 
 export type Permission = { locale: "sk" | "en"; version: string };
 
@@ -49,7 +56,7 @@ export async function saveResponse(
     !response.trim() ||
     response.length > 2000 ||
     (permission &&
-      (permission.version !== consentVersion() ||
+      (typeof permission.version !== "string" ||
         !["en", "sk"].includes(permission.locale)))
   )
     return false;
@@ -57,22 +64,24 @@ export async function saveResponse(
     .prepare(
       `
     INSERT INTO feedback(orderId,response,userId,percent)
-    SELECT o.id, ?, u.id,
-      CASE WHEN ?=0 THEN NULL WHEN ?=0 THEN 5
+    SELECT o.id, ?1, u.id,
+      CASE WHEN ?2 IS NULL THEN NULL WHEN ?3=0 THEN ${offered}
       WHEN o.total>=p.minimum AND json_array_length(p.rates)>0
-      THEN json_extract(p.rates, '$['||cast(?*json_array_length(p.rates) AS integer)||']') END
+      THEN json_extract(p.rates, '$['||cast(?4*json_array_length(p.rates) AS integer)||']') END
     FROM "order" o
-    JOIN "user" u ON u.id=? AND u.emailVerified IS NOT NULL
+    JOIN "user" u ON u.id=?5 AND u.emailVerified IS NOT NULL
     LEFT JOIN feedbackPolicy p ON p.id=1
-    WHERE o.id=? AND o.status='delivered' AND o.snapshot IS NOT NULL
+    WHERE o.id=?6 AND o.status='delivered' AND o.snapshot IS NOT NULL
     AND o.cancelledAt IS NULL
     AND (o.userId=u.id OR (o.userId IS NULL AND o.email=lower(u.email)))
+    -- The offer can change while the form is open.
+    AND (?2 IS NULL OR ?2=CASE WHEN ?3=0 THEN 'pixea-quote-'||${offered}||'-v1' ELSE '${syntheticVersion}' END)
     ON CONFLICT(orderId) DO NOTHING
   `,
     )
     .bind(
       response.trim(),
-      Number(!!permission),
+      permission?.version ?? null,
       Number(rewardTestsEnabled()),
       draw,
       userId,
@@ -97,8 +106,8 @@ function available(test: boolean) {
     JOIN "user" u ON u.id=f.userId AND u.emailVerified IS NOT NULL
     JOIN feedbackPublication p ON p.orderId=f.orderId
     WHERE f.userId=? AND f.redeemedBy IS NULL
-      AND p.permissionVersion='${test ? syntheticVersion : publicationVersion}'
-      AND ${test ? "f.percent BETWEEN 1 AND 99" : "f.percent=5"}
+      AND ${test ? `p.permissionVersion='${syntheticVersion}'` : permitted}
+      AND f.percent BETWEEN 1 AND 99
     ORDER BY f.percent DESC, f.created, f.orderId LIMIT 1`;
 }
 

@@ -10,7 +10,18 @@ Quantities and unit costs in EUR accept four decimal places. Multiply expected u
 
 ## Recording actual usage
 
-On the staff order page, confirm the estimate or enter the materials actually used. The original estimate remains alongside the recorded amount. For a shared material, enter the quantity attributable to each item. For example, split one €4 sheet into 0.6 on the first item and 0.4 on the second. Save each item separately. The recorded costs are €2.40 and €1.60, and both shares remain editable.
+The estimate is written off as actual usage once the order moves out of review. Undoing that status change clears it again. Staff only open **Materials** on the order page to correct what differed. The original estimate remains alongside the recorded amount. For a shared material, enter the quantity attributable to each item. For example, split one €4 sheet into 0.6 on the first item and 0.4 on the second. Save each item separately. The recorded costs are €2.40 and €1.60, and both shares remain editable.
+
+## Stock
+
+**Materiál** (`/materials`) lists every material named in an active product. What is left equals the last count plus later deliveries minus what was printed since that count. Until somebody counts a material, its stock is unknown.
+
+- Material counts as used when an item starts printing. An order moved along by hand counts from its next step. Orders that were accepted but not started only reserve material.
+- A reported misprint uses the share of the item’s estimate for the spoiled copies. Once staff correct an item’s recorded usage, that amount is final and misprints are not added to it.
+- Weekly use comes from the last four weeks, or from the time since the first print when that is shorter, but at least one week.
+- A material runs low when it lasts no longer than its delivery time plus three days, or when accepted orders need more than there is. The shopping list suggests enough for four weeks after delivery in whole packages. Pixea never sends an order to a supplier.
+- Names and units are the key. Renaming a material in a product starts a new one, so count it again.
+- Waste is the material of misprints and of orders cancelled after printing started. The margin report’s waste also includes cancelled orders whose printing never started.
 
 ## Margin after materials
 

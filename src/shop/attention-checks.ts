@@ -1,5 +1,7 @@
 import { and, eq, or, lte, isNotNull, sql } from "drizzle-orm";
 import { firstAttemptDelay, leaseMs } from "@/shop/outbox";
+import { sendsMail } from "@/shop/mail";
+import { undoMs } from "@/shop/sequence";
 import { enabled } from "@/shop/corrections/records";
 import getDb from "@/db";
 import { reason } from "@/shop/transfer-reason";
@@ -13,12 +15,14 @@ import { configured } from "@/shop/verteco/client";
 import {
   businessCutoff,
   receiptHours,
-  stageLimits,
   stages,
   type Stage,
   type AttentionItem,
+  type Calendar,
   type Sources,
 } from "@/shop/attention";
+import { splitPostponed } from "@/shop/postpone";
+import { activeLimits, readPreferences } from "@/shop/settings/preferences";
 
 function href(locale: Locales, id: string) {
   return getPathname({
@@ -31,6 +35,8 @@ async function failedMail(
   locale: Locales,
   now: number,
 ): Promise<AttentionItem[]> {
+  // A test site never sends, so waiting there is not a problem to solve.
+  if (process.env.PIXEA_ENVIRONMENT === "preview" && !sendsMail()) return [];
   const { results } = await getDb()
     .$client.prepare(
       `
@@ -38,6 +44,7 @@ async function failedMail(
     FROM outbox q JOIN "order" o ON o.id=q.orderId
     WHERE (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id) AND q.sent IS NULL AND (q.lease IS NULL OR q.tried<?)
       AND (q.tried IS NOT NULL OR coalesce(q.created,o.created)<=?)
+      AND NOT (q.id LIKE 'status-%' AND q.tried IS NULL AND q.created>?)
       AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
     GROUP BY q.orderId,q.staff
   `,
@@ -45,6 +52,7 @@ async function failedMail(
     .bind(
       new Date(now - leaseMs).toISOString(),
       new Date(now - firstAttemptDelay).toISOString(),
+      new Date(now - undoMs - firstAttemptDelay).toISOString(),
     )
     .all<{
       orderId: string;
@@ -65,6 +73,7 @@ async function stalled(
   locale: Locales,
   now: number,
   limits: Partial<Record<Stage, number>>,
+  calendar: Calendar,
 ): Promise<AttentionItem[]> {
   const active = Object.keys(limits) as Stage[];
   const entered = sql<string>`coalesce((
@@ -86,7 +95,7 @@ async function stalled(
         or(
           ...active.map((stage) => {
             const cutoff = new Date(
-              businessCutoff(now, limits[stage]!),
+              businessCutoff(now, limits[stage]!, calendar),
             ).toISOString();
             return and(
               eq(orders.status, stage),
@@ -239,11 +248,12 @@ async function invoiceReview(
 async function deliveryReview(
   locale: Locales,
   now: number,
+  calendar: Calendar,
 ): Promise<AttentionItem[] | undefined> {
   const rows = await deliveryFailures(
     getDb().$client,
     now,
-    businessCutoff(now, receiptHours),
+    businessCutoff(now, receiptHours, calendar),
   );
   if (!rows.length && !configured(process.env)) return;
   const sk = locale === "sk";
@@ -273,19 +283,22 @@ async function deliveryReview(
 
 export async function checks(locale: Locales) {
   const now = Date.now();
-  const setting = process.env.PIXEA_ATTENTION_HOURS;
-  const limits = stageLimits(setting);
+  const settings = await readPreferences(getDb().$client);
+  const limits = activeLimits(settings);
+  const calendar = settings.hours;
   const [mail, orders, bank, edits, replies, invoices, verteco] =
     await Promise.all([
       failedMail(locale, now).catch(() => undefined),
-      limits ? stalled(locale, now, limits).catch(() => undefined) : undefined,
+      limits
+        ? stalled(locale, now, limits, calendar).catch(() => undefined)
+        : undefined,
       bankReview(locale).catch(() => undefined),
       enabled() ? corrections(locale).catch(() => undefined) : undefined,
       customerReplies(locale).catch(() => undefined),
       invoiceReview(locale).catch(() => undefined),
-      deliveryReview(locale, now).catch(() => undefined),
+      deliveryReview(locale, now, calendar).catch(() => undefined),
     ]);
-  const sources: Sources = {
+  const all: Sources = {
     mail,
     orders,
     bank,
@@ -294,5 +307,10 @@ export async function checks(locale: Locales) {
     corrections: edits,
     replies,
   };
-  return { now, sources, limits, configured: setting !== "" };
+  const { sources, postponed } = await splitPostponed(
+    getDb().$client,
+    all,
+    now,
+  );
+  return { now, sources, postponed, limits, calendar };
 }

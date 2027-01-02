@@ -6,7 +6,8 @@ import { Button, Dialog } from "@radix-ui/themes";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { OrderItemFilePayload } from "@/db/validation";
 import { photoFit, cropArea, printCrop, toCm } from "@/utils/photo-fit";
-import { photoUrl, Thumbnail } from "./review";
+import { Thumbnail } from "./review";
+import { photoUrl } from "@/shop/corrections/photo-url";
 
 type Photo = Pick<OrderItemFilePayload, "name" | "metadata" | "crop">;
 export type FramingProps = {

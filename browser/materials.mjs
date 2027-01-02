@@ -84,7 +84,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
     )
     .run();
   await admin.goto("/en/products/sample");
-  await main.getByRole("radio", { name: "Materials" }).click();
+  await main.getByRole("button", { name: "Materials", exact: true }).click();
   await click("Add material");
   await label("Material").fill("Cotton 025");
   await label("Unit").fill("sheets");
@@ -107,7 +107,9 @@ test("private material prices, quote coverage, actual costs and margin", async (
   assert.equal(await rows.count(), 0);
   await main.getByRole("alert").filter({ hasText: "whole number" }).waitFor();
   await label("Prints").fill("5");
-  await main.getByRole("radio", { name: "Settings" }).click();
+  await main
+    .getByRole("button", { name: "Sizes and prices", exact: true })
+    .click();
   await capture("gaps", 390);
   await main.getByRole("button", { name: /Review costs/ }).click();
   const gaps = main.getByRole("checkbox", { name: /Only missing rules/ });
@@ -155,7 +157,9 @@ test("private material prices, quote coverage, actual costs and margin", async (
   assert.deepEqual(free.choices, [{ id: "finish", value: "gloss" }]);
   assert.deepEqual(free.dimensions, [100, 150]);
   assert.equal(free.unitCost, 0);
-  await main.getByRole("radio", { name: "Settings" }).click();
+  await main
+    .getByRole("button", { name: "Sizes and prices", exact: true })
+    .click();
   await label("Width (mm)").first().fill("105");
   await main
     .getByRole("button", { name: /missing or outdated settings/ })
@@ -180,7 +184,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await admin.goto("/sk/produkty/sample");
   await capture("gaps-sk", 390);
   await capture("settings-sk", 320);
-  await main.getByRole("radio", { name: "Materiály" }).click();
+  await main.getByRole("button", { name: "Materiály", exact: true }).click();
   await label("Výtlačky").fill("5");
   await capture("coverage-sk", 390);
   await admin.emulateMedia({ colorScheme: "dark" });
@@ -200,7 +204,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
     await main.getByRole("button", { name: /Review costs/ }).count(),
     0,
   );
-  await main.getByRole("radio", { name: "Materials" }).click();
+  await main.getByRole("button", { name: "Materials", exact: true }).click();
   await label("Sets").fill("2");
   assert.match(await rows.first().innerText(), /Missing.*6\.00/);
   await admin.setViewportSize({ width: 1280, height: 940 });
@@ -300,19 +304,17 @@ test("private material prices, quote coverage, actual costs and margin", async (
     );
   await admin.goto(route);
   const usage = main
-    .locator("details")
+    .locator("#materials details")
     .filter({ has: admin.getByText("Actual usage", { exact: true }) });
+  const materials = main.locator("#materials > summary");
   const print = usage.first();
   const panel = usage.last();
+  await materials.click();
   await print.locator("summary").click();
   assert.equal(await print.getByLabel("€ per unit").inputValue(), "4");
   await click("Confirm estimate");
   await print.getByText("Saved", { exact: true }).waitFor();
   assert.deepEqual(await actuals(), estimates);
-  await main
-    .getByText(/Incomplete \(1\/2\)/)
-    .first()
-    .waitFor();
   const manifest = JSON.parse(
     readFileSync(".next/server/server-reference-manifest.json", "utf8"),
   );
@@ -359,7 +361,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await capture("queue-sk", 390);
   await admin.goto("/en/orders");
   await capture("queue");
-  await main.getByRole("link", { name: "Margin after materials" }).click();
+  await admin.getByRole("link", { name: "Margin", exact: true }).click();
   await main.getByText("No supply invoices match these filters.").waitFor();
   const supplied = {
     supplyDate: day(Date.now()),
@@ -380,11 +382,13 @@ test("private material prices, quote coverage, actual costs and margin", async (
   assert.match(await main.innerText(), /30\.00/);
   await capture("filtered");
   await admin.goto(route);
+  await materials.click();
   await print.locator("summary").click();
   await print.getByLabel("Quantity").fill("6");
   await click("Save usage");
   await print.getByText("Saved", { exact: true }).waitFor();
   await admin.reload();
+  await materials.click();
   await print.locator("summary").click();
   assert.equal(await print.getByLabel("Quantity").inputValue(), "6");
   assert.equal(
@@ -414,6 +418,7 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await panel.getByRole("button", { name: "Save usage" }).click();
   await panel.getByText("Saved", { exact: true }).waitFor();
   await admin.reload();
+  await materials.click();
   for (const [section, value] of [
     [print, "0.6"],
     [panel, "0.4"],
@@ -432,8 +437,10 @@ test("private material prices, quote coverage, actual costs and margin", async (
   await capture("usage-shares", 1280);
   await job(db, "legacy", selection, { ...supplied, reference: "2600000512" });
   await admin.goto("/en/orders/legacy");
-  await main.getByText("This order predates material estimates.").waitFor();
-  await print.locator("summary").click();
+  await materials.click();
+  await main
+    .getByText("This product has no materials set, so no usage is recorded.")
+    .waitFor();
   assert.equal(await print.getByLabel("Quantity").inputValue(), "");
   await admin.goto("/en/margin");
   assert.match(await main.innerText(), /before estimates/);

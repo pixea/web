@@ -31,12 +31,14 @@
     "guestAccount": "Nie ste prihlásený.",
     "guestAccountHint": "Účet je voliteľný. Po prihlásení tu nájdete objednávky a uložené údaje.",
     "accountItems": {
-      "galleries": "Moje galérie",
       "account": "Účet",
       "orders": "Objednávky",
       "products": "Produkty",
-      "users": "Používatelia",
-      "shop": "Údaje obchodu"
+      "users": "Zákazníci",
+      "settings": "Nastavenia",
+      "dashboard": "Administrácia",
+      "studio": "Štúdio",
+      "galleries": "Moje galérie"
     },
     "logout": "Odhlásiť sa",
     "skip": "Prejsť na obsah",
@@ -320,16 +322,16 @@
     "cancel": "Zrušiť"
   },
   "Products": {
-    "title": "Administrácia produktov",
+    "title": "Produkty",
     "name": "Názov",
     "description": "Popis",
     "status": "Stav",
     "created": "Vytvorené",
     "updated": "Upravené",
     "actions": "Akcie",
-    "active": "Aktívny",
-    "draft": "Koncept",
-    "add": "Pridať",
+    "active": "Zákazníci ho vidia",
+    "draft": "Skrytý",
+    "add": "Nový produkt",
     "edit": "Upraviť",
     "delete": "Vymazať",
     "back": "Späť",
@@ -348,7 +350,7 @@
     "plain": "Použiť čistý text"
   },
   "Users": {
-    "title": "Administrácia používateľov",
+    "title": "Zákazníci",
     "name": "Meno",
     "company": "Právnická osoba",
     "email": "E-mail",
@@ -574,7 +576,16 @@
     "agreeFirst": "Ak chcete objednávku odoslať, označte toto políčko.",
     "custom": "Výtlačky vyrábame na mieru z vašich fotiek, preto sa na ne nevzťahuje 14-dňové právo odstúpiť od zmluvy bez uvedenia dôvodu. Vadu môžete vždy reklamovať.",
     "where": "Kam objednávku doručíme?",
-    "review": "Skontrolujte objednávku"
+    "review": "Skontrolujte objednávku",
+    "errors": {
+      "required": "Vyplňte toto pole.",
+      "zip": "Zadajte PSČ v tvare 811 01.",
+      "companyId": "IČO má 8 číslic.",
+      "taxId": "DIČ má 10 číslic.",
+      "vatId": "IČ DPH má tvar SK a 10 číslic."
+    },
+    "direct": "Poslať priamo klientovi",
+    "directHint": "V balíku nebude faktúra ani cena. Ako príjemcu napíšte klienta, platíte vy prevodom."
   },
   "404": {
     "title": "Stránka nebola nájdená",
@@ -644,8 +655,6 @@
     "size": "Rozmer",
     "width": "Šírka",
     "height": "Výška",
-    "up": "Posunúť vyššie",
-    "down": "Posunúť nižšie",
     "remove": "Odstrániť",
     "default": "Predvolené",
     "addSize": "Pridať rozmer",
@@ -672,7 +681,6 @@
     "title": "Odhad spotreby",
     "matching": "Náklady zo všetkých vyhovujúcich riadkov sa sčítajú. Pri bezplatnom materiáli zadajte nulu.",
     "checkRows": "Niektoré údaje o materiáli chýbajú alebo už neplatia.",
-    "legacy": "Táto objednávka vznikla pred zavedením odhadov spotreby.",
     "unpriced": "Bez nákladov na materiál sa nedá určiť cena pre {count, plural, one {# kombináciu} few {# kombinácie} other {# kombinácií}}.",
     "review": "Skontrolovať náklady",
     "paged": "Skontrolujte náklady na každej strane. Kombinácií je priveľa na kontrolu naraz.",
@@ -708,15 +716,18 @@
     "saved": "Uložené",
     "save": "Uložiť spotrebu",
     "split": "Pri spoločnom materiáli zadajte pre každú položku len jej podiel.",
-    "partial": "Neúplné ({count}/{total})",
     "invalid": "Zadajte názov, jednotku, množstvo a cenu za jednotku. Použite nezáporné hodnoty s najviac štyrmi desatinnými miestami.",
     "stale": "Spotreba sa zmenila. Pred uložením znovu načítajte objednávku.",
     "forbidden": "Spotrebu môže zaznamenať len personál.",
-    "retry": "Spotrebu sa nepodarilo uložiť. Skúste to znova."
+    "retry": "Spotrebu sa nepodarilo uložiť. Skúste to znova.",
+    "summary": "Materiál",
+    "auto": "Spotrebu odpíšeme automaticky podľa odhadu, keď objednávka prejde do výroby.",
+    "written": "Spotreba je odpísaná. Upravte ju, len ak sa skutočnosť líšila.",
+    "norules": "Produkt nemá nastavený materiál, preto sa spotreba neodpíše.",
+    "setrules": "Nastaviť materiál produktu"
   },
   "Margin": {
-    "title": "Marža po odpočítaní materiálu",
-    "total": "Spolu",
+    "title": "Marža",
     "sales": "Tržby za produkty",
     "product": "Produkt",
     "scope": "Podľa dátumu dodania v Bratislave. Tržby s DPH po zľavách a opravách, bez dopravy a poplatkov. Náklady na materiál počítame zo zadaných súm bez prepočtu DPH.",
@@ -1032,13 +1043,14 @@
   },
   "Feedback": {
     "permission": "Súhlasím, aby Pixea po kontrole zverejnila anonymný úryvok môjho hodnotenia na stránke Kontakt.",
-    "offer": "Za súhlas získate 5 % na ďalšiu tlač fotiek bez ohľadu na hodnotenie.",
+    "offer": "Za súhlas získate {percent} % na ďalšiu tlač fotiek bez ohľadu na hodnotenie.",
     "optional": "Súhlas môžete kedykoľvek odvolať.",
     "terms": "Podmienky",
     "withdraw": "Odvolať súhlas so zverejnením",
     "withdrawn": "Súhlas ste odvolali. Hodnotenie je súkromné.",
     "private": "Hodnotenie zostáva súkromné.",
-    "disclosure": "Overený nákup · Za súhlas so zverejnením sme ponúkli zľavu 5 %.",
+    "disclosure": "Overený nákup · Za súhlas so zverejnením sme ponúkli zľavu {percent} %.",
+    "purchase": "Overený nákup",
     "title": "Hodnotenia",
     "instructions": "Ponechajte len súvislý úryvok bez mien a osobných údajov. Zachovajte pôvodný význam. Na stránke Kontakt nahradí predošlý úryvok v rovnakom jazyku.",
     "published": "Na stránke Kontakt",
@@ -1052,6 +1064,7 @@
     "empty": "Na kontrolu nečakajú žiadne hodnotenia."
   },
   "CustomerPrice": {
+    "change": "Upraviť",
     "verification": "Zľavu môžete nastaviť po overení e-mailovej adresy zákazníka.",
     "title": "Individuálne ceny",
     "product": "Produkt",
@@ -1081,7 +1094,6 @@
     "store": "Predajňa",
     "company": "Firma",
     "email": "E-mail",
-    "emailHint": "Na túto adresu odpisujú zákazníci. Najprv overte, že schránka funguje. Správy v administrácii chodia ďalej len z info@pixea.sk.",
     "phone": "Telefón",
     "street": "Ulica a číslo",
     "zip": "PSČ",
@@ -1118,5 +1130,73 @@
     "history": "História zmien",
     "someone": "Neznámy používateľ",
     "original": "Pôvodné údaje"
+  },
+  "Workspace": {
+    "search": "Hľadať",
+    "dashboard": "Prehľad",
+    "orders": "Objednávky",
+    "review": "Kontrola",
+    "production": "Výroba",
+    "dispatch": "Expedícia",
+    "attention": "Problémy",
+    "messages": "Správy",
+    "feedback": "Hodnotenia",
+    "materials": "Materiál",
+    "products": "Produkty",
+    "users": "Zákazníci",
+    "payments": "Platby",
+    "accounting": "Účtovníctvo",
+    "margin": "Marža",
+    "rewards": "Odmeny",
+    "settings": "Nastavenia",
+    "admin": "Administrácia",
+    "studio": "Štúdio",
+    "work": "Práca",
+    "store": "Obchod",
+    "finance": "Financie",
+    "galleries": "Moje galérie",
+    "clients": "Klienti",
+    "prices": "Môj cenník",
+    "brand": "Moja značka",
+    "own": "Môj biznis",
+    "purchases": "Objednávky",
+    "account": "Môj účet",
+    "logout": "Odhlásiť sa",
+    "back": "Späť na pixea.sk",
+    "menu": "Menu",
+    "close": "Zavrieť menu",
+    "quick": "Rýchla navigácia",
+    "version": "Verzia {version}"
+  },
+  "Alerts": {
+    "title": "Upozornenia z obchodu",
+    "text": "O každej novej objednávke, správe a oprave od zákazníka vám pošleme e-mail na {email}.",
+    "on": "Upozornenia sú zapnuté.",
+    "off": "Upozornenia sú vypnuté.",
+    "failed": "Upozornenia sa nepodarilo zmeniť. Skúste to znova."
+  },
+  "Changelog": {
+    "title": "Čo je nové",
+    "all": "Celá aplikácia",
+    "sections": "Časti aplikácie",
+    "hint": "Číslo pri časti je verzia, v ktorej sa naposledy zmenila.",
+    "areas": {
+      "app": "Administrácia",
+      "orders": "Objednávky",
+      "delivery": "Doručenie",
+      "messages": "Správy a e-maily",
+      "feedback": "Hodnotenia",
+      "products": "Produkty",
+      "users": "Zákazníci",
+      "finance": "Financie",
+      "settings": "Nastavenia",
+      "galleries": "Galérie",
+      "shop": "Obchod"
+    },
+    "kinds": {
+      "new": "Nové",
+      "improved": "Zlepšené",
+      "fixed": "Opravené"
+    }
   }
 }

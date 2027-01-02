@@ -1,7 +1,14 @@
 import { cancellationId } from "./outbox.ts";
-import { nextStatuses, type Status } from "./sequence.ts";
+import { nextStatuses, previousStatus, type Status } from "./sequence.ts";
 
 const day = 86400000;
+// Once work starts, the estimate counts as used. Staff only correct what differs.
+const writtenOff = `(SELECT CASE WHEN count(*) THEN json_group_array(json(value)) END FROM (
+  SELECT value FROM json_each(coalesce("order".materialActuals,'[]'))
+  UNION ALL
+  SELECT e.value FROM json_each(coalesce("order".materialEstimates,'[]')) e
+  WHERE NOT EXISTS (SELECT 1 FROM json_each(coalesce("order".materialActuals,'[]')) a
+    WHERE json_extract(a.value,'$.itemId')=json_extract(e.value,'$.itemId'))))`;
 const noCorrection = `NOT EXISTS (SELECT 1 FROM orderCorrection c
   WHERE c.orderId="order".id AND c.submittedAt IS NULL)`;
 
@@ -45,12 +52,14 @@ export async function changeStatus(
   const write = db
     .prepare(
       `UPDATE "order" SET photoExpires=CASE WHEN ? THEN ? ELSE photoExpires END,
+    materialActuals=CASE WHEN ? THEN ${writtenOff} ELSE materialActuals END,
     status=?,revision=revision+1,updated=? WHERE id=? AND revision=? AND status=? AND cancelledAt IS NULL
     AND (?=0 OR ${noCorrection})`,
     )
     .bind(
       Number(delivering),
       now + 60 * day,
+      Number(status !== "new"),
       status,
       new Date(now).toISOString(),
       id,
@@ -66,6 +75,37 @@ export async function changeStatus(
     note,
     now,
   );
+}
+
+/** Takes back the latest status while its email has not been touched. */
+export async function undoStatus(
+  db: D1Database,
+  id: string,
+  mailId: string,
+  now = Date.now(),
+) {
+  const previous = previousStatus(mailId);
+  if (!previous) return false;
+  const [, changed] = await db.batch([
+    db
+      .prepare(
+        `DELETE FROM outbox WHERE id=? AND orderId=? AND sent IS NULL
+        AND tried IS NULL AND payload IS NULL AND lease IS NULL
+        AND EXISTS (SELECT 1 FROM "order" o WHERE o.id=outbox.orderId
+          AND o.revision=outbox.revision AND o.status=outbox.status AND o.cancelledAt IS NULL)
+        AND NOT (status='delivered' AND EXISTS (SELECT 1 FROM feedback f WHERE f.orderId=outbox.orderId))`,
+      )
+      .bind(mailId, id),
+    db
+      .prepare(
+        `UPDATE "order" SET status=?,revision=revision+1,updated=?,
+        photoExpires=CASE WHEN status='delivered' THEN NULL ELSE photoExpires END,
+        materialActuals=CASE WHEN ?='new' AND materialActuals=materialEstimates THEN NULL ELSE materialActuals END
+        WHERE id=? AND changes()=1`,
+      )
+      .bind(previous, new Date(now).toISOString(), previous, id),
+  ]);
+  return changed.meta.changes === 1;
 }
 
 export async function cancelOrder(

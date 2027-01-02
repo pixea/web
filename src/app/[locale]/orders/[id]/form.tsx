@@ -1,7 +1,7 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
-import { Button } from "@radix-ui/themes";
 import { useState, useTransition } from "react";
 import type { Locales } from "@/i18n/locales";
 import type { Payment } from "@/shop/model";
@@ -25,14 +25,13 @@ export default function Settlement({
   const [failed, setFailed] = useState(false);
   return (
     <details className="group">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 py-2 font-medium text-blue-11 hover:underline">
+      <summary className="disclose btn btn-quiet mt-3">
         {t.confirm}
         <ChevronDownIcon className="size-4 group-open:rotate-180" />
       </summary>
-      <Button
-        size="3"
-        variant="soft"
-        className="!h-auto !whitespace-normal py-2"
+      <Action
+        kind="main"
+        className="mt-3 !h-auto !whitespace-normal py-2"
         loading={pending}
         onClick={() =>
           start(async () => {
@@ -45,7 +44,7 @@ export default function Settlement({
       >
         {method === "transfer" ? t.confirmTransfer : t.confirmCollection} ·{" "}
         {money(cents, locale)}
-      </Button>
+      </Action>
       {failed && (
         <p role="alert" className="mt-2 text-red-12">
           {t.changed}

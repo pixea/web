@@ -1,4 +1,5 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { useActionState } from "react";
 import { saveDelivery } from "@/shop/settings/delivery";
 import type { defaults } from "@/shop/current-shipping";
@@ -12,10 +13,7 @@ export default function DeliveryForm({
 }) {
   const [status, submit, pending] = useActionState(saveDelivery, "");
   return (
-    <form action={submit} className="panel my-8 grid gap-4">
-      <h2 className="text-xl font-bold">
-        {sk ? "Doprava na Slovensku" : "Delivery in Slovakia"}
-      </h2>
+    <form action={submit} className="card">
       <div className="grid gap-3 sm:grid-cols-3">
         {(["packeta", "dpd", "cod"] as const).map((field) => (
           <label key={field} className="grid gap-1 font-semibold">
@@ -52,13 +50,10 @@ export default function DeliveryForm({
           defaultValue={settings.locations.join("\n")}
         />
       </label>
-      <div className="flex items-center gap-3">
-        <button
-          className="rounded-3 bg-blue-9 px-4 py-2 font-semibold text-white"
-          disabled={pending}
-        >
+      <div className="flex flex-row-reverse flex-wrap items-center gap-3">
+        <Action kind="main" type="submit" disabled={pending}>
           {sk ? "Uložiť dopravu" : "Save delivery"}
-        </button>
+        </Action>
         <span role="status">
           {status === "saved"
             ? sk

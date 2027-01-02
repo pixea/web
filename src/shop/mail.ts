@@ -1,3 +1,5 @@
+import { readPreferences } from "./settings/preferences";
+import { trackingNumber } from "./dispatch-queue";
 import { subscribed } from "./consent";
 import { stopLink } from "../../retention/reminder.mjs";
 import { documentById, credited } from "./invoices/ledger";
@@ -29,6 +31,7 @@ import { findOrder, type AcceptedOrder } from "./orders";
 import { cancellationId, deliver, queue, type Message } from "./outbox";
 import { canReply, replyMetadata } from "./support-mail";
 import { replyAddress } from "./reply-address";
+import { alertRecipients } from "./staff-alerts";
 
 export { cancellationId };
 
@@ -42,6 +45,7 @@ const letters = {
     correction: "Please check your order",
     review: "Open your order to review the marked items.",
     delivery: "Your prints are on their way!",
+    tracking: "Parcel number",
     delivered: "Your order has been delivered",
     prints: (n: number) => (n === 1 ? "1 print" : n + " prints"),
     sets: (n: number) => (n === 1 ? "1 set" : n + " sets"),
@@ -50,8 +54,8 @@ const letters = {
     stop: "Stop offers",
     steps: ["Review", "Printing", "On the way", "Delivered"],
     privacy: "Your feedback is private and helps us improve our service.",
-    offer:
-      "If you let us quote it anonymously, you’ll get 5% off your next prints, whatever you say.",
+    offer: (percent: number) =>
+      `If you let us quote it anonymously, you’ll get ${percent}% off your next prints, whatever you say.`,
   },
   sk: {
     confirmed: "Ďakujeme za objednávku!",
@@ -62,6 +66,7 @@ const letters = {
     correction: "Skontrolujte objednávku",
     review: "Otvorte objednávku a skontrolujte označené položky.",
     delivery: "Vaše fotografie sú na ceste!",
+    tracking: "Číslo zásielky",
     delivered: "Vaša objednávka je doručená",
     prints: (n: number) => n + " ks",
     sets: (n: number) =>
@@ -72,8 +77,8 @@ const letters = {
     stop: "Vypnúť ponuky",
     steps: ["Kontrola", "Výroba", "Na ceste", "Doručená"],
     privacy: "Vaše hodnotenie je súkromné a pomáha nám zlepšiť naše služby.",
-    offer:
-      "Ak nám dovolíte anonymne ho citovať, získate 5 % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.",
+    offer: (percent: number) =>
+      `Ak nám dovolíte anonymne ho citovať, získate ${percent} % zľavu na ďalšiu tlač fotiek bez ohľadu na obsah hodnotenia.`,
   },
 };
 
@@ -186,8 +191,9 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
         )
         .bind(to)
         .first<{ id: string }>();
-      if (account && process.env.AUTH_SECRET) {
-        hint = letter.offer;
+      const { percent } = (await readPreferences(getDb().$client)).reward;
+      if (percent && account && process.env.AUTH_SECRET) {
+        hint = letter.offer(percent);
         stop = await stopLink(
           origin,
           locale,
@@ -208,6 +214,8 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
       shipment.push(...snapshot.lines.slice(0, 3).map(describe));
       const remaining = snapshot.lines.length - shipment.length;
       if (remaining) shipment.push({ name: letter.more(remaining) });
+      const number = await trackingNumber(getDb().$client, order.id);
+      if (number) shipment.push({ name: letter.tracking, value: number });
     }
     if (
       first ||
@@ -226,6 +234,18 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
           strong: true,
         };
     }
+  }
+
+  if (
+    !staff &&
+    !cancelled &&
+    !correction &&
+    !standalone &&
+    title !== letter.note &&
+    status !== "delivered"
+  ) {
+    const { mails } = await readPreferences(getDb().$client);
+    intro = mails[status][locale] || intro;
   }
 
   const personal = standalone || title === letter.note;
@@ -271,10 +291,12 @@ async function compose(order: AcceptedOrder, message: Message, staff: boolean) {
     footer: stop ? advert[locale] : staff ? undefined : t.help,
     links: stop ? [{ label: letter.stop, href: stop }, ...help] : help,
   });
+  const bcc = staff ? await alertRecipients(getDb().$client, to) : [];
   return {
     from: "Pixea <no-reply@pixea.sk>",
     replyTo: address,
     to,
+    ...(bcc.length && { bcc }),
     subject,
     html,
     attachments: [
@@ -352,12 +374,19 @@ async function direct(message: Message) {
   };
 }
 
-export async function flush(id: string, first?: { id: string; staff: number }) {
-  if (
-    process.env.PIXEA_ENVIRONMENT === "preview" ||
-    !process.env.AUTH_RESEND_KEY
-  )
-    return;
+/** Test sites queue emails like the real shop but never send them. */
+export function sendsMail() {
+  return (
+    process.env.PIXEA_ENVIRONMENT !== "preview" && !!process.env.AUTH_RESEND_KEY
+  );
+}
+
+export async function flush(
+  id: string,
+  first?: { id: string; staff: number },
+  force = false,
+) {
+  if (!sendsMail()) return;
   const db = getDb().$client;
   const independent = queue(id).table === "directMail";
   await Promise.all(
@@ -380,6 +409,7 @@ export async function flush(id: string, first?: { id: string; staff: number }) {
             }),
           first?.id,
           !!first,
+          force,
         ),
     ),
   );

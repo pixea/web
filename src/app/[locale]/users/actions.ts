@@ -2,6 +2,7 @@
 import { getLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
 import {
+  addCustomer as add,
   saveUserAction as save,
   deleteUserAction as remove,
 } from "@/shop/users";
@@ -19,4 +20,8 @@ export async function saveUserAction(prev: unknown, form: FormData) {
 }
 export async function deleteUserAction(prev: unknown, form: FormData) {
   return apply(remove, prev, form);
+}
+
+export async function addCustomerAction(input: Parameters<typeof add>[0]) {
+  return add(input);
 }

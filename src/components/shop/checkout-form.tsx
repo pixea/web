@@ -22,7 +22,7 @@ import BillingFields, {
   BillingSummary,
   buyerFor,
 } from "@/components/invoices/billing";
-import { Field } from "./field";
+import { CheckedField } from "./field";
 import { OrderSummary, SummaryRow } from "./order-summary";
 import PickupPoint from "./pickup-point";
 import { StepBar, Steps, type Target } from "./steps";
@@ -40,6 +40,8 @@ export type CheckoutProps = {
   email: string;
   reminder?: boolean;
   phone: string;
+  /** Photographers may send prints straight to their clients. */
+  studio?: boolean;
   saved?: Partial<Address>;
   items: ReactNode;
   /** The exact terms and privacy texts the customer agrees to. */
@@ -219,16 +221,19 @@ function Fields(props: CheckoutProps) {
           : "Use the address that received your reminder."
         : undefined;
     return (
-      <Field
+      <CheckedField
         label={t[key]}
-        hint={recipient}
-        error={
-          contact && wrong.includes(key)
-            ? order(key === "email" ? "invalidEmail" : "invalidPhone")
-            : wrong.includes("recipient")
-              ? recipient
-              : undefined
+        wrong={
+          key === "email"
+            ? order("invalidEmail")
+            : key === "phone"
+              ? order("invalidPhone")
+              : key === "zip"
+                ? labels("errors.zip")
+                : undefined
         }
+        hint={recipient}
+        error={wrong.includes("recipient") ? recipient : undefined}
         name={key}
         type={key === "phone" ? "tel" : key === "email" ? "email" : "text"}
         required={key !== "additional"}
@@ -238,17 +243,7 @@ function Fields(props: CheckoutProps) {
         maxLength={limits[key]}
         list={key === "street" ? "streets" : undefined}
         pattern={patterns[key]}
-        onInvalid={(event) => {
-          if (!contact) return;
-          // Our own message replaces the browser's, so we also move the focus.
-          event.preventDefault();
-          mark(key, true);
-          const input = event.currentTarget;
-          if (input.form?.querySelector(":is(input, select):invalid") === input)
-            input.focus();
-        }}
         onChange={(event) => {
-          mark(key, false);
           if (recipient) mark("recipient", false);
           const next = event.target.value;
           const match =
@@ -543,6 +538,30 @@ function Fields(props: CheckoutProps) {
                   />
                 )}
               </fieldset>
+              {props.studio && !personal && (
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    name="unpriced"
+                    className="mt-1 size-5 shrink-0 accent-[var(--action)]"
+                    checked={!!values.unpriced}
+                    onChange={({ target }) =>
+                      update({
+                        unpriced: target.checked || undefined,
+                        ...(target.checked && { payment: "transfer" as const }),
+                      })
+                    }
+                  />
+                  <span>
+                    <strong className="block font-semibold">
+                      {labels("direct")}
+                    </strong>
+                    <span className="text-sm text-[var(--muted)]">
+                      {labels("directHint")}
+                    </span>
+                  </span>
+                </label>
+              )}
               {config.billing && (
                 <BillingFields
                   locale={locale}
@@ -560,6 +579,7 @@ function Fields(props: CheckoutProps) {
                       update({ payment: "transfer" }),
                     )}
                   {!point?.noCod &&
+                    !(values.unpriced && !personal) &&
                     rate.collection !== undefined &&
                     choice("payment", "collection", rate.collection, () =>
                       update({ payment: "collection" }),

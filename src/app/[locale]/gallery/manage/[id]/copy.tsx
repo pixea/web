@@ -1,6 +1,7 @@
 "use client";
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
-import { Button, TextArea, TextField } from "@radix-ui/themes";
+import { TextArea, TextField } from "@radix-ui/themes";
 import { useState } from "react";
 import { useToast } from "@/components/toast/toast";
 
@@ -8,18 +9,38 @@ export default function CopyLink({
   sk,
   link,
   deadline,
+  title,
+  email,
+  signature,
+  agreed,
 }: {
   sk: boolean;
   link: string;
   deadline: string | null;
+  title: string;
+  email: string | null;
+  signature: string | null;
+  agreed: number | null;
 }) {
   const [text, setText] = useState(
-    sk
-      ? "Vaše fotografie sú pripravené na stiahnutie."
-      : "Your photographs are ready to download.",
+    agreed === null
+      ? sk
+        ? "Vaše fotografie sú pripravené na stiahnutie."
+        : "Your photographs are ready to download."
+      : sk
+        ? "Vaše fotografie sú pripravené. Označte srdcom tie, ktoré chcete, a pošlite mi výber. Počet: " +
+          agreed +
+          "."
+        : "Your photographs are ready. Mark the ones you want with a heart and send me your selection. How many: " +
+          agreed +
+          ".",
   );
   const [includeDate, setIncludeDate] = useState(true);
   const { show } = useToast();
+  const message = () =>
+    [text.trim(), includeDate && deadline, link, signature && "\n" + signature]
+      .filter(Boolean)
+      .join("\n");
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -44,11 +65,13 @@ export default function CopyLink({
           onFocus={(event) => event.target.select()}
         />
       </label>
-      <Button size="3" className="mt-3" onClick={() => copy(link)}>
-        {sk ? "Kopírovať odkaz" : "Copy link"}
-      </Button>
+      <div className="mt-3 flex justify-end">
+        <Action kind="main" onClick={() => copy(link)}>
+          {sk ? "Kopírovať odkaz" : "Copy link"}
+        </Action>
+      </div>
       <details className="mt-3">
-        <summary className="cursor-pointer text-blue-11">
+        <summary className="disclose btn btn-quiet">
           <FieldLabel required={false}>
             {sk ? "Pridať správu" : "Add a message"}
           </FieldLabel>
@@ -74,18 +97,25 @@ export default function CopyLink({
             {sk ? "Pridať dátum skončenia platnosti" : "Include expiry date"}
           </label>
         )}
-        <Button
-          variant="soft"
-          onClick={() =>
-            copy(
-              [text.trim(), includeDate && deadline, link]
-                .filter(Boolean)
-                .join("\n"),
-            )
-          }
-        >
-          {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Action
+            type="button"
+            onClick={() => {
+              location.href =
+                "mailto:" +
+                encodeURIComponent(email ?? "") +
+                "?subject=" +
+                encodeURIComponent(title) +
+                "&body=" +
+                encodeURIComponent(message());
+            }}
+          >
+            {sk ? "Otvoriť v e-maile" : "Open in email"}
+          </Action>
+          <Action onClick={() => copy(message())}>
+            {sk ? "Kopírovať správu s odkazom" : "Copy message with link"}
+          </Action>
+        </div>
       </details>
     </div>
   );

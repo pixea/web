@@ -1,11 +1,8 @@
 import { can } from "@/lib/acl";
-import StaffHeading from "../heading";
-import {
-  ArrowRightIcon,
-  ClockIcon,
-  AdjustmentsHorizontalIcon,
-} from "@heroicons/react/24/outline";
-import { Button, Container, Heading } from "@radix-ui/themes";
+import { Action, Card, PageHeading } from "@/components/workspace-ui";
+import { DateTime } from "luxon";
+import { ArrowRightIcon, ClockIcon } from "@heroicons/react/24/outline";
+import { Container } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
@@ -13,15 +10,23 @@ import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
 import {
-  businessMinutes,
+  attentionKey,
   groupAttention,
+  nextOpening,
   receiptHours,
   type Stage,
+  workingHours,
 } from "@/shop/attention";
 import { staff } from "@/shop/staff-labels";
+import { attentionLabels, elapsed } from "@/shop/attention-labels";
+import { LiveRefresh } from "@/components/live-refresh";
+import WorkingHours from "../hours";
+import Postpone from "./postpone";
 import { checks } from "@/shop/attention-checks";
 
 import { resolveInbound as resolve } from "@/shop/messages";
+
+const zone = "Europe/Bratislava";
 
 const pageSize = 40;
 async function resolveInbound(reference: string) {
@@ -29,13 +34,6 @@ async function resolveInbound(reference: string) {
   await resolve(reference);
 }
 const periods = [0, 1, 6, 8, 24, 40];
-
-function elapsed(now: number, since: string) {
-  const minutes = businessMinutes(Date.parse(since), now);
-  if (minutes < 1) return "< 1 min";
-  if (minutes < 60) return minutes + " min";
-  return Math.floor(minutes / 60) + " h";
-}
 
 export default async function AttentionPage({
   searchParams,
@@ -47,54 +45,10 @@ export default async function AttentionPage({
   const sk = locale === "sk";
   const view = staff[locale];
   const query = await searchParams;
-  const { now, sources, limits, configured } = await checks(locale);
-  const review = sk ? "Otvoriť objednávku" : "Open order";
-  const mail = sk ? "Skontrolovať e-maily" : "Check emails";
-  const labels = {
-    reply: [
-      sk ? "Správa od zákazníka" : "Customer message",
-      sk ? "Otvoriť správy" : "Open messages",
-    ],
-    inbound: [
-      sk
-        ? "Skontrolujte prijatý e-mail v Resend"
-        : "Check incoming email in Resend",
-      sk ? "Označiť ako vybavené" : "Mark resolved",
-    ],
-    bank: [
-      sk ? "Nepriradená platba" : "Payment needs review",
-      sk ? "Skontrolovať platbu" : "Review payment",
-    ],
-    invoice: [
-      sk ? "Vystavenie faktúry zlyhalo" : "Invoice creation failed",
-      sk ? "Otvoriť doklady" : "Open documents",
-    ],
-    verteco: [
-      sk ? "Doručenie cez Verteco" : "Verteco delivery",
-      sk ? "Overiť doručenie" : "Check delivery",
-    ],
-    taxReport: [
-      sk ? "Hlásenie finančnej správe" : "Tax report",
-      sk ? "Otvoriť hlásenie" : "Review report",
-    ],
-    customer: [
-      sk ? "Čaká na zákazníka" : "Waiting for customer",
-      sk ? "Zobraziť požiadavku" : "View request",
-    ],
-    review: [
-      sk ? "Pripravené na kontrolu" : "Ready for staff review",
-      sk ? "Porovnať úpravy" : "Compare edits",
-    ],
-    stage: [sk ? "Bez zmeny stavu" : "Past waiting limit", review],
-    staffMail: [
-      sk ? "Čakajúce upozornenie pre predajňu" : "Staff alert pending",
-      mail,
-    ],
-    customerMail: [
-      sk ? "Čakajúci e-mail zákazníkovi" : "Customer email pending",
-      mail,
-    ],
-  };
+  const { now, sources, postponed, limits, calendar } = await checks(locale);
+  const clock = (minutes: number) =>
+    Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
+  const labels = attentionLabels(sk);
   const names = {
     replies: sk ? "správy zákazníkov" : "customer messages",
     mail: sk ? "odosielanie e-mailov" : "email delivery",
@@ -108,7 +62,7 @@ export default async function AttentionPage({
     .filter(
       ([key]) =>
         sources[key as keyof typeof sources] === undefined &&
-        (key !== "orders" || configured),
+        (key !== "orders" || limits),
     )
     .map(([, name]) => name);
   const present = new Set(
@@ -119,7 +73,14 @@ export default async function AttentionPage({
   const reason =
     query.reason && Object.hasOwn(labels, query.reason) ? query.reason : "";
   const hours = periods.find((item) => item === Number(query.hours)) ?? 0;
-  const groups = groupAttention(sources, reason, hours, now);
+  const opening = DateTime.fromMillis(nextOpening(now, calendar), { zone });
+  const day = opening.hasSame(
+    DateTime.fromMillis(now, { zone }).plus({ days: 1 }),
+    "day",
+  )
+    ? 0
+    : opening.weekday;
+  const groups = groupAttention(sources, reason, hours, now, calendar);
   const pages = Math.max(1, Math.ceil(groups.length / pageSize));
   const page = Math.min(
     pages,
@@ -136,36 +97,13 @@ export default async function AttentionPage({
   });
   return (
     <Container mt="5" className="w-full">
-      <StaffHeading
-        back={{ href: "/orders", label: view.title }}
-        title={sk ? "Na riešenie" : "Needs attention"}
-      />
-      <div className="mt-3 text-sm text-gray-11">
-        <p>
-          {sk
-            ? "Pracovný čas · Po – Pi 8:00 – 16:00 okrem dní pracovného pokoja"
-            : "Business hours · Mon–Fri 08:00–16:00 Bratislava time, excluding Slovak holidays"}
-        </p>
-        {(limits || sources.verteco) && (
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-            {Object.entries(limits ?? {}).map(([stage, hours]) => (
-              <span key={stage} className="flex items-center gap-1">
-                {copy[locale].status[stage as Stage]}
-                <strong className="font-semibold text-gray-12">
-                  {hours} h
-                </strong>
-              </span>
-            ))}
-            {sources.verteco && (
-              <span className="flex items-center gap-1">
-                {sk ? "Potvrdenia Peppol a C5" : "Peppol and C5 receipts"}
-                <strong className="font-semibold text-gray-12">
-                  {receiptHours} h
-                </strong>
-              </span>
-            )}
-          </div>
-        )}
+      <PageHeading title={sk ? "Problémy" : "Problems"} />
+      <div className="mt-2">
+        <WorkingHours
+          now={now}
+          {...workingHours(now, calendar)}
+          locale={locale}
+        />
       </div>
       <form
         method="get"
@@ -175,7 +113,7 @@ export default async function AttentionPage({
           {sk ? "Dôvod" : "Reason"}
           <select
             name="reason"
-            className="h-10 min-w-0 rounded-3 bg-panel-solid border border-gray-7 px-2 text-base font-normal"
+            className="input font-normal"
             defaultValue={reason}
           >
             <option value="">{sk ? "Všetky dôvody" : "All reasons"}</option>
@@ -195,7 +133,7 @@ export default async function AttentionPage({
           <select
             name="hours"
             defaultValue={hours}
-            className="h-10 min-w-0 rounded-3 bg-panel-solid border border-gray-7 px-2 text-base font-normal"
+            className="input font-normal"
           >
             {periods.map((h) => (
               <option key={h} value={h}>
@@ -208,21 +146,15 @@ export default async function AttentionPage({
             ))}
           </select>
         </label>
-        <Button size="3" type="submit">
-          <AdjustmentsHorizontalIcon className="size-5" />{" "}
-          {sk ? "Filtrovať" : "Apply"}
-        </Button>
+        <Action type="submit">{sk ? "Filtrovať" : "Apply"}</Action>
         {!!(hours || reason) && (
-          <Link
-            className="text-blue-11 py-2 hover:underline"
-            href="/orders/attention"
-          >
+          <Link className="text-link" href="/orders/attention">
             {sk ? "Zrušiť filter" : "Clear"}
           </Link>
         )}
       </form>
       {groups.length ? (
-        <ul className="border-y border-gray-6 divide-y divide-gray-6">
+        <ul className="grid gap-3">
           {groups
             .slice((page - 1) * pageSize, page * pageSize)
             .map((items, i) => {
@@ -230,12 +162,12 @@ export default async function AttentionPage({
               return (
                 <li
                   key={first.orderId ?? i}
-                  className="grid items-start gap-x-3 gap-y-2 py-5 sm:grid-cols-[10rem_minmax(0,1fr)]"
+                  className="card items-start !gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]"
                 >
-                  <Heading as="h2" size="3" className="break-all tabular-nums">
+                  <h2 className="break-all !text-base tabular-nums">
                     {first.orderId ? "#" : ""}
                     {first.reference}
-                  </Heading>
+                  </h2>
                   <div className="grid min-w-0 gap-4">
                     {items.map((item, k) => (
                       <div
@@ -256,7 +188,7 @@ export default async function AttentionPage({
                               title={format.format(new Date(item.since))}
                             >
                               <ClockIcon className="size-4" aria-hidden />
-                              {elapsed(now, item.since)}
+                              {elapsed(now, item.since, calendar)}
                             </time>
                           </p>
                         </div>
@@ -264,16 +196,11 @@ export default async function AttentionPage({
                           <form
                             action={resolveInbound.bind(null, item.reference)}
                           >
-                            <button
-                              type="submit"
-                              className="min-h-10 text-sm font-medium text-blue-11 hover:underline"
-                            >
-                              {labels.inbound[1]}
-                            </button>
+                            <Action type="submit">{labels.inbound[1]}</Action>
                           </form>
                         ) : (
                           <a
-                            className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-medium text-blue-11 hover:underline"
+                            className="text-link shrink-0 gap-1"
                             href={item.href}
                           >
                             {labels[item.reason][1]}
@@ -283,13 +210,19 @@ export default async function AttentionPage({
                         )}
                       </div>
                     ))}
+                    <Postpone
+                      keys={items.map(attentionKey)}
+                      name={first.reference}
+                      day={day}
+                      sk={sk}
+                    />
                   </div>
                 </li>
               );
             })}
         </ul>
       ) : (
-        <p className="border-y border-gray-6 py-6">
+        <p className="card">
           {!Object.values(sources).some(Boolean)
             ? sk
               ? "Kontroly nie sú dostupné."
@@ -313,8 +246,75 @@ export default async function AttentionPage({
           )}
         </nav>
       )}
+      {postponed.length > 0 && (
+        <Card className="mt-5" tone="quiet" title={sk ? "Odložené" : "Put off"}>
+          <ul>
+            {postponed.map((item) => (
+              <li
+                key={attentionKey(item)}
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] py-3"
+              >
+                <div className="min-w-0 flex-1 basis-52">
+                  <strong className="font-semibold">
+                    {item.reference} · {labels[item.reason][0]}
+                  </strong>
+                  <span className="block text-[0.9375rem] text-[var(--muted)]">
+                    {(sk ? "Vráti sa " : "Back on ") +
+                      format.format(new Date(item.until))}
+                  </span>
+                </div>
+                <Postpone
+                  keys={[attentionKey(item)]}
+                  name={item.reference}
+                  sk={sk}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {(limits || sources.verteco) && (
+        <details className="mt-6 text-sm text-gray-11">
+          <summary className="w-fit cursor-pointer py-2 font-medium text-blue-11 hover:underline">
+            {sk
+              ? "Kedy sa tu objednávka objaví"
+              : "When an order shows up here"}
+          </summary>
+          <p className="mb-2 max-w-prose">
+            {sk
+              ? `Keď ostane bez zmeny dlhšie, ako je uvedené. Počítame len otváracie hodiny, teda pondelok až piatok od ${clock(calendar.opens)} do ${clock(calendar.closes)} okrem sviatkov a voľna.`
+              : `When nothing changes for longer than listed. Only opening hours count, Monday to Friday ${clock(calendar.opens)} to ${clock(calendar.closes)} except Slovak holidays and days off.`}{" "}
+            <Link
+              prefetch={false}
+              href={{ pathname: "/settings", query: { section: "limits" } }}
+              className="text-link"
+            >
+              {sk ? "Zmeniť limity" : "Change the limits"}
+            </Link>
+          </p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1">
+            {Object.entries(limits ?? {}).map(([stage, hours]) => (
+              <li key={stage}>
+                {copy[locale].status[stage as Stage]}{" "}
+                <strong className="font-semibold text-gray-12">
+                  {hours} h
+                </strong>
+              </li>
+            ))}
+            {sources.verteco && (
+              <li>
+                {sk ? "Potvrdenia Peppol a C5" : "Peppol and C5 receipts"}{" "}
+                <strong className="font-semibold text-gray-12">
+                  {receiptHours} h
+                </strong>
+              </li>
+            )}
+          </ul>
+        </details>
+      )}
+      <LiveRefresh />
       <div role="status" className="mt-5 space-y-1 text-sm text-gray-11">
-        {!configured && (
+        {!limits && (
           <p>
             {sk ? "Časové limity nie sú nastavené." : "Waiting limits are off."}
           </p>

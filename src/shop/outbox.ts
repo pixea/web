@@ -1,5 +1,6 @@
 import type { ErrorResponse } from "resend";
 import type { outbox } from "@/db/schema";
+import { undoMs, type Status } from "./sequence.ts";
 
 export type Message = Pick<
   typeof outbox.$inferSelect,
@@ -17,6 +18,67 @@ const pending = `FROM outbox q JOIN "order" o ON o.id=q.orderId
     AND o.reference IS NOT NULL AND o.total IS NOT NULL
     AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id OR q.id LIKE 'invoice-%')`;
 const orderHead = `SELECT q.id ${pending} AND q.staff=? ORDER BY q.revision,q.rowid LIMIT 1`;
+
+const held = `(q.id LIKE 'status-%' AND q.payload IS NULL AND q.tried IS NULL AND q.created>?)`;
+export const undoCutoff = (now: number) => new Date(now - undoMs).toISOString();
+
+export type Queued = {
+  id: string;
+  orderId: string | null;
+  reference: string | null;
+  recipient: string | null;
+  staff: number;
+  status: Status | null;
+  revision: number;
+  subject: string | null;
+  note: string | null;
+  created: string | null;
+  tried: string | null;
+  firstAttemptAt: number | null;
+  state: "held" | "sending" | "behind" | "failed" | "check" | "waiting";
+};
+
+/**
+ * Every email that has not left yet, with who it is for and why it waits.
+ * Limited to one order or one single email when its id is given.
+ */
+export async function queuedMail(db: D1Database, scope?: string, limit = 100) {
+  const now = Date.now();
+  const [from, to, lease] = limits(now);
+  const attempt = `CASE WHEN json_valid(payload) THEN json_extract(payload,'$.firstAttemptAt') END`;
+  const single = !!scope && queue(scope).table === "directMail";
+  const own = scope ? [scope] : [];
+  const orders = `SELECT q.id,q.orderId,o.reference,CASE WHEN q.staff THEN NULL ELSE o.email END recipient,
+      q.staff,q.status,q.revision,q.subject,q.note,coalesce(q.created,o.created) created,q.tried,q.lease,
+      ${held} held,${retryable} retryable,${attempt} firstAttemptAt,
+      row_number() OVER (PARTITION BY q.orderId,q.staff ORDER BY q.revision,q.rowid) position
+    FROM outbox q JOIN "order" o ON o.id=q.orderId
+    WHERE q.sent IS NULL AND o.snapshot IS NOT NULL AND o.reference IS NOT NULL AND o.total IS NOT NULL
+      AND (o.cancelledAt IS NULL OR q.id='cancelled-'||o.id OR q.id LIKE 'invoice-%')
+      ${scope ? "AND q.orderId=?" : ""}`;
+  const singles = `SELECT id,NULL orderId,NULL reference,recipient,0 staff,NULL status,0 revision,
+      subject,note,created,tried,lease,0 held,${retryable} retryable,${attempt} firstAttemptAt,1 position
+    FROM directMail WHERE sent IS NULL ${scope ? "AND id=?" : ""}`;
+  const parts = [
+    ...(single ? [] : [{ sql: orders, params: [undoCutoff(now), from, to] }]),
+    ...(scope && !single ? [] : [{ sql: singles, params: [from, to] }]),
+  ];
+  const { results } = await db
+    .prepare(
+      `SELECT id,orderId,reference,recipient,staff,status,revision,subject,note,created,tried,firstAttemptAt,
+        CASE WHEN position>1 THEN 'behind'
+          WHEN lease IS NOT NULL AND tried>=? THEN 'sending'
+          WHEN held THEN 'held'
+          WHEN NOT retryable THEN 'check'
+          WHEN tried IS NOT NULL THEN 'failed'
+          ELSE 'waiting' END state
+      FROM (${parts.map(({ sql }) => sql).join(" UNION ALL ")})
+      ORDER BY created,id LIMIT ?`,
+    )
+    .bind(lease, ...parts.flatMap(({ params }) => [...params, ...own]), limit)
+    .all<Queued>();
+  return results;
+}
 
 // Recover only queue heads that never reached the provider. A persisted payload
 // may have been accepted even if the Worker never received the response.
@@ -157,6 +219,7 @@ export async function deliver<T>(
   }>,
   onlyId?: string,
   firstOnly = false,
+  force = false,
 ) {
   const { table, head, columns } = queue(orderId);
   while (true) {
@@ -166,6 +229,7 @@ export async function deliver<T>(
       .prepare(
         `UPDATE ${table} SET lease=?,tried=? WHERE id=(${head})
           AND (${retryable}) AND (lease IS NULL OR tried<?) AND id=coalesce(?,id)
+          AND (${force ? "1 OR" : ""} NOT (id LIKE 'status-%' AND payload IS NULL AND tried IS NULL AND created>?))
           ${firstOnly ? "AND payload IS NULL" : ""}
           RETURNING id,${columns},note,subject,locale,payload,tag`,
       )
@@ -176,6 +240,7 @@ export async function deliver<T>(
         Number(staff),
         ...limits(now),
         onlyId ?? null,
+        undoCutoff(now),
       )
       .first<Message & { payload: string | null; tag: string | null }>();
     if (!row) return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Action } from "@/components/workspace-ui";
 import { FieldLabel } from "@/components/field-label";
 import { useState } from "react";
 import { TextField } from "@radix-ui/themes";
@@ -106,13 +107,9 @@ export function useCredit(targets: Target[], total: number, locale: Locales) {
                 {targets[0].label}
               </span>
               {targets.length > 1 && (
-                <button
-                  type="button"
-                  className="min-h-11 cursor-pointer font-medium text-blue-11 hover:underline"
-                  onClick={() => setManual(true)}
-                >
+                <Action type="button" onClick={() => setManual(true)}>
                   {sk ? "Upraviť" : "Adjust"}
-                </button>
+                </Action>
               )}
             </div>
           ) : (

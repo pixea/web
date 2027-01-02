@@ -53,11 +53,14 @@ const countries = [
 const Account = ({
   session,
   reminders,
+  alerts,
   connections,
   children,
 }: {
   session: Session;
   reminders: boolean;
+  /** Shop alerts, for staff only. */
+  alerts?: React.ReactNode;
   connections: Endpoint[];
   children: React.ReactNode;
 }) => {
@@ -68,9 +71,9 @@ const Account = ({
 
   const requested = searchParams.get("tab");
   const tab =
-    requested === "orders" || (requested === "mcp" && connections.length)
+    requested === "account" || (requested === "mcp" && connections.length)
       ? requested
-      : "account";
+      : "orders";
   const handleTab = (next: string) => {
     router.push({ pathname: "/auth", query: { tab: next } }, { scroll: false });
   };
@@ -141,6 +144,7 @@ const Account = ({
         {children}
       </Tabs.Content>
       <Tabs.Content value="account">
+        {alerts}
         <form
           action={save}
           onSubmit={() => setEdited(false)}

@@ -23,6 +23,7 @@ import { draftOf, planned, ranges, scope } from "@/shop/request";
 import { saveAccount } from "@/shop/account";
 import { acceptCheckout, recoverOrder } from "@/shop/checkout";
 import { printSelection } from "@/studios/print";
+import { sendSelection } from "@/studios/send";
 import { reply } from "@/shop/reply";
 import { sendInquiry } from "@/shop/inquiry";
 import { reads, estimate, methods, pickup } from "./reads";
@@ -35,6 +36,7 @@ import { policyPage, termsVersion } from "@/lib/policies";
 import { policies } from "@/lib/shop-content";
 import { conversation } from "@/shop/conversation";
 import { repeatExpired } from "@/shop/reorder";
+import { readPreferences } from "@/shop/settings/preferences";
 import { saveResponse, consentVersion } from "@/shop/rewards";
 import { productImage, productLink } from "@/lib/catalog";
 import { getPathname } from "@/i18n/routing";
@@ -44,7 +46,7 @@ import { feedbackStatus, withdraw } from "@/shop/feedback";
 import { enabled, requests, previewSnapshot } from "@/shop/corrections/records";
 import { reviewCorrection } from "@/shop/corrections/actions";
 import { draft } from "@/shop/corrections/compare";
-import { selectPhotos, splitDelivery } from "@/studios/delivery";
+import { clientMay, selectPhotos, splitDelivery } from "@/studios/delivery";
 import { originals, sharedGallery } from "@/studios/server";
 import en from "../../content/en.json";
 import sk from "../../content/sk.json";
@@ -77,6 +79,10 @@ const choice = {
 const details = z.object({
   ...choice,
   recipient: id.optional(),
+  unpriced: z
+    .boolean()
+    .optional()
+    .describe("A photographer's parcel for their client, no prices inside."),
   email: z.email(),
   phone: id,
   address: address.optional(),
@@ -675,7 +681,12 @@ export const customerTools = [
         u.id!,
         a.response,
         a.publish
-          ? { locale: o.snapshot.locale, version: consentVersion() }
+          ? {
+              locale: o.snapshot.locale,
+              version: consentVersion(
+                (await readPreferences(db())).reward.percent,
+              ),
+            }
           : undefined,
       );
     },
@@ -916,13 +927,14 @@ export const customerTools = [
           ...p,
           index: (a.page - 1) * 40 + i,
           download:
+            clientMay(gallery).download &&
             c.origin +
-            "/api/gallery/" +
-            gallery.id +
-            "?v=" +
-            gallery.revision +
-            "&photo=" +
-            p.id,
+              "/api/gallery/" +
+              gallery.id +
+              "?v=" +
+              gallery.revision +
+              "&photo=" +
+              p.id,
         })),
       };
     },
@@ -940,6 +952,8 @@ export const customerTools = [
       const { gallery } = required(await sharedGallery(a.galleryId));
       if (gallery.revision !== a.revision)
         throw new Problem("Gallery changed.");
+      if (!clientMay(gallery).download)
+        throw new Problem("The photographer has turned downloads off.");
       const selected = required(
         selectPhotos(
           await originals(a.galleryId),
@@ -960,6 +974,42 @@ export const customerTools = [
             (a.indexes ? "&only=" + a.indexes.join(",") : ""),
         })),
       };
+    },
+  ),
+  tool(
+    "send_selection",
+    "Send picked photos with optional notes to the photographer. Pass zero-based indexes. Sending again with the returned selectionId replaces the earlier selection.",
+    {
+      galleryId: z.uuid(),
+      revision,
+      photos: z
+        .array(
+          z.object({
+            index: revision,
+            note: z.string().trim().max(300).optional(),
+          }),
+        )
+        .min(1)
+        .max(500),
+      name: z.string().trim().max(100).default(""),
+      selectionId: z.uuid().optional(),
+    },
+    "review",
+    async (a) => {
+      const { gallery } = required(await sharedGallery(a.galleryId));
+      if (gallery.revision !== a.revision)
+        throw new Problem("Gallery changed.");
+      const photos = await originals(a.galleryId);
+      const selectionId = a.selectionId ?? crypto.randomUUID();
+      const sent = await sendSelection(a.galleryId, {
+        id: selectionId,
+        name: a.name,
+        photos: a.photos.map(({ index, note }) => ({
+          id: required(photos[index]).id,
+          note,
+        })),
+      });
+      return sent && { selectionId, photos: a.photos.length };
     },
   ),
   tool(

@@ -80,9 +80,9 @@ test("a gallery created and renamed on the web updates a connected Studio client
   };
   assert.deepEqual(await list(), [gallery]);
 
-  await page.getByText("Rename", { exact: true }).click();
+  await page.getByRole("link", { name: "Sharing", exact: true }).click();
   await page.locator("main input[name=title]").fill("Winter in the Tatras");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
   await page.getByRole("heading", { name: "Winter in the Tatras" }).waitFor();
   assert.deepEqual(await list(), [
     { ...gallery, title: "Winter in the Tatras" },

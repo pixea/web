@@ -39,6 +39,7 @@ const movement = z.object({
   ).nullish(),
   column2: z.unknown().optional(),
   column25: z.unknown().optional(),
+  column10: z.unknown().optional(),
   column16: optionalText,
   column27: optionalText,
 });
@@ -112,6 +113,8 @@ function readEntry(row: z.infer<typeof movement>, from: string, to: string) {
   const refund = cents < 0 ? refundReference(row) : undefined;
   return {
     id: row.column22,
+    sender:
+      optionalText.safeParse(row.column10).data?.trim().slice(0, 140) || null,
     refund,
     booked: booked.toJSDate().toISOString(),
     dayEnd: booked.endOf("day").toJSDate().toISOString(),
@@ -166,6 +169,8 @@ export async function syncFio(
   env: Config,
   now = Date.now(),
   send: typeof fetch = fetch,
+  /** Somebody is waiting for it, so a quiet hour does not matter. */
+  asked = false,
 ) {
   const credentials = fioCredentials(env);
   if (!credentials) return "off";
@@ -194,7 +199,7 @@ export async function syncFio(
         AND reference IS NOT NULL AND json_extract(snapshot,'$.checkout.payment')='transfer'`,
         )
         .first<string>("since");
-      if (!oldest && previous && Date.parse(previous) > now - 3600000)
+      if (!asked && !oldest && previous && Date.parse(previous) > now - 3600000)
         return "idle";
       const start = previous ?? oldest;
       if (start) {
@@ -267,10 +272,11 @@ export async function pollFio(
   env: Config,
   now = Date.now(),
   send: typeof fetch = fetch,
+  asked = false,
 ) {
   if (env.PIXEA_ENVIRONMENT !== "production" || !env.PIXEA_FIO_TOKEN)
     return "off";
-  const result = await syncFio(env, now, send);
+  const result = await syncFio(env, now, send, asked);
   if (result === "idle" || result === "busy") return result;
   const status = result === "off" ? "configuration" : result;
   await env.DB.prepare(

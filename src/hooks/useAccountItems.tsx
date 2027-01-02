@@ -1,46 +1,40 @@
-import { can } from "@/lib/acl";
 import {
-  UserIcon,
-  CameraIcon,
+  HomeIcon,
+  PhotoIcon,
   ShoppingBagIcon,
-  Squares2X2Icon,
-  UserGroupIcon,
-  BuildingStorefrontIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import type { Session } from "next-auth";
+import { can } from "@/lib/acl";
 
-const account = {
-  name: "accountItems.account",
-  icon: UserIcon,
-  href: { pathname: "/auth", query: { tab: "account" } },
-} as const;
-
-const orders = {
-  name: "accountItems.orders",
-  icon: ShoppingBagIcon,
-  href: { pathname: "/auth", query: { tab: "orders" } },
-} as const;
-
-const shop = [
-  { name: "accountItems.orders", icon: ShoppingBagIcon, href: "/orders" },
-  { name: "accountItems.products", icon: Squares2X2Icon, href: "/products" },
-  { name: "accountItems.users", icon: UserGroupIcon, href: "/users" },
+const items = [
   {
-    name: "accountItems.shop",
-    icon: BuildingStorefrontIcon,
-    href: "/shop-details",
+    name: "accountItems.dashboard",
+    icon: HomeIcon,
+    href: "/dashboard",
+    permission: "backOffice",
+  },
+  {
+    name: "accountItems.studio",
+    icon: PhotoIcon,
+    href: "/gallery/manage",
+    permission: "manageGalleries",
+  },
+  {
+    name: "accountItems.orders",
+    icon: ShoppingBagIcon,
+    href: { pathname: "/auth", query: { tab: "orders" } },
+  },
+  {
+    name: "accountItems.account",
+    icon: UserIcon,
+    href: { pathname: "/auth", query: { tab: "account" } },
   },
 ] as const;
 
-export default function useAccountItems(session?: Session | null) {
-  const galleries = {
-    name: "accountItems.galleries",
-    icon: CameraIcon,
-    href: "/gallery/manage",
-  } as const;
-  return [
-    account,
-    ...(can(session?.user, "manageGalleries") ? [galleries] : []),
-    ...(can(session?.user, "backOffice") ? shop : [orders]),
-  ];
+/** Workspaces have their own menu, so the shop only links to their start. */
+export default function useAccountItems(session: Session | null | undefined) {
+  return items.filter(
+    (item) => !("permission" in item) || can(session?.user, item.permission),
+  );
 }

@@ -1,57 +1,72 @@
+import { Action, PageHeading } from "@/components/workspace-ui";
 import { can } from "@/lib/acl";
 import { Link } from "@/i18n/navigation";
-import { PlusIcon } from "@heroicons/react/24/solid";
-import StaffHeading from "../orders/heading";
 import { productImage } from "@/lib/catalog";
-import { Button, Container } from "@radix-ui/themes";
+import { Container } from "@radix-ui/themes";
 import { getLocale, getTranslations } from "next-intl/server";
-import ProductsTable from "./table";
-import getDb from "@/db";
-import { products as productsSchema } from "@/db/schema";
-import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { desc } from "drizzle-orm";
+import { auth } from "@/auth";
+import getDb from "@/db";
+import { products as table } from "@/db/schema";
+import type { Locales } from "@/i18n/locales";
+import { inCarts, productSales, shopOrder } from "@/shop/products/order";
+import { productGaps, unitPrice } from "@/shop/products/prices";
+import { readPreferences } from "@/shop/settings/preferences";
+import ProductCards from "./cards";
 
-const ProductsPage = async () => {
-  const locale = await getLocale();
-  const session = await auth();
-  if (!can(session?.user, "backOffice")) {
+export default async function ProductsPage() {
+  const locale = (await getLocale()) as Locales;
+  if (!can((await auth())?.user, "backOffice"))
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
-  }
-
   const t = await getTranslations("Products");
-
-  const products = await getDb()
-    .select({
-      id: productsSchema.id,
-      name: productsSchema.name,
-      status: productsSchema.status,
-      description: productsSchema.description,
-      image: productsSchema.image,
-      created: productsSchema.created,
-      updated: productsSchema.updated,
-    })
-    .from(productsSchema)
-    .orderBy(desc(productsSchema.created));
-
+  const db = getDb();
+  const [products, sales, { margin }, carts] = await Promise.all([
+    db
+      .select()
+      .from(table)
+      .orderBy(...shopOrder),
+    productSales(db.$client),
+    readPreferences(db.$client),
+    inCarts(db.$client),
+  ]);
   return (
     <Container className="w-full" mt="5">
-      <StaffHeading title={t("title")}>
-        <Button asChild color="blue" variant="solid" size="3">
-          <Link
-            href={{ pathname: "/products/[id]", params: { id: "new" } }}
-            className="flex items-center gap-1.5"
-          >
-            <PlusIcon className="size-4" />
+      <PageHeading title={t("title")}>
+        <Action kind="main" asChild>
+          <Link href={{ pathname: "/products/[id]", params: { id: "new" } }}>
             {t("add")}
           </Link>
-        </Button>
-      </StaffHeading>
-      <ProductsTable
-        products={products.map((p) => ({ ...p, image: productImage(p.image) }))}
+        </Action>
+      </PageHeading>
+      <ProductCards
+        key={products.map(({ id, updated }) => id + updated).join()}
+        limits={margin}
+        products={products.map((product) => {
+          const sizes = product.size.options ?? [];
+          const units = sizes.map((_, i) => unitPrice(product, i));
+          const prices = units.flatMap(({ cents }) => cents ?? []);
+          const common = Math.max(
+            0,
+            sizes.findIndex((size) => size.common),
+          );
+          const { cents, cost } = units[common] ?? {};
+          return {
+            id: product.id,
+            updated: product.updated,
+            name: product.name[locale] || product.name.sk || product.name.en,
+            image: productImage(product.image),
+            visible: product.status === "active",
+            sizes: sizes.length,
+            from: prices.length ? Math.min(...prices) : undefined,
+            several: new Set(prices).size > 1,
+            sold: sales[product.id]?.pieces ?? 0,
+            carts: carts[product.id] ?? 0,
+            margin:
+              cents && cost !== undefined ? (cents - cost) / cents : undefined,
+            gaps: productGaps(product),
+          };
+        })}
       />
     </Container>
   );
-};
-
-export default ProductsPage;
+}

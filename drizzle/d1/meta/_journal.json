@@ -204,6 +204,83 @@
       "when": 1798845218884,
       "tag": "0028_account_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798845218885,
+      "tag": "0029_staff_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798845218886,
+      "tag": "0030_print_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798845218887,
+      "tag": "0031_parcels",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798845218888,
+      "tag": "0032_setting_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798845218889,
+      "tag": "0033_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798845218890,
+      "tag": "0034_feedback_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1798845218891,
+      "tag": "0035_staff_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798845218892,
+      "tag": "0036_product_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1798845858987,
+      "tag": "0037_client_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1798893595417,
+      "tag": "0038_gallery_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1798894571927,
+      "tag": "0039_admin_details",
+      "breakpoints": true
     }
   ]
 }

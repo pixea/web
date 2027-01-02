@@ -8,31 +8,34 @@ import { startShop } from "./local.mjs";
 
 async function landscape(page, sunset, size) {
   return Buffer.from(
-    await page.evaluate(({ warm, size }) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = size?.width ?? 300;
-      canvas.height = size?.height ?? (warm ? 160 : 200);
-      const ctx = canvas.getContext("2d");
-      if (size) ctx.scale(size.width / 300, size.height / 200);
-      ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
-      ctx.fillRect(0, 0, 300, 200);
-      ctx.fillStyle = "#fff6d5";
-      ctx.beginPath();
-      ctx.arc(warm ? 220 : 80, 56, 30, 0, 2 * Math.PI);
-      ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = warm
-          ? ["#cf7250", "#844850", "#412a40"][i]
-          : ["#698998", "#386e7b", "#124f5d"][i];
+    await page.evaluate(
+      ({ warm, size }) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size?.width ?? 300;
+        canvas.height = size?.height ?? (warm ? 160 : 200);
+        const ctx = canvas.getContext("2d");
+        if (size) ctx.scale(size.width / 300, size.height / 200);
+        ctx.fillStyle = warm ? "#ffcd89" : "#aed9ec";
+        ctx.fillRect(0, 0, 300, 200);
+        ctx.fillStyle = "#fff6d5";
         ctx.beginPath();
-        ctx.moveTo(0, 200);
-        for (let x = 0; x <= 300; x++)
-          ctx.lineTo(x, 95 + i * 32 - 24 * Math.sin(x / 49 + i * 3));
-        ctx.lineTo(300, 200);
+        ctx.arc(warm ? 220 : 80, 56, 30, 0, 2 * Math.PI);
         ctx.fill();
-      }
-      return canvas.toDataURL("image/jpeg").split(",")[1];
-    }, { warm: sunset, size }),
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = warm
+            ? ["#cf7250", "#844850", "#412a40"][i]
+            : ["#698998", "#386e7b", "#124f5d"][i];
+          ctx.beginPath();
+          ctx.moveTo(0, 200);
+          for (let x = 0; x <= 300; x++)
+            ctx.lineTo(x, 95 + i * 32 - 24 * Math.sin(x / 49 + i * 3));
+          ctx.lineTo(300, 200);
+          ctx.fill();
+        }
+        return canvas.toDataURL("image/jpeg").split(",")[1];
+      },
+      { warm: sunset, size },
+    ),
     "base64",
   );
 }
@@ -247,7 +250,7 @@ test("private print queue, original downloads and independent payment records", 
   ]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(route);
-    const jobs = page.locator("main ol a");
+    const jobs = page.locator("main ol a[data-order]");
     assert.deepEqual(
       await jobs.evaluateAll((nodes) => nodes.map((a) => a.pathname)),
       fixtures.map(([id]) => route + "/" + id),
@@ -339,13 +342,6 @@ test("private print queue, original downloads and independent payment records", 
       .locator("section")
       .filter({ has: page.locator("#photo-0-1") })
       .last();
-    const camera = page.locator("#photo-0-0 summary");
-    const multipart = page.locator("#photo-0-1 summary");
-    assert.equal(
-      await camera.innerText(),
-      width === 390 ? "Technické údaje" : "Technical details",
-    );
-    assert.doesNotMatch(await details.innerText(), /Nikon|Multipart ETag/);
     await capture("review-" + width);
     const record = async (name) => {
       if (process.env.STAFF_SHOTS)
@@ -355,20 +351,20 @@ test("private print queue, original downloads and independent payment records", 
           animations: "disabled",
         });
     };
-    await record("collapsed");
-    await camera.press("Enter");
-    await multipart.press("Space");
-    assert.match(
-      await details.innerText(),
-      /Nikon Z 6 · 50 mm · ƒ\/4 · 1\/250 s · ISO 800/,
-    );
-    assert.match(
-      await details.innerText(),
-      /Multipart ETag\s+6f3460c967bf6a7e40c9eceafe465bf1-2/,
-    );
     await record("open");
-    await camera.click();
-    await multipart.click();
+    const photo = page.locator("#photo-0-0");
+    assert.equal(await photo.getByRole("table").count(), 0);
+    await photo.locator("summary").click();
+    for (const row of [
+      /(Camera|Fotoaparát) Nikon Z 6/,
+      /(Aperture|Clona) ƒ\/4/,
+      /(Shutter|Čas) 1\/250 s/,
+      /ISO 800/,
+      /(Focal length|Ohnisko) 50 mm/,
+    ])
+      await photo.getByRole("row", { name: row }).waitFor();
+    assert.match(await details.innerText(), /\d PPI/);
+    assert.doesNotMatch(await details.innerText(), /ETag|MD5|6f3460c967/);
     if (width === 390) {
       await page.locator('a[href="#delivery"]').press("Enter");
       await page.waitForURL(/#delivery$/);
@@ -394,7 +390,7 @@ test("private print queue, original downloads and independent payment records", 
   ]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(route);
-    const jobs = page.locator("main ol a");
+    const jobs = page.locator("main ol a[data-order]");
     assert.equal(await jobs.count(), 40);
     await page.locator('main nav a[href$="?stage=processed"]').click();
     await page.waitForURL(
@@ -428,10 +424,10 @@ test("private print queue, original downloads and independent payment records", 
     assert.equal(await jobs.first().getAttribute("href"), route + "/E");
   }
   await page.goto("/en/orders?history=1");
-  assert.equal(await page.locator("main ol a").count(), 40);
+  assert.equal(await page.locator("main ol a[data-order]").count(), 40);
   await page.getByRole("link", { name: "Next", exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get("page") === "2");
-  assert.equal(await page.locator("main ol a").count(), 40);
+  assert.equal(await page.locator("main ol a[data-order]").count(), 40);
   for (const invalid of [
     "line=0&photo=9",
     "line=0&photo=",
@@ -595,7 +591,7 @@ test("private print queue, original downloads and independent payment records", 
   // The page is out of date now, so a second press changes nothing.
   await page.reload();
   assert.equal(await page.getByText("Record cancellation").count(), 0);
-  assert.equal(await page.getByLabel("Order status").count(), 0);
+  assert.equal(await page.locator("#status").count(), 0);
   const dialog = page.getByRole("dialog");
   await page.route(/orders\/A\?line=0&photo=1$/, (route) => route.abort(), {
     times: 1,
@@ -740,7 +736,7 @@ test("private print queue, original downloads and independent payment records", 
     .bind("original/" + files[1].s3Key, Date.now())
     .run();
   await page.goto("/en/orders/A");
-  await page.getByText("Photo access expired").waitFor();
+  await page.getByText(/no longer available/).waitFor();
   await page.getByText(/Files deleted · 1/).waitFor();
   assert.match(
     await page.locator("main").innerText(),
@@ -760,11 +756,6 @@ test("private print queue, original downloads and independent payment records", 
   assert.equal(
     await page.getByRole("button", { name: /Landscape/ }).count(),
     0,
-  );
-  await page.locator("#photo-0-1 summary").click();
-  assert.match(
-    await page.locator("#photo-0-1").innerText(),
-    /Multipart ETag\s+6f3460c967bf6a7e40c9eceafe465bf1-2/,
   );
   await page.locator("#photo-0-0 summary").click();
   assert.match(await page.locator("#photo-0-0").innerText(), /Nikon/);

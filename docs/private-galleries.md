@@ -4,17 +4,33 @@ In **Users → Roles**, staff can assign Photographer and Admin independently to
 
 Apply migration 0025 and [backfill existing accounts](account-roles.md) before deploying the Worker. Only the account role list controls access. Use the role editor so revocations and studio provisioning happen in the same transaction.
 
-A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Stop sharing before editing the delivery. A new link replaces the old one.
+A new gallery is private. Add up to 500 photos, choose a cover and use Create private link. Share the link or the editable message yourself. Only someone holding a valid link can open the delivery without signing in. The application never sends an invitation. Photos can be added while a gallery is shared. They go to the end, so open pages, favourites and download links keep working. Stop sharing before removing or reordering photos. A new link replaces the old one.
 
-The owner chooses 1–365 days when creating a gallery. The default is 90 days from first sharing. The owner and client see the deadline in Bratislava time. The photographer can include it in the copied message. Extending an active gallery leaves the link, open downloads and favourites intact. A replacement invitation starts a new selection and download history. For a signed-in verified recipient, a completed original or ZIP stream marks the current invitation as downloaded. Preview and anonymous requests leave that record untouched.
+Photos can sit in named parts of a gallery. Uploading a folder makes a part from each subfolder. Ticked photos can be moved to a part, downloaded, ordered as prints or removed while the gallery is private.
+
+**Sharing** sets who the gallery is for and whether a client may download originals or order prints. Both rules are checked on the server and apply at once. The page shows when the current link was first opened, when a selection arrived and when photos were first downloaded. Guests count too, without being identified, and the client is told. Visits by the signed-in owner don't count. On a studio subdomain the owner isn't signed in, so opening one's own link there counts as a visit.
+
+**Studio name across previews** is for choosing before editing. The photographer's browser draws the name on each preview and stores it under `marked/` in the private bucket. While it is on, the server gives clients only those copies and refuses downloads and prints. A photo without its marked copy is refused, never shown clean. Retention deletes the copies with their photo.
+
+**Ask for a password** adds a second check to the private link. The server keeps only a keyed digest. A correct password sets a session cookie for that link and password, tries are limited per gallery, and a new password closes the gallery for everyone who opened it before. Connected apps need it typed in the browser first.
+
+**Remind a week before the end** sends one email to the address the photographer wrote down, unless something was downloaded from the gallery by then. The address, the photographer's private note and the password digest are deleted when the gallery expires. A client's email is personal data, so the privacy policy has to cover it.
+
+## Client selections
+
+Hearts stay in the client's browser. **Send selection** sends the picked photos, an optional name and notes to the photographer, and replaces an earlier selection sent from the same tab. A gallery keeps up to 20 selections. The photographer finds them under **Client's selection**, can copy the file names, download the photos or put them in their own cart, and mark the selection as done. Selections are deleted by the retention process once the gallery expires.
+
+**Clients** groups galleries by the client name written on them. There is no separate customer record. **My price list** shows the usual price and the one agreed in [customer prices](customer-prices.md). Selling prices typed there stay in the browser.
+
+The owner chooses 1–365 days when creating a gallery. The default is 90 days from first sharing. The owner and client see the deadline in Bratislava time. The photographer can include it in the copied message. Extending an active gallery leaves the link, open downloads and favourites intact. A replacement invitation starts a new selection and download history. For a signed-in verified recipient, a completed original or ZIP stream marks the current invitation as downloaded. Previews leave it untouched. Anonymous downloads only set the gallery-wide time described above.
 
 Gallery access requires the original host and a valid invitation. The secret travels in a URL fragment and is exchanged for a host-only HttpOnly session cookie. Images and ZIPs check the current grant and delivery revision again. Favourites live in session storage for one gallery revision. Stopping delivery cannot recall a downloaded file. A photo intentionally added to a private bag or accepted order remains available through that record's own authorization.
 
-An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name, logo, tagline and optional website are public there. A studio can set its accent, background tint and heading style in **My galleries → Studio settings** and preview the storefront and a gallery before saving. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local browser tests use disposable local bindings, with the branded host mapped to the test Worker.
+An optional studio address uses the shop's existing catalog, prices and guest upload policy. The name, logo, tagline and optional website are public there. A studio can set its accent, background tint and heading style in **My brand** and preview the storefront and a gallery before saving. The site identifies Pixea as the printer and fulfiller. Staff messaging, receipts and payment instructions remain Pixea's. The address stays fixed after editing the name, logo or accent. Existing invitations retain the host used when issued. Check DNS, TLS and host routing separately before offering studio addresses. Local browser tests use disposable local bindings, with the branded host mapped to the test Worker.
 
 ## Customer galleries
 
-Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. A small footer credits Pixea for printing and delivery. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. Clients enter the ordering interface when they open the print editor.
+Invitation, unavailable-link and photo pages have their own layout, on both the original host and studio subdomains. The photographer’s name, logo, tagline, website, colours and type lead the page. The Pixea logo appears next to prints. A light footer says what Pixea is, which company runs it and links to the website, contact, terms and privacy. A browser without an invitation sees only public studio details. The gallery skips the store navigation, account menus and product catalogue pages. Clients enter the ordering interface when they open the print editor.
 
 ## Studio styles
 
@@ -54,14 +70,14 @@ The pilot reserves the whole batch in D1 before transferring bytes. A reservatio
 
 Each ZIP part contains at most 100 files and 1,000,000,000 original bytes. A full delivery of 500 small files makes 500 R2 metadata checks and 500 original reads across five requests, regardless of purchase. Count preview requests, individual downloads and retries separately. The part cap bounds per-request reads and the amount to repeat after interruption. ZIPs stream one source at a time. A missing or truncated source does not yield a successful complete archive.
 
-| Local measurement | Result |
-| --- | --- |
-| 500 generated originals of 4,096 bytes in the built Worker | 5 ZIPs, 2,107,110 delivered bytes, 1.1 s including a subset check on one run |
-| 500 generated PNGs of 9,002,954 bytes in the built Worker | 5 ZIPs of 900,307,222 bytes each. All 4,501,536,110 bytes transferred in 271.35 s including client verification |
+| Local measurement                                                                           | Result                                                                                                                                        |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 500 generated originals of 4,096 bytes in the built Worker                                  | 5 ZIPs, 2,107,110 delivered bytes, 1.1 s including a subset check on one run                                                                  |
+| 500 generated PNGs of 9,002,954 bytes in the built Worker                                   | 5 ZIPs of 900,307,222 bytes each. All 4,501,536,110 bytes transferred in 271.35 s including client verification                               |
 | Full PNG run including generation, R2 staging, download, verification, cleanup and sampling | 567 s wall time and about 424 s combined process CPU. Peak sampled `workerd` resident memory was 1,227,528 KiB and Node reached 1,083,812 KiB |
-| Node archive test including fixture generation, decompression and comparison | 239 ms process CPU, 25.7 MB change in resident memory on one run |
-| 500 simulated originals of 10 MB | 5 parts, each within the ZIP32 limit |
-| 51 simulated originals of 20 MB | One 1 GB part and one 20 MB part |
+| Node archive test including fixture generation, decompression and comparison                | 239 ms process CPU, 25.7 MB change in resident memory on one run                                                                              |
+| 500 simulated originals of 10 MB                                                            | 5 parts, each within the ZIP32 limit                                                                                                          |
+| 51 simulated originals of 20 MB                                                             | One 1 GB part and one 20 MB part                                                                                                              |
 
 ### Slow and interrupted downloads
 

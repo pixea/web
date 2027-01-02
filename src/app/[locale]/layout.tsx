@@ -1,3 +1,4 @@
+import { can } from "@/lib/acl";
 import type { Metadata } from "next";
 import Head from "next/head";
 import "@pixea/brand/fonts.css";
@@ -15,9 +16,13 @@ import { LoadingBar } from "@/components/loading-bar";
 import { PullGradient } from "@/components/pull-gradient";
 import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
-import { publicStudio } from "@/studios/server";
+import { photographer, publicStudio } from "@/studios/server";
 import { theme } from "@/studios/identity";
 import Studio from "./studio";
+import { auth } from "@/auth";
+import { version } from "@/changelog";
+import { Workspace } from "@/components/workspace";
+import { rewardTestsEnabled } from "@/shop/rewards";
 import Footer from "./footer";
 import themeConfig from "../_themes/config";
 import { Locales } from "@/i18n/locales";
@@ -44,7 +49,13 @@ export default async function RootLayout({
     notFound();
   }
 
-  const [messages, studio] = await Promise.all([getMessages(), publicStudio()]);
+  const [messages, session, studio, owner] = await Promise.all([
+    getMessages(),
+    auth(),
+    publicStudio(),
+    // Undefined on a studio's own address, where the shop menu stays.
+    photographer(),
+  ]);
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -63,20 +74,35 @@ export default async function RootLayout({
           >
             <NextIntlClientProvider messages={messages}>
               <ToastProvider>
+                <a
+                  href="#main"
+                  className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
+                >
+                  {messages.Header.skip}
+                </a>
                 {/* Pulling past the top moves this wrapper, not <body>, so
                     fixed toasts and dialogs stay on the viewport. */}
-                <div className="page-shift">
+                <Workspace
+                  access={{
+                    admin: can(session?.user, "backOffice"),
+                    studio: !!owner,
+                    rewards: rewardTestsEnabled(),
+                  }}
+                  version={
+                    can(session?.user, "backOffice") || owner
+                      ? version
+                      : undefined
+                  }
+                  header={
+                    <>
+                      <Header />
+                      <Studio locale={locale} studio={studio} />
+                    </>
+                  }
+                  footer={<Footer />}
+                >
                   <PullGradient />
                   <LoadingBar />
-                  <a
-                    href="#main"
-                    className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-2 focus:bg-gray-1 focus:px-4 focus:py-3 focus:text-blue-11"
-                  >
-                    {messages.Header.skip}
-                  </a>
-                  <Header />
-                  <Studio locale={locale} studio={studio} />
-
                   <Flex
                     direction="column"
                     align="center"
@@ -93,9 +119,7 @@ export default async function RootLayout({
                       {children}
                     </main>
                   </Flex>
-
-                  <Footer />
-                </div>
+                </Workspace>
               </ToastProvider>
             </NextIntlClientProvider>
           </Theme>
