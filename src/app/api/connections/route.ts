@@ -33,6 +33,7 @@ import {
 import { caller } from "@/lib/request-actor";
 import { resolveReview, verifyReview } from "@/mcp/reviews";
 import { servers } from "@/mcp/identity";
+import { activeUntil } from "@/mcp/lifetime";
 import { registry } from "@/mcp/registry";
 import { destination, putPhoto } from "@/mcp/upload";
 import { Problem } from "@/mcp/tools";
@@ -130,18 +131,20 @@ async function handler(req: Request) {
   if (draft === "apps" && !post) {
     const rows = await d
       .prepare(
-        "SELECT id,callback,created FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
+        "SELECT id,server,callback,created,expires FROM mcpGrant WHERE server='customer' AND origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
           beta +
           " ORDER BY created DESC",
       )
       .bind(url.origin, who.principal, who.identity, Date.now())
-      .all<{ id: string; callback: string; created: number }>();
+      .all<Pick<Grant, "id" | "server" | "callback" | "created" | "expires">>();
     return json(
-      rows.results.map(({ id, callback, created }) => ({
-        id,
-        app: new URL(callback).host,
-        created,
-      })),
+      rows.results
+        .filter((g) => activeUntil(g) > Date.now())
+        .map(({ id, callback, created }) => ({
+          id,
+          app: new URL(callback).host,
+          created,
+        })),
     );
   }
   if (id || verify || upload || remove || invite || draft) {
@@ -378,14 +381,14 @@ async function handler(req: Request) {
   if (post) return denied();
   const { results } = await d
     .prepare(
-      "SELECT id,server,callback,expires FROM mcpGrant WHERE origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
+      "SELECT id,server,callback,created,expires FROM mcpGrant WHERE origin=? AND principal=? AND identity=? AND expires>? AND access IS NOT NULL" +
         beta,
     )
     .bind(url.origin, who.principal, who.identity, Date.now())
     .all<Grant>();
   return connectionsPage(
     account,
-    results.filter((g) => valid(g.server)),
+    results.filter((g) => valid(g.server) && activeUntil(g) > Date.now()),
     sk,
   );
 }
