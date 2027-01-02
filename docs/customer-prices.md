@@ -15,3 +15,7 @@ Only the verified account receives these prices. An email address or reminder li
 A customer rate with a positive saving takes precedence over feedback and reminder offers for the whole order. It never combines with a gallery discount. Unused feedback stays available. A reminder for a cart with matching rates omits the separate reminder offer.
 
 The server checks prices and revisions when the customer reviews the order and again inside the acceptance transaction. A change requires another review. The stored order preserves the selling price, applied percentage and amount paid even after a rate is removed. Material estimates and configuration stay in the staff area.
+
+## Ordering for a customer
+
+Staff add the customer in Zákazníci, prepare the products and photos in their own cart and choose **Hand over the cart** on the customer's page. The cart moves to the customer's account unless they already have products there. Pixea emails them. The customer signs in, checks the cart, agrees to the terms and pays. Nobody orders in their name.

@@ -51,7 +51,7 @@ import { recordMaterials } from "@/shop/record-materials";
 import { printJob, missingPhotos } from "@/shop/print-job";
 import { accountRoles, assignedRoles } from "@/lib/acl";
 import { saveCustomerPrice } from "@/shop/save-price";
-import { saveUserAction, deleteUserAction } from "@/shop/users";
+import { addCustomer, saveUserAction, deleteUserAction } from "@/shop/users";
 import {
   saveProduct,
   arrangeProducts,
@@ -61,7 +61,7 @@ import {
 } from "@/shop/products/actions";
 import { saveFeedbackPolicy } from "@/shop/reward-policy";
 import * as transfers from "@/shop/transfer-actions";
-import { exportEdition } from "@/shop/accounting/export";
+import { exportEdition, sendEdition } from "@/shop/accounting/export";
 import {
   advanceJob,
   cancelJob,
@@ -89,7 +89,8 @@ import { monthly, saved, editions } from "@/shop/accounting/month";
 import { marginReport } from "@/shop/margin";
 import { paymentOverview, reminderFor } from "@/shop/payments";
 import { remindPayment } from "@/shop/payment-actions";
-import { groupAttention } from "@/shop/attention";
+import { attentionKey, groupAttention } from "@/shop/attention";
+import { postponeProblems } from "@/shop/postpone-actions";
 import { listStaffOrders } from "@/shop/staff-orders";
 import { conversation } from "@/shop/conversation";
 import { findOrder } from "@/shop/orders";
@@ -251,8 +252,16 @@ export const adminTools = [
     "save_shop_setting",
     "Replace one whole setting from shop_settings after administrator review. Payment methods, opening hours and email texts affect customers right away.",
     {
-      key: z.enum(["hours", "limits", "margin", "payments", "mails", "reward"]),
-      value: record,
+      key: z.enum([
+        "hours",
+        "limits",
+        "margin",
+        "payments",
+        "mails",
+        "replies",
+        "reward",
+      ]),
+      value: z.union([record, z.array(record).max(20)]),
       revision: z.int().min(0),
     },
     "review",
@@ -440,7 +449,9 @@ export const adminTools = [
     { reason: optional, hours: z.int().min(0).max(168).default(0), page },
     "read",
     async (a, c) => {
-      const { now, sources, limits, calendar } = await checks(c.locale);
+      const { now, sources, postponed, limits, calendar } = await checks(
+        c.locale,
+      );
       const rows = groupAttention(
         sources,
         a.reason || "",
@@ -450,10 +461,28 @@ export const adminTools = [
       );
       return {
         limits,
-        items: rows.slice((a.page - 1) * 40, a.page * 40),
+        items: rows
+          .slice((a.page - 1) * 40, a.page * 40)
+          .map((items) =>
+            items.map((item) => ({ ...item, key: attentionKey(item) })),
+          ),
         count: rows.length,
+        postponed: postponed.map((item) => ({
+          ...item,
+          key: attentionKey(item),
+        })),
       };
     },
+  ),
+  tool(
+    "postpone_problems",
+    "Put problems off until the shop opens tomorrow, or bring them back. Use the keys from attention.",
+    {
+      keys: z.array(z.string().min(1).max(300)).min(1).max(40),
+      on: z.boolean(),
+    },
+    "edit",
+    async (a) => ({ saved: await postponeProblems(a.keys, a.on) }),
   ),
   tool(
     "order_details",
@@ -1047,6 +1076,13 @@ export const adminTools = [
     },
   ),
   tool(
+    "mark_month_sent",
+    "Note which reviewed version of a month the accountant has. Without a revision the note is removed. Sends nothing.",
+    { period, revision: id.optional() },
+    "edit",
+    async (a) => ({ saved: await sendEdition(a.period, a.revision ?? null) }),
+  ),
+  tool(
     "margin_report",
     "Revenue, cost, margin and waste by product or date range.",
     {
@@ -1092,6 +1128,20 @@ export const adminTools = [
         ...account,
         roles: assignedRoles(roles ? JSON.parse(roles) : null),
       }));
+    },
+  ),
+  tool(
+    "add_customer",
+    "Create an account for a customer who orders by phone or in person. Sends nothing.",
+    {
+      name: z.string().trim().min(1).max(160),
+      email: z.string().trim().max(254),
+      phone: z.string().trim().max(32).default(""),
+    },
+    "review",
+    async (a) => {
+      const result = await addCustomer(a);
+      return typeof result === "object" ? result : { error: result };
     },
   ),
   tool(

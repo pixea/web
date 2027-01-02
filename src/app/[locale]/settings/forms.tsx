@@ -524,3 +524,87 @@ export function MailsForm({
     </Setting>
   );
 }
+
+export function RepliesForm({ value, revision, sk }: Props<"replies">) {
+  const [replies, setReplies] = useState(value);
+  const change = (i: number, next: Partial<(typeof replies)[number]>) =>
+    setReplies(
+      replies.map((reply, k) => (k === i ? { ...reply, ...next } : reply)),
+    );
+  return (
+    <Setting
+      name="replies"
+      saved={value}
+      value={replies}
+      revision={revision}
+      sk={sk}
+      problem={
+        sk
+          ? "Každá odpoveď potrebuje názov a slovenský text."
+          : "Every answer needs a name and a Slovak text."
+      }
+    >
+      {replies.map((reply, i) => (
+        <fieldset key={i} className="card">
+          <legend className="sr-only">
+            {reply.name || (sk ? "Nová odpoveď" : "New answer")}
+          </legend>
+          <div className="flex items-end gap-3">
+            <label className="grid min-w-0 flex-1 gap-1.5 font-semibold">
+              {sk ? "Názov" : "Name"}
+              <input
+                className="input font-normal"
+                maxLength={60}
+                value={reply.name}
+                onChange={({ target }) => change(i, { name: target.value })}
+              />
+            </label>
+            <IconAction
+              type="button"
+              label={
+                (sk ? "Odstrániť odpoveď " : "Remove answer ") + reply.name
+              }
+              onClick={() => setReplies(replies.filter((_, k) => k !== i))}
+            >
+              <TrashIcon aria-hidden className="size-5" />
+            </IconAction>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {(["sk", "en"] as const).map((language) => (
+              <label key={language} className="grid gap-1.5 font-semibold">
+                <FieldLabel required={language === "sk"}>
+                  {language === "sk"
+                    ? sk
+                      ? "Slovensky"
+                      : "Slovak"
+                    : sk
+                      ? "Anglicky"
+                      : "English"}
+                </FieldLabel>
+                <textarea
+                  lang={language}
+                  rows={5}
+                  maxLength={1500}
+                  className="input h-auto py-2 font-normal"
+                  value={reply[language]}
+                  onChange={({ target }) =>
+                    change(i, { [language]: target.value })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      {replies.length < 20 && (
+        <Action
+          type="button"
+          className="justify-self-start"
+          onClick={() => setReplies([...replies, { name: "", sk: "", en: "" }])}
+        >
+          {sk ? "Pridať odpoveď" : "Add an answer"}
+        </Action>
+      )}
+    </Setting>
+  );
+}

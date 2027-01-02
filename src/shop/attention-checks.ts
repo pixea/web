@@ -21,6 +21,7 @@ import {
   type Calendar,
   type Sources,
 } from "@/shop/attention";
+import { splitPostponed } from "@/shop/postpone";
 import { activeLimits, readPreferences } from "@/shop/settings/preferences";
 
 function href(locale: Locales, id: string) {
@@ -297,7 +298,7 @@ export async function checks(locale: Locales) {
       invoiceReview(locale).catch(() => undefined),
       deliveryReview(locale, now, calendar).catch(() => undefined),
     ]);
-  const sources: Sources = {
+  const all: Sources = {
     mail,
     orders,
     bank,
@@ -306,5 +307,10 @@ export async function checks(locale: Locales) {
     corrections: edits,
     replies,
   };
-  return { now, sources, limits, calendar };
+  const { sources, postponed } = await splitPostponed(
+    getDb().$client,
+    all,
+    now,
+  );
+  return { now, sources, postponed, limits, calendar };
 }

@@ -17,6 +17,7 @@ import { orderFilters, type OrderQuery } from "@/shop/order-query";
 import { sendsMail } from "@/shop/mail";
 import { staff } from "@/shop/staff-labels";
 import { Filters } from "./filters";
+import SavedViews from "./saved-views";
 import OrdersTable from "./table";
 
 export default async function OrdersPage({
@@ -94,6 +95,16 @@ export default async function OrdersPage({
           products={products
             .map(({ id, name }) => ({ id, name: name[locale] }))
             .sort((a, b) => a.name.localeCompare(b.name, locale))}
+        />
+        <SavedViews
+          key={JSON.stringify(filters)}
+          query={Object.fromEntries(
+            Object.entries({ ...narrow, stage: stage(tab) }).filter(
+              (entry): entry is [string, string] => !!entry[1],
+            ),
+          )}
+          filtered={narrowed}
+          sk={sk}
         />
         {narrow.customer && rows[0] && (
           <p className="mb-3 font-semibold">

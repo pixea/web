@@ -8,6 +8,7 @@ import {
   generateProductDraftAction as generate,
   deleteProductAction as remove,
   arrangeProducts as arrange,
+  restoreProduct as restore,
   showProduct as turn,
   type GenerateProductDraftState,
 } from "@/shop/products/actions";
@@ -53,4 +54,12 @@ export async function showProduct(
   visible: boolean,
 ) {
   return turn(id, updated, visible);
+}
+
+export async function restoreProductAction(
+  id: string,
+  version: number,
+  updated: string,
+) {
+  return restore(id, version, updated);
 }

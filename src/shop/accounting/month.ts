@@ -263,3 +263,66 @@ export async function capture(
     .run();
   return saved(db, period, revision);
 }
+
+/** Keeps the finished month by itself on one of the first days of the next one,
+ *  so there is always a version from before later corrections. */
+export async function captureLastMonth(db: D1Database, now = Date.now()) {
+  const today = DateTime.fromMillis(now, { zone });
+  if (today.day > 10) return false;
+  const period = today.minus({ months: 1 }).toFormat("yyyy-MM");
+  if (
+    await db
+      .prepare("SELECT 1 FROM accountingReport WHERE period=? LIMIT 1")
+      .bind(period)
+      .first()
+  )
+    return false;
+  const { report, revision } = await monthly(db, period, now);
+  if (!report.entries.length) return false;
+  return !!(await capture(db, "system", period, revision));
+}
+
+export type Sent = { revision: string; sentAt: number };
+export const sentMonth = (db: D1Database, period: string) =>
+  db
+    .prepare("SELECT revision,sentAt FROM accountingSent WHERE period=?")
+    .bind(period)
+    .first<Sent>();
+
+/** Notes which version the accountant has. Without a revision it is undone. */
+export async function markSent(
+  db: D1Database,
+  actor: string,
+  period: string,
+  revision: string | null,
+  now = Date.now(),
+) {
+  if (!validPeriod(period, now)) return false;
+  if (!revision) {
+    await db
+      .prepare("DELETE FROM accountingSent WHERE period=?")
+      .bind(period)
+      .run();
+    return true;
+  }
+  if (!(await capture(db, actor, period, revision))) return false;
+  await db
+    .prepare(
+      `INSERT INTO accountingSent(period,revision,sentAt,sentBy) VALUES(?,?,?,?)
+      ON CONFLICT(period) DO UPDATE SET revision=excluded.revision,sentAt=excluded.sentAt,sentBy=excluded.sentBy`,
+    )
+    .bind(period, revision, now, actor)
+    .run();
+  return true;
+}
+
+export async function savedMonths(db: D1Database) {
+  return (
+    await db
+      .prepare(
+        `SELECT r.period,max(r.generated) generated,s.sentAt FROM accountingReport r
+        LEFT JOIN accountingSent s ON s.period=r.period GROUP BY r.period ORDER BY r.period DESC LIMIT 12`,
+      )
+      .all<{ period: string; generated: string; sentAt: number | null }>()
+  ).results;
+}

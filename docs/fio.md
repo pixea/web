@@ -23,3 +23,9 @@ After a paid order has a final invoice and a correction, open the credit on the 
 The server checks the order, credit, staff access, production settings, unallocated balance and a completed statement read in the last two hours before import. An ambiguous response or interrupted submission requires inspection in Fio. Never submit the payment again without reconciliation. A pending instruction still needs authorization. A booked EUR debit must match the order, credit number, amount and recipient account to show a completed refund. A mismatched or duplicate movement stays in review.
 
 Run `node --test tests/refunds.test.mjs tests/fio.test.mjs` and the invoice browser journeys against the local build. They use synthetic payments, including unavailable and interrupted bank responses.
+
+## Sender and reading on demand
+
+Pixea stores the sender's name (Fio column 10, up to 140 characters) with each movement imported since version 0.20.0. Earlier movements have none. The name only helps staff: when several unpaid orders have the same amount, the one whose customer has the same first name and surname is suggested. Staff still confirm the match.
+
+**Read new movements** in Platby starts the regular check early. It keeps the bank's limit of one request every 30 seconds.

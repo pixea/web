@@ -9,7 +9,7 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { products as table } from "@/db/schema";
 import type { Locales } from "@/i18n/locales";
-import { productSales, shopOrder } from "@/shop/products/order";
+import { inCarts, productSales, shopOrder } from "@/shop/products/order";
 import { productGaps, unitPrice } from "@/shop/products/prices";
 import { readPreferences } from "@/shop/settings/preferences";
 import ProductCards from "./cards";
@@ -20,13 +20,14 @@ export default async function ProductsPage() {
     redirect(`/auth?redirect=${encodeURIComponent(`/${locale}/products`)}`);
   const t = await getTranslations("Products");
   const db = getDb();
-  const [products, sales, { margin }] = await Promise.all([
+  const [products, sales, { margin }, carts] = await Promise.all([
     db
       .select()
       .from(table)
       .orderBy(...shopOrder),
     productSales(db.$client),
     readPreferences(db.$client),
+    inCarts(db.$client),
   ]);
   return (
     <Container className="w-full" mt="5">
@@ -59,6 +60,7 @@ export default async function ProductsPage() {
             from: prices.length ? Math.min(...prices) : undefined,
             several: new Set(prices).size > 1,
             sold: sales[product.id]?.pieces ?? 0,
+            carts: carts[product.id] ?? 0,
             margin:
               cents && cost !== undefined ? (cents - cost) / cents : undefined,
             gaps: productGaps(product),

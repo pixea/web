@@ -4,6 +4,7 @@ import { abandonedMail } from "../src/shop/outbox.ts";
 import { sweep } from "./storage.mjs";
 import { reconcileDeliveries } from "../src/shop/verteco/queue.ts";
 import { runInvoices } from "../src/shop/invoices/run.ts";
+import { captureLastMonth } from "../src/shop/accounting/month.ts";
 import { fioCron, pollFio } from "../src/shop/fio.ts";
 import app from "../streaming/worker.js";
 export * from "../streaming/worker.js";
@@ -87,6 +88,10 @@ export default {
       );
     }
     const now = event.scheduledTime;
+    if (event.cron === "17 3 * * *")
+      await captureLastMonth(env.DB, now).catch(() =>
+        console.warn("Monthly accounting copy unavailable"),
+      );
     const summary = await runRetention(
       env,
       now,

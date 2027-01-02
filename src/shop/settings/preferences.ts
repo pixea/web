@@ -44,6 +44,16 @@ export const preferences = {
   mails: z.record(z.enum(mailStages), message),
   /** The discount for letting us quote feedback. Zero offers none. */
   reward: z.object({ percent: z.int().min(0).max(20) }),
+  /** Ready answers staff put into a message and finish by hand. */
+  replies: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(60),
+        sk: z.string().trim().min(1).max(1500),
+        en: z.string().trim().max(1500),
+      }),
+    )
+    .max(20),
 } as const;
 export type PreferenceKey = keyof typeof preferences;
 export type Preferences = {
@@ -72,6 +82,7 @@ function fallback(): Preferences {
     payments: { transfer: true, collection: true },
     mails: { new: empty, processed: empty, prepared: empty, delivery: empty },
     reward: { percent: 5 },
+    replies: [],
   };
 }
 

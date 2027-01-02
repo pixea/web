@@ -17,6 +17,7 @@ import { messageHistory } from "@/shop/message-history";
 import { lookup } from "@/shop/order-lookup";
 import { findOrder } from "@/shop/orders";
 import { recipientOf } from "@/shop/staff-search";
+import { readPreferences } from "@/shop/settings/preferences";
 import { queuedMail, type Queued } from "@/shop/outbox";
 import { openTickets, ticketPage, tickets } from "@/shop/tickets";
 import PendingMail from "../[id]/pending-mail";
@@ -263,6 +264,7 @@ export default async function Messages({
       items={items}
       matches={matches}
       preview={process.env.PIXEA_ENVIRONMENT === "preview"}
+      answers={(await readPreferences(db)).replies}
     >
       {direct.map((item) => (
         <section

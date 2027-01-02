@@ -8,6 +8,8 @@ The page never sends mail, restarts a job or changes a balance. Use the linked o
 
 [Slovak phone](ux/review/09/attention/attention-390.png) · [Narrow phone in dark mode](ux/review/09/attention/attention-320.png) · [English desktop](ux/review/09/attention/attention-1280.png) · [Tax filter](ux/review/09/attention/tax-filter.png)
 
+**Put off until tomorrow** (or the next working day) hides a problem until the shop next opens after today. Put off problems are listed at the bottom of the page and can be brought back. A problem is recognised by its kind, order and the time it started, so something new on the same order shows up right away.
+
 ## Active checks
 
 - **Mail** shows failed delivery attempts and expired two-minute delivery leases. Waiting time starts at the last attempt on the oldest outstanding message for that order and recipient type. An order message also appears after five minutes without a first attempt. Every five minutes production picks up at most eight overdue queue heads with no stored provider payload, including interrupted first attempts. Invoices have a separate sender. A message that might already have reached the provider stays with staff for verification.

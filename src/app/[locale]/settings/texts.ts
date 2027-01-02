@@ -34,6 +34,10 @@ export const texts = {
       "Texty e-mailov",
       "Úvodný text e-mailu o stave objednávky. Prázdne pole použije pôvodný text.",
     ],
+    replies: [
+      "Pripravené odpovede",
+      "Ponúknu sa pri písaní správy zákazníkovi. Pred odoslaním ich ešte upravíte.",
+    ],
     alerts: [
       "Moje upozornenia",
       "Platia iba pre vás. Kolegovia si nastavia vlastné.",
@@ -75,6 +79,10 @@ export const texts = {
     mails: [
       "Email texts",
       "The opening text of emails about an order’s status. An empty field keeps the usual text.",
+    ],
+    replies: [
+      "Ready answers",
+      "Offered when you write to a customer. You can edit them before sending.",
     ],
     alerts: ["My alerts", "Only for you. Colleagues set up their own."],
     team: ["Team", "An admin sees everything, including finances."],

@@ -28,6 +28,8 @@ type Row = {
   from?: number;
   several: boolean;
   sold: number;
+  /** Unfinished carts it waits in. */
+  carts: number;
   margin?: number;
   gaps: Gap[];
 };
@@ -125,6 +127,10 @@ export default function ProductCards({
             [
               sk ? "Predané za 30 dní" : "Sold in 30 days",
               product.sold.toLocaleString(locale) + (sk ? " ks" : ""),
+            ],
+            [
+              sk ? "V nedokončených košíkoch" : "In unfinished carts",
+              product.carts.toLocaleString(locale),
             ],
             [
               sk ? "Marža" : "Margin",

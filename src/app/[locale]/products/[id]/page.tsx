@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import getDb from "@/db";
 import { products } from "@/db/schema";
 import { productSchema } from "@/db/validation";
+import { productHistory } from "@/shop/products/versions";
 import { productSales } from "@/shop/products/order";
 import { readPreferences } from "@/shop/settings/preferences";
 import ProductForm from "./form";
@@ -61,9 +62,10 @@ const ProductEditPage = async ({
   );
 
   const db = getDb().$client;
-  const [sales, { margin }] = await Promise.all([
+  const [sales, { margin }, versions] = await Promise.all([
     productSales(db),
     readPreferences(db),
+    product ? productHistory(db, product) : [],
   ]);
 
   return (
@@ -81,6 +83,7 @@ const ProductEditPage = async ({
         value={value}
         rules={product?.materialRules ?? []}
         updated={product?.updated}
+        versions={versions}
         schema={JSON.parse(JSON.stringify(productSchema.toJSONSchema()))}
       />
     </Container>

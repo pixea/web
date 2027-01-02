@@ -6,6 +6,7 @@ type Movement = {
   cents: number;
   currency: string;
   reference: string | null;
+  sender: string | null;
   reason: string;
   version: number;
 };
@@ -30,6 +31,7 @@ type Booked = {
   reason: string;
   orderId: string | null;
   reference: string | null;
+  sender: string | null;
 };
 
 /** A customer gets a reminder at most this often. */
@@ -55,7 +57,7 @@ const waiting = `SELECT o.id,o.reference,o.email,o.total,o.created,o.status,
 export async function paymentOverview(db: D1Database, size = 100) {
   const [assign, owed, sum, recent, sync] = await db.batch([
     db.prepare(
-      `SELECT id,booked,cents,currency,reference,reason,decision IS NOT NULL version
+      `SELECT id,booked,cents,currency,reference,sender,reason,decision IS NOT NULL version
       FROM bankMovement WHERE ${open} ORDER BY booked,id LIMIT 20`,
     ),
     db.prepare(`${waiting} ORDER BY o.created,o.id LIMIT ?`).bind(size),
@@ -63,7 +65,7 @@ export async function paymentOverview(db: D1Database, size = 100) {
       `SELECT count(*) orders,coalesce(sum(o.total),0) cents FROM "order" o WHERE ${unpaid}`,
     ),
     db.prepare(
-      `SELECT m.id,m.booked,m.cents,m.currency,m.reason,o.id orderId,o.reference
+      `SELECT m.id,m.booked,m.cents,m.currency,m.reason,m.sender,o.id orderId,o.reference
       FROM bankMovement m LEFT JOIN "order" o ON o.id=m.orderId ORDER BY m.booked DESC,m.id DESC LIMIT 15`,
     ),
     db.prepare("SELECT max(lastSync) at FROM bankSync"),
@@ -78,15 +80,48 @@ export async function paymentOverview(db: D1Database, size = 100) {
 }
 
 /** Orders that wait for exactly the amount of a transfer nobody has placed. */
-export async function sameAmount(db: D1Database, cents: number) {
-  return (
+export async function sameAmount(
+  db: D1Database,
+  cents: number,
+  sender?: string | null,
+) {
+  const rows = (
     await db
       .prepare(
-        `SELECT o.reference FROM "order" o WHERE ${unpaid} AND o.total=? AND json_extract(o.snapshot,'$.checkout.payment')='transfer' LIMIT 4`,
+        `SELECT o.reference,u.name,json_extract(o.snapshot,'$.checkout.recipient') recipient,
+          json_extract(o.snapshot,'$.checkout.billing.name') billing
+        FROM "order" o LEFT JOIN user u ON u.id=o.userId WHERE ${unpaid} AND o.total=? AND json_extract(o.snapshot,'$.checkout.payment')='transfer' LIMIT 20`,
       )
       .bind(cents)
-      .all<{ reference: string }>()
-  ).results.map(({ reference }) => reference);
+      .all<Record<"reference" | "name" | "recipient" | "billing", string>>()
+  ).results;
+  const named = rows.filter((row) =>
+    [row.name, row.recipient, row.billing].some((name) =>
+      samePerson(sender, name),
+    ),
+  );
+  return {
+    references: rows.map(({ reference }) => reference),
+    /** The only one of them whose customer has the sender's name. */
+    named: named.length === 1 ? named[0].reference : null,
+  };
+}
+
+const words = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}\d]+/u)
+    .filter((word) => word.length > 1);
+
+/** Banks write names without accents and with the surname first. A surname
+ *  alone is not enough. */
+export function samePerson(a?: string | null, b?: string | null) {
+  const [one, two] = [words(a ?? ""), words(b ?? "")].sort(
+    (x, y) => x.length - y.length,
+  );
+  return one.length > 1 && one.every((word) => two.includes(word));
 }
 
 export const isLate = (created: string, now: number) =>

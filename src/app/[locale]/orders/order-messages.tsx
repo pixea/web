@@ -6,6 +6,7 @@ import { sendsMail } from "@/shop/mail";
 import { mailTitle } from "@/shop/mail-title";
 import type { AcceptedOrder } from "@/shop/orders";
 import { queuedMail } from "@/shop/outbox";
+import { readPreferences } from "@/shop/settings/preferences";
 import { markRead } from "@/shop/production";
 import PendingMail from "./[id]/pending-mail";
 import MessageForm from "./message-form";
@@ -23,10 +24,11 @@ export default async function OrderMessages({
 }) {
   const sk = locale === "sk";
   const sends = sendsMail();
-  const [entries, mail, queued] = await Promise.all([
+  const [entries, mail, queued, { replies }] = await Promise.all([
     conversation(order.id),
     orderMail(order.id),
     queuedMail(getDb().$client, order.id),
+    readPreferences(getDb().$client),
   ]);
   const waiting = new Set(queued.map(({ id }) => id));
   const latest = entries.findLast((entry) => entry.pending)?.id ?? null;
@@ -73,6 +75,8 @@ export default async function OrderMessages({
           latest={latest}
           email={order.email}
           sends={sends}
+          answers={replies}
+          language={order.snapshot.locale}
           locale={locale}
         />
       )}

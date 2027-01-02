@@ -66,3 +66,21 @@ export async function productSales(
   }
   return sales;
 }
+
+/** In how many unfinished carts each product waits. Expired carts are gone. */
+export async function inCarts(db: D1Database, now = Date.now()) {
+  const since = (days: number) =>
+    new Date(now - days * 86_400_000).toISOString();
+  const { results } = await db
+    .prepare(
+      `SELECT json_extract(i.value,'$.productId') product,count(DISTINCT c.id) carts FROM (
+        SELECT 'u'||id id,cart FROM user WHERE cart IS NOT NULL AND json_extract(cart,'$.saved')>?
+        UNION ALL SELECT 'g'||id,content FROM "guest-cart" WHERE json_extract(content,'$.saved')>?
+      ) c JOIN json_each(c.cart,'$.items') i GROUP BY 1`,
+    )
+    .bind(since(90), since(30))
+    .all<{ product: string | null; carts: number }>();
+  return Object.fromEntries(
+    results.map(({ product, carts }) => [product ?? "", carts]),
+  );
+}

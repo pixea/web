@@ -5,6 +5,7 @@ import {
   BellIcon,
   BuildingStorefrontIcon,
   ChartBarIcon,
+  ChatBubbleLeftRightIcon,
   ClockIcon,
   DocumentTextIcon,
   EnvelopeIcon,
@@ -50,12 +51,13 @@ import {
   MailsForm,
   MarginForm,
   PaymentsForm,
+  RepliesForm,
 } from "./forms";
 
 const groups = [
   ["shop", ["contact", "hours", "company"]],
   ["sales", ["delivery", "payments", "margin"]],
-  ["work", ["limits", "mails", "alerts"]],
+  ["work", ["limits", "mails", "replies", "alerts"]],
   ["access", ["team", "connections"]],
 ] as const;
 type Section = (typeof groups)[number][1][number] | "history";
@@ -68,6 +70,7 @@ const icons = {
   margin: ChartBarIcon,
   limits: AdjustmentsHorizontalIcon,
   mails: EnvelopeIcon,
+  replies: ChatBubbleLeftRightIcon,
   alerts: BellIcon,
   team: UserGroupIcon,
   connections: LinkIcon,
@@ -87,6 +90,10 @@ function describe({ key, value }: Pick<Change, "key" | "value">, sk: boolean) {
       (off ? (sk ? `, ďalšie voľno: ${off}` : `, days off: ${off}`) : "")
     );
   }
+  if (key === "replies")
+    return (
+      (value as { name: string }[]).map(({ name }) => name).join(", ") || "–"
+    );
   if (key === "reward") return v.percent + " %";
   if (key === "margin")
     return sk
@@ -163,7 +170,7 @@ export default async function SettingsPage({
     );
   };
   const common = <
-    K extends "hours" | "limits" | "margin" | "payments" | "mails",
+    K extends "hours" | "limits" | "margin" | "payments" | "mails" | "replies",
   >(
     key: K,
   ) => ({
@@ -432,6 +439,10 @@ export default async function SettingsPage({
           }}
         />
       );
+    },
+    replies: () => {
+      const { key, ...props } = common("replies");
+      return <RepliesForm key={key} {...props} />;
     },
     delivery: async () => (
       <DeliveryForm settings={(await savedDelivery()) ?? defaults} sk={sk} />

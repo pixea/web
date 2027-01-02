@@ -14,6 +14,7 @@ import { copy, money } from "@/shop/copy";
 import { customerDetail, lateDays } from "@/shop/customers";
 import { orderList } from "@/shop/order-list";
 import { readPreferences } from "@/shop/settings/preferences";
+import { handoverState } from "@/shop/handover";
 import { readNote } from "@/shop/staff-note";
 import DeleteUser from "./delete";
 import { Container } from "@radix-ui/themes";
@@ -25,6 +26,7 @@ import getDb from "@/db";
 import { users, customerPrices } from "@/db/schema";
 import { betaMember } from "@/mcp/oauth";
 import UserForm from "./form";
+import Handover from "./handover";
 import Prices from "./prices";
 
 const UserEditPage = async ({
@@ -240,6 +242,13 @@ const UserEditPage = async ({
           </section>
         </div>
         <aside className="grid min-w-0 gap-5">
+          {user.email && session?.user.id && session.user.id !== id && (
+            <Handover
+              id={id}
+              locale={locale}
+              {...await handoverState(db, session.user.id, id)}
+            />
+          )}
           <StaffNote key={"note" + id} subject={{ user: id }} note={note} />
           {studio && (
             <Card title={sk ? "Štúdio" : "Studio"}>

@@ -107,7 +107,10 @@ export const actions = {
     },
   },
   admin: {
-    "app/[locale]/orders/accounting/actions": { exportMonth: "export_month" },
+    "app/[locale]/orders/accounting/actions": {
+      exportMonth: "export_month",
+      markMonthSent: "mark_month_sent",
+    },
     "app/[locale]/orders/[id]/page": {
       recordCancellation: "cancel_order",
       toggleHold: "set_photo_hold",
@@ -130,6 +133,7 @@ export const actions = {
       showProduct: "show_product",
     },
     "app/[locale]/users/actions": {
+      addCustomerAction: "add_customer",
       saveUserAction: "save_user",
       deleteUserAction: "delete_user",
     },
@@ -173,6 +177,7 @@ export const actions = {
       reportPrint: "update_production",
       finishReprintAction: "update_production",
     },
+    "shop/postpone-actions": { postponeProblems: "postpone_problems" },
     "shop/record-materials": { recordMaterials: "record_materials" },
     "shop/refunds/actions": { changeRefund: "refund" },
     "shop/reward-policy": { saveFeedbackPolicy: "save_reward_policy" },
@@ -238,6 +243,15 @@ export const protectedSteps = {
   },
   "studios/order-actions": {
     repeatOrder: "puts own earlier prints into this browser's cart",
+  },
+  "shop/handover-actions": {
+    handOverCart: "gives away the cart in this browser",
+  },
+  "shop/payment-actions": {
+    readBank: "starts the regular bank check early",
+  },
+  "app/[locale]/products/actions": {
+    restoreProductAction: "the editor shows what each version changes",
   },
   "shop/cart/sharing": {
     leaveSharedCartAction: "return from a reminder email",

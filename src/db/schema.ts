@@ -651,6 +651,8 @@ export const bankMovements = sqliteTable(
     reviewed: text(),
     reviewer: text(),
     decision: text(),
+    /** Who sent it, as the bank wrote it. */
+    sender: text(),
   },
   (t) => [
     index("unreviewed_transfers").on(t.reviewed, t.booked),
@@ -865,6 +867,36 @@ export const accountingReports = sqliteTable(
       sql`length(${t.period})=7 AND length(${t.revision})=64 AND json_valid(${t.report}) AND json_extract(${t.report}, '$.period') IS ${t.period}`,
     ),
   ],
+);
+
+/** The version of a month the accountant has received. */
+export const accountingSent = sqliteTable("accountingSent", {
+  period: text().primaryKey(),
+  revision: text().notNull(),
+  sentAt: integer().notNull(),
+  sentBy: text().notNull(),
+});
+
+/** Problems somebody has put off. They come back by themselves. */
+export const postponed = sqliteTable("postponed", {
+  key: text().primaryKey(),
+  until: integer().notNull(),
+  changedBy: text().notNull(),
+});
+
+/** What a product looked like before each change. */
+export const productVersions = sqliteTable(
+  "productVersion",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    value: text().notNull(),
+    changedBy: text().notNull(),
+    changedAt: integer().notNull(),
+  },
+  (t) => [index("version_by_product").on(t.productId, t.id)],
 );
 
 export const invoiceFailures = sqliteTable(

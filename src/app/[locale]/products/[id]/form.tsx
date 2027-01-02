@@ -23,6 +23,8 @@ import { ZodStandardJSONSchemaPayload } from "zod/v4/core";
 import { draftMaterial, readMaterial } from "@/components/material-fields";
 import type { MaterialRule } from "@/shop/materials";
 import Materials, { materialPreview } from "./materials";
+import type { Version } from "@/shop/products/versions";
+import History from "./history";
 import Settings from "./settings";
 import { productSchema } from "@/db/validation";
 
@@ -34,7 +36,13 @@ import {
 import MonacoInput from "@/components/monaco";
 
 export type Tab =
-  "settings" | "basics" | "sizes" | "options" | "materials" | "json";
+  | "settings"
+  | "basics"
+  | "sizes"
+  | "options"
+  | "materials"
+  | "history"
+  | "json";
 
 const ProductForm = ({
   id,
@@ -49,6 +57,7 @@ const ProductForm = ({
   value,
   rules,
   updated,
+  versions,
 }: {
   id: string;
   title: string;
@@ -63,6 +72,7 @@ const ProductForm = ({
   value: string;
   rules: MaterialRule[];
   updated?: string;
+  versions: Version[];
 }) => {
   const t = useTranslations("Products");
   const labels = useTranslations("Settings");
@@ -80,6 +90,7 @@ const ProductForm = ({
           ["sizes", sk ? "Rozmery a ceny" : "Sizes and prices"],
           ["options", sk ? "Možnosti" : "Options"],
           ["materials", materials("tab")],
+          ["history", sk ? "História" : "History"],
           ["json", labels("advanced")],
         ];
   const [tab, setTab] = useState<Tab>(
@@ -283,7 +294,15 @@ const ProductForm = ({
                   </span>
                 </button>
               )}
-              {tab === "materials" && preview ? (
+              {tab === "history" && updated ? (
+                <History
+                  id={id}
+                  updated={updated}
+                  versions={versions}
+                  unsaved={changed}
+                  sk={sk}
+                />
+              ) : tab === "materials" && preview ? (
                 <Materials
                   preview={preview}
                   review={review}

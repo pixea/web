@@ -163,8 +163,9 @@ const remote = {
     "orders/production": "production_queue update_production",
     "orders/dispatch": "dispatch_queue update_dispatch",
     "orders/payments": "payments remind_payment",
-    "orders/accounting": "accounting_month accounting_versions export_month",
-    "orders/attention": "attention resolve_inbound",
+    "orders/accounting":
+      "accounting_month accounting_versions export_month mark_month_sent",
+    "orders/attention": "attention postpone_problems resolve_inbound",
     "orders/messages":
       "message_history support_inbox resolve_support send_message outbox",
     "orders/transfers": "bank_transfer review_transfer link_transfer",
@@ -176,7 +177,7 @@ const remote = {
     products: "manage_products",
     "products/[id]":
       "manage_products save_product product_draft_schema draft_product arrange_products show_product delete_product",
-    users: "users",
+    users: "users add_customer",
     "users/[id]": "users save_user delete_user customer_price",
     materials: "stock_report change_stock",
     "shop-details": "shop_details",
@@ -244,10 +245,19 @@ export const operations = {
     review_transfer: { kind: ["note", "close"] },
     record_payment: { method: ["collection", "transfer"] },
     save_shop_setting: {
-      key: ["hours", "limits", "margin", "payments", "mails", "reward"],
+      key: [
+        "hours",
+        "limits",
+        "margin",
+        "payments",
+        "mails",
+        "replies",
+        "reward",
+      ],
       value: null,
       revision: null,
     },
+    postpone_problems: { keys: null, on: null },
     change_stock: { change: null },
     update_dispatch: {
       operation: ["pack", "unpack", "hand_over", "delivered"],

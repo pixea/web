@@ -20,12 +20,15 @@ import {
   editions,
   monthly,
   saved,
+  savedMonths,
+  sentMonth,
   validPeriod,
   zone,
   type Report,
 } from "@/shop/accounting/month";
 import Download from "./download";
 import Month from "./month";
+import Sent from "./sent";
 
 export default async function Accounting({
   searchParams,
@@ -64,7 +67,12 @@ export default async function Accounting({
   if (!report) notFound();
   const { revision } = report;
   const { totals: t, entries, exceptions, balances } = report.report;
-  const previous = await editions(db, period);
+  const [previous, sent, months] = await Promise.all([
+    editions(db, period),
+    sentMonth(db, period),
+    savedMonths(db),
+  ]);
+  const upToDate = sent?.revision === current.revision;
   const generated =
     previous.find((item) => item.revision === revision)?.generated ??
     report.generated;
@@ -151,19 +159,17 @@ export default async function Accounting({
       ),
     },
     {
-      name: sk ? "Balík stiahnutý" : "Package downloaded",
-      fact: previous.some((item) => item.revision === current.revision)
-        ? sk
-          ? "s najnovšími údajmi"
-          : "with the latest figures"
-        : previous.length
-          ? sk
+      name: sk ? "Odoslané účtovníkovi" : "Sent to the accountant",
+      fact: sent
+        ? upToDate
+          ? fmt(new Date(sent.sentAt).toISOString())
+          : sk
             ? "odvtedy sa údaje zmenili"
             : "the figures have changed since"
-          : sk
-            ? "ešte nie"
-            : "not yet",
-      done: previous.some((item) => item.revision === current.revision),
+        : sk
+          ? "ešte nie"
+          : "not yet",
+      done: upToDate,
     },
   ];
   const next = steps.find(({ done, fix }) => !done && fix);
@@ -259,11 +265,17 @@ export default async function Accounting({
                   </li>
                 ))}
               </ol>
-              {next && (
-                <div className="flex justify-end">
-                  <Action asChild>{next.fix}</Action>
-                </div>
-              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                {next && <Action asChild>{next.fix}</Action>}
+                {ended && (
+                  <Sent
+                    period={period}
+                    revision={revision}
+                    sent={upToDate}
+                    sk={sk}
+                  />
+                )}
+              </div>
             </Card>
           )}
           <Stats
@@ -389,6 +401,40 @@ export default async function Accounting({
             ? "V tomto mesiaci nie sú žiadne záznamy."
             : "No records for this month."}
         </p>
+      )}
+      {months.length > 0 && (
+        <Card className="mt-5" title={sk ? "Uložené mesiace" : "Saved months"}>
+          <ul>
+            {months.map((item) => (
+              <li
+                key={item.period}
+                className="flex min-h-12 flex-wrap items-center justify-between gap-x-5 border-t border-[var(--line)] py-2"
+              >
+                <Link
+                  prefetch={false}
+                  className="text-link font-semibold"
+                  href={url(item.period)}
+                >
+                  {new Intl.DateTimeFormat(locale, {
+                    month: "long",
+                    year: "numeric",
+                    timeZone: zone,
+                  }).format(
+                    DateTime.fromISO(item.period + "-01", { zone }).toJSDate(),
+                  )}
+                </Link>
+                <span className="text-[0.9375rem] text-[var(--muted)]">
+                  {item.sentAt
+                    ? (sk ? "účtovník má od " : "sent ") +
+                      fmt(new Date(item.sentAt).toISOString())
+                    : sk
+                      ? "účtovník ešte nemá"
+                      : "not sent yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
       {previous.length > 0 && (
         <details className="mt-5">

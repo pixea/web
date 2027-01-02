@@ -138,6 +138,22 @@ export type AttentionItem = {
   orderId?: string;
   detail?: string;
 };
+/** The same problem keeps its key. Once something new happens to it, its time
+ *  changes and it shows up again. */
+export const attentionKey = (
+  item: Pick<AttentionItem, "reason" | "orderId" | "reference" | "since">,
+) => [item.reason, item.orderId ?? item.reference, item.since].join("|");
+
+/** When the shop opens after today. */
+export function nextOpening(now: number, calendar = usualHours) {
+  const midnight = DateTime.fromMillis(now, { zone })
+    .plus({ days: 1 })
+    .startOf("day")
+    .toMillis();
+  const { open, change } = workingHours(midnight, calendar);
+  return open ? midnight : change;
+}
+
 export type Sources = Record<
   | "orders"
   | "mail"

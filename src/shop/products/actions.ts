@@ -20,6 +20,7 @@ import { rulesSchema, validRules } from "@/shop/materials";
 import { arrange } from "./order";
 import { blocking, productGaps, type Gap } from "./prices";
 import { parseProduct } from "./validation";
+import { keepVersion, versionValue } from "./versions";
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 
@@ -55,12 +56,20 @@ export const saveProduct = async (_prevState: unknown, formData: FormData) => {
         formData.get("settingsOnly") === "true"
           ? { size, configuration }
           : result.product;
-      const saved = await db
+      const before = await db.query.products.findFirst({
+        where: and(eq(products.id, id), eq(products.updated, updated)),
+      });
+      if (!before) return error("stale");
+      const save = db
         .update(products)
         .set({ ...changes, materialRules })
         .where(and(eq(products.id, id), eq(products.updated, updated)))
-        .returning({ updated: products.updated });
-      if (!saved.length) return error("stale");
+        .toSQL();
+      const [, saved] = await db.$client.batch([
+        keepVersion(db.$client, before, session!.user.id!),
+        db.$client.prepare(save.sql).bind(...save.params),
+      ]);
+      if (!saved.meta.changes) return error("stale");
       revalidatePath("/[locale]", "layout");
       return success();
     }
@@ -280,4 +289,43 @@ export async function showProduct(
     .returning({ id: products.id });
   revalidatePath("/[locale]", "layout");
   return saved.length ? "saved" : "stale";
+}
+
+/** Brings back an earlier version. Whether customers see it does not change,
+ *  and the version it replaces stays in the history. */
+export async function restoreProduct(
+  id: string,
+  version: number,
+  updated: string,
+) {
+  if (
+    !can((await auth())?.user, "backOffice") ||
+    typeof id !== "string" ||
+    typeof updated !== "string" ||
+    !Number.isSafeInteger(version)
+  )
+    return false;
+  const db = getDb();
+  const [value, current] = await Promise.all([
+    versionValue(db.$client, id, version),
+    db.query.products.findFirst({
+      where: eq(products.id, id),
+      columns: { status: true },
+    }),
+  ]);
+  if (!value || !current) return false;
+  const { materialRules, image, ...rest } = value;
+  const form = new FormData();
+  form.set("id", id);
+  form.set("updated", updated);
+  form.set(
+    "values",
+    JSON.stringify({
+      ...rest,
+      image: image ?? undefined,
+      status: current.status,
+    }),
+  );
+  form.set("materialRules", JSON.stringify(materialRules ?? []));
+  return (await saveProduct(undefined, form)).result === "success";
 }

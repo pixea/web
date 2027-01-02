@@ -8,6 +8,8 @@ import { useToast } from "@/components/toast/toast";
 import type { Locales } from "@/i18n/locales";
 import { update } from "@/shop/production";
 import type { Status } from "@/shop/sequence";
+import type { Preferences } from "@/shop/settings/preferences";
+import ReadyAnswers from "./ready-answers";
 
 const key = (id: string) => "pixea.draft." + id;
 const changed = "pixea-draft";
@@ -64,6 +66,8 @@ export default function MessageForm({
   latest,
   email,
   sends,
+  answers,
+  language,
   locale,
 }: {
   id: string;
@@ -72,6 +76,8 @@ export default function MessageForm({
   latest: string | null;
   email: string;
   sends: boolean;
+  answers: Preferences["replies"];
+  language: Locales;
   locale: Locales;
 }) {
   const sk = locale === "sk";
@@ -118,6 +124,16 @@ export default function MessageForm({
         });
       }}
     >
+      <ReadyAnswers
+        answers={answers}
+        language={language}
+        text={text}
+        onText={(next) => {
+          setTyped(next);
+          write(id, next);
+        }}
+        sk={sk}
+      />
       <label className="grid gap-1.5 text-sm font-medium">
         <FieldLabel required>
           {sk ? "Správa pre zákazníka" : "Message to customer"}

@@ -13,6 +13,7 @@ import {
   quietDays,
   type Group,
 } from "@/shop/customers";
+import AddCustomer from "./add";
 import UsersTable from "./table";
 
 export default async function UsersPage({
@@ -56,6 +57,7 @@ export default async function UsersPage({
             {sk ? "Exportovať" : "Export"}
           </a>
         </Action>
+        <AddCustomer sk={sk} />
       </PageHeading>
       <nav aria-label={sk ? "Skupiny" : "Groups"} className="tabs mt-4">
         {groups.map((value) => (

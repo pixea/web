@@ -12,6 +12,7 @@ import {
   markHandled,
   replyMetadata,
 } from "@/shop/support-mail";
+import { readPreferences } from "@/shop/settings/preferences";
 import { queuedMail } from "@/shop/outbox";
 import PendingMail from "../[id]/pending-mail";
 import Timeline from "../timeline";
@@ -73,6 +74,7 @@ export async function Thread({ locale, id }: { locale: Locales; id: string }) {
           id={last.id}
           email={reply.contact}
           subject={reply.subject}
+          answers={(await readPreferences(db)).replies}
         >
           {resolveButton}
         </Compose>

@@ -7,6 +7,7 @@ import {
   remindDays,
   reminderFor,
   sameAmount,
+  samePerson,
 } from "../src/shop/payments.ts";
 
 test("payments list what is owed and remind nobody twice", async (t) => {
@@ -54,7 +55,24 @@ test("payments list what is owed and remind nobody twice", async (t) => {
   );
   assert.deepEqual(all.owed, { orders: 3, cents: 400 });
   assert.equal(all.recent.length, 4);
-  assert.deepEqual(await sameAmount(db, 100), ["1"]);
+  assert.deepEqual(await sameAmount(db, 100), {
+    references: ["1"],
+    named: null,
+  });
+  await add("6", 100, "transfer");
+  await db
+    .prepare(
+      `UPDATE "order" SET snapshot=json_set(snapshot,'$.checkout.recipient','Ján Kováč') WHERE id='6'`,
+    )
+    .run();
+  assert.deepEqual(await sameAmount(db, 100, "KOVAC JAN"), {
+    references: ["1", "6"],
+    named: "6",
+  });
+  assert.ok(samePerson("Kováč, Ján Ing.", "Jan Kovac"));
+  assert.ok(!samePerson("Kováč", "Ján Kováč"));
+  assert.ok(!samePerson("Anna Kováčová", "Ján Kováč"));
+  assert.ok(!samePerson(null, ""));
   assert.ok(isLate("2026-06-20T00:00:00Z", now));
 
   const first = await reminderFor(db, "1", now);

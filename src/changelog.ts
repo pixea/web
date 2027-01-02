@@ -27,6 +27,72 @@ export type Release = { version: string; date: string; changes: Change[] };
 
 export const releases: readonly Release[] = [
   {
+    version: "0.20.0",
+    date: "2027-01-02",
+    changes: [
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Problém môžete odložiť do zajtra. Ráno sa vráti medzi ostatné.",
+        en: "A problem can be put off until tomorrow. It comes back in the morning.",
+      },
+      {
+        area: "orders",
+        kind: "new",
+        sk: "Často používané filtre objednávok si uložíte ako pohľad.",
+        en: "Save order filters you use often as a view.",
+      },
+      {
+        area: "messages",
+        kind: "new",
+        sk: "V Nastaveniach si pripravíte odpovede a pri písaní správy ich vložíte jedným výberom.",
+        en: "Prepare answers in Settings and insert them while writing a message.",
+      },
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Pri platbe vidíte meno odosielateľa. Ak sedí suma aj meno, navrhneme správnu objednávku.",
+        en: "Payments show the sender’s name. When the amount and the name fit, the right order is suggested.",
+      },
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Nové pohyby z banky načítate hneď tlačidlom.",
+        en: "Read new bank movements right away with a button.",
+      },
+      {
+        area: "finance",
+        kind: "new",
+        sk: "Hotový mesiac sa pre účtovníctvo uloží sám. Označíte, ktorú verziu už účtovník má.",
+        en: "A finished month is saved for accounting by itself. Mark which version the accountant has.",
+      },
+      {
+        area: "users",
+        kind: "new",
+        sk: "Zákazníka môžete pridať ručne a odovzdať mu košík, ktorý ste mu pripravili.",
+        en: "Add a customer by hand and hand over a cart you prepared for them.",
+      },
+      {
+        area: "products",
+        kind: "new",
+        sk: "Produkt má históriu zmien a predošlú verziu viete obnoviť.",
+        en: "Products have a history and you can restore an earlier version.",
+      },
+      {
+        area: "products",
+        kind: "improved",
+        sk: "Pri produkte vidíte, v koľkých nedokončených košíkoch čaká.",
+        en: "Each product shows how many unfinished carts it waits in.",
+      },
+      {
+        area: "app",
+        kind: "improved",
+        sk: "Prehľad ukazuje objednávky za posledných 7 dní po dňoch.",
+        en: "The dashboard shows the last 7 days of orders day by day.",
+      },
+    ],
+  },
+  {
     version: "0.19.0",
     date: "2027-01-02",
     changes: [

@@ -20,6 +20,7 @@ import { reason } from "@/shop/transfer-reason";
 import { bankMovements } from "@/db/schema";
 import { inArray } from "drizzle-orm";
 import Assign from "./assign";
+import ReadBank from "./read-bank";
 import Remind from "./remind";
 
 const clock = () => Date.now();
@@ -45,16 +46,18 @@ export default async function Payments() {
     assign.map(async (movement) => {
       const same =
         movement.reason === "unknown" && movement.currency === "EUR"
-          ? await sameAmount(db.$client, movement.cents)
-          : [];
+          ? await sameAmount(db.$client, movement.cents, movement.sender)
+          : { references: [], named: null };
+      const fit =
+        same.references.length === 1 ? same.references[0] : same.named;
       const record = decisions.find(({ id }) => id === movement.id);
       return {
         ...movement,
         same,
         version: record ? history(record).length : 0,
+        byName: !!same.named,
         // Only one order fits, and the bank rules agree with it.
-        target:
-          same.length === 1 ? await findOrder(movement.id, same[0]) : null,
+        target: fit ? await findOrder(movement.id, fit) : null,
       };
     }),
   );
@@ -93,7 +96,9 @@ export default async function Payments() {
             "The bank account isn’t being read yet."
           )
         }
-      />
+      >
+        {synced && <ReadBank sk={sk} />}
+      </PageHeading>
       <div className="my-5 grid gap-5">
         {tasks.length > 0 && (
           <Card
@@ -124,17 +129,22 @@ export default async function Payments() {
                         : sk
                           ? "bez variabilného symbolu"
                           : "no payment reference"}
+                      {item.sender && (sk ? ", od " : ", from ") + item.sender}
                     </p>
                     <p className="text-[0.9375rem]">
-                      {item.target
+                      {item.target && item.byName
                         ? sk
-                          ? `Rovnakú sumu čaká iba objednávka ${item.target.reference}, ${item.target.email}.`
-                          : `Only order ${item.target.reference} waits for this amount, ${item.target.email}.`
-                        : item.same.length > 1
+                          ? `Suma aj meno sedia s objednávkou ${item.target.reference}, ${item.target.email}.`
+                          : `The amount and the name fit order ${item.target.reference}, ${item.target.email}.`
+                        : item.target
                           ? sk
-                            ? "Rovnakú sumu čaká viac objednávok."
-                            : "Several orders wait for this amount."
-                          : reason(item.reason, sk)}
+                            ? `Rovnakú sumu čaká iba objednávka ${item.target.reference}, ${item.target.email}.`
+                            : `Only order ${item.target.reference} waits for this amount, ${item.target.email}.`
+                          : item.same.references.length > 1
+                            ? sk
+                              ? "Rovnakú sumu čaká viac objednávok."
+                              : "Several orders wait for this amount."
+                            : reason(item.reason, sk)}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-3">
@@ -282,6 +292,11 @@ export default async function Payments() {
                       : sk
                         ? "Bez objednávky"
                         : "No order"}
+                    {item.sender && (
+                      <span className="block text-[0.9375rem] text-[var(--muted)] [overflow-wrap:anywhere]">
+                        {item.sender}
+                      </span>
+                    )}
                     {item.reason !== "matched" && (
                       <span className="ml-3 text-[0.9375rem] text-[var(--muted)]">
                         {item.reason === "refund"

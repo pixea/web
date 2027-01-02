@@ -23,6 +23,7 @@ import { overview } from "@/shop/overview";
 import { inboxEnabled } from "@/shop/support-mail";
 import { tickets } from "@/shop/tickets";
 import WorkingHours from "../orders/hours";
+import Revenue from "./revenue";
 import { TicketRow } from "../orders/messages/ticket-row";
 
 const shown = 5;
@@ -127,16 +128,13 @@ export default async function DashboardPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[0.9375rem] text-[var(--muted)]">
-        {sk ? "Nové objednávky" : "New orders"} · {sk ? "dnes" : "today"}{" "}
-        <strong className="font-semibold text-[var(--ink)]">
-          {summary.today.count} ({money(summary.today.cents, locale)})
-        </strong>{" "}
-        · {sk ? "za 7 dní" : "last 7 days"}{" "}
-        <strong className="font-semibold text-[var(--ink)]">
-          {summary.week.count} ({money(summary.week.cents, locale)})
-        </strong>
-      </p>
+      <Revenue
+        days={summary.days}
+        before={summary.before}
+        count={summary.week.count}
+        today={summary.today}
+        locale={locale}
+      />
 
       <div className="my-6 grid items-start gap-5 lg:grid-cols-2">
         <div className="grid min-w-0 gap-5">

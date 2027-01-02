@@ -20,6 +20,7 @@ const statement = z
           booked: z.iso.datetime(),
           dayEnd: z.iso.datetime().optional(),
           ambiguous: z.boolean().optional(),
+          sender: z.string().max(140).nullish(),
         }),
       )
       .max(30),
@@ -31,7 +32,7 @@ export async function importBooked(db: D1Database, input: unknown) {
   const position =
     "coalesce((SELECT cursor FROM bankSync WHERE source=?),'')=?";
   const insert =
-    db.prepare(`INSERT INTO bankMovement(id,source,booked,reference,cents,currency,orderId,reason,invoiceEvent)
+    db.prepare(`INSERT INTO bankMovement(id,source,booked,reference,cents,currency,orderId,reason,invoiceEvent,sender)
     SELECT m.id,m.source,m.booked,m.reference,m.cents,m.currency,o.id,
     CASE
       WHEN m.cents<=0 THEN 'reversal'
@@ -46,8 +47,8 @@ export async function importBooked(db: D1Database, input: unknown) {
       WHEN m.cents>o.total THEN 'excess'
       WHEN m.ambiguous OR EXISTS (SELECT 1 FROM bankMovement p WHERE p.orderId=o.id AND p.reviewed IS NULL) THEN 'ambiguous'
       ELSE 'matched'
-    END,NULL
-    FROM (SELECT ? id,? source,? booked,? reference,? cents,? currency,? through,? ambiguous,? iban) m
+    END,NULL,m.sender
+    FROM (SELECT ? id,? source,? booked,? reference,? cents,? currency,? through,? ambiguous,? iban,? sender) m
     LEFT JOIN "order" o ON o.reference=m.reference
     WHERE ${position} ON CONFLICT(id) DO NOTHING`);
   const queries = [];
@@ -67,6 +68,7 @@ export async function importBooked(db: D1Database, input: unknown) {
         entry.dayEnd ?? entry.booked,
         entry.ambiguous ? 1 : 0,
         page.iban ?? null,
+        entry.sender ?? null,
         page.source,
         page.after,
       ),

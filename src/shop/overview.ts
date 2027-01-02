@@ -16,7 +16,8 @@ export async function overview(db: D1Database, now = Date.now()) {
     `SELECT count(*) count,coalesce(sum(total),0) cents FROM "order"
     WHERE created>=? AND cancelledAt IS NULL AND ${accepted}`,
   );
-  const [counts, day, week, latest] = await db.batch([
+  const from = today.minus({ days: 13 });
+  const [counts, day, week, latest, recent] = await db.batch([
     db
       .prepare(
         `SELECT status,count(*) count FROM "order"
@@ -30,8 +31,30 @@ export async function overview(db: D1Database, now = Date.now()) {
       `SELECT id,reference,created,total,status,cancelledAt FROM "order"
       WHERE ${accepted} ORDER BY created DESC,id DESC LIMIT 8`,
     ),
+    db
+      .prepare(
+        `SELECT created,total FROM "order" WHERE created>=? AND cancelledAt IS NULL AND ${accepted}`,
+      )
+      .bind(iso(from)),
   ]);
+  // Days are counted in local time, so clock changes don't move an order.
+  const days = Array.from({ length: 14 }, (_, i) => ({
+    date: from.plus({ days: i }).toISODate()!,
+    cents: 0,
+  }));
+  for (const { created, total } of recent.results as {
+    created: string;
+    total: number;
+  }[]) {
+    const date = DateTime.fromISO(created, {
+      zone: "Europe/Bratislava",
+    }).toISODate();
+    const entry = days.find((item) => item.date === date);
+    if (entry) entry.cents += total;
+  }
   return {
+    days: days.slice(7),
+    before: days.slice(0, 7).reduce((sum, { cents }) => sum + cents, 0),
     stages: Object.fromEntries(
       (counts.results as { status: Status; count: number }[]).map(
         ({ status, count }) => [status, count],

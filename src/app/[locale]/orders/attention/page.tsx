@@ -1,5 +1,6 @@
 import { can } from "@/lib/acl";
-import { Action, PageHeading } from "@/components/workspace-ui";
+import { Action, Card, PageHeading } from "@/components/workspace-ui";
+import { DateTime } from "luxon";
 import { ArrowRightIcon, ClockIcon } from "@heroicons/react/24/outline";
 import { Container } from "@radix-ui/themes";
 import { getLocale } from "next-intl/server";
@@ -9,7 +10,9 @@ import { Link } from "@/i18n/navigation";
 import type { Locales } from "@/i18n/locales";
 import { copy } from "@/shop/copy";
 import {
+  attentionKey,
   groupAttention,
+  nextOpening,
   receiptHours,
   type Stage,
   workingHours,
@@ -18,9 +21,12 @@ import { staff } from "@/shop/staff-labels";
 import { attentionLabels, elapsed } from "@/shop/attention-labels";
 import { LiveRefresh } from "@/components/live-refresh";
 import WorkingHours from "../hours";
+import Postpone from "./postpone";
 import { checks } from "@/shop/attention-checks";
 
 import { resolveInbound as resolve } from "@/shop/messages";
+
+const zone = "Europe/Bratislava";
 
 const pageSize = 40;
 async function resolveInbound(reference: string) {
@@ -39,7 +45,7 @@ export default async function AttentionPage({
   const sk = locale === "sk";
   const view = staff[locale];
   const query = await searchParams;
-  const { now, sources, limits, calendar } = await checks(locale);
+  const { now, sources, postponed, limits, calendar } = await checks(locale);
   const clock = (minutes: number) =>
     Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
   const labels = attentionLabels(sk);
@@ -67,6 +73,13 @@ export default async function AttentionPage({
   const reason =
     query.reason && Object.hasOwn(labels, query.reason) ? query.reason : "";
   const hours = periods.find((item) => item === Number(query.hours)) ?? 0;
+  const opening = DateTime.fromMillis(nextOpening(now, calendar), { zone });
+  const day = opening.hasSame(
+    DateTime.fromMillis(now, { zone }).plus({ days: 1 }),
+    "day",
+  )
+    ? 0
+    : opening.weekday;
   const groups = groupAttention(sources, reason, hours, now, calendar);
   const pages = Math.max(1, Math.ceil(groups.length / pageSize));
   const page = Math.min(
@@ -197,6 +210,12 @@ export default async function AttentionPage({
                         )}
                       </div>
                     ))}
+                    <Postpone
+                      keys={items.map(attentionKey)}
+                      name={first.reference}
+                      day={day}
+                      sk={sk}
+                    />
                   </div>
                 </li>
               );
@@ -226,6 +245,33 @@ export default async function AttentionPage({
             </Link>
           )}
         </nav>
+      )}
+      {postponed.length > 0 && (
+        <Card className="mt-5" tone="quiet" title={sk ? "Odložené" : "Put off"}>
+          <ul>
+            {postponed.map((item) => (
+              <li
+                key={attentionKey(item)}
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] py-3"
+              >
+                <div className="min-w-0 flex-1 basis-52">
+                  <strong className="font-semibold">
+                    {item.reference} · {labels[item.reason][0]}
+                  </strong>
+                  <span className="block text-[0.9375rem] text-[var(--muted)]">
+                    {(sk ? "Vráti sa " : "Back on ") +
+                      format.format(new Date(item.until))}
+                  </span>
+                </div>
+                <Postpone
+                  keys={[attentionKey(item)]}
+                  name={item.reference}
+                  sk={sk}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
       {(limits || sources.verteco) && (
         <details className="mt-6 text-sm text-gray-11">

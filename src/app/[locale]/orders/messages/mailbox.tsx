@@ -10,6 +10,8 @@ import type { Match } from "@/shop/order-lookup";
 import OrderSearch, { SearchBox, type Recipient } from "../search";
 import { history, send } from "@/shop/messages";
 import { useToast } from "@/components/toast/toast";
+import type { Preferences } from "@/shop/settings/preferences";
+import ReadyAnswers from "../ready-answers";
 
 type Reply = { id: string; email: string; subject: string };
 type Props = {
@@ -22,6 +24,7 @@ type Props = {
   items: Awaited<ReturnType<typeof history>>;
   matches: Match[];
   preview: boolean;
+  answers: Preferences["replies"];
   children: ReactNode;
 };
 
@@ -35,6 +38,7 @@ export default function Mailbox({
   reply,
   write,
   to,
+  answers,
 }: Props) {
   const sk = locale === "sk";
   const { show } = useToast();
@@ -205,6 +209,13 @@ export default function Mailbox({
                     </select>
                   </label>
                 </div>
+                <ReadyAnswers
+                  answers={answers}
+                  language={target.locale}
+                  text={body}
+                  onText={setBody}
+                  sk={sk}
+                />
                 <label className="grid gap-1.5 text-sm font-medium">
                   <FieldLabel required>{sk ? "Správa" : "Message"}</FieldLabel>
                   <TextArea
@@ -406,9 +417,10 @@ export default function Mailbox({
 
 export function Compose({
   locale,
+  answers,
   children,
   ...reply
-}: Reply & { locale: Locales; children: ReactNode }) {
+}: Reply & Pick<Props, "locale" | "answers" | "children">) {
   return (
     <Mailbox
       key={reply.id}
@@ -418,6 +430,7 @@ export function Compose({
       items={[]}
       preview={false}
       reply={reply}
+      answers={answers}
     >
       {children}
     </Mailbox>
