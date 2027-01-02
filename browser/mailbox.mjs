@@ -169,11 +169,13 @@ for (const locale of ["sk", "en"]) {
       assert.equal(await page.locator("main ol a").count(), 1);
       await page.locator("main ol a").click();
       await page.waitForURL(origin + staff + "/today");
+      // The order page shows its own messages. The inbox has the same thread.
       await page
         .locator("main")
-        .getByRole("link", { name: sk ? "Správy" : "Messages", exact: true })
-        .click();
-      await page.waitForURL(origin + route + "?ticket=today");
+        .getByRole("heading", { name: sk ? "Správy" : "Messages" })
+        .first()
+        .waitFor();
+      await page.goto(route + "?ticket=today");
       await page
         .getByRole("heading", { name: "#" + reference })
         .first()
