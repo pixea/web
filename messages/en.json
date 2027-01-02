@@ -403,7 +403,7 @@
       "check": "Check that the app, account and server match your choices before allowing access. Add each server separately.",
       "live": "This is the live shop.",
       "dev": "This is the test shop.",
-      "renewal": "The app can renew access automatically in the background. The connection expires after {days} days without renewal. You can revoke it at any time.",
+      "renewal": "The app can renew access automatically in the background. The connection expires after {days} days without renewal. Reconnect in the app every {review} days to confirm access. You can revoke it at any time.",
       "manage": "Manage connected apps"
     },
     "emails": "Emails from us",

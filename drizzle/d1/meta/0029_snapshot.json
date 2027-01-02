@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "184f5d49-e23e-4cc1-9af4-cb8f3b8e07ca",
-  "prevId": "353fa08a-0626-459b-b684-ee783ac0b714",
+  "id": "353fa08a-0626-459b-b684-ee783ac0b714",
+  "prevId": "d0497bbf-10b7-49dc-981f-277394c82da3",
   "tables": {
     "account": {
       "name": "account",
@@ -1951,6 +1951,13 @@
     "mcpGrant": {
       "name": "mcpGrant",
       "columns": {
+        "mfaMethod": {
+          "name": "mfaMethod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "id": {
           "name": "id",
           "type": "text",
@@ -2208,8 +2215,60 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "misprint": {
-      "name": "misprint",
+    "mfaChallenge": {
+      "name": "mfaChallenge",
+      "columns": {
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires": {
+          "name": "expires",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mfaChallenge_token_session_sessionToken_fk": {
+          "name": "mfaChallenge_token_session_sessionToken_fk",
+          "tableFrom": "mfaChallenge",
+          "tableTo": "session",
+          "columnsFrom": [
+            "token"
+          ],
+          "columnsTo": [
+            "sessionToken"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "mfaFactor": {
+      "name": "mfaFactor",
       "columns": {
         "id": {
           "name": "id",
@@ -2218,73 +2277,144 @@
           "notNull": true,
           "autoincrement": false
         },
-        "orderId": {
-          "name": "orderId",
+        "userId": {
+          "name": "userId",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "itemId": {
-          "name": "itemId",
+        "kind": {
+          "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "photo": {
-          "name": "photo",
+        "value": {
+          "name": "value",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
-        "copies": {
-          "name": "copies",
+        "counter": {
+          "name": "counter",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created": {
+          "name": "created",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created": {
-          "name": "created",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "finished": {
-          "name": "finished",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
-        "misprints_by_finished": {
-          "name": "misprints_by_finished",
+        "mfaFactor_owner": {
+          "name": "mfaFactor_owner",
           "columns": [
-            "finished",
-            "orderId"
+            "userId"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "misprint_orderId_order_id_fk": {
-          "name": "misprint_orderId_order_id_fk",
-          "tableFrom": "misprint",
-          "tableTo": "order",
+        "mfaFactor_userId_user_id_fk": {
+          "name": "mfaFactor_userId_user_id_fk",
+          "tableFrom": "mfaFactor",
+          "tableTo": "user",
           "columnsFrom": [
-            "orderId"
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "mfaLimit": {
+      "name": "mfaLimit",
+      "columns": {
+        "bucket": {
+          "name": "bucket",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires": {
+          "name": "expires",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "mfaLimit_expiry": {
+          "name": "mfaLimit_expiry",
+          "columns": [
+            "expires"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "mfaRecovery": {
+      "name": "mfaRecovery",
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "userId": {
+          "name": "userId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "mfaRecovery_owner": {
+          "name": "mfaRecovery_owner",
+          "columns": [
+            "userId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "mfaRecovery_userId_user_id_fk": {
+          "name": "mfaRecovery_userId_user_id_fk",
+          "tableFrom": "mfaRecovery",
+          "tableTo": "user",
+          "columnsFrom": [
+            "userId"
           ],
           "columnsTo": [
             "id"
@@ -3246,74 +3376,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "printJob": {
-      "name": "printJob",
-      "columns": {
-        "orderId": {
-          "name": "orderId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "itemId": {
-          "name": "itemId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "started": {
-          "name": "started",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "finished": {
-          "name": "finished",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "print_jobs_by_finished": {
-          "name": "print_jobs_by_finished",
-          "columns": [
-            "finished"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "printJob_orderId_order_id_fk": {
-          "name": "printJob_orderId_order_id_fk",
-          "tableFrom": "printJob",
-          "tableTo": "order",
-          "columnsFrom": [
-            "orderId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "printJob_orderId_itemId_pk": {
-          "columns": [
-            "orderId",
-            "itemId"
-          ],
-          "name": "printJob_orderId_itemId_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "product": {
       "name": "product",
       "columns": {
@@ -3681,6 +3743,27 @@
     "session": {
       "name": "session",
       "columns": {
+        "signedInAt": {
+          "name": "signedInAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mfaAt": {
+          "name": "mfaAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mfaMethod": {
+          "name": "mfaMethod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "sessionToken": {
           "name": "sessionToken",
           "type": "text",

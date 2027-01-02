@@ -18,17 +18,19 @@ The connection page requires a valid signed Cloudflare Access assertion for the 
 
 ### Connection lifetime on dev and production
 
-Access tokens last 15 minutes. A successful refresh replaces both tokens and restarts the full window below. Store the new pair together. Reusing the previous refresh token fails. Tool calls alone do not extend the deadline.
+Access tokens last up to 15 minutes. A successful refresh replaces both tokens and resets the idle timeout. Save the new pair together. Tool calls alone do not extend the connection. Background renewal keeps working until the review date, measured from the original browser approval.
 
-| Connection | Expires after the last successful token exchange |
-| --- | --- |
-| Customer | 180 days |
-| Studio | 90 days |
-| Admin | 30 days |
+| Connection | Idle timeout | Reconnect after approval |
+| --- | ---: | ---: |
+| Customer | 180 days | 365 days |
+| Studio | 90 days | 180 days |
+| Admin | 30 days | 90 days |
+
+Open **My account → MCP → Manage connections** to see both deadlines. Pixea shows a reminder in Connected apps during the last seven days before review. Reconnect in the client’s settings, check the account and permissions in Pixea and approve again. For example, an Admin renewal on day 25 normally extends access to day 55. A renewal on day 85 only extends access to day 90.
 
 A client may renew in the background. The OAuth authorization server advertises `offline_access` and returns it in the granted scopes when requested. Clients such as Gemini can also refresh when they only requested the audience scope. Protected resource metadata, bearer challenges and tool declarations only use `pixea.customer`, `pixea.studio` or `pixea.admin`.
 
-Pixea checks identity, role and production beta membership again on renewal. After revocation or expiry, connect again in the client. Connections approved before this change keep their original deadline (24 hours on production, seven days on dev). Reconnect once to accept automatic renewal.
+Pixea checks identity, role and production beta membership again on renewal. After revocation or expiry, connect again in the client. Existing renewable connections use their original approval date. Older fixed-term connections keep the deadline they were given (24 hours on production, seven days on dev).
 
 ### Managing invitations
 

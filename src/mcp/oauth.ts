@@ -7,7 +7,8 @@ import getDb from "@/db";
 import { mcpMember } from "@/db/permissions";
 import { users } from "@/db/schema";
 import { photographerProfile } from "@/studios/gallery-list";
-import { idleDays, servers } from "./identity";
+import { servers } from "./identity";
+import { activeUntil, exchangeDeadline } from "./lifetime";
 
 export type Audience = keyof typeof servers;
 export const valid = (s: string): s is Audience => Object.hasOwn(servers, s);
@@ -132,10 +133,6 @@ function requestedScopes(params: URLSearchParams, server: Audience) {
   return scopes;
 }
 
-// Earlier grants used plain base64url IDs and promised a fixed deadline.
-// Version the opaque ID at consent, preserving all 256 random bits.
-export const renewable = (grant: Grant) => grant.id.startsWith("v2.");
-
 export function authorization(url: URL, server: Audience) {
   const q = url.searchParams;
   const issuer = url.origin + "/mcp/" + server;
@@ -220,7 +217,7 @@ export async function allowed(server: Audience, user?: Session["user"]) {
 }
 export async function identity(grant: Grant) {
   // Stored grants for retired audiences must never authorize a browser action.
-  if (!valid(grant.server) || grant.expires <= Date.now()) return;
+  if (!valid(grant.server) || !(activeUntil(grant) > Date.now())) return;
   const id = grant.principal.slice(2);
   if (grant.principal.startsWith("g:")) {
     if (grant.server === "customer" && grant.identity === sign(id))
@@ -252,7 +249,7 @@ export async function identity(grant: Grant) {
     return;
   const roles = assignedRoles(user.roles);
   const session: Session = {
-    expires: new Date(grant.expires).toISOString(),
+    expires: new Date(activeUntil(grant)).toISOString(),
     user: {
       ...user,
       verified: true,
@@ -363,11 +360,13 @@ export async function exchange(
     return json({ error: "invalid_scope" }, 400);
 
   const now = Date.now();
-  const expires = renewable(grant)
-    ? now + idleDays[server] * 86400000
-    : code
-      ? grant.created + (liveMcp(origin, process.env) ? 86400000 : 604800000)
-      : grant.expires;
+  const expires = exchangeDeadline(
+    grant,
+    now,
+    code,
+    liveMcp(origin, process.env),
+  );
+  if (expires === undefined) return bad();
   const expires_in = Math.min(900, Math.floor((expires - now) / 1000));
   if (expires_in < 1) return bad();
   const access_token = random(),

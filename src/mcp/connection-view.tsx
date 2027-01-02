@@ -1,6 +1,7 @@
 import { fonts, logos, shape, themes } from "@pixea/brand";
-import { idleDays, servers } from "./identity";
-import { headers, renewable, type Audience, type Grant } from "./oauth";
+import { idleDays, reviewDays, servers } from "./identity";
+import { activeUntil, reviewAt } from "./lifetime";
+import { headers, type Audience, type Grant } from "./oauth";
 export const escape = (s: string) =>
   s
     .replaceAll("&", "&amp;")
@@ -220,7 +221,7 @@ export function consentPage(
   callback: string,
   sk: boolean,
 ) {
-  const duration = idleDays[server] + (sk ? " dní" : " days");
+  const unit = sk ? " dní" : " days";
   const account = email
     ? escape(email)
     : sk
@@ -231,9 +232,10 @@ export function consentPage(
     `<dl class="facts">
       <div><dt>${sk ? "Účet Pixea" : "Pixea account"}</dt><dd>${account}</dd></div>
       <div><dt>${sk ? "Aplikácia" : "App"}</dt><dd>${appName(callback)}</dd></div>
-      <div><dt>${sk ? "Platnosť bez obnovy" : "Valid without renewal for"}</dt><dd>${duration}</dd></div>
+      <div><dt>${sk ? "Platnosť bez obnovy" : "Valid without renewal for"}</dt><dd>${idleDays[server] + unit}</dd></div>
+      <div><dt>${sk ? "Nový súhlas po" : "Reconnect after"}</dt><dd>${reviewDays[server] + unit}</dd></div>
     </dl>
-    <p>${sk ? "Aplikácia môže prístup obnovovať automaticky aj na pozadí. Každou obnovou začne lehota plynúť odznova. Prepojenie môžete kedykoľvek zrušiť." : "The app can renew access automatically in the background. Each renewal restarts this period. You can revoke access at any time."}</p>
+    <p>${sk ? "Aplikácia môže prístup obnovovať automaticky aj na pozadí. Obnovou sa predĺži platnosť, dátum nového súhlasu sa však nemení. Prístup môžete kedykoľvek zrušiť." : "The app can renew access automatically in the background. Each renewal restarts the idle period. The date you need to reconnect stays the same. You can revoke access at any time."}</p>
     <h2>${sk ? "Čo bude môcť aplikácia robiť" : "What the app can do"}</h2>
     <ul>${scopes[sk ? "sk" : "en"][server].map((s) => "<li>" + s + "</li>").join("")}</ul>
     <p>${sk ? "Prístup povoľte iba vtedy, ak ste prepojenie začali vy. Citlivé zmeny potvrdíte samostatne v Pixea." : "Only allow access if you started this connection. You’ll review sensitive changes separately in Pixea."}</p>
@@ -242,6 +244,26 @@ export function consentPage(
     200,
     sk,
   );
+}
+
+function deadlineText(grant: Grant, sk: boolean) {
+  const date = (time: number) =>
+    new Date(time).toLocaleString(sk ? "sk-SK" : "en-GB", {
+      timeZone: "Europe/Bratislava",
+      timeZoneName: "short",
+    });
+  const review = reviewAt(grant);
+  if (review === undefined)
+    return `<p>${sk ? "Platí do" : "Expires"} ${date(grant.expires)}</p>`;
+  const idle =
+    activeUntil(grant) < review
+      ? `<p>${sk ? "Bez ďalšej obnovy vyprší" : "Expires unless renewed by"} ${date(grant.expires)}</p>`
+      : "";
+  const reminder =
+    review - Date.now() <= 7 * 86400000
+      ? `<p><strong>${sk ? "Aby ste neprišli o prístup, obnovte prepojenie v nastaveniach aplikácie už teraz a potvrďte ho v Pixea." : "To avoid an interruption, reconnect now in your app’s settings and approve access in Pixea."}</strong></p>`
+      : "";
+  return `${idle}<p>${sk ? "Nový súhlas bude potrebný" : "Reconnect by"} ${date(review)}</p>${reminder}`;
 }
 
 export function connectionsPage(account: string, grants: Grant[], sk: boolean) {
@@ -253,7 +275,7 @@ export function connectionsPage(account: string, grants: Grant[], sk: boolean) {
           (
             g,
           ) => `<section><strong>${servers[g.server].title} · ${appName(g.callback)}</strong>
-      <p>${renewable(g) ? (sk ? "Bez ďalšej obnovy vyprší" : "Expires unless renewed by") : sk ? "Platí do" : "Expires"} ${new Date(g.expires).toLocaleString(sk ? "sk-SK" : "en-GB", { timeZone: "Europe/Bratislava", timeZoneName: "short" })}</p>
+      ${deadlineText(g, sk)}
       <details><summary>${sk ? "Návratová adresa" : "Return address"}</summary><code>${escape(g.callback)}</code></details>
       <form method="post" action="?remove=${escape(g.id)}"><button name="decision" value="approve">${sk ? "Zrušiť prepojenie" : "Revoke"}</button></form></section>`,
         )
