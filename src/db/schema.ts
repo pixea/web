@@ -97,6 +97,9 @@ export const accounts = sqliteTable(
 );
 
 export const sessions = sqliteTable("session", {
+  signedInAt: integer(),
+  mfaAt: integer(),
+  mfaMethod: text(),
   sessionToken: text().primaryKey(),
   userId: text()
     .notNull()
@@ -778,6 +781,7 @@ export const mcpBeta = sqliteTable("mcpBeta", {
 export const mcpGrants = sqliteTable(
   "mcpGrant",
   {
+    mfaMethod: text(),
     id: text().primaryKey(),
     server: text().notNull(),
     origin: text().notNull(),
@@ -862,3 +866,51 @@ export const packetaCheck = sqliteTable("packetaCheck", {
   boxes: integer(),
   checkedAt: integer(),
 });
+
+export const mfaFactors = sqliteTable(
+  "mfaFactor",
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text({ enum: ["totp", "passkey"] }).notNull(),
+    value: text().notNull(),
+    counter: integer().notNull().default(0),
+    created: integer().notNull(),
+  },
+  (table) => [index("mfaFactor_owner").on(table.userId)],
+);
+
+export const mfaRecovery = sqliteTable(
+  "mfaRecovery",
+  {
+    digest: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("mfaRecovery_owner").on(table.userId)],
+);
+
+export const mfaChallenges = sqliteTable("mfaChallenge", {
+  token: text()
+    .primaryKey()
+    .references(() => sessions.sessionToken, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+  purpose: text().notNull(),
+  value: text().notNull(),
+  expires: integer().notNull(),
+});
+
+export const mfaLimits = sqliteTable(
+  "mfaLimit",
+  {
+    bucket: text().primaryKey(),
+    attempts: integer().notNull(),
+    expires: integer().notNull(),
+  },
+  (table) => [index("mfaLimit_expiry").on(table.expires)],
+);
