@@ -1250,6 +1250,13 @@ test("the account's role sits beside the name in the menus and on the account pa
     ["admin", "Admin", "Admin"],
   ]) {
     await assignRole(shop.db, id, role);
+    if (role === "admin")
+      await shop.db
+        .prepare(
+          "UPDATE session SET mfaAt=?, mfaMethod='passkey' WHERE userId=?",
+        )
+        .bind(Date.now(), id)
+        .run();
     for (const [locale, label] of [
       ["sk", sk],
       ["en", en],

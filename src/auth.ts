@@ -13,7 +13,7 @@ import {
   verificationTokens,
 } from "./db/schema";
 import { Address } from "./db/address";
-import { linkAfterCode } from "./db/google";
+import { requiresProof } from "./mfa/policy";
 import {
   createSession,
   createUser,
@@ -25,6 +25,8 @@ import { getLocale } from "next-intl/server";
 
 declare module "next-auth" {
   interface Session {
+    mfaPending?: boolean;
+    mfaMethod?: string;
     user: {
       roles?: AccountRole[];
       company?: string;
@@ -91,12 +93,22 @@ export const {
       }
       // Only a code requested here may transfer this browser's photos.
       if (jar.get("email")?.value !== user.email) return false;
-      if (user.id) await linkAfterCode(user.id, user.email);
+
       jar.delete("email");
       return true;
     },
     async session({ session, user }) {
+      const roles = assignedRoles(user.roles);
+      const { mfaMethod } = session as typeof session & { mfaMethod?: string };
+      if (await requiresProof(user.id, roles.includes("admin"), mfaMethod)) {
+        return {
+          expires: session.expires,
+          mfaPending: true,
+          user: { id: "", roles: [], verified: false },
+        };
+      }
       return {
+        ...(mfaMethod && { mfaMethod }),
         expires: session.expires,
         user: {
           id: user.id,
@@ -104,7 +116,7 @@ export const {
           name: user.name,
           image: user.image,
           verified: !!user.emailVerified,
-          roles: assignedRoles(user.roles),
+          roles,
           company: user.company,
           companyId: user.companyId,
           taxId: user.taxId,
@@ -119,5 +131,7 @@ export const {
 
 export async function auth() {
   const grant = caller.getStore();
-  return grant ? grant.session : browserAuth();
+  if (grant) return grant.session;
+  const session = await browserAuth();
+  return session?.mfaPending ? null : session;
 }

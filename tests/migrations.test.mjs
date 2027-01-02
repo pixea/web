@@ -113,7 +113,19 @@ test("manual studio migration preserves roles, profiles, galleries and photos", 
       .get().n,
     0,
   );
-  await run(() => files.slice(drop + 1).forEach(apply), files);
+  await assert.rejects(run(undefined, files), /Coordinate.*0028/);
+  db.exec(
+    "INSERT INTO session(sessionToken,userId,expires) VALUES('prior','owner',9999999999999)",
+  );
+  apply(files[drop + 1]);
+  assert.deepEqual(data(), original);
+  const old = db
+    .prepare(
+      "SELECT signedInAt,mfaAt,mfaMethod FROM session WHERE sessionToken='prior'",
+    )
+    .get();
+  assert.deepEqual(Object.values(old), [null, null, null]);
+  await run(() => files.slice(drop + 2).forEach(apply), files);
   await run(undefined, files);
 });
 

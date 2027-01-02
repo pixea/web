@@ -532,8 +532,8 @@ test(
       };
     }
     const staff = await connect("admin", "staff"),
-      customer = await connect("customer", "buyer"),
-      studio = await connect("studio", "editor");
+      customer = await connect("customer", "buyer");
+    let studio = await connect("studio", "editor");
     assert.equal(
       (
         await fetch(origin + "/mcp/admin", {
@@ -909,6 +909,51 @@ test(
     };
     assert(!staff.names.includes("approve_professional"));
     await editRoles(["customer", "photographer", "admin"], true);
+    // A promoted editor must complete MFA before any existing session or
+    // grant can be used, even on the Studio audience.
+    const oldStudio = studio;
+    const previousStudio = () =>
+      fetch(origin + "/mcp/studio", {
+        method: "POST",
+        headers: { ...oldStudio.headers, "content-type": "application/json" },
+        body: "{}",
+      });
+    assert.equal((await previousStudio()).status, 401);
+    const editorPending = await fetch(origin + "/api/auth/session", {
+      headers: { cookie: tokens.editor },
+    });
+    assert.equal((await editorPending.json()).mfaPending, true);
+    const editorLogin = crypto.randomUUID();
+    await db
+      .prepare(
+        "INSERT INTO session(sessionToken,userId,expires,signedInAt) VALUES (?,'editor',?,?)",
+      )
+      .bind(editorLogin, Date.now() + 3600000, Date.now())
+      .run();
+    const editorProof = (action, code) =>
+      fetch(origin + "/api/mfa", {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          cookie: "authjs.session-token=" + editorLogin,
+        },
+        body: JSON.stringify({ action, code, method: "totp", add: true }),
+      });
+    const { TOTP } = await import("otpauth");
+    const { secret: setupKey } = await (await editorProof("begin")).json();
+    assert.ok(setupKey);
+    const editorVerified = await editorProof(
+      "finish",
+      new TOTP({ secret: setupKey }).generate(),
+    );
+    assert.equal((await editorVerified.json()).ok, true);
+    tokens.editor = editorVerified.headers
+      .getSetCookie()
+      .find((s) => s.startsWith("authjs.session-token="))
+      .split(";")[0];
+    assert.equal((await previousStudio()).status, 401);
+    studio = await connect("studio", "editor");
     const dualStaff = await connect("admin", "editor");
     assert(dualStaff.names.includes("users"));
     assert(!studio.names.includes("users"));
@@ -1840,6 +1885,27 @@ test(
         authorization: "Bearer " + issued.access_token,
       };
       const list = json({ jsonrpc: "2.0", id: 2, method: "tools/list" }, auth);
+      assert.equal((await send("/mcp/" + role, list)).status, 200);
+      // Project a pre-MFA grant while leaving the account and invitation intact.
+      const setProof = (proof) =>
+        db
+          .prepare(
+            "UPDATE mcpGrant SET mfaMethod=? WHERE principal='u:admin' AND server=?",
+          )
+          .bind(proof, role)
+          .run();
+      await setProof(null);
+      assert.equal((await send("/mcp/" + role, list)).status, 401);
+      const old = await send(
+        "/mcp/" + role + "/token",
+        form({
+          grant_type: "refresh_token",
+          client_id: params.get("client_id"),
+          refresh_token: issued.refresh_token,
+        }),
+      );
+      assert.equal(old.status, 400);
+      await setProof("passkey");
       assert.equal((await send("/mcp/" + role, list)).status, 200);
       await db
         .prepare(

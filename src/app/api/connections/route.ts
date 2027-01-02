@@ -65,7 +65,8 @@ async function handler(req: Request) {
   const post = req.method === "POST";
   if (post && req.headers.get("origin") !== url.origin) return denied();
   if (Number(req.headers.get("content-length")) > 33600000) return denied();
-  const user = (await auth())?.user;
+  const session = await auth();
+  const user = session?.user;
   if (live && !(await betaMember(user))) return denied();
   const data = post ? await req.formData() : undefined;
   const decision = data?.get("decision");
@@ -115,7 +116,13 @@ async function handler(req: Request) {
         400,
       );
     if (post) {
-      const redirect = await issue(url, server, who, decision === "approve");
+      const redirect = await issue(
+        url,
+        server,
+        who,
+        decision === "approve",
+        session?.mfaMethod,
+      );
       return redirect ? returnToClient(redirect, sk) : denied();
     }
     return consentPage(server, user?.email, a.callbackUri, sk);

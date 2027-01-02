@@ -15,6 +15,9 @@ import { LoadingBar } from "@/components/loading-bar";
 import { PullGradient } from "@/components/pull-gradient";
 import { ToastProvider } from "@/components/toast/toast";
 import Header from "./header";
+import { browserAuth } from "@/auth";
+import Access from "./auth/access";
+import Security from "./auth/security";
 import { publicStudio } from "@/studios/server";
 import { theme } from "@/studios/identity";
 import Studio from "./studio";
@@ -44,7 +47,11 @@ export default async function RootLayout({
     notFound();
   }
 
-  const [messages, studio] = await Promise.all([getMessages(), publicStudio()]);
+  const [messages, studio, session] = await Promise.all([
+    getMessages(),
+    publicStudio(),
+    browserAuth(),
+  ]);
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -90,7 +97,13 @@ export default async function RootLayout({
                       tabIndex={-1}
                       className="min-w-0 focus:outline-none"
                     >
-                      {children}
+                      {session?.mfaPending ? (
+                        <Access>
+                          <Security pending />
+                        </Access>
+                      ) : (
+                        children
+                      )}
                     </main>
                   </Flex>
 

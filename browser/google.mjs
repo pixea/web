@@ -423,7 +423,29 @@ test("Google recovers the original English receipt from an old link", async (t) 
   assert.equal(shop.mail.length, 0);
 });
 
-test("verified admins link Google with one email code and keep their role on another device", async (t) => {
+async function enrollAdmin(shop, visit) {
+  const { TOTP } = await import("otpauth");
+  assert.deepEqual((await visit.session()).roles, []);
+  const post = async (data) =>
+    (
+      await visit.context.request.post("/api/mfa", {
+        data,
+        headers: { Origin: shop.origin },
+      })
+    ).json();
+  const setup = { method: "totp", add: true };
+  const { secret } = await post({ ...setup, action: "begin" });
+  assert.ok(secret);
+  const proof = await post({
+    ...setup,
+    action: "finish",
+    code: new TOTP({ secret }).generate(),
+  });
+  assert.equal(proof.ok, true);
+  return proof.backup[0];
+}
+
+test("verified admins link Google only after email and MFA, then verify on another device", async (t) => {
   const shop = await fixture(t);
   await shop.db
     .prepare(
@@ -441,11 +463,22 @@ test("verified admins link Google with one email code and keep their role on ano
   );
   await confirmCode(shop, first.page);
   await first.page.waitForURL(shop.origin + first.path);
+  assert.equal(
+    await shop.db.prepare("SELECT count(*) n FROM account").first("n"),
+    0,
+  );
+  const code = await enrollAdmin(shop, first);
   assert.equal((await first.session()).id, "staff");
 
   const other = await shop.visit("en");
   await other.attempt();
   await other.page.waitForURL(shop.origin + other.path);
+  assert.deepEqual((await other.session()).roles, []);
+  const verified = await other.context.request.post("/api/mfa", {
+    headers: { Origin: shop.origin },
+    data: { action: "finish", method: "recovery", code },
+  });
+  assert.equal((await verified.json()).ok, true);
   const user = await other.session();
   assert.equal(user.id, "staff");
   assert.deepEqual(user.roles, ["customer", "admin"]);
@@ -468,6 +501,7 @@ test("a promoted Gmail customer keeps the same Google login", async (t) => {
   const other = await shop.visit("sk");
   await other.attempt(gmail);
   await other.page.waitForURL(shop.origin + other.path);
+  await enrollAdmin(shop, other);
   const admin = await other.session();
   assert.equal(admin.id, customer.id);
   assert.deepEqual(admin.roles, ["customer", "admin"]);

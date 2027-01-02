@@ -1,5 +1,6 @@
 "use client";
 
+import Security from "./security";
 import Connections, { type Endpoint } from "./connections";
 import { can } from "@/lib/acl";
 import { FieldLabel } from "@/components/field-label";
@@ -141,6 +142,7 @@ const Account = ({
         {children}
       </Tabs.Content>
       <Tabs.Content value="account">
+        {user.verified && <Security />}
         <form
           action={save}
           onSubmit={() => setEdited(false)}

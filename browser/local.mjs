@@ -257,6 +257,17 @@ export async function startShop({
         if (statement.trim()) await db.prepare(statement).run();
       }
     }
+    // Older browser scenarios insert signed-in staff directly into local D1.
+    // Only these fixtures lack signedInAt. Never auto-verify an actual login.
+    await db
+      .prepare(
+        `CREATE TRIGGER local_staff_fixture AFTER INSERT ON session
+      WHEN NEW.signedInAt IS NULL AND EXISTS (SELECT 1 FROM user, json_each(user.roles) r
+        WHERE user.id=NEW.userId AND r.value='admin')
+      BEGIN UPDATE session SET mfaMethod='passkey',mfaAt=unixepoch()*1000
+        WHERE sessionToken=NEW.sessionToken; END`,
+      )
+      .run();
     if (catalog) {
       await db
         .prepare(

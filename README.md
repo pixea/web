@@ -32,6 +32,7 @@ The look is defined once, in `src/components/shop`. `shop.css` holds the colours
 | Setting | Purpose |
 | --- | --- |
 | `AUTH_SECRET` | Required for Auth.js. Generate independent values for local development, remote previews and production. |
+| `PIXEA_MFA_SECRET` | Stable, environment-specific runtime secret for [two-step verification](docs/account-mfa.md). Set before first enrollment. |
 | `AUTH_TRUST_HOST` | Set to `true` for local development and managed preview hostnames. |
 | `PIXEA_GOOGLE_CLIENT_ID` | Public web client ID from `infra/cloudflare.json` for `https://pixea.sk` only. Google Identity Services uses a popup with no redirect URI or client secret. Use a separate Google project for local testing. |
 | `AUTH_RESEND_KEY` | Production runtime secret for email verification. Use a mail sink locally. |

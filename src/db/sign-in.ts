@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import type { AdapterSession, AdapterUser } from "next-auth/adapters";
 import getDb from "@/db";
+import { linkAfterCode } from "./google";
+import { adminAssigned } from "./permissions";
 import { sessions, users } from "./schema";
 import { guestCartId, storedCart } from "./cart";
 import type { ShoppingCart } from "./validation";
@@ -61,8 +63,32 @@ function combine(
 
 export async function createSession(session: AdapterSession) {
   const db = getDb();
+  const account = await db.$client
+    .prepare(
+      `SELECT email, (${adminAssigned} OR EXISTS
+    (SELECT 1 FROM mfaFactor WHERE userId=user.id)) AS needsProof FROM user WHERE id=?`,
+    )
+    .bind(session.userId)
+    .first<{ email: string; needsProof: number }>();
+  if (!account) throw new Error("Missing account");
+  // A pending login must not link an identity or change the owner's cart.
+  const row = { ...session, signedInAt: Date.now() };
+  if (account.needsProof)
+    return db.insert(sessions).values(row).returning().get();
+  return finishSignIn(row, account.email, false);
+}
+
+export async function finishSignIn(
+  session: AdapterSession & { signedInAt: number },
+  email: string,
+  existing: boolean,
+) {
+  const db = getDb();
+  await linkAfterCode(session.userId, email);
+  const save = () =>
+    existing ? session : db.insert(sessions).values(session).returning().get();
   const id = await guestCartId();
-  if (!id) return db.insert(sessions).values(session).returning().get();
+  if (!id) return save();
 
   const d1 = db.$client;
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -76,7 +102,7 @@ export async function createSession(session: AdapterSession) {
       !row ||
       Date.parse(JSON.parse(row.content).saved) <= Date.now() - 30 * 86400000
     )
-      return db.insert(sessions).values(session).returning().get();
+      return save();
     const saved = row.cart && JSON.parse(row.cart);
     if (saved && Date.parse(saved.saved) <= Date.now() - 90 * 86400000) {
       // Release the expired account bag with the same grace as a normal visit.
@@ -103,9 +129,16 @@ export async function createSession(session: AdapterSession) {
         .bind(id),
       d1
         .prepare(
-          "INSERT INTO session (sessionToken, userId, expires) SELECT ?, ?, ? WHERE changes()=1",
+          existing
+            ? "UPDATE session SET expires=?3 WHERE sessionToken=?1 AND userId=?2 AND signedInAt=?4 AND changes()=1"
+            : "INSERT INTO session (sessionToken, userId, expires, signedInAt) SELECT ?, ?, ?, ? WHERE changes()=1",
         )
-        .bind(session.sessionToken, session.userId, session.expires.getTime()),
+        .bind(
+          session.sessionToken,
+          session.userId,
+          session.expires.getTime(),
+          session.signedInAt,
+        ),
     ]);
     if (insert.meta.changes === 1) {
       (await cookies()).delete("cartId");

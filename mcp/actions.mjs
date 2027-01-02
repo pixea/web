@@ -172,6 +172,7 @@ export const protectedSteps = {
     startGoogle: "identity provider",
     finishGoogle: "identity provider",
   },
+  "app/api/mfa/route": { POST: "interactive browser authentication" },
   "app/api/auth/[...nextauth]/route": {
     GET: "identity provider",
     POST: "identity provider",

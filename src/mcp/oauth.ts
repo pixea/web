@@ -1,3 +1,4 @@
+import { requiresProof } from "@/mfa/policy";
 import { can, assignedRoles } from "@/lib/acl";
 import { liveMcp } from "../../mcp/paths.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
@@ -12,6 +13,7 @@ import { idleDays, servers } from "./identity";
 export type Audience = keyof typeof servers;
 export const valid = (s: string): s is Audience => Object.hasOwn(servers, s);
 export type Grant = {
+  mfaMethod?: string | null;
   id: string;
   server: Audience;
   origin: string;
@@ -251,6 +253,7 @@ export async function identity(grant: Grant) {
   )
     return;
   const roles = assignedRoles(user.roles);
+  if (await requiresProof(id, roles.includes("admin"), grant.mfaMethod)) return;
   const session: Session = {
     expires: new Date(grant.expires).toISOString(),
     user: {
@@ -277,6 +280,7 @@ export async function issue(
   server: Audience,
   who: NonNullable<ReturnType<typeof principal>>,
   ok: boolean,
+  mfaMethod?: string,
 ) {
   const a = authorization(url, server)!;
   const redirect = new URL(a.callbackUri);
@@ -293,10 +297,10 @@ export async function issue(
       d.prepare("DELETE FROM mcpGrant WHERE expires<=?").bind(now),
       d
         .prepare(
-          "INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,created,expires,code" +
+          "INSERT INTO mcpGrant(id,server,origin,client,callback,challenge,principal,identity,created,expires,code,mfaMethod" +
             (live
-              ? ",betaUserId) SELECT ?,?,?,?,?,?,?,?,?,?,?,b.userId FROM mcpBeta b JOIN user u ON u.id=b.userId WHERE b.userId=? AND u.email=b.email AND u.emailVerified IS NOT NULL"
-              : ") VALUES(?,?,?,?,?,?,?,?,?,?,?)"),
+              ? ",betaUserId) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,b.userId FROM mcpBeta b JOIN user u ON u.id=b.userId WHERE b.userId=? AND u.email=b.email AND u.emailVerified IS NOT NULL"
+              : ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"),
         )
         .bind(
           (a.offline ? "v2.offline." : "v2.") + random(),
@@ -310,6 +314,7 @@ export async function issue(
           now,
           now + 120000,
           hash(code),
+          mfaMethod ?? null,
           ...(live ? [who.principal.slice(2)] : []),
         ),
     ]);
